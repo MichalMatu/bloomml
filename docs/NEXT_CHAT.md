@@ -2,11 +2,11 @@
 
 ## Zweryfikowany punkt wznowienia
 
-**Aktualizacja 2026-12-03:** [checkpoint odzyskania M06](checkpoints/2026-12-03-bloomml-m06-recovery.md) ma pierwszeństwo przed historycznym baseline M05 poniżej. Odczytaj świeży HEAD; nie powtarzaj odzyskiwania. Pozostały testy integracji host/fake i końcowa kwalifikacja.
+**Aktualizacja 2026-12-03:** [checkpoint zamknięcia M06](checkpoints/2026-12-03-bloomml-m06-software-integration.md) ma pierwszeństwo przed historycznymi baseline M05 i odzyskania M06. Odczytaj świeży HEAD; M01–M06 CLOSED_SCOPED. Nie powtarzaj zaliczonych testów. Następny etap wymaga decyzji operatora; sprzęt odroczony.
 
 - Repozytorium `MichalMatu/bloomml`; jedyna gałąź kodu `main`.
 - Baseline przed synchronizacją handoffu: `199fa0d43909ef41403f8a5b4164130b5662a59a`. Zakwalifikowany kod M05: `2a3555a77308f55831fe85b74b2ae2fc5898d32a`. Różnica dotyczy wyłącznie dokumentów.
-- M01–M05 **CLOSED_SCOPED**, M06 **PARTIAL** — recovered slice qualified, integration open. [Current checkpoint](checkpoints/2026-12-03-bloomml-m06-recovery.md). [M01](checkpoints/2026-11-28-bloomml-m01-mvp-skeleton-audit.md), [M02](checkpoints/2026-11-28-bloomml-m02-ipo-separation.md), [M03](checkpoints/2026-11-28-bloomml-m03-configurable-inputs.md), [M04](checkpoints/2026-11-28-bloomml-m04-configurable-outputs.md), [M05](checkpoints/2026-11-28-bloomml-m05-multiparameter-rule.md).
+- M01–M05 **CLOSED_SCOPED**, M06 **CLOSED_SCOPED** — host/fake integration and final regression PASS. [Current checkpoint](checkpoints/2026-12-03-bloomml-m06-software-integration.md). [M01](checkpoints/2026-11-28-bloomml-m01-mvp-skeleton-audit.md), [M02](checkpoints/2026-11-28-bloomml-m02-ipo-separation.md), [M03](checkpoints/2026-11-28-bloomml-m03-configurable-inputs.md), [M04](checkpoints/2026-11-28-bloomml-m04-configurable-outputs.md), [M05](checkpoints/2026-11-28-bloomml-m05-multiparameter-rule.md).
 - Terminalny wynik `agent-control:.agent/results/la-bloomml-m05-final-qualification-20261128-v1.json`: DONE, exit 0, publikacja potwierdzona. Host 62/62, web 117/117 (typecheck/lint/build), Python 13/13, 2560 przypadków decyzji Rule, trzy bramki architektury, build CrowPanel PASS; 79% wolnej partycji. Wyniki dotyczą zakwalifikowanego kodu, nie sprzętu.
 - Daemon IDLE, brak zadań bez wyniku; czysty izolowany checkout potwierdzony w terminalnym raporcie M05. Bieżący fizyczny checkout zarządzanego agenta nie był ponownie badany — sprawdź przed lokalnym zapisem.
 - Biblioteka procedur `MichalMatu/local-agent`, `main/skills`, SHA użyty przy handoffie `9fd7c7ac439a93926cc0bbb202741bcd8e70e06f`. Polecenia krótkie zgodnie z `skills/CHAT_BOOTSTRAP.md`; zawsze odczytaj aktualny HEAD biblioteki.
@@ -17,9 +17,9 @@
 1. Odczytaj aktualny HEAD `main` i `agent-control:.agent/status/daemon.json`, kolejkę zadań i wyniki. Nie zakładaj SHA handoffu jako aktualnego.
 2. Przeczytaj `AGENTS.md`, `docs/README.md`, `docs/CURRENT_STATUS.md`, `docs/CONFIGURATION_FLOW.md`, `docs/PRODUCT_DIRECTION.md`, `docs/ARCHITECTURE.md`, `docs/PROJECT_ROADMAP.md`, niniejszy dokument i checkpointy M01–M05.
 3. Tryb GitHub Connector + Local Agent/Chat Bridge. Mac binding `815cf40f-8d2a-4e1f-b7cc-c0f4e37b6cb5`; `work_branch=main`, `resources=[]`. Zweryfikuj czystość i właściwy host przed zmianami. Nie powtarzaj zaliczonych prac bez regresji.
-4. Nie rozpoczynaj M06 w ramach samego preflight. Po decyzji operatora przejdź do planu poniżej.
+4. M06 zamknięty w zakresie software. Nie rozpoczynaj sprzętu automatycznie; wymagane osobne polecenie operatora.
 
-## Następny etap M06 — integracja MVP (software)
+## Historyczny zakres akceptacji M06 — zamknięty (software)
 
 Cel: użytkownik opisuje wyposażenie i cele klimatu, system przetwarza je przez jeden istniejący przepływ IPO. Weryfikacja software nie nadaje uprawnień fizycznych.
 

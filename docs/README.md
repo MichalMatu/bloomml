@@ -1,6 +1,6 @@
 # BloomML — documentation map
 
-**Resume point (2026-11-28): M01–M05 CLOSED_SCOPED; M06 PARTIAL: recovered slice qualified; end-to-end integration open. H0 historical PASS, H1 PARTIAL, IPO activation CLOSED.** Start with [NEXT_CHAT.md](NEXT_CHAT.md) and [M05 evidence](checkpoints/2026-11-28-bloomml-m05-multiparameter-rule.md). Hardware work remains deferred; native NVS qualification is operator-owned and was skipped.
+**Resume point (2026-12-03): M01–M06 CLOSED_SCOPED (software host/fake). H0 historical PASS, H1 PARTIAL, IPO activation CLOSED.** Start with [NEXT_CHAT.md](NEXT_CHAT.md) and [M06 evidence](checkpoints/2026-12-03-bloomml-m06-software-integration.md). Hardware work remains deferred; native NVS qualification is operator-owned and was skipped.
 
 Current product docs are authoritative; dated checkpoints preserve implementation evidence. The latest [repository repair checkpoint](checkpoints/2026-11-07-bloomml-general-repository-repair.md) records exact-source web/panel gates and the physical gate still blocked. Historical plans do not reopen closed work.
 

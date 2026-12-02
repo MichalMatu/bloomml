@@ -1,6 +1,6 @@
 # BloomML — roadmapa rozwoju
 
-**2026-11-28 · aktywny priorytet software: M06 — integracja MVP bez aktywacji fizycznej.**
+**2026-12-03 · M01–M06 CLOSED_SCOPED (software); kolejna decyzja operatora: odroczona kwalifikacja sprzętowa.**
 
 Cel produktu: autonomiczny ESP32-S3 (native ESP-IDF), rzeczywiste czujniki, deterministyczny Rule, RF433 przez OutputSupervisor, wyświetlacz e-ink, telemetria. ML/MPC nadal Shadow/research. Żadnych nowych silników i paneli administracyjnych zamiast istniejącego IPO.
 
@@ -24,7 +24,7 @@ Cel produktu: autonomiczny ESP32-S3 (native ESP-IDF), rzeczywiste czujniki, dete
 
 M01 audyt, M02 separacja IPO, M03 wymienne wejścia, M04 wymienne wyjścia, M05 wieloparametrowy Rule — **CLOSED_SCOPED**. [Dowody M05](checkpoints/2026-11-28-bloomml-m05-multiparameter-rule.md).
 
-M06 — **PARTIAL** ([checkpoint odzyskania](checkpoints/2026-12-03-bloomml-m06-recovery.md)): zintegrować konfigurację, plan wykonawczy i istniejący runtime na host/fake; ujednolicić znaczenie draft, validation, board readiness i status; zachować Mint oraz zamkniętą aktywację. Szczegóły i granice: [NEXT_CHAT.md](NEXT_CHAT.md).
+M06 — **CLOSED_SCOPED** ([checkpoint](checkpoints/2026-12-03-bloomml-m06-software-integration.md)): integracja profilu, istniejącego Rule, skonfigurowanego supervisora i obserwatora host/fake; draft offline, Mint i zamknięta aktywacja zachowane. Granice: [NEXT_CHAT.md](NEXT_CHAT.md).
 
 ## Kolejny sprint sprzętowy H1 — odroczony
 
