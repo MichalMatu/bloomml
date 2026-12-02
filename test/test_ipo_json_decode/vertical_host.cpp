@@ -1,0 +1,126 @@
+#include "IpoInputReadingRegistry.h"
+#include "climate/ClimateRuntimeController.h"
+#include "climate/application/ClimateApplication.h"
+#include "climate/output/ConfiguredOutputEquipment.h"
+#include "climate/output/ConfiguredOutputPolicies.h"
+#include "climate/output/supervisor/ClimateOutputSupervisorSink.h"
+#include "climate/runtime/profile/IpoProfileWire.h"
+
+#include <cassert>
+
+namespace {
+namespace ipo = growbox::ipo;
+namespace io = growbox::app::climate_io;
+namespace runtime = io::runtime;
+namespace profile = runtime::profile;
+namespace output = growbox::app::output;
+namespace climate = growbox::climate;
+
+// Host fixture only: substitute readings and time, preserve selector,
+// schedule projection, Process and the configured supervisor.
+class ProfileSnapshot final : public io::ClimateSnapshotProvider {
+public:
+  ProfileSnapshot(const profile::DurableIpoProfile& p, climate::ClimateCapabilities caps)
+      : profile_(p), readings_(p.graph), caps_(caps) {}
+  bool snapshot(std::uint64_t, io::ClimateInputSnapshot& out) noexcept override {
+    readings_.clear();
+    assert(readings_.recordFor(ipo::Driver::Tp357, 1U, ipo::Channel::Temperature,
+                               24.0, age_ms, true));
+    assert(readings_.recordFor(ipo::Driver::Tp357, 1U, ipo::Channel::Humidity,
+                               58.0, 0U, true));
+    assert(readings_.recordFor(ipo::Driver::Scd41, 0x62U, ipo::Channel::Co2,
+                               1900.0, 0U, true));
+    const auto& schedule = profile_.schedule;
+    io::ClimateScheduleConfigSnapshot projected{};
+    if (!runtime::projectRuntimeSchedule(hour, schedule, projected)) return false;
+    const auto measure = [&](ipo::SignalRole role) -> climate::MeasuredValue {
+      const auto s = readings_.select(role, schedule.sensor_timeout_ms);
+      if (!s.usable()) return {};
+      return {static_cast<float>(s.value), true, s.age_ms};
+    };
+    out = {};
+    out.measurements.air_temperature_c = measure(ipo::SignalRole::InsideTemperature);
+    out.measurements.relative_humidity_pct = measure(ipo::SignalRole::InsideHumidity);
+    out.measurements.co2_ppm = measure(ipo::SignalRole::InsideCo2);
+    out.targets = projected.targets;
+    out.schedule = projected.schedule;
+    out.humidity_control_mode = projected.humidity_control_mode;
+    out.sensor_timeout_ms = projected.sensor_timeout_ms;
+    out.capabilities = caps_;
+    last = out;
+    return true;
+  }
+  std::uint8_t hour{12U};
+  std::uint64_t age_ms{0U};
+  io::ClimateInputSnapshot last{};
+private:
+  const profile::DurableIpoProfile& profile_;
+  ipo::InputReadingRegistry readings_;
+  climate::ClimateCapabilities caps_;
+};
+
+class RecordingTransport final : public output::OutputTransport {
+public:
+  output::TxResult send(const output::OutputCommand& command) noexcept override {
+    assert(command.endpoint >= 1U && command.endpoint <= 3U);
+    ++calls;
+    return {output::TransportStatus::Completed, output::TransportError::None};
+  }
+  unsigned calls{0U};
+};
+} // namespace
+
+void testProfileVerticalHost(const profile::DurableIpoProfile& decoded) {
+  assert(!ipo::assessCrowPanelReference(decoded.graph).apply_authorized);
+  RecordingTransport fake;
+  output::ConfiguredOutputEquipment::Bindings bindings{};
+  for (std::uint16_t i = 1U; i <= 3U; ++i)
+    bindings[i-1U] = {ipo::Driver::Rf433BinarySocket, i, i, i, &fake};
+  output::ConfiguredOutputEquipment equipment(decoded.graph, bindings, 3U);
+  assert(equipment.valid());
+  output::ConfiguredOutputPolicies policies(equipment);
+  output::OutputStateStore store;
+  const std::array<output::OutputEndpointId, output::kOutputEndpointCapacity> endpoints{1U,2U,3U};
+  assert(store.configure(endpoints, 3U));
+  output::ConfiguredOutputTransport transport(equipment);
+  output::OutputSupervisorResolver resolver(policies.config());
+  output::OutputSupervisorExecutor executor(transport, store, policies.config());
+  io::ClimateOutputSupervisorSink sink(equipment.semantic(), resolver, executor, store);
+  ProfileSnapshot source(decoded, equipment.capabilities());
+  climate::ClimateRuntimeConfig config{};
+  config.mode = climate::ClimatePolicyMode::Rule;
+  climate::ClimateRuntimeController process(nullptr, config);
+  io::ClimateApplication app(process, source, sink);
+  climate::ClimateRuntimeDecision decision{};
+  const auto day = app.tick(300000U, decision);
+  assert(day.input_sampled && day.command_applied);
+  assert(source.last.targets.co2_enabled && source.last.targets.co2_ppm == 900.0F);
+  assert(source.last.schedule.light_level == 1.0F);
+  assert(decision.rule.safe.exhaust_fan > 0.0F);
+  assert(decision.rule.safe.co2_doser == 0.0F);
+  const auto* fan = store.find(1U);
+  // Requested intent belongs to the sink/resolver. The executor records
+  // resolved commands and attempts, not the coordinator's desired snapshot.
+  bool requested_fan = false;
+  for (const auto& intent : sink.lastControlIntent().endpoints)
+    if (intent.endpoint == 1U) requested_fan = intent.level > 0.0F;
+  assert(requested_fan);
+  assert(fan && fan->has_resolved && fan->has_attempt && fan->has_successful_command);
+  assert(fan->last_successful_command.state == output::BinaryOutputState::On);
+  assert(fake.calls > 0U);
+  for (auto ep : {1U, 2U, 3U}) {
+    const auto* state = store.find(ep);
+    assert(state && state->physical.state == output::PhysicalOutputState::Unknown);
+    assert(!state->physical.has_independent_feedback);
+  }
+  source.hour = 23U;
+  const auto night = app.tick(301000U, decision);
+  assert(night.input_sampled && !source.last.targets.co2_enabled);
+  assert(source.last.schedule.light_level == 0.0F);
+  source.age_ms = decoded.schedule.sensor_timeout_ms + 1U;
+  const auto stale = app.tick(302000U, decision);
+  assert(stale.input_sampled && !source.last.measurements.air_temperature_c.valid);
+  assert(decision.rule.safe.exhaust_fan == 0.0F);
+  assert(decision.rule.safe.humidifier == 0.0F);
+  assert(!ipo::assessCrowPanelReference(decoded.graph).apply_authorized);
+}

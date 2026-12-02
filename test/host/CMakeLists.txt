@@ -802,6 +802,23 @@ if(BLOOMML_CJSON_SOURCE_DIR)
     "${PROJECT_ROOT}/lib/ipo_profile/src"
     "${PROJECT_ROOT}/lib/environment_control/src"
     "${PROJECT_ROOT}/src")
+  target_sources(ipo_json_decode_tests PRIVATE
+    "${PROJECT_ROOT}/test/test_ipo_json_decode/vertical_host.cpp"
+    "${PROJECT_ROOT}/src/climate/application/ClimateApplication.cpp"
+    "${PROJECT_ROOT}/src/climate/application/ClimateIoAdapters.cpp"
+    "${PROJECT_ROOT}/lib/environment_control/src/climate/ClimateControlLoop.cpp"
+    "${PROJECT_ROOT}/lib/environment_control/src/climate/ClimateFeatureEncoder.cpp"
+    "${PROJECT_ROOT}/lib/environment_control/src/climate/ClimatePolicy.cpp"
+    "${PROJECT_ROOT}/lib/environment_control/src/climate/ClimateRuntimeController.cpp"
+    "${PROJECT_ROOT}/lib/environment_control/src/climate/ClimateTrendEstimator.cpp"
+    "${PROJECT_ROOT}/src/climate/output/supervisor/ClimateOutputSupervisorSink.cpp"
+    "${PROJECT_ROOT}/src/climate/output/OutputExecutionProjection.cpp"
+    "${PROJECT_ROOT}/src/climate/output/supervisor/OutputSupervisorExecutor.cpp"
+    "${PROJECT_ROOT}/src/climate/output/supervisor/OutputSupervisorResolver.cpp"
+    "${PROJECT_ROOT}/src/climate/output/policy/BinaryActuatorPolicy.cpp"
+    "${PROJECT_ROOT}/src/climate/output/OutputStateStore.cpp"
+    "${PROJECT_ROOT}/src/climate/application/ClimateSemanticOutput.cpp"
+    "${PROJECT_ROOT}/src/climate/output/policy/OutputPolicyConfig.cpp")
   target_compile_features(ipo_json_decode_tests PRIVATE cxx_std_17)
   add_test(NAME ipo_json_decode_tests COMMAND ipo_json_decode_tests
     "${PROJECT_ROOT}/profiles/crowpanel-ipo.v2.json")

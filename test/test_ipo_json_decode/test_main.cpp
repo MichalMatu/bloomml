@@ -38,6 +38,8 @@ static void assertRejected(const profile::IpoJsonDecodeResult& result) {
   assert(!result.admitted && result.status != profile::IpoJsonStatus::Ok);
 }
 
+void testProfileVerticalHost(const profile::DurableIpoProfile& decoded);
+
 int main(int argc, char** argv) {
   assert(argc == 2);
   std::ifstream input(argv[1]);
@@ -68,6 +70,7 @@ int main(int argc, char** argv) {
   assert(withCo2.admitted && withCo2.profile.schedule.day.co2_enabled);
   assert(withCo2.profile.schedule.day.co2_ppm == 900.0F);
   assert(!withCo2.profile.schedule.night.co2_enabled);
+  testProfileVerticalHost(withCo2.profile);
   assert(cJSON_ReplaceItemInObjectCaseSensitive(day, "co2_ppm", cJSON_CreateNumber(1800)));
   assertRejected(decodeTree(root.get()));
 
