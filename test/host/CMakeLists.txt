@@ -803,6 +803,7 @@ if(BLOOMML_CJSON_SOURCE_DIR)
     "${PROJECT_ROOT}/lib/environment_control/src"
     "${PROJECT_ROOT}/src")
   target_sources(ipo_json_decode_tests PRIVATE
+    "${PROJECT_ROOT}/src/climate/output/OutputExecutionTelemetry.cpp"
     "${PROJECT_ROOT}/test/test_ipo_json_decode/vertical_host.cpp"
     "${PROJECT_ROOT}/src/climate/application/ClimateApplication.cpp"
     "${PROJECT_ROOT}/src/climate/application/ClimateIoAdapters.cpp"

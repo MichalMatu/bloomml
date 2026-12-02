@@ -3,6 +3,7 @@
 #include "climate/application/ClimateApplication.h"
 #include "climate/output/ConfiguredOutputEquipment.h"
 #include "climate/output/ConfiguredOutputPolicies.h"
+#include "climate/output/OutputExecutionTelemetry.h"
 #include "climate/output/supervisor/ClimateOutputSupervisorSink.h"
 #include "climate/runtime/profile/IpoProfileWire.h"
 
@@ -64,9 +65,11 @@ public:
   output::TxResult send(const output::OutputCommand& command) noexcept override {
     assert(command.endpoint >= 1U && command.endpoint <= 3U);
     ++calls;
+    if (fail) return {output::TransportStatus::Failed, output::TransportError::Unavailable};
     return {output::TransportStatus::Completed, output::TransportError::None};
   }
   unsigned calls{0U};
+  bool fail{false};
 };
 } // namespace
 
@@ -92,6 +95,39 @@ void testProfileVerticalHost(const profile::DurableIpoProfile& decoded) {
   climate::ClimateRuntimeController process(nullptr, config);
   io::ClimateApplication app(process, source, sink);
   climate::ClimateRuntimeDecision decision{};
+  io::ClimateOutputSupervisorCycleContext context{};
+  auto setSchedule = [&](std::uint64_t time) {
+    io::ClimateScheduleConfigSnapshot projected{};
+    assert(runtime::projectRuntimeSchedule(source.hour, decoded.schedule, projected));
+    context.schedule.metadata = {time, time, output::OutputSource::Schedule,
+                                 output::OutputReason::ScheduleRequest};
+    assert(output::setEndpointIntent(context.schedule.endpoints[0], 2U,
+                                    projected.schedule.light_level));
+    sink.setCycleContext(context);
+  };
+  auto observe = [&](std::uint64_t time) {
+    output::OutputSupervisorCycleInput cycle{};
+    cycle.monotonic_ms = time;
+    cycle.control = sink.lastControlIntent();
+    cycle.schedule = context.schedule;
+    output::OutputExecutionTelemetrySnapshot snapshot{};
+    assert(output::buildOutputExecutionTelemetry(cycle, sink.lastResolution(), store,
+           true, false, output::OutputLifecycleEvent::Boot, true, snapshot));
+    assert(snapshot.endpoint_count == 3U);
+    for (unsigned i = 0; i < snapshot.endpoint_count; ++i) {
+      assert(snapshot.endpoints[i].physical_state == output::PhysicalOutputState::Unknown);
+      assert(!snapshot.endpoints[i].physical_independent);
+    }
+    return snapshot;
+  };
+  auto endpoint = [](const output::OutputExecutionTelemetrySnapshot& snapshot,
+                     output::OutputEndpointId id) {
+    for (unsigned i = 0; i < snapshot.endpoint_count; ++i)
+      if (snapshot.endpoints[i].endpoint == id) return snapshot.endpoints[i];
+    assert(false);
+    return output::OutputEndpointExecutionTelemetry{};
+  };
+  setSchedule(300000U);
   const auto day = app.tick(300000U, decision);
   assert(day.input_sampled && day.command_applied);
   assert(source.last.targets.co2_enabled && source.last.targets.co2_ppm == 900.0F);
@@ -113,14 +149,44 @@ void testProfileVerticalHost(const profile::DurableIpoProfile& decoded) {
     assert(state && state->physical.state == output::PhysicalOutputState::Unknown);
     assert(!state->physical.has_independent_feedback);
   }
+  const auto day_observer = observe(300000U);
+  const auto fan_observed = endpoint(day_observer, 1U);
+  assert(fan_observed.control.active && fan_observed.control.level > 0.0F);
+  assert(fan_observed.resolved && fan_observed.attempted_this_cycle);
+  assert(fan_observed.transport_status == output::TransportStatus::Completed);
+  assert(fan_observed.last_command_known &&
+         fan_observed.last_command_state == output::BinaryOutputState::On);
+  const auto lamp_day = endpoint(day_observer, 2U);
+  assert(lamp_day.schedule.active && lamp_day.schedule.level == 1.0F);
+  assert(lamp_day.last_command_known && lamp_day.last_command_state == output::BinaryOutputState::On);
   source.hour = 23U;
+  setSchedule(301000U);
   const auto night = app.tick(301000U, decision);
   assert(night.input_sampled && !source.last.targets.co2_enabled);
   assert(source.last.schedule.light_level == 0.0F);
+  const auto lamp_night = endpoint(observe(301000U), 2U);
+  assert(lamp_night.schedule.active && lamp_night.schedule.level == 0.0F);
+  assert(lamp_night.last_command_known && lamp_night.last_command_state == output::BinaryOutputState::Off);
   source.age_ms = decoded.schedule.sensor_timeout_ms + 1U;
+  setSchedule(302000U);
   const auto stale = app.tick(302000U, decision);
   assert(stale.input_sampled && !source.last.measurements.air_temperature_c.valid);
   assert(decision.rule.safe.exhaust_fan == 0.0F);
   assert(decision.rule.safe.humidifier == 0.0F);
+  const auto held = endpoint(observe(302000U), 1U);
+  assert(held.held_by_dwell && held.last_command_state == output::BinaryOutputState::On);
+  // After dwell expiry the OFF attempt fails. It must not be recorded as
+  // a successful command or independent physical state.
+  fake.fail = true;
+  setSchedule(600000U);
+  const auto failed = app.tick(600000U, decision);
+  assert(failed.io_status == climate::ClimateLoopIoStatus::ActuatorApplyFailed);
+  assert(failed.fail_safe_attempted && !failed.fail_safe_applied);
+  assert(app.actuatorFaultLatched());
+  const auto* failed_fan = store.find(1U);
+  assert(failed_fan && failed_fan->last_transport.status == output::TransportStatus::Failed);
+  assert(failed_fan->last_successful_command.state == output::BinaryOutputState::On);
+  assert(failed_fan->physical.state == output::PhysicalOutputState::Unknown);
+  assert(!failed_fan->physical.has_independent_feedback);
   assert(!ipo::assessCrowPanelReference(decoded.graph).apply_authorized);
 }
