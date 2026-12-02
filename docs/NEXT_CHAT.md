@@ -2,9 +2,11 @@
 
 ## Zweryfikowany punkt wznowienia
 
+**Aktualizacja 2026-12-03:** [checkpoint odzyskania M06](checkpoints/2026-12-03-bloomml-m06-recovery.md) ma pierwszeństwo przed historycznym baseline M05 poniżej. Odczytaj świeży HEAD; nie powtarzaj odzyskiwania. Pozostały testy integracji host/fake i końcowa kwalifikacja.
+
 - Repozytorium `MichalMatu/bloomml`; jedyna gałąź kodu `main`.
 - Baseline przed synchronizacją handoffu: `199fa0d43909ef41403f8a5b4164130b5662a59a`. Zakwalifikowany kod M05: `2a3555a77308f55831fe85b74b2ae2fc5898d32a`. Różnica dotyczy wyłącznie dokumentów.
-- M01–M05 **CLOSED_SCOPED**, M06 **NOT STARTED**. [M01](checkpoints/2026-11-28-bloomml-m01-mvp-skeleton-audit.md), [M02](checkpoints/2026-11-28-bloomml-m02-ipo-separation.md), [M03](checkpoints/2026-11-28-bloomml-m03-configurable-inputs.md), [M04](checkpoints/2026-11-28-bloomml-m04-configurable-outputs.md), [M05](checkpoints/2026-11-28-bloomml-m05-multiparameter-rule.md).
+- M01–M05 **CLOSED_SCOPED**, M06 **PARTIAL** — recovered slice qualified, integration open. [Current checkpoint](checkpoints/2026-12-03-bloomml-m06-recovery.md). [M01](checkpoints/2026-11-28-bloomml-m01-mvp-skeleton-audit.md), [M02](checkpoints/2026-11-28-bloomml-m02-ipo-separation.md), [M03](checkpoints/2026-11-28-bloomml-m03-configurable-inputs.md), [M04](checkpoints/2026-11-28-bloomml-m04-configurable-outputs.md), [M05](checkpoints/2026-11-28-bloomml-m05-multiparameter-rule.md).
 - Terminalny wynik `agent-control:.agent/results/la-bloomml-m05-final-qualification-20261128-v1.json`: DONE, exit 0, publikacja potwierdzona. Host 62/62, web 117/117 (typecheck/lint/build), Python 13/13, 2560 przypadków decyzji Rule, trzy bramki architektury, build CrowPanel PASS; 79% wolnej partycji. Wyniki dotyczą zakwalifikowanego kodu, nie sprzętu.
 - Daemon IDLE, brak zadań bez wyniku; czysty izolowany checkout potwierdzony w terminalnym raporcie M05. Bieżący fizyczny checkout zarządzanego agenta nie był ponownie badany — sprawdź przed lokalnym zapisem.
 - Biblioteka procedur `MichalMatu/local-agent`, `main/skills`, SHA użyty przy handoffie `9fd7c7ac439a93926cc0bbb202741bcd8e70e06f`. Polecenia krótkie zgodnie z `skills/CHAT_BOOTSTRAP.md`; zawsze odczytaj aktualny HEAD biblioteki.

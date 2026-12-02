@@ -24,7 +24,7 @@ Cel produktu: autonomiczny ESP32-S3 (native ESP-IDF), rzeczywiste czujniki, dete
 
 M01 audyt, M02 separacja IPO, M03 wymienne wejścia, M04 wymienne wyjścia, M05 wieloparametrowy Rule — **CLOSED_SCOPED**. [Dowody M05](checkpoints/2026-11-28-bloomml-m05-multiparameter-rule.md).
 
-M06 — **NOT STARTED**: zintegrować konfigurację, plan wykonawczy i istniejący runtime na host/fake; ujednolicić znaczenie draft, validation, board readiness i status; zachować Mint oraz zamkniętą aktywację. Szczegóły i granice: [NEXT_CHAT.md](NEXT_CHAT.md).
+M06 — **PARTIAL** ([checkpoint odzyskania](checkpoints/2026-12-03-bloomml-m06-recovery.md)): zintegrować konfigurację, plan wykonawczy i istniejący runtime na host/fake; ujednolicić znaczenie draft, validation, board readiness i status; zachować Mint oraz zamkniętą aktywację. Szczegóły i granice: [NEXT_CHAT.md](NEXT_CHAT.md).
 
 ## Kolejny sprint sprzętowy H1 — odroczony
 
