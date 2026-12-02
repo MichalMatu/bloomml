@@ -1,0 +1,95 @@
+#include "climate/runtime/profile/IpoProfileJsonDecode.h"
+#include <cJSON.h>
+#include <cassert>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <string>
+
+namespace profile = growbox::app::climate_io::runtime::profile;
+namespace ipo = growbox::ipo;
+using Json = std::unique_ptr<cJSON, decltype(&cJSON_Delete)>;
+
+static profile::IpoJsonDecodeResult decode(const std::string& json) {
+  return profile::decodeIpoDeviceProfileJson(json.data(), json.size(), 1U);
+}
+
+static Json parse(const std::string& text) {
+  Json value(cJSON_Parse(text.c_str()), cJSON_Delete);
+  assert(value);
+  return value;
+}
+
+static cJSON* member(cJSON* object, const char* key) {
+  auto* value = cJSON_GetObjectItemCaseSensitive(object, key);
+  assert(value);
+  return value;
+}
+
+static profile::IpoJsonDecodeResult decodeTree(cJSON* root) {
+  char* bytes = cJSON_PrintUnformatted(root);
+  assert(bytes);
+  const auto result = decode(bytes);
+  cJSON_free(bytes);
+  return result;
+}
+
+static void assertRejected(const profile::IpoJsonDecodeResult& result) {
+  assert(!result.admitted && result.status != profile::IpoJsonStatus::Ok);
+}
+
+int main(int argc, char** argv) {
+  assert(argc == 2);
+  std::ifstream input(argv[1]);
+  assert(input);
+  const std::string fixture((std::istreambuf_iterator<char>(input)), {});
+  const auto decoded = decode(fixture);
+  assert(decoded.admitted && decoded.status == profile::IpoJsonStatus::Ok);
+  assert(decoded.profile.graph.actuator_count == 3U);
+  assert(decoded.profile.graph.signal_count == 6U);
+  assert(!decoded.profile.schedule.day.co2_enabled);
+  assert(!decoded.profile.schedule.night.co2_enabled);
+  assert(!ipo::assessCrowPanelReference(decoded.profile.graph).apply_authorized);
+  profile::EncodedIpoProfile wire{};
+  assert(profile::encodeIpoProfile(decoded.profile, wire) == profile::IpoProfileCodecStatus::Ok);
+  profile::DurableIpoProfile roundtrip{};
+  assert(profile::decodeIpoProfile(wire.bytes.data(), wire.size, roundtrip) ==
+         profile::IpoProfileCodecStatus::Ok);
+
+  auto root = parse(fixture);
+  auto* targets = member(member(root.get(), "control"), "targets");
+  auto* day = member(targets, "day");
+  auto* night = member(targets, "night");
+  assert(cJSON_AddBoolToObject(day, "co2_enabled", true));
+  assert(cJSON_AddNumberToObject(day, "co2_ppm", 900));
+  assert(cJSON_AddBoolToObject(night, "co2_enabled", false));
+  assert(cJSON_AddNumberToObject(night, "co2_ppm", 0));
+  const auto withCo2 = decodeTree(root.get());
+  assert(withCo2.admitted && withCo2.profile.schedule.day.co2_enabled);
+  assert(withCo2.profile.schedule.day.co2_ppm == 900.0F);
+  assert(!withCo2.profile.schedule.night.co2_enabled);
+  assert(cJSON_ReplaceItemInObjectCaseSensitive(day, "co2_ppm", cJSON_CreateNumber(1800)));
+  assertRejected(decodeTree(root.get()));
+
+  root = parse(fixture);
+  auto* devices = member(root.get(), "devices");
+  auto* extra = cJSON_Parse(R"({"id":"meter_1","label":"Meter","driver":"shelly.meter","locator":"shelly:meter_1","enabled":false})");
+  assert(extra && cJSON_AddItemToArray(devices, extra));
+  assertRejected(decodeTree(root.get()));
+
+  root = parse(fixture);
+  auto* signals = member(root.get(), "signals");
+  auto* temperature = cJSON_GetArrayItem(signals, 0);
+  auto* fallback = cJSON_Parse(R"({"device_id":"scd41","channel":"temperature_c"})");
+  assert(fallback && cJSON_AddItemToArray(member(temperature, "sources"), fallback));
+  const auto incompatible = decodeTree(root.get());
+  assertRejected(incompatible);
+  assert(incompatible.status == profile::IpoJsonStatus::UnsupportedBoard);
+
+  root = parse(fixture);
+  cJSON_DeleteItemFromArray(member(root.get(), "actuators"), 0);
+  assertRejected(decodeTree(root.get()));
+  assertRejected(decode(fixture + " garbage"));
+  assertRejected(decode(std::string(profile::kMaximumIpoProfileJsonBytes + 1U, ' ')));
+  assertRejected(decode(std::string("{\"kind\":\"duplicate\",") + fixture.substr(fixture.find('{') + 1U)));
+}

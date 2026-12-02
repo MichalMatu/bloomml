@@ -66,6 +66,36 @@ void testReferenceHardwareAdmission() {
   assert(admission.status == ipo::CrowPanelAdmissionStatus::CompatibleReferenceOnly);
 }
 
+void testDisabledDeviceAdmissionMatchesJsonBoundary() {
+  auto graph = ipo::makeCrowPanelMintReferenceGraph();
+  graph.devices[graph.device_count++] = {99U, ipo::Driver::ShellyMeter, 123U, false};
+  assert(ipo::validateGraph(graph) == ipo::GraphStatus::Ok);
+  const auto unsupported = ipo::assessCrowPanelReference(graph);
+  assert(unsupported.status == ipo::CrowPanelAdmissionStatus::UnsupportedDriver);
+  assert(!unsupported.matches_compiled_board && !unsupported.apply_authorized);
+  profile::DurableIpoProfile snapshot{};
+  snapshot.graph = graph;
+  snapshot.schedule = runtime::makeMintRuntimeScheduleProfile();
+  snapshot.generation = 1U;
+  assert(profile::validateDurableIpoProfile(snapshot) ==
+         profile::IpoProfileCodecStatus::UnsupportedBoard);
+  profile::EncodedIpoProfile encoded{};
+  assert(profile::encodeIpoProfile(snapshot, encoded) ==
+         profile::IpoProfileCodecStatus::UnsupportedBoard);
+  assert(encoded.size == 0U);
+
+  graph.devices[graph.device_count - 1U] = {99U, ipo::Driver::Xiaomi, 99U, false};
+  assert(ipo::validateGraph(graph) == ipo::GraphStatus::Ok);
+  assert(ipo::assessCrowPanelReference(graph).status ==
+         ipo::CrowPanelAdmissionStatus::UnsupportedDriver);
+
+  // A disabled, known locator is harmless and remains compatible.
+  graph.devices[graph.device_count - 1U] = {99U, ipo::Driver::Xiaomi, 2U, false};
+  assert(ipo::validateGraph(graph) == ipo::GraphStatus::Ok);
+  const auto compatible = ipo::assessCrowPanelReference(graph);
+  assert(compatible.matches_compiled_board && !compatible.apply_authorized);
+}
+
 void testCo2BindingCannotBeDeleted() {
   auto graph = ipo::makeCrowPanelMintReferenceGraph();
   // Remove only CO2 source, preserving clock and all physical routes.
@@ -474,6 +504,7 @@ int main() {
   testMvpOutputPlans();
   testCo2ScheduleAndLegacyWire();
   testReferenceHardwareAdmission();
+  testDisabledDeviceAdmissionMatchesJsonBoundary();
   testCo2BindingCannotBeDeleted();
   testRequiredRoutingCannotBeDeleted();
   testDwellAndPhysicalChannelClaimsFailClosed();

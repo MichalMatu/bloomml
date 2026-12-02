@@ -343,14 +343,15 @@ export function IpoSetupPage() {
                 <AppStyled as="p" layout="textSmFontMedium">{SIGNAL_ROLES[role].label}</AppStyled>
                 <AppStyled as="p" layout="textXsTextMutedForeground">Rola: {role} · {SIGNAL_ROLES[role].unit}</AppStyled>
                 <AppStyled as="div" layout="gridGap3SmGridCols2">
-                  <Pick id={role + "_primary"} label="Główny"
-                    value={binding?.sources[0]
-                      ? sourceValue(binding.sources[0].device_id, binding.sources[0].channel) : "none"}
-                    options={choices} onChange={(value) => updateSource(role, 0, value)}/>
-                  <Pick id={role + "_backup"} label="Rezerwowy"
-                    value={binding?.sources[1]
-                      ? sourceValue(binding.sources[1].device_id, binding.sources[1].channel) : "none"}
-                    options={choices} onChange={(value) => updateSource(role, 1, value)}/>
+                  {Array.from({ length: Math.min(4, Math.max(1, (binding?.sources.length ?? 0) + 1)) }, (_, priority) => {
+                    const source = binding?.sources[priority]
+                    return (
+                      <Pick key={priority} id={role + "_source_" + priority}
+                        label={priority === 0 ? "Główny" : "Rezerwowy " + priority}
+                        value={source ? sourceValue(source.device_id, source.channel) : "none"}
+                        options={choices} onChange={(value) => updateSource(role, priority, value)}/>
+                    )
+                  })}
                 </AppStyled>
               </AppStyled>
             )
@@ -568,9 +569,8 @@ export function IpoSetupPage() {
         <CardHeader>
           <CardTitle>6. Walidacja grafu i zapis szkicu</CardTitle>
           <CardDescription>
-            Eksport v2 i jawny import/migracja v1. Nie ma fizycznego apply ani NVS.
-            Monitorowanie i readback aktywnego urządzenia zostaną podłączone dopiero
-            po bezpiecznym adapterze runtime.
+            Eksport v2 i jawny import/migracja v1. Firmware posiada NVS i readback v2; ten edytor jest offline.
+            Fizyczne apply pozostaje niedostępne.
           </CardDescription>
         </CardHeader>
         <AppStyled as="CardContent" layout="spaceY4">
@@ -587,7 +587,9 @@ export function IpoSetupPage() {
             <AppStyled as="p" layout="textSmTextMutedForeground">
               {firmwareReadiness.matchesCurrentFirmware
                 ? "Profil mieści się w aktualnych możliwościach referencyjnej mapy Mint."
-                : "Profil jest poprawnym projektem IPO, ale obecne firmware nie obsługuje całej konfiguracji."}
+                : firmwareReadiness.structurallyValid
+                  ? "Poprawny szkic IPO, niezgodny z aktualnym firmware."
+                  : "Szkic zawiera błędy strukturalne."}
               {" "}Rozmiar JSON: {firmwareReadiness.jsonBytes} bajtów.
               {" "}Aktywacja na urządzeniu: niedostępna; brak kwalifikowanego apply.
             </AppStyled>

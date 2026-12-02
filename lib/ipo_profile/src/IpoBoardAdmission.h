@@ -79,7 +79,9 @@ inline CrowPanelAdmission assessCrowPanelReference(const Graph& graph) noexcept 
 
   for (std::size_t i = 0; i < graph.device_count; ++i) {
     const auto& d = graph.devices[i];
-    if (!d.enabled) continue;
+    // JSON decoding and browser readiness check every declared locator,
+    // including disabled devices. Keep typed/wire admission equally strict;
+    // disabled future devices are valid drafts, not board-compatible records.
     switch (d.driver) {
       case Driver::Tp357:
         if (d.physical_locator != 1U) { result.status = CrowPanelAdmissionStatus::UnsupportedDriver; return result; }

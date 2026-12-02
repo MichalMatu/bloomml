@@ -782,3 +782,27 @@ target_include_directories(ipo_nvs_journal_tests PRIVATE
 target_compile_features(ipo_nvs_journal_tests PRIVATE cxx_std_17)
 target_compile_options(ipo_nvs_journal_tests PRIVATE -Wall -Wextra -Wpedantic)
 add_test(NAME ipo_nvs_journal_tests COMMAND ipo_nvs_journal_tests)
+
+# Real firmware JSON decoder, using the existing ESP-IDF cJSON source on host.
+# Opt in with -DBLOOMML_CJSON_SOURCE_DIR=<directory containing cJSON.c/h>.
+# The normal dependency-free host suite remains usable.
+set(BLOOMML_CJSON_SOURCE_DIR "" CACHE PATH "Existing cJSON source directory")
+if(BLOOMML_CJSON_SOURCE_DIR)
+  if(NOT EXISTS "${BLOOMML_CJSON_SOURCE_DIR}/cJSON.c" OR
+     NOT EXISTS "${BLOOMML_CJSON_SOURCE_DIR}/cJSON.h")
+    message(FATAL_ERROR "BLOOMML_CJSON_SOURCE_DIR must contain cJSON.c and cJSON.h")
+  endif()
+  enable_language(C)
+  add_executable(ipo_json_decode_tests
+    "${PROJECT_ROOT}/test/test_ipo_json_decode/test_main.cpp"
+    "${PROJECT_ROOT}/src/climate/runtime/profile/IpoProfileJsonDecode.cpp"
+    "${BLOOMML_CJSON_SOURCE_DIR}/cJSON.c")
+  target_include_directories(ipo_json_decode_tests PRIVATE
+    "${BLOOMML_CJSON_SOURCE_DIR}"
+    "${PROJECT_ROOT}/lib/ipo_profile/src"
+    "${PROJECT_ROOT}/lib/environment_control/src"
+    "${PROJECT_ROOT}/src")
+  target_compile_features(ipo_json_decode_tests PRIVATE cxx_std_17)
+  add_test(NAME ipo_json_decode_tests COMMAND ipo_json_decode_tests
+    "${PROJECT_ROOT}/profiles/crowpanel-ipo.v2.json")
+endif()
