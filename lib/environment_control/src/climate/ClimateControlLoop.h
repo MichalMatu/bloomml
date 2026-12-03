@@ -38,10 +38,9 @@ public:
   ClimateControlLoop(ClimateProcess& runtime, ClimateInputSource& input_source,
                      ClimateActuatorSink& actuator_sink) noexcept;
 
-  ClimateLoopResult
-  tick(std::uint64_t monotonic_ms, ClimateRuntimeDecision& decision,
-       ClimateFaultObservation observation = ClimateFaultObservation::Disabled,
-       ClimateStepObservation* step_observation = nullptr) noexcept;
+  ClimateLoopResult tick(std::uint64_t monotonic_ms, ClimateRuntimeDecision& decision,
+                         ClimateFaultObservation observation = ClimateFaultObservation::Disabled,
+                         ClimateStepObservation* step_observation = nullptr) noexcept;
 
   // Optional migration seam: known roles from external execution truth override
   // the compatibility previous_applied_ snapshot used for the next controller input.
