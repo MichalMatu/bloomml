@@ -20,13 +20,31 @@ const Chamber3dPage = lazy(async () => {
   return { default: module.Chamber3dPage }
 })
 
+const SocketsPage = lazy(async () => {
+  const module = await import("@/pages/sockets-page")
+  return { default: module.SocketsPage }
+})
+
 /** Operator setup at `/`, original research v5 at `/lab/v5`, optional R3F preview. */
 export function AppRouter() {
   const pathname = usePathname()
 
-  if (pathname === ROUTES.chamber3d || pathname.startsWith(`${ROUTES.chamber3d}/`)) {
+  if (pathname === ROUTES.sockets) {
     return (
-      <Suspense fallback={<AppPageLoading>Ładowanie podglądu 3D…</AppPageLoading>}>
+      <Suspense fallback={<AppPageLoading>Ładowanie gniazdek…</AppPageLoading>}>
+        <SocketsPage />
+      </Suspense>
+    )
+  }
+
+  if (
+    pathname === ROUTES.chamber3d ||
+    pathname.startsWith(`${ROUTES.chamber3d}/`)
+  ) {
+    return (
+      <Suspense
+        fallback={<AppPageLoading>Ładowanie podglądu 3D…</AppPageLoading>}
+      >
         <Chamber3dPage />
       </Suspense>
     )
@@ -34,7 +52,9 @@ export function AppRouter() {
 
   if (pathname === ROUTES.legacyV5) {
     return (
-      <Suspense fallback={<AppPageLoading>Ładowanie laboratorium v5…</AppPageLoading>}>
+      <Suspense
+        fallback={<AppPageLoading>Ładowanie laboratorium v5…</AppPageLoading>}
+      >
         <ResearchV5Page />
       </Suspense>
     )
@@ -42,7 +62,11 @@ export function AppRouter() {
 
   if (pathname === ROUTES.profileV1) {
     return (
-      <Suspense fallback={<AppPageLoading>Ładowanie archiwalnego profilu v1…</AppPageLoading>}>
+      <Suspense
+        fallback={
+          <AppPageLoading>Ładowanie archiwalnego profilu v1…</AppPageLoading>
+        }
+      >
         <LegacyV1Page />
       </Suspense>
     )

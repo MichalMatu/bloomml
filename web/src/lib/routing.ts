@@ -23,12 +23,13 @@ export function usePathname(): string {
   return useSyncExternalStore(
     subscribe,
     () => getPathname().replace(base, "") || "/",
-    () => "/",
+    () => "/"
   )
 }
 
 export const ROUTES = {
   configurator: "/",
+  sockets: "/sockets",
   legacyV5: "/lab/v5",
   profileV1: "/lab/profile-v1",
   chamber3d: "/chamber-3d",

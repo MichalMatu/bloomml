@@ -1,0 +1,383 @@
+export type SocketRole = "fan" | "lamp" | "humidifier"
+export type SocketState = "on" | "off"
+export interface KnownSocket {
+  role: SocketRole
+  endpoint: number
+  label: string
+}
+
+export interface SocketReport {
+  mode: string
+  status: number
+  pending: boolean
+  rawResult: boolean
+  rawEndpoint: number
+  rawState: number
+  txStatus: number
+  txError: number
+  identifying: boolean
+  identifyEndpoint: number
+  completed: number
+}
+
+export interface DeviceIdentity {
+  firmware: string
+  bootId: string
+  automaticLocked: boolean
+  rfReady: boolean
+}
+
+export interface SerialPortLike {
+  readable: ReadableStream<Uint8Array> | null
+  writable: WritableStream<Uint8Array> | null
+  open(options: { baudRate: number }): Promise<void>
+  close(): Promise<void>
+}
+
+export function browserSerial() {
+  return (
+    navigator as Navigator & {
+      serial?: { requestPort(): Promise<SerialPortLike> }
+    }
+  ).serial
+}
+
+const line = (response: string, prefix: string): string => {
+  const match = response
+    .split(/\r?\n/)
+    .filter((value) => value.startsWith(prefix))
+  if (match.length !== 1)
+    throw new Error("Niepełna lub niejednoznaczna odpowiedź sterownika.")
+  return match[0]
+}
+
+function fields(response: string, prefix: string): Record<string, string> {
+  const result: Record<string, string> = {}
+  for (const token of line(response, prefix)
+    .slice(prefix.length)
+    .trim()
+    .split(/\s+/)) {
+    const [key, value, extra] = token.split("=")
+    if (!key || !value || extra !== undefined || key in result)
+      throw new Error("Niepoprawna odpowiedź sterownika.")
+    result[key] = value
+  }
+  return result
+}
+function integer(
+  values: Record<string, string>,
+  key: string,
+  max = 65535
+): number {
+  const value = values[key]
+  if (!value || !/^\d+$/.test(value) || Number(value) > max)
+    throw new Error("Niepoprawna wartość " + key)
+  return Number(value)
+}
+function flag(values: Record<string, string>, key: string) {
+  return integer(values, key, 1) === 1
+}
+
+export function parseIdentity(response: string): DeviceIdentity {
+  const values = fields(response, "status ")
+  if (
+    !/^[0-9a-f]{40}$/.test(values.firmware_sha ?? "") ||
+    !/^[0-9a-f]{8}$/.test(values.boot_id ?? "")
+  )
+    throw new Error("Nie rozpoznano firmware BloomML.")
+  return {
+    firmware: values.firmware_sha,
+    bootId: values.boot_id,
+    automaticLocked: values.outputs === "fake-locked",
+    rfReady: flag(values, "rf_ready"),
+  }
+}
+
+export function parseSocketReport(response: string): SocketReport {
+  const m = fields(response, "maintenance ")
+  const i = fields(response, "socket_identify ")
+  const mode = m.mode
+  if (
+    ![
+      "boot-locked",
+      "arming",
+      "automatic",
+      "recovering",
+      "disabled",
+      "fault-locked",
+      "maintenance-locked",
+    ].includes(mode) ||
+    m.physical_state !== "unknown" ||
+    i.physical_state !== "unknown" ||
+    integer(i, "total", 8) !== 8
+  )
+    throw new Error("Nieobsługiwany stan sterownika.")
+  return {
+    mode,
+    status: integer(m, "status", 9),
+    pending: ["enter_pending", "exit_pending", "rearm_pending", "raw_pending"]
+      .map((key) => flag(m, key))
+      .some(Boolean),
+    rawResult: flag(m, "raw_result"),
+    rawEndpoint: integer(m, "raw_endpoint"),
+    rawState: integer(m, "raw_state", 1),
+    txStatus: integer(m, "tx_status", 2),
+    txError: integer(m, "tx_error", 5),
+    identifying: flag(i, "active"),
+    identifyEndpoint: integer(i, "endpoint"),
+    completed: integer(i, "completed", 8),
+  }
+}
+
+export function parseKnownSockets(response: string): KnownSocket[] {
+  const sockets: KnownSocket[] = []
+  for (const row of response.split(/\r?\n/)) {
+    const m =
+      /^\s+(fan|lamp|humidifier) label=remote_socket_([1-3]) on=\d+\/\S+ off=\d+\/\S+ bits=\d+ protocol=\d+ pulse_us=\d+ repeat=\d+ status=.+$/.exec(
+        row
+      )
+    if (m)
+      sockets.push({
+        role: m[1] as SocketRole,
+        endpoint: Number(m[2]),
+        label: "remote_socket_" + m[2],
+      })
+  }
+  if (
+    sockets.length !== 3 ||
+    new Set(sockets.map((s) => s.role)).size !== 3 ||
+    new Set(sockets.map((s) => s.endpoint)).size !== 3
+  )
+    throw new Error("Nie rozpoznano listy gniazdek firmware.")
+  return sockets.sort((a, b) => a.endpoint - b.endpoint)
+}
+
+export function canControl(
+  identity: DeviceIdentity,
+  report: SocketReport
+): boolean {
+  return (
+    identity.automaticLocked &&
+    identity.rfReady &&
+    report.mode === "maintenance-locked" &&
+    !report.pending &&
+    !report.identifying &&
+    report.status !== 8 &&
+    report.status !== 9
+  )
+}
+
+const accepted = (response: string, prefix: string) => {
+  const v = fields(response, prefix)
+  if (!flag(v, "accepted")) throw new Error("Sterownik odrzucił polecenie.")
+  return v
+}
+
+type Waiter = {
+  pattern: RegExp
+  data: string
+  timer: ReturnType<typeof setTimeout>
+  resolve: (value: string) => void
+  reject: (error: Error) => void
+}
+
+export class SocketConsole {
+  private reader: ReadableStreamDefaultReader<Uint8Array> | null = null
+  private writer: WritableStreamDefaultWriter<Uint8Array> | null = null
+  private waiter: Waiter | null = null
+  private pump: Promise<void> | null = null
+  private closed = false
+  private port: SerialPortLike
+  private identity: DeviceIdentity | null = null
+  private sockets: KnownSocket[] = []
+
+  constructor(port: SerialPortLike) {
+    this.port = port
+  }
+
+  async connect() {
+    await this.port.open({ baudRate: 115200 })
+    if (!this.port.readable || !this.port.writable)
+      throw new Error("Nie można otworzyć portu USB.")
+    this.reader = this.port.readable.getReader()
+    this.writer = this.port.writable.getWriter()
+    this.pump = this.readLoop()
+    const snapshot = await this.refresh()
+    const response = await this.request(
+      "rf list",
+      /repeat=\d+ status=[^\r\n]+\r?\n/
+    )
+    this.sockets = parseKnownSockets(response)
+    return { ...snapshot, sockets: this.sockets }
+  }
+
+  private fail(error: Error) {
+    const pending = this.waiter
+    this.waiter = null
+    if (pending) {
+      clearTimeout(pending.timer)
+      pending.reject(error)
+    }
+  }
+
+  private async readLoop() {
+    const decoder = new TextDecoder()
+    try {
+      while (this.reader && !this.closed) {
+        const { value, done } = await this.reader.read()
+        if (done) break
+        const w = this.waiter
+        const chunk = decoder.decode(value, { stream: true })
+        if (!w) continue
+        w.data += chunk
+        if (w.data.length > 65536)
+          throw new Error("Zbyt długa odpowiedź sterownika.")
+        // eslint-disable-next-line no-control-regex -- ESP-IDF ANSI SGR only
+        const clean = w.data.replace(/\x1b\[[0-9;]*m/g, "")
+        const match = w.pattern.exec(clean)
+        if (
+          match &&
+          clean.indexOf("growbox> ", match.index + match[0].length) !== -1
+        ) {
+          this.waiter = null
+          clearTimeout(w.timer)
+          w.resolve(clean)
+        }
+      }
+      this.fail(new Error("Połączenie USB zakończone."))
+    } catch (error) {
+      this.fail(error instanceof Error ? error : new Error("Błąd USB."))
+    } finally {
+      this.closed = true
+    }
+  }
+
+  private async request(command: string, pattern: RegExp): Promise<string> {
+    if (!this.writer || this.closed || this.waiter)
+      throw new Error("Port niedostępny lub zajęty.")
+    const response = new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.closed = true
+        this.fail(
+          new Error("Brak odpowiedzi. Stan fizyczny nieznany; połącz ponownie.")
+        )
+      }, 7000)
+      this.waiter = { pattern, data: "", timer, resolve, reject }
+    })
+    // Attach the rejection handler before awaiting the asynchronous writer.
+    const write = this.writer.write(new TextEncoder().encode(command + "\n"))
+    try {
+      const [result] = await Promise.all([response, write])
+      return result
+    } catch (error) {
+      this.closed = true
+      this.fail(new Error("Transakcja USB przerwana."))
+      throw error
+    }
+  }
+
+  async refresh() {
+    const response = await this.request(
+      "status",
+      /socket_identify active=[^\r\n]+\r?\n/
+    )
+    const identity = parseIdentity(response)
+    if (
+      this.identity &&
+      (this.identity.bootId !== identity.bootId ||
+        this.identity.firmware !== identity.firmware)
+    )
+      throw new Error("Sterownik uruchomił się ponownie. Połącz ponownie.")
+    this.identity = identity
+    return { identity, report: parseSocketReport(response) }
+  }
+
+  async enterMaintenance() {
+    const { identity, report } = await this.refresh()
+    if (
+      !identity.automaticLocked ||
+      !identity.rfReady ||
+      report.pending ||
+      report.identifying ||
+      !["boot-locked", "disabled", "maintenance-locked"].includes(report.mode)
+    )
+      throw new Error(
+        "Tryb serwisowy jest niedostępny przy aktualnym stanie sterownika."
+      )
+    if (report.mode !== "maintenance-locked") {
+      const response = await this.request(
+        "maintenance enter",
+        /maintenance request=enter accepted=[01][^\r\n]*\r?\n/
+      )
+      accepted(response, "maintenance request=enter ")
+    }
+    return this.refresh()
+  }
+
+  async set(role: SocketRole, state: SocketState) {
+    const { identity, report } = await this.refresh()
+    if (
+      !canControl(identity, report) ||
+      !this.sockets.some((s) => s.role === role) ||
+      (state !== "on" && state !== "off")
+    )
+      throw new Error("Sterowanie niedostępne.")
+    const response = await this.request(
+      "socket set " + role + " " + state,
+      /maintenance_raw device=[^\r\n]+\r?\n/
+    )
+    const v = accepted(response, "maintenance_raw ")
+    if (v.device !== role || v.state !== state || v.queued_only !== "1")
+      throw new Error("Niezgodne potwierdzenie polecenia.")
+    return this.refresh()
+  }
+
+  async identify(role: SocketRole) {
+    const { identity, report } = await this.refresh()
+    if (
+      !canControl(identity, report) ||
+      !this.sockets.some((s) => s.role === role)
+    )
+      throw new Error("Identyfikacja niedostępna.")
+    const response = await this.request(
+      "socket identify " + role,
+      /socket_identify_request device=[^\r\n]+\r?\n/
+    )
+    const v = accepted(response, "socket_identify_request ")
+    if (v.device !== role || v.queued_only !== "1")
+      throw new Error("Niezgodne potwierdzenie identyfikacji.")
+    return this.refresh()
+  }
+
+  async close() {
+    this.closed = true
+    this.fail(new Error("Rozłączono USB."))
+    try {
+      await this.reader?.cancel()
+    } catch {
+      /* disconnected */
+    }
+    try {
+      await this.pump
+    } catch {
+      /* disconnected */
+    }
+    try {
+      this.reader?.releaseLock()
+    } catch {
+      /* disconnected */
+    }
+    try {
+      this.writer?.releaseLock()
+    } catch {
+      /* disconnected */
+    }
+    this.reader = null
+    this.writer = null
+    try {
+      await this.port.close()
+    } catch {
+      /* disconnected */
+    }
+  }
+}
