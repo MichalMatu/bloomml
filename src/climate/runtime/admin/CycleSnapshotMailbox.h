@@ -21,7 +21,39 @@ struct CycleEvidence {
   ::growbox::climate::ClimateControllerInput input{};
   ::growbox::climate::ClimatePolicyRequest rule_safe{};
   ::growbox::climate::ClimateExecutionProjection execution{};
+  ::growbox::climate::ClimatePolicyMode mode = ::growbox::climate::ClimatePolicyMode::Rule;
+  bool ml_evaluated = false;
+  bool authoritative_ml = false;
+  ::growbox::climate::ClimatePolicyRequest ml_safe{};
+  std::uint32_t arbitration_interventions = 0U;
+  std::uint32_t safety_interventions = 0U;
 };
+
+// Project only evidence from this cycle. Failed or diagnostic-only execution
+// cannot be interpreted as confirmed physical output.
+inline CycleEvidence makeCycleEvidence(const ::growbox::climate::ClimateStepObservation& step,
+                                       const ::growbox::climate::ClimateLoopResult& result,
+                                       const ::growbox::climate::ClimateRuntimeDecision& decision) noexcept {
+  CycleEvidence evidence{};
+  evidence.process_ran = step.process_ran;
+  evidence.result = result;
+  if (!step.process_ran)
+    return evidence;
+  evidence.input = step.input;
+  evidence.rule_safe = decision.rule.safe;
+  evidence.mode = decision.mode;
+  evidence.ml_evaluated = decision.ml_evaluated;
+  evidence.authoritative_ml = decision.authoritative_ml;
+  if (decision.ml_evaluated)
+    evidence.ml_safe = decision.ml.safe;
+  evidence.arbitration_interventions = decision.rule.arbitration_interventions;
+  evidence.safety_interventions = decision.rule.safety_interventions;
+  if (result.command_applied &&
+      (result.io_status == ::growbox::climate::ClimateLoopIoStatus::Ok ||
+       result.io_status == ::growbox::climate::ClimateLoopIoStatus::InputUnavailable))
+    evidence.execution = decision.execution;
+  return evidence;
+}
 
 struct CycleSnapshot {
   std::uint64_t boot_id = 0U;
