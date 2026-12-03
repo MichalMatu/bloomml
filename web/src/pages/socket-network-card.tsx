@@ -99,7 +99,7 @@ export function SocketNetworkCard({
               ref={ip}
               placeholder="192.168.x.x"
               autoComplete="off"
-              disabled={busy}
+              disabled={busy || (probe !== null && probe.state !== "idle")}
             />
           </label>
           <label>
@@ -108,7 +108,7 @@ export function SocketNetworkCard({
               ref={mac}
               placeholder="00:00:00:00:00:00"
               autoComplete="off"
-              disabled={busy}
+              disabled={busy || (probe !== null && probe.state !== "idle")}
             />
           </label>
           <label>
@@ -119,7 +119,7 @@ export function SocketNetworkCard({
               defaultValue="3"
               min={3}
               max={4}
-              disabled={busy}
+              disabled={busy || (probe !== null && probe.state !== "idle")}
             />
           </label>
           <label>
@@ -130,7 +130,7 @@ export function SocketNetworkCard({
               defaultValue="0"
               min={0}
               max={3}
-              disabled={busy}
+              disabled={busy || (probe !== null && probe.state !== "idle")}
             />
           </label>
           <Button
@@ -152,15 +152,15 @@ export function SocketNetworkCard({
             Read Shelly channel
           </Button>
           <AppMutedText>
-            Last read: {probe?.state ?? "Not checked"}.{" "}
+            Last reported snapshot: {probe?.state ?? "Not checked"}.{" "}
             {probe?.available
               ? "Reported relay: " +
                 probe.relay +
                 "; power: " +
                 (probe.power === null ? "unavailable" : probe.power + " W")
               : "Relay and power unknown."}{" "}
-            Readings are snapshots, not live physical load confirmation; check
-            status again to refresh availability.
+            Readings can expire or become stale; they are not live physical load
+            confirmation. Check status again to refresh availability.
           </AppMutedText>
         </AppCardBody>
       </CardContent>

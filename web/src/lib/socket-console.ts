@@ -568,9 +568,30 @@ export class SocketConsole {
         "shelly probe " + target,
         /shelly probe (?:accepted|rejected)\r?\n/
       )
-      if (!reply.includes("shelly probe accepted"))
-        throw new Error("Shelly probe rejected.")
-      return this.shellyStatusInternal()
+      const acknowledgements = reply.match(
+        /^shelly probe (?:accepted|rejected)\r?$/gm
+      )
+      if (
+        acknowledgements?.length !== 1 ||
+        acknowledgements[0].trim() !== "shelly probe accepted"
+      )
+        throw new Error("Shelly probe rejected or ambiguous.")
+      // Only status reads follow the one-shot probe. Never repeat the probe.
+      const deadline = performance.now() + 12000
+      for (;;) {
+        await this.verifyPrivateFirmware()
+        const result = await this.shellyStatusInternal()
+        if (result.state === "idle")
+          throw new Error("Unexpected idle probe after acknowledgement.")
+        if (result.state !== "identity" && result.state !== "channel")
+          return result
+        const remaining = deadline - performance.now()
+        if (remaining <= 0)
+          throw new Error("Shelly read timed out. Result unknown; reconnect.")
+        await new Promise<void>((resolve) =>
+          setTimeout(resolve, Math.min(250, remaining))
+        )
+      }
     })
   }
 
