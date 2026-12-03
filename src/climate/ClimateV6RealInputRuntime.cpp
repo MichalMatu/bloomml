@@ -304,7 +304,14 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
        persistence_owner.persistence(), persistence_owner.stateStore(), output_bindings_valid,
        endpointFor(output::OutputEndpointRole::ScheduledLight),
        endpointFor(output::OutputEndpointRole::ExhaustFan)},
-      {service_console, rf_diagnostics, telemetry_reporter, runtime_timing, &cycle_observer},
+      {service_console, rf_diagnostics, telemetry_reporter, runtime_timing, &cycle_observer,
+       storage_logger_ready ? &storage_logger : nullptr, &ipo_activation,
+#ifdef BLOOMML_LAB_SHELLY_READONLY
+       wifi_provisioning_ready ? &wifi_provisioning : nullptr
+#else
+       nullptr
+#endif
+      },
   };
   runtime::RealInputRuntimeCoordinator coordinator(services);
 
