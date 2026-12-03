@@ -1,8 +1,9 @@
 # Native controller administration
 
-Status: operator-approved direction; first slice removes the temporary Web
-Serial operator surface and serial Shelly probe routing. The currently installed
-firmware is unchanged. No HTTP service is enabled by this cleanup.
+Status: A0 integrated on main and full mandatory pre-push gate passed.
+A1 is the next implementation slice. The currently installed firmware is
+unchanged. No HTTP service is enabled. The scoped reaudit and operator-approved
+execution sequence at the end of this document govern subsequent work.
 
 ## Product and ownership
 
@@ -80,3 +81,79 @@ probe via the existing browser was requested but returned Failed
 This does not qualify ESP32-to-Shelly HTTP. Do not retry the discarded
 browser technique, reset the board, flash, or change network credentials as
 part of A0. The installed read-only firmware remains locked.
+
+## Operator-approved MVP sequence and scoped architecture reaudit
+
+Baseline: `e6c55bc906d2537feddb953630147063d5c1314e`, 2026-12-03.
+A0 is integrated on main; the exact candidate passed 117 web tests and the
+mandatory pre-push quality gate. The installed application is still the earlier
+read-only firmware 594a703. A1 has not been implemented. This is a source review
+of the named boundaries, not a fresh hardware or full-repository test run.
+
+### Reuse and gaps
+
+| Existing owner / evidence | Decision and missing integration |
+| --- | --- |
+| ClimateApplication, ClimateInputAdapter, ClimateControlLoop | Preserve IPO. Capture the input actually consumed by the control tick, with input-sampled truth. Do not sample hardware twice for the API. |
+| RealInputRuntimeCoordinator, ClimateRuntimeDecision | Publish observer data after execution reconciliation; no policy or network I/O in the publisher. |
+| TelemetryReporter, Stage27TelemetrySnapshot, Stage27TelemetryLogger | Reuse semantic projections and storage health. Reporter currently takes diagnostic sensor samples every ten control ticks; these are not necessarily the exact input used by the decision. Preserve existing log schema and cadence. Do not expose the raw log struct as the API. |
+| OutputExecutionTelemetrySnapshot, OutputStateStore | Preserve requested/resolved/attempted/transport/independent physical states and timestamps; do not infer physical ON or OFF from a successful transport. |
+| IpoProfileReadback, IpoProfileActivationTransaction | Reuse stored/active readback and transaction. Preview state is mutable and requires serialization. Production gate remains closed; current hardware admission is fixed Mint, not arbitrary v2 equipment. |
+| RuntimeWifiProvisioningTask, RuntimeWifiStation | Reuse one station/event loop. Current one-shot RAM-only provisioning has no reconnect/teardown contract; qualify failure recovery and credential handling before a persistent admin product. |
+| ShellyRpcCodec, ShellyReadOnlyHttp, ShellyReadOnlyMailbox, ShellyReadOnlyWorker, ShellyReadOnlyProbe | Keep codec, bounded read-only exchange and correlation. A0 removed serial routing, not these modules. Probe is one channel per boot, worker is firmware-long, each worker has 8192-byte stack and 8192-byte response buffer. Do not instantiate six permanent workers by default. Design reusable bounded sequential scheduling and drain before multi-channel support. |
+| OutputSupervisor, maintenance asynchronous adapter | Maintenance fake async seam exists; normal synchronous send/result lifecycle still needs a qualified completion contract for Shelly writes. Do not add a separate controller or equate queued with completed. |
+| web/src/pages/ipo-setup-page.tsx, web/src/domain/ipo-*, app-router.tsx | Reuse editor, schema, catalog and UI primitives. Editor has 645 lines; extract only seams needed for API and embedded build. Vite base is /bloomml/; research routes are lazy but still part of the build graph. Separate embedded entry/asset manifest excludes research and 3D without duplicating domain code. |
+| web/src/domain/ipo-board-readiness.ts | Existing offline fixed-board estimate and applyEnabled:false are deliberately conservative. Runtime-reported capability and firmware validation become authoritative; preserve offline mode and test shared fixtures. |
+| Test Lab and existing host/target gates | Extend existing synthetic and replay matrices. Native inference parity is scoped PASS, not quality of control. Full real replay, independent feedback, H1 fault/thermal, native NVS, H2/H3 remain open. |
+
+### Execution order (supersedes the order of A3/A4 above)
+
+1. R0: finish scoped architecture audit before feature work. Confirm exact
+   source, runtime data owners, firmware partition and RAM budgets, test seams
+   and existing qualification receipts. No broad refactor. This review is
+   the initial boundary inventory; remaining checks are part of A1 preflight.
+2. A1/A2: read-only API. First a bounded immutable snapshot with boot identity,
+   generation, capture time, explicit validity/age, exact control input and
+   decision, supervisor execution truth, storage/network and profile health.
+   Reuse existing measurement and output semantics. Host-test freshness,
+   invalid values, concurrent readers, boot/generation and bounded encoding.
+   Freeze a versioned wire contract, not C++ memory layout. Then qualify
+   a minimal ESP-IDF server lifecycle and secure authenticated detailed
+   status on a locked target; no mutation endpoints. No credentials in
+   plaintext HTTP, logs, repository or tasks. Measure size, stack, internal
+   heap and tick latency instead of inventing an available budget.
+3. A4: Shelly read-only vertical slice before the full operator UI. Diagnose
+   the reported failed probe using explicit device binding and structured,
+   redacted failure classes (association, connection, HTTP, identity,
+   parsing, deadline). Verify one Gen3 channel first, then all six channels
+   on the existing two Gen3 plugs and Gen4 strip, with a bounded reusable
+   worker, network-loss/reconnect/drain tests, BLE freshness, SD and latency.
+   No physical switching. Later supervised maintenance writes and async
+   supervisor integration depend on separate physical and safety gates.
+4. A3: embed the existing IPO editor plus live status and socket diagnostics.
+   One operator navigation, production-only build target, shared schema/UI.
+   Keep the desktop research build intact. Test asset size against actual
+   partition, local root routing, loading/error/stale UI, existing drafts,
+   and API compatibility. No physical apply.
+5. A5/A6: secure local commissioning and configuration/automation through
+   the existing profile transaction and OutputSupervisor. Separate draft,
+   preview, stored, active and physical evidence. H1/H2/H3, native NVS and
+   independent safety qualification are prerequisites to actual activation.
+   Rule remains authoritative and ML stays Shadow.
+6. Final acceptance: exact-source host/synthetic and browser regressions,
+   targeted real hardware fault matrix, long soak under Wi-Fi/BLE/SD load,
+   independent load evidence and recovery; reuse Test Lab. ML control
+   quality remains a separate evaluation, not an MVP prerequisite.
+
+### Delivery discipline
+
+Only main for source/docs/tests, agent-control only for immutable task/results.
+One writing task at a time; pin fresh main and verify daemon state. Complete,
+test, publish and verify remote main before the next slice. Local candidate
+and terminal DONE alone are not integration evidence. Preserve mandatory
+quality hooks with realistic execution budgets; no forced push, no new
+development branch, no repeat of the waived old firmware backup. Avoid
+unnecessary flash/build repetitions, but run affected regression and required
+gates. Record exact SHA and scope (host, compile, native, physical) in each
+checkpoint. Blocked hardware does not prevent independent software design.
+No physical authority is granted by this plan.
