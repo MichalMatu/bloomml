@@ -82,3 +82,21 @@ The isolated Lab startup keeps automatic transport disabled and cannot rearm;
 normal firmware lifecycle remains unchanged. This work does not admit H1/H2/H3,
 change active profile authority or make a browser draft live. The browser module
 must distinguish queued commands, TX evidence, and unknown physical state.
+
+### Language and Shelly extension
+Source, comments, documentation and operator-facing UI strings are English.
+Existing non-English text is migration debt, not a precedent for new modules.
+The operator chat language does not set the product language.
+
+The Sockets page is the single operator surface for RF433 and future Shelly
+Gen3/Gen4 channels. Distinguish an independent read-only power meter from a
+controllable actuator. A meter must never be treated as an actuator or master
+cutoff by discovery. Bind each switch channel by verified device identity and
+component ID, not IP alone. Use explicit Switch.Set with the desired Boolean
+state, followed by Switch.GetStatus readback. Device-reported relay state,
+power measurement, transport success and independent physical evidence are
+distinct. Do not expose a generic RPC proxy, browser direct actuator writes, or
+a second output owner. Preserve the existing supervisor and safety boundary;
+first qualify the transport with fake RPC responses, then supervised unloaded
+hardware acceptance. No discovery or registration implicitly switches power.
+Reference: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Switch/

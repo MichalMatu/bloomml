@@ -18,7 +18,7 @@ import type {
   SocketReport,
 } from "@/lib/socket-console"
 
-const roleName = { fan: "Wentylator", lamp: "Lampa", humidifier: "Nawilżacz" }
+const roleName = { fan: "Fan", lamp: "Lamp", humidifier: "Humidifier" }
 type Snapshot = { identity: DeviceIdentity; report: SocketReport }
 
 export function SocketsPage() {
@@ -53,7 +53,7 @@ export function SocketsPage() {
       const current = client.current
       client.current = null
       if (current) await current.close()
-      setMessage(error instanceof Error ? error.message : "Błąd połączenia.")
+      setMessage(error instanceof Error ? error.message : "Connection error.")
     } finally {
       busyRef.current = false
       setBusy(false)
@@ -64,7 +64,7 @@ export function SocketsPage() {
     const serial = browserSerial()
     if (!serial)
       throw new Error(
-        "Użyj Chrome/Chromium w bezpiecznym kontekście (HTTPS lub localhost)."
+        "Use Chrome or Chromium in a secure context (HTTPS or localhost)."
       )
     const port = await serial.requestPort()
     const connection = new SocketConsole(port)
@@ -94,8 +94,8 @@ export function SocketsPage() {
   return (
     <AppPage>
       <AppPageHeader
-        title="Gniazdka"
-        description="Sterowanie serwisowe przez USB. Automatyka nie jest tutaj uruchamiana."
+        title="Sockets"
+        description="Local USB service controls. Automation is not enabled here."
         actions={
           <AppActionRow>
             <Button
@@ -103,11 +103,11 @@ export function SocketsPage() {
               disabled={busy}
               onClick={() => navigate(ROUTES.configurator)}
             >
-              Konfiguracja
+              Configuration
             </Button>
             {!snapshot ? (
               <Button disabled={busy} onClick={() => void run(connect)}>
-                Połącz USB
+                Connect USB
               </Button>
             ) : (
               <>
@@ -121,7 +121,7 @@ export function SocketsPage() {
                     })
                   }
                 >
-                  Odśwież
+                  Refresh
                 </Button>
                 <Button
                   variant="ghost"
@@ -137,7 +137,7 @@ export function SocketsPage() {
                     })
                   }
                 >
-                  Rozłącz
+                  Disconnect
                 </Button>
               </>
             )}
@@ -146,17 +146,17 @@ export function SocketsPage() {
       />
       <Card>
         <CardHeader>
-          <CardTitle>Tryb sterowania</CardTitle>
+          <CardTitle>Control mode</CardTitle>
         </CardHeader>
         <CardContent>
           <AppCardBody variant="stack">
             <Badge variant="outline">
-              {snapshot ? snapshot.report.mode : "Brak połączenia"}
+              {snapshot ? snapshot.report.mode : "Disconnected"}
             </Badge>
             <AppMutedText>
               {snapshot?.identity.automaticLocked
-                ? "Automatyka zablokowana."
-                : "Nie potwierdzono blokady automatyki."}
+                ? "Automation locked."
+                : "Automation lock not confirmed."}
             </AppMutedText>
             <AppActionRow>
               <Button
@@ -169,7 +169,7 @@ export function SocketsPage() {
                   })
                 }
               >
-                Tryb ręczny
+                Manual mode
               </Button>
               <Button
                 variant={unloaded ? "secondary" : "outline"}
@@ -177,15 +177,13 @@ export function SocketsPage() {
                 onClick={() => setUnloaded(!unloaded)}
                 aria-pressed={unloaded}
               >
-                {unloaded
-                  ? "Odbiorniki odłączone"
-                  : "Potwierdź odłączenie odbiorników"}
+                {unloaded ? "Loads disconnected" : "Confirm loads disconnected"}
               </Button>
             </AppActionRow>
             <AppMutedText>
-              Obecna kwalifikacja dotyczy pustych gniazdek. Przełączenie RF nie
-              potwierdza stanu przekaźnika. W razie przerwania sprawdź gniazdko
-              fizycznie.
+              Current qualification is for unloaded sockets only. RF
+              transmission does not confirm relay state. If interrupted, inspect
+              the socket physically.
             </AppMutedText>
             {message ? <p role="alert">{message}</p> : null}
           </AppCardBody>
@@ -196,27 +194,27 @@ export function SocketsPage() {
           <Card key={socket.endpoint}>
             <CardHeader>
               <CardTitle>
-                Gniazdko {socket.endpoint} · {roleName[socket.role]}
+                Socket {socket.endpoint} · {roleName[socket.role]}
               </CardTitle>
             </CardHeader>
             <CardContent>
               <AppCardBody variant="stack">
-                <AppMutedText>Stan fizyczny: nieznany</AppMutedText>
+                <AppMutedText>Physical state: unknown</AppMutedText>
                 {report?.rawResult && report.rawEndpoint === socket.endpoint ? (
                   <AppMutedText>
-                    Ostatni TX: {report.rawState === 1 ? "ON" : "OFF"} ·{" "}
+                    Last TX: {report.rawState === 1 ? "ON" : "OFF"} ·{" "}
                     {report.txStatus === 1 && report.txError === 0
-                      ? "nadano"
-                      : "błąd"}
+                      ? "transmitted"
+                      : "failed"}
                   </AppMutedText>
                 ) : null}
                 {report?.identifyEndpoint === socket.endpoint ? (
                   <AppMutedText>
                     {report.identifying
-                      ? "Identyfikacja trwa"
+                      ? "Identification in progress"
                       : report.completed === 8
-                        ? "Sekwencja nadana"
-                        : "Sekwencja nieukończona"}{" "}
+                        ? "Sequence transmitted"
+                        : "Sequence incomplete"}{" "}
                     · {report.completed}/8
                   </AppMutedText>
                 ) : null}
@@ -249,7 +247,7 @@ export function SocketsPage() {
                       })
                     }
                   >
-                    Identyfikuj ×4
+                    Identify ×4
                   </Button>
                 </AppActionRow>
               </AppCardBody>

@@ -47,7 +47,7 @@ const line = (response: string, prefix: string): string => {
     .split(/\r?\n/)
     .filter((value) => value.startsWith(prefix))
   if (match.length !== 1)
-    throw new Error("Niepełna lub niejednoznaczna odpowiedź sterownika.")
+    throw new Error("Incomplete or ambiguous controller response.")
   return match[0]
 }
 
@@ -59,7 +59,7 @@ function fields(response: string, prefix: string): Record<string, string> {
     .split(/\s+/)) {
     const [key, value, extra] = token.split("=")
     if (!key || !value || extra !== undefined || key in result)
-      throw new Error("Niepoprawna odpowiedź sterownika.")
+      throw new Error("Invalid controller response.")
     result[key] = value
   }
   return result
@@ -71,7 +71,7 @@ function integer(
 ): number {
   const value = values[key]
   if (!value || !/^\d+$/.test(value) || Number(value) > max)
-    throw new Error("Niepoprawna wartość " + key)
+    throw new Error("Invalid value " + key)
   return Number(value)
 }
 function flag(values: Record<string, string>, key: string) {
@@ -84,7 +84,7 @@ export function parseIdentity(response: string): DeviceIdentity {
     !/^[0-9a-f]{40}$/.test(values.firmware_sha ?? "") ||
     !/^[0-9a-f]{8}$/.test(values.boot_id ?? "")
   )
-    throw new Error("Nie rozpoznano firmware BloomML.")
+    throw new Error("BloomML firmware not recognized.")
   return {
     firmware: values.firmware_sha,
     bootId: values.boot_id,
@@ -111,7 +111,7 @@ export function parseSocketReport(response: string): SocketReport {
     i.physical_state !== "unknown" ||
     integer(i, "total", 8) !== 8
   )
-    throw new Error("Nieobsługiwany stan sterownika.")
+    throw new Error("Unsupported controller state.")
   return {
     mode,
     status: integer(m, "status", 9),
@@ -148,7 +148,7 @@ export function parseKnownSockets(response: string): KnownSocket[] {
     new Set(sockets.map((s) => s.role)).size !== 3 ||
     new Set(sockets.map((s) => s.endpoint)).size !== 3
   )
-    throw new Error("Nie rozpoznano listy gniazdek firmware.")
+    throw new Error("Firmware socket registry not recognized.")
   return sockets.sort((a, b) => a.endpoint - b.endpoint)
 }
 
@@ -169,7 +169,7 @@ export function canControl(
 
 const accepted = (response: string, prefix: string) => {
   const v = fields(response, prefix)
-  if (!flag(v, "accepted")) throw new Error("Sterownik odrzucił polecenie.")
+  if (!flag(v, "accepted")) throw new Error("Controller rejected the command.")
   return v
 }
 
@@ -198,7 +198,7 @@ export class SocketConsole {
   async connect() {
     await this.port.open({ baudRate: 115200 })
     if (!this.port.readable || !this.port.writable)
-      throw new Error("Nie można otworzyć portu USB.")
+      throw new Error("Cannot open USB port.")
     this.reader = this.port.readable.getReader()
     this.writer = this.port.writable.getWriter()
     this.pump = this.readLoop()
@@ -231,7 +231,7 @@ export class SocketConsole {
         if (!w) continue
         w.data += chunk
         if (w.data.length > 65536)
-          throw new Error("Zbyt długa odpowiedź sterownika.")
+          throw new Error("Controller response too long.")
         // eslint-disable-next-line no-control-regex -- ESP-IDF ANSI SGR only
         const clean = w.data.replace(/\x1b\[[0-9;]*m/g, "")
         const match = w.pattern.exec(clean)
@@ -244,9 +244,9 @@ export class SocketConsole {
           w.resolve(clean)
         }
       }
-      this.fail(new Error("Połączenie USB zakończone."))
+      this.fail(new Error("USB connection ended."))
     } catch (error) {
-      this.fail(error instanceof Error ? error : new Error("Błąd USB."))
+      this.fail(error instanceof Error ? error : new Error("USB error."))
     } finally {
       this.closed = true
     }
@@ -254,13 +254,11 @@ export class SocketConsole {
 
   private async request(command: string, pattern: RegExp): Promise<string> {
     if (!this.writer || this.closed || this.waiter)
-      throw new Error("Port niedostępny lub zajęty.")
+      throw new Error("Port unavailable or busy.")
     const response = new Promise<string>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.closed = true
-        this.fail(
-          new Error("Brak odpowiedzi. Stan fizyczny nieznany; połącz ponownie.")
-        )
+        this.fail(new Error("No response. Physical state unknown; reconnect."))
       }, 7000)
       this.waiter = { pattern, data: "", timer, resolve, reject }
     })
@@ -271,7 +269,7 @@ export class SocketConsole {
       return result
     } catch (error) {
       this.closed = true
-      this.fail(new Error("Transakcja USB przerwana."))
+      this.fail(new Error("USB transaction interrupted."))
       throw error
     }
   }
@@ -287,7 +285,7 @@ export class SocketConsole {
       (this.identity.bootId !== identity.bootId ||
         this.identity.firmware !== identity.firmware)
     )
-      throw new Error("Sterownik uruchomił się ponownie. Połącz ponownie.")
+      throw new Error("Controller restarted. Reconnect.")
     this.identity = identity
     return { identity, report: parseSocketReport(response) }
   }
@@ -302,7 +300,7 @@ export class SocketConsole {
       !["boot-locked", "disabled", "maintenance-locked"].includes(report.mode)
     )
       throw new Error(
-        "Tryb serwisowy jest niedostępny przy aktualnym stanie sterownika."
+        "Service mode is unavailable in the current controller state."
       )
     if (report.mode !== "maintenance-locked") {
       const response = await this.request(
@@ -321,14 +319,14 @@ export class SocketConsole {
       !this.sockets.some((s) => s.role === role) ||
       (state !== "on" && state !== "off")
     )
-      throw new Error("Sterowanie niedostępne.")
+      throw new Error("Control unavailable.")
     const response = await this.request(
       "socket set " + role + " " + state,
       /maintenance_raw device=[^\r\n]+\r?\n/
     )
     const v = accepted(response, "maintenance_raw ")
     if (v.device !== role || v.state !== state || v.queued_only !== "1")
-      throw new Error("Niezgodne potwierdzenie polecenia.")
+      throw new Error("Command acknowledgement mismatch.")
     return this.refresh()
   }
 
@@ -338,20 +336,20 @@ export class SocketConsole {
       !canControl(identity, report) ||
       !this.sockets.some((s) => s.role === role)
     )
-      throw new Error("Identyfikacja niedostępna.")
+      throw new Error("Identification unavailable.")
     const response = await this.request(
       "socket identify " + role,
       /socket_identify_request device=[^\r\n]+\r?\n/
     )
     const v = accepted(response, "socket_identify_request ")
     if (v.device !== role || v.queued_only !== "1")
-      throw new Error("Niezgodne potwierdzenie identyfikacji.")
+      throw new Error("Identification acknowledgement mismatch.")
     return this.refresh()
   }
 
   async close() {
     this.closed = true
-    this.fail(new Error("Rozłączono USB."))
+    this.fail(new Error("USB disconnected."))
     try {
       await this.reader?.cancel()
     } catch {

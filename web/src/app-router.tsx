@@ -31,7 +31,7 @@ export function AppRouter() {
 
   if (pathname === ROUTES.sockets) {
     return (
-      <Suspense fallback={<AppPageLoading>Ładowanie gniazdek…</AppPageLoading>}>
+      <Suspense fallback={<AppPageLoading>Loading sockets…</AppPageLoading>}>
         <SocketsPage />
       </Suspense>
     )
