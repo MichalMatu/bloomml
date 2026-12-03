@@ -10,6 +10,9 @@ namespace growbox::app::output {
 // A single outstanding RPC transaction. The eventual network worker owns I/O;
 // this state machine never blocks or calls a network client. Only the existing
 // maintenance/supervisor owner may admit a command to it.
+// Conservative positive signed-32-bit wire ID range, exactly representable in JSON.
+inline constexpr std::uint64_t kShellyRpcMaxToken = 2147483647U;
+
 enum class ShellyRpcMethod : std::uint8_t { GetDeviceInfo, GetStatus, Set };
 struct ShellyRpcRequest {
   std::uint64_t token{};
@@ -54,7 +57,7 @@ public:
     if (active() || command.source != OutputSource::Maintenance ||
         command.reason != OutputReason::MaintenanceRequest ||
         admitShellyCommand(binding, binding.channel, command) != ShellyAdmission::Accepted ||
-        token_ > std::numeric_limits<std::uint64_t>::max() - 4U ||
+        token_ > kShellyRpcMaxToken - 4U ||
         now > std::numeric_limits<std::uint64_t>::max() - kTimeoutMs)
       return false;
     binding_ = binding;

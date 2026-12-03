@@ -11,37 +11,54 @@ int main() {
       17U, o::ShellyRpcMethod::GetDeviceInfo, {{2U, 2U, 3U, 4U, 5U, 6U}, 4U, 3U, true}, false};
   char body[256]{};
   assert(o::encodeShellyRpc(r, body, sizeof(body)));
-  assert(std::strcmp(body, R"({"id":"17","method":"Shelly.GetDeviceInfo"})") == 0);
+  assert(std::strcmp(body, R"({"id":17,"method":"Shelly.GetDeviceInfo"})") == 0);
   o::ShellyRpcResponse response{};
   const auto decode = [&](const std::string& s) {
     return o::decodeShellyRpc(r, s.data(), s.size(), response);
   };
-  const std::string prefix = R"({"id":"17","src":"shellypstripg4-020203040506","result":)";
+  const std::string prefix = R"({"id":17,"src":"shellypstripg4-020203040506","result":)";
   assert(decode(prefix + R"({"mac":"020203040506","gen":4}})"));
   assert(response.ok && response.token == 17U);
+  assert(!decode(
+      R"({"id":"17","src":"shellypstripg4-020203040506","result":{"mac":"020203040506","gen":4}})"));
+  assert(!decode(
+      R"({"id":17.5,"src":"shellypstripg4-020203040506","result":{"mac":"020203040506","gen":4}})"));
+  assert(!decode(
+      R"({"id":true,"src":"shellypstripg4-020203040506","result":{"mac":"020203040506","gen":4}})"));
+  assert(!decode(
+      R"({"id":17,"id":17,"src":"shellypstripg4-020203040506","result":{"mac":"020203040506","gen":4}})"));
+  r.token = o::kShellyRpcMaxToken;
+  assert(o::encodeShellyRpc(r, body, sizeof(body)));
+  assert(decode(
+      R"({"id":2147483647,"src":"shellypstripg4-020203040506","result":{"mac":"020203040506","gen":4}})"));
+  ++r.token;
+  assert(!o::encodeShellyRpc(r, body, sizeof(body)));
+  r.token = 0U;
+  assert(!o::encodeShellyRpc(r, body, sizeof(body)));
+  r.token = 17U;
+
   assert(!decode(prefix + R"({"mac":"020203040507","gen":4}})"));
   assert(!decode(prefix + R"({"mac":"020203040506","gen":3}})"));
   assert(!decode(prefix + R"({"mac":"020203040506","gen":4,"gen":4}})"));
-  assert(!decode(prefix + R"({"mac":"020203040506","gen":4})} extra)"));
+  assert(!decode(prefix + R"({"mac":"020203040506","gen":4}} extra)"));
   assert(!decode(prefix + R"({"mac":"020203040506\u0000","gen":4}})"));
   r.method = o::ShellyRpcMethod::GetStatus;
   assert(o::encodeShellyRpc(r, body, sizeof(body)));
-  assert(std::strcmp(body, R"({"id":"17","method":"Switch.GetStatus","params":{"id":3}})") == 0);
+  assert(std::strcmp(body, R"({"id":17,"method":"Switch.GetStatus","params":{"id":3}})") == 0);
   assert(decode(prefix + R"({"id":3,"output":true,"apower":2.5,"voltage":230}})"));
   assert(response.status.available && response.status.output && response.status.has_power);
   assert(response.status.power_w == 2.5F);
   assert(!decode(prefix + R"({"id":2,"output":true}})"));
   assert(!decode(prefix + R"({"id":3,"output":1}})"));
   assert(!decode(prefix + R"({"id":3,"output":true,"apower":"5"}})"));
-  assert(!decode(
-      R"({"id":"16","src":"shellypstripg4-020203040506","result":{"id":3,"output":true}})"));
-  assert(!decode(
-      R"({"id":"17","src":"shellypstripg4-020203040507","result":{"id":3,"output":true}})"));
+  assert(
+      !decode(R"({"id":16,"src":"shellypstripg4-020203040506","result":{"id":3,"output":true}})"));
+  assert(
+      !decode(R"({"id":17,"src":"shellypstripg4-020203040507","result":{"id":3,"output":true}})"));
   r.method = o::ShellyRpcMethod::Set;
   r.on = true;
   assert(o::encodeShellyRpc(r, body, sizeof(body)));
-  assert(std::strcmp(body, R"({"id":"17","method":"Switch.Set","params":{"id":3,"on":true}})") ==
-         0);
+  assert(std::strcmp(body, R"({"id":17,"method":"Switch.Set","params":{"id":3,"on":true}})") == 0);
   assert(decode(prefix + R"({"was_on":false}})"));
   assert(!response.status.available);
   assert(!decode(prefix + R"({"was_on":false},"error":{"code":-1}})"));

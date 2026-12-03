@@ -62,7 +62,7 @@ bool matchesSource(const char* src, const ShellyChannel& channel) noexcept {
   return suffix && matchesMac(suffix + 1U, channel);
 }
 bool validRequest(const ShellyRpcRequest& r) noexcept {
-  return r.token != 0U && validShellyChannel(r.target) &&
+  return r.token != 0U && r.token <= kShellyRpcMaxToken && validShellyChannel(r.target) &&
          (r.method == ShellyRpcMethod::GetDeviceInfo || r.method == ShellyRpcMethod::GetStatus ||
           (r.method == ShellyRpcMethod::Set && r.target.actuator));
 }
@@ -79,19 +79,17 @@ bool encodeShellyRpc(const ShellyRpcRequest& r, char* buffer, std::size_t capaci
   int n = -1;
   switch (r.method) {
   case ShellyRpcMethod::GetDeviceInfo:
-    n = std::snprintf(buffer, capacity, "{\"id\":\"%llu\",\"method\":\"Shelly.GetDeviceInfo\"}",
-                      token);
+    n = std::snprintf(buffer, capacity, "{\"id\":%llu,\"method\":\"Shelly.GetDeviceInfo\"}", token);
     break;
   case ShellyRpcMethod::GetStatus:
     n = std::snprintf(buffer, capacity,
-                      "{\"id\":\"%llu\",\"method\":\"Switch.GetStatus\",\"params\":{\"id\":%u}}",
-                      token, component);
+                      "{\"id\":%llu,\"method\":\"Switch.GetStatus\",\"params\":{\"id\":%u}}", token,
+                      component);
     break;
   case ShellyRpcMethod::Set:
-    n = std::snprintf(
-        buffer, capacity,
-        "{\"id\":\"%llu\",\"method\":\"Switch.Set\",\"params\":{\"id\":%u,\"on\":%s}}", token,
-        component, r.on ? "true" : "false");
+    n = std::snprintf(buffer, capacity,
+                      "{\"id\":%llu,\"method\":\"Switch.Set\",\"params\":{\"id\":%u,\"on\":%s}}",
+                      token, component, r.on ? "true" : "false");
     break;
   }
   if (n < 0 || static_cast<std::size_t>(n) >= capacity) {
@@ -119,10 +117,8 @@ bool decodeShellyRpc(const ShellyRpcRequest& r, const char* json, std::size_t si
     ++end;
   if (end != json + size)
     return false;
-  char token[24]{};
-  std::snprintf(token, sizeof(token), "%llu", static_cast<unsigned long long>(r.token));
-  const char* id = string(root.get(), "id");
-  if (!id || std::strcmp(id, token) != 0 || !matchesSource(string(root.get(), "src"), r.target))
+  if (!equalNumber(root.get(), "id", static_cast<unsigned>(r.token)) ||
+      !matchesSource(string(root.get(), "src"), r.target))
     return false;
   const auto* result = field(root.get(), "result");
   if (field(root.get(), "error") || !uniqueObject(result))
