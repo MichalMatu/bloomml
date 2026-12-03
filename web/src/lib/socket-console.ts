@@ -173,7 +173,61 @@ const accepted = (response: string, prefix: string) => {
   return v
 }
 
+// Only the installed, native-qualified no-echo firmware is admitted for
+// secret entry. Other versions must qualify the private protocol first.
+export const PRIVATE_WIFI_FIRMWARE = "594a703946f4376ac2b12f3fbcdf08c5c2268342"
+
+export function encodePrivateWifiFrame(
+  ssid: string,
+  password: string
+): Uint8Array {
+  const name = new TextEncoder().encode(ssid)
+  const key = new TextEncoder().encode(password)
+  try {
+    if (
+      name.length < 1 ||
+      name.length > 32 ||
+      name.includes(0) ||
+      key.length < 8 ||
+      key.length > 63 ||
+      key.some((byte) => byte < 32 || byte > 126)
+    )
+      throw new Error("Invalid Wi-Fi credentials.")
+    const frame = new Uint8Array(2 * (name.length + key.length) + 2)
+    const hex = "0123456789ABCDEF"
+    let offset = 0
+    const append = (bytes: Uint8Array) => {
+      for (const byte of bytes) {
+        frame[offset++] = hex.charCodeAt(byte >> 4)
+        frame[offset++] = hex.charCodeAt(byte & 15)
+      }
+    }
+    append(name)
+    frame[offset++] = 32
+    append(key)
+    frame[offset] = 10
+    return frame
+  } finally {
+    name.fill(0)
+    key.fill(0)
+  }
+}
+
+export function parseWifiStatus(response: string) {
+  const values = fields(response, "wifi ")
+  const state = values.state
+  const ready = flag(values, "ready")
+  if (
+    !["idle", "queued", "initializing", "started", "failed"].includes(state) ||
+    (ready && state !== "started")
+  )
+    throw new Error("Unsupported Wi-Fi status.")
+  return { state, ready }
+}
+
 type Waiter = {
+  requirePrompt: boolean
+  privateReply: boolean
   pattern: RegExp
   data: string
   timer: ReturnType<typeof setTimeout>
@@ -262,16 +316,23 @@ export class SocketConsole {
         const match = w.pattern.exec(clean)
         if (
           match &&
-          clean.indexOf("growbox> ", match.index + match[0].length) !== -1
+          (!w.requirePrompt ||
+            clean.indexOf("growbox> ", match.index + match[0].length) !== -1)
         ) {
           this.waiter = null
           clearTimeout(w.timer)
+          // Private replies are never returned as raw console text.
           w.resolve(
-            clean.slice(
-              0,
-              clean.indexOf("growbox> ", match.index + match[0].length)
-            )
+            w.privateReply
+              ? match[0]
+              : w.requirePrompt
+                ? clean.slice(
+                    0,
+                    clean.indexOf("growbox> ", match.index + match[0].length)
+                  )
+                : match[0]
           )
+          w.data = ""
         }
       }
       this.fail(new Error("USB connection ended."))
@@ -283,6 +344,15 @@ export class SocketConsole {
   }
 
   private async request(command: string, pattern: RegExp): Promise<string> {
+    return this.requestBytes(new TextEncoder().encode(command + "\n"), pattern)
+  }
+
+  private async requestBytes(
+    bytes: Uint8Array,
+    pattern: RegExp,
+    requirePrompt = true,
+    privateReply = false
+  ): Promise<string> {
     if (!this.writer || this.closed || this.waiter)
       throw new Error("Port unavailable or busy.")
     const response = new Promise<string>((resolve, reject) => {
@@ -290,10 +360,18 @@ export class SocketConsole {
         this.closed = true
         this.fail(new Error("No response. Physical state unknown; reconnect."))
       }, 7000)
-      this.waiter = { pattern, data: "", timer, resolve, reject }
+      this.waiter = {
+        pattern,
+        data: "",
+        timer,
+        resolve,
+        reject,
+        requirePrompt,
+        privateReply,
+      }
     })
     // Attach the rejection handler before awaiting the asynchronous writer.
-    const write = this.writer.write(new TextEncoder().encode(command + "\n"))
+    const write = this.writer.write(bytes)
     try {
       const [result] = await Promise.all([response, write])
       return result
@@ -322,6 +400,64 @@ export class SocketConsole {
       throw new Error("Controller restarted. Reconnect.")
     this.identity = identity
     return { identity, report: parseSocketReport(response) }
+  }
+
+  private async verifyPrivateFirmware() {
+    const { identity } = await this.refreshInternal()
+    if (
+      !identity.automaticLocked ||
+      identity.rfReady ||
+      identity.firmware !== PRIVATE_WIFI_FIRMWARE
+    )
+      throw new Error(
+        "Private network diagnostics unavailable on this firmware."
+      )
+  }
+
+  private async wifiStatusInternal() {
+    return parseWifiStatus(
+      await this.request("wifi status", /wifi state=[^\r\n]+\r?\n/)
+    )
+  }
+
+  async wifiStatus() {
+    return this.exclusive(async () => {
+      await this.verifyPrivateFirmware()
+      return this.wifiStatusInternal()
+    })
+  }
+
+  async provisionWifi(ssid: string, password: string) {
+    return this.exclusive(async () => {
+      const frame = encodePrivateWifiFrame(ssid, password)
+      try {
+        await this.verifyPrivateFirmware()
+        const before = await this.wifiStatusInternal()
+        if (before.state !== "idle" || before.ready)
+          throw new Error(
+            "Wi-Fi provisioning requires a fresh controller boot."
+          )
+        const armed = await this.requestBytes(
+          new TextEncoder().encode("wifi provision\n"),
+          /wifi (?:private input ready; send one frame followed by LF|provisioning unavailable)\r?\n/,
+          false,
+          true
+        )
+        if (!armed.startsWith("wifi private input ready;"))
+          throw new Error("Private input unavailable. Restart the controller.")
+        const reply = await this.requestBytes(
+          frame,
+          /wifi provisioning (?:queued|rejected)\r?\n/,
+          true,
+          true
+        )
+        if (!reply.startsWith("wifi provisioning queued"))
+          throw new Error("Wi-Fi provisioning rejected.")
+        return this.wifiStatusInternal()
+      } finally {
+        frame.fill(0)
+      }
+    })
   }
 
   async enterMaintenance() {

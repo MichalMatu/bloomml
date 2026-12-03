@@ -190,3 +190,18 @@ requests, and invalidates a session on ambiguous replies or restart. New
 scripted-stream tests use firmware-shaped records and fragmented replies;
 they are not browser/board acceptance. Physical commands are never
 automatically retransmitted.
+
+Native installation at firmware 594a703 passed app-write verification;
+the operator waived exact old-image rollback. The startup-aware passive
+capture had 15 post-startup records, zero SCD41/BLE/SD errors, and increasing
+sample and write counts. Offline Shelly requests were rejected, and native
+private ingress rejected a synthetic invalid frame without echo. That
+one-shot input is now consumed until reboot. No real credentials were sent.
+
+The local web client adds the qualified private handshake, tied to the
+exact native-tested firmware identity. The frame is sent only after the
+explicit no-prompt arm marker, never through an ordinary console command.
+Byte arrays are cleared; JavaScript strings and browser/USB internal
+buffers cannot be guaranteed erased. There is no automatic retry,
+persistence, logging, or physical write. Real network and browser acceptance
+remain separate; only synthetic stream fixtures are used here.
