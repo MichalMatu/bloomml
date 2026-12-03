@@ -43,7 +43,10 @@
         "input_sampled",
         "process_ran",
         "input",
-        "decision"
+        "decision",
+        "io_status",
+        "fail_safe_attempted",
+        "fail_safe_applied"
       ],
       "properties": {
         "input_sampled": {
@@ -60,7 +63,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "Input supplied to the process, including fallback when input_sampled is false; null only when no process step occurred."
         },
         "decision": {
           "anyOf": [
@@ -71,20 +75,40 @@
               "type": "null"
             }
           ]
+        },
+        "io_status": {
+          "enum": [
+            "ok",
+            "input_unavailable",
+            "actuator_apply_failed",
+            "actuator_fault_latched"
+          ]
+        },
+        "fail_safe_attempted": {
+          "type": "boolean"
+        },
+        "fail_safe_applied": {
+          "type": "boolean"
         }
       },
       "allOf": [
         {
           "if": {
             "properties": {
-              "input_sampled": {
+              "process_ran": {
                 "const": false
               }
             }
           },
           "then": {
             "properties": {
+              "input_sampled": {
+                "const": false
+              },
               "input": {
+                "type": "null"
+              },
+              "decision": {
                 "type": "null"
               }
             }
@@ -94,8 +118,8 @@
               "input": {
                 "$ref": "#/$defs/control_input"
               },
-              "process_ran": {
-                "const": true
+              "decision": {
+                "$ref": "#/$defs/decision"
               }
             }
           }
@@ -103,22 +127,15 @@
         {
           "if": {
             "properties": {
-              "process_ran": {
+              "fail_safe_attempted": {
                 "const": false
               }
             }
           },
           "then": {
             "properties": {
-              "decision": {
-                "type": "null"
-              }
-            }
-          },
-          "else": {
-            "properties": {
-              "decision": {
-                "$ref": "#/$defs/decision"
+              "fail_safe_applied": {
+                "const": false
               }
             }
           }
@@ -206,11 +223,26 @@
       ],
       "properties": {
         "wifi": {
-          "enum": [
-            "unknown",
-            "disconnected",
-            "ip_ready"
-          ]
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "captured_ms"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "unknown",
+                "disconnected",
+                "ip_ready"
+              ]
+            },
+            "captured_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
         },
         "storage": {
           "anyOf": [
@@ -413,7 +445,8 @@
         "humidity_mode",
         "targets",
         "light_level",
-        "capabilities"
+        "capabilities",
+        "previous"
       ],
       "properties": {
         "sensor_timeout_ms": {
@@ -519,6 +552,9 @@
               "type": "boolean"
             }
           }
+        },
+        "previous": {
+          "$ref": "#/$defs/levels"
         }
       }
     },
@@ -662,7 +698,8 @@
         "ml_safe",
         "execution",
         "arbitration_interventions",
-        "safety_interventions"
+        "safety_interventions",
+        "runtime_status"
       ],
       "properties": {
         "mode": {
@@ -700,6 +737,14 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 4294967295
+        },
+        "runtime_status": {
+          "enum": [
+            "ok",
+            "ml_provider_missing",
+            "ml_inference_failed",
+            "ml_active_not_allowed"
+          ]
         }
       },
       "if": {
@@ -827,6 +872,7 @@
                 },
                 "status": {
                   "enum": [
+                    "not_attempted",
                     "completed",
                     "failed"
                   ]
@@ -856,7 +902,8 @@
               "required": [
                 "state",
                 "source",
-                "at_ms"
+                "at_ms",
+                "provenance"
               ],
               "properties": {
                 "state": {
@@ -866,19 +913,75 @@
                   ]
                 },
                 "source": {
-                  "enum": [
-                    "climate",
-                    "schedule",
-                    "manual",
-                    "safety",
-                    "lifecycle",
-                    "maintenance"
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "climate",
+                        "schedule",
+                        "manual",
+                        "safety",
+                        "lifecycle",
+                        "maintenance"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "at_ms": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "provenance": {
+                  "enum": [
+                    "current_boot",
+                    "restored"
+                  ]
+                }
+              },
+              "if": {
+                "properties": {
+                  "provenance": {
+                    "const": "restored"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "source": {
+                    "type": "null"
+                  },
+                  "at_ms": {
+                    "type": "null"
+                  }
+                }
+              },
+              "else": {
+                "properties": {
+                  "source": {
+                    "enum": [
+                      "climate",
+                      "schedule",
+                      "manual",
+                      "safety",
+                      "lifecycle",
+                      "maintenance"
+                    ]
+                  },
+                  "at_ms": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
                 }
               }
             },
