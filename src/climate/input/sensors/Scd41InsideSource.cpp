@@ -184,6 +184,8 @@ bool Scd41InsideSource::sample(std::uint64_t monotonic_ms,
   co2_ppm_ = co2_ppm;
   last_measurement_ms_ = monotonic_ms;
   has_measurement_ = true;
+  // One recovery per outage, not per boot. Rearm only after a valid new reading.
+  recovery_attempted_ = false;
   ++successful_measurement_count_;
   return fillCached(monotonic_ms, output);
 }

@@ -561,6 +561,20 @@ target_include_directories(stage27_native_inputs_tests PRIVATE "${PROJECT_ROOT}/
 target_compile_features(stage27_native_inputs_tests PRIVATE cxx_std_17)
 target_compile_options(stage27_native_inputs_tests PRIVATE -Wall -Wextra -Wpedantic)
 
+# Compile the actual SCD41 source against deterministic host-only driver stubs.
+add_executable(scd41_recovery_tests
+  "${PROJECT_ROOT}/test/test_scd41_recovery/test_main.cpp"
+  "${PROJECT_ROOT}/src/climate/input/sensors/Scd41InsideSource.cpp"
+)
+target_include_directories(scd41_recovery_tests PRIVATE
+  "${PROJECT_ROOT}/test/test_scd41_recovery/stubs"
+  "${PROJECT_ROOT}/src"
+  "${PROJECT_ROOT}/lib/environment_control/src"
+)
+target_compile_features(scd41_recovery_tests PRIVATE cxx_std_17)
+target_compile_options(scd41_recovery_tests PRIVATE -Wall -Wextra -Wpedantic)
+add_test(NAME scd41_recovery_tests COMMAND scd41_recovery_tests)
+
 add_executable(
   stage27_fault_freshness_tests
   "${PROJECT_ROOT}/test/test_stage27_fault_freshness/test_main.cpp"
