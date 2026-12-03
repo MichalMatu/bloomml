@@ -35,6 +35,9 @@ class Stage28ServiceConsole;
 class TelemetryReporter;
 struct RuntimeExecutionStatus;
 struct RuntimeTimingMetrics;
+namespace admin {
+class CycleSnapshotMailbox;
+}
 
 struct RealInputRuntimeInputServices final {
   LampSafetyTemperatureSource& lamp_temperature;
@@ -65,6 +68,7 @@ struct RealInputRuntimeSupportServices final {
   RfDiagnostics& rf_diagnostics;
   TelemetryReporter& telemetry_reporter;
   RuntimeTimingMetrics& timing;
+  admin::CycleSnapshotMailbox* cycle_observer{nullptr};
 };
 
 struct RealInputRuntimeServices final {
