@@ -2,6 +2,8 @@
 
 ## Zweryfikowany punkt wznowienia
 
+**Najnowszy etap Test Lab:** [TEST_LAB.md](TEST_LAB.md), sekcja TL07 native result. Aktualnie wgrany firmware a1552f425cecaa941532d1251d8b2b4ca387038a, dokładne bloby opublikowane w 465310e; 12 wektorów/72 wyniki zgodne na ESP32-S3, max delta 2.38418579e-7; 281 inferencji/300 s, 0 błędów, mean 356 us, max 1090 us. TL07 CLOSED_SCOPED w zakresie inferencji, nie jakości sterowania. SCD41 rearm host red/green PASS, sprzęt nominalny PASS, awarii fizycznej nie wymuszano. Nie powtarzaj zaliczonych testów. Następny etap TL06: kopiowanie logu SD tylko odczyt, rozpoznanie Shelly tylko GET, jawne granice replay. H1 PARTIAL, H2/H3 NOT ADMITTED, NVS operator-owned SKIPPED. Wyjścia zablokowane; ML wyłącznie Shadow.
+
 **Aktualizacja 2026-12-03:** [checkpoint zamknięcia M06](checkpoints/2026-12-03-bloomml-m06-software-integration.md) ma pierwszeństwo przed historycznymi baseline M05 i odzyskania M06. Odczytaj świeży HEAD; M01–M06 CLOSED_SCOPED. Nie powtarzaj zaliczonych testów. H1 wznowiony, PARTIAL. Najnowszy [checkpoint i plan nocny](checkpoints/2026-12-03-bloomml-night-handoff.md) ma pierwszeństwo przed historycznymi wpisami.
 
 - Repozytorium `MichalMatu/bloomml`; jedyna gałąź kodu `main`.
