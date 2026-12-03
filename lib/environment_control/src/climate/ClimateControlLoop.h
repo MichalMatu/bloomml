@@ -26,6 +26,13 @@ struct ClimateLoopResult {
   bool fail_safe_applied = false;
 };
 
+// Caller-owned, optional evidence of the input supplied to the process.
+// A cycle without a process step leaves process_ran false.
+struct ClimateStepObservation {
+  bool process_ran = false;
+  ClimateControllerInput input{};
+};
+
 class ClimateControlLoop {
 public:
   ClimateControlLoop(ClimateProcess& runtime, ClimateInputSource& input_source,
@@ -33,7 +40,8 @@ public:
 
   ClimateLoopResult
   tick(std::uint64_t monotonic_ms, ClimateRuntimeDecision& decision,
-       ClimateFaultObservation observation = ClimateFaultObservation::Disabled) noexcept;
+       ClimateFaultObservation observation = ClimateFaultObservation::Disabled,
+       ClimateStepObservation* step_observation = nullptr) noexcept;
 
   // Optional migration seam: known roles from external execution truth override
   // the compatibility previous_applied_ snapshot used for the next controller input.
