@@ -16,6 +16,7 @@ ServiceConsoleCommandDomain serviceConsoleCommandDomain(ServiceConsoleCommandKin
   case ServiceConsoleCommandKind::MaintenanceEnter:
   case ServiceConsoleCommandKind::MaintenanceExit:
   case ServiceConsoleCommandKind::MaintenanceRawOutput:
+  case ServiceConsoleCommandKind::MaintenanceIdentify:
     return ServiceConsoleCommandDomain::Output;
   case ServiceConsoleCommandKind::SdLogStatus:
   case ServiceConsoleCommandKind::SdLogList:

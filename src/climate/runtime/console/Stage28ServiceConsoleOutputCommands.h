@@ -35,6 +35,7 @@ private:
   void handleAutomationRequest(bool enabled) noexcept;
   void printMaintenanceStatus() noexcept;
   void handleMaintenanceRequest(bool enter) noexcept;
+  void handleIdentify(const ServiceConsoleCommand& command, std::uint64_t now_ms) noexcept;
   void handleMaintenanceRaw(const ServiceConsoleCommand& command, std::uint64_t now_ms) noexcept;
   void handleManualOutput(const ServiceConsoleCommand& command, std::uint64_t now_ms) noexcept;
 

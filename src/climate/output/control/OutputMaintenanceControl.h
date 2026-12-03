@@ -3,6 +3,7 @@
 #include "climate/output/OutputStateStore.h"
 #include "climate/output/OutputTransport.h"
 #include "climate/output/control/OutputAutomationControl.h"
+#include "climate/output/control/OutputIdentificationSequence.h"
 
 #include <cstdint>
 
@@ -32,6 +33,9 @@ struct OutputMaintenanceReport {
   OutputCommand raw_command{};
   TxResult raw_transport{};
   PhysicalOutputState physical = PhysicalOutputState::Unknown;
+  bool identify_active = false;
+  OutputEndpointId identify_endpoint{};
+  unsigned identify_completed = 0U;
 };
 
 class OutputMaintenanceControl final {
@@ -51,13 +55,15 @@ public:
   }
   bool transitionActive() const noexcept {
     return enter_pending_ || exit_pending_ || rearm_pending_ || raw_pending_ ||
-           automation_control_.transitionActive() || lifecycle_executor_.active();
+           identification_.active() || automation_control_.transitionActive() ||
+           lifecycle_executor_.active();
   }
 
   bool requestEnter() noexcept;
   bool requestExit() noexcept;
   bool requestRaw(OutputEndpointRole role, BinaryOutputState state,
                   std::uint64_t monotonic_ms) noexcept;
+  bool requestIdentify(OutputEndpointRole role, std::uint64_t monotonic_ms) noexcept;
   OutputMaintenanceReport tick(std::uint64_t monotonic_ms, const SafetyEnvelope& safety) noexcept;
   OutputMaintenanceReport report() const noexcept;
 
@@ -74,6 +80,7 @@ private:
   void synchronizeBinary(const OutputCommand& command, std::uint64_t monotonic_ms) noexcept;
   OutputMaintenanceReport makeReport() const noexcept;
   void failClosed() noexcept;
+  void queueRaw(OutputEndpointId endpoint, BinaryOutputState state, std::uint64_t now) noexcept;
 
   OutputPolicyConfig policy_{};
   OutputSupervisorLifecycle& lifecycle_;
@@ -87,6 +94,7 @@ private:
   bool exit_pending_{false};
   bool rearm_pending_{false};
   bool raw_pending_{false};
+  OutputIdentificationSequence identification_{};
   OutputCommand raw_command_{};
   bool has_raw_result_{false};
   TxResult last_raw_transport_{};

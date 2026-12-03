@@ -41,6 +41,24 @@ void testMaintenanceCommands() {
   assert(parseServiceConsoleCommand("maintenance maybe").kind ==
          ServiceConsoleCommandKind::Invalid);
 }
+void testSocketCommands() {
+  auto c = parseServiceConsoleCommand("socket identify fan");
+  assert(c.kind == ServiceConsoleCommandKind::MaintenanceIdentify &&
+         c.device == ServiceConsoleRfDevice::Fan);
+  c = parseServiceConsoleCommand("socket set humidifier off");
+  assert(c.kind == ServiceConsoleCommandKind::MaintenanceRawOutput &&
+         c.device == ServiceConsoleRfDevice::Humidifier && c.state == ServiceConsoleRfState::Off);
+  assert(parseServiceConsoleCommand("socket status").kind ==
+         ServiceConsoleCommandKind::MaintenanceStatus);
+  assert(parseServiceConsoleCommand("socket identify all").kind ==
+         ServiceConsoleCommandKind::Invalid);
+  assert(parseServiceConsoleCommand("socket identify fan 999").kind ==
+         ServiceConsoleCommandKind::Invalid);
+  assert(parseServiceConsoleCommand("socket set fan toggle").kind ==
+         ServiceConsoleCommandKind::Invalid);
+  assert(serviceConsoleCommandDomain(ServiceConsoleCommandKind::MaintenanceIdentify) ==
+         ServiceConsoleCommandDomain::Output);
+}
 void testSupervisedManualOutputCommands() {
   auto c = parseServiceConsoleCommand("output lamp on");
   assert(c.kind == ServiceConsoleCommandKind::ManualOutput &&
@@ -119,6 +137,7 @@ int main() {
   testReadOnlyMenuCommands();
   testAutomationCommands();
   testMaintenanceCommands();
+  testSocketCommands();
   testSupervisedManualOutputCommands();
   testRfReceiveTimeoutBounds();
   testRtcSetUnixCommand();

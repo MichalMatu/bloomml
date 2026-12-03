@@ -27,8 +27,8 @@ Stage28ServiceConsole::Stage28ServiceConsole(Config config, native::BleClimateSc
                        *this),
       storage_commands_(config.storage_logger, *this),
       system_commands_({config.firmware_sha, config.real_outputs_active, config.timing_metrics,
-                        config.schedule_profile, config.profile_store,
-                        config.inside_source, config.nearby_source, config.profile_activation},
+                        config.schedule_profile, config.profile_store, config.inside_source,
+                        config.nearby_source, config.profile_activation},
                        ble, scd41, clock, rf_diagnostics, *this, output_commands_) {}
 
 bool Stage28ServiceConsole::realOutputsActive() const noexcept {
@@ -164,6 +164,9 @@ void Stage28ServiceConsole::printHelp() noexcept {
   writeText("  output humidifier on|off         supervised manual humidifier command\r\n");
   writeText("  rf <device> on|off               compatibility alias for output command\r\n");
   writeText("  rf raw <device> on|off           maintenance-only raw RF diagnostic TX\r\n");
+  writeText("  socket status                    maintenance and identification status\r\n");
+  writeText("  socket set <device> on|off       maintenance-only socket command\r\n");
+  writeText("  socket identify <device>         4 ON/OFF cycles, unloaded sockets only\r\n");
   writeText("  rf rx [50..5000]                 capture/decode one RF frame\r\n");
   writeText("  sdlog status                     SD logger status/counters\r\n");
   writeText("  sdlog list                       list GBLOG/*.JL with sizes\r\n");

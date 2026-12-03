@@ -125,6 +125,45 @@ void testIsolatedServiceBootNeverArmsOrSendsAutomaticCommands() {
   assert(!f.automation.requestEnabled(true));
 }
 
+void testIdentificationSequence() {
+  using Role = output::OutputEndpointRole;
+  using State = output::BinaryOutputState;
+  Fixture f(output::OutputStartupMode::MaintenanceOnly);
+  assert(!f.maintenance.requestIdentify(Role::ExhaustFan, 0U));
+  assert(f.maintenance.requestEnter());
+  f.maintenance.tick(1U, {});
+  assert(f.maintenance.requestIdentify(Role::ExhaustFan, 10U));
+  assert(!f.maintenance.requestIdentify(Role::Humidifier, 10U));
+  assert(!f.maintenance.requestRaw(Role::Humidifier, State::On, 10U));
+  assert(!f.maintenance.requestExit());
+  for (unsigned step = 0; step < 8U; ++step) {
+    auto now = 10U + step * 2000U;
+    auto r = f.maintenance.tick(now, {});
+    assert(r.identify_completed == step + 1U);
+    assert(r.identify_active == (step != 7U));
+    assert(f.raw_transport.count == step + 1U);
+    assert(f.raw_transport.last.endpoint == 1U);
+    assert(f.raw_transport.last.state == (step % 2U == 0U ? State::On : State::Off));
+    f.maintenance.tick(now + 1999U, {});
+    assert(f.raw_transport.count == step + 1U);
+  }
+  assert(f.lifecycle_transport.count == 0U);
+  assert(f.state.find(1U)->physical.state == output::PhysicalOutputState::Unknown);
+  assert(f.maintenance.requestIdentify(Role::ExhaustFan, 17000U));
+  output::SafetyEnvelope safety{};
+  assert(output::setSafetyConstraint(safety.endpoints[0], 1U, output::SafetyConstraint::ForceOn,
+                                     output::OutputReason::ThermalSafety));
+  auto r = f.maintenance.tick(17000U, safety);
+  assert(!r.identify_active && r.identify_completed == 0U);
+  assert(r.status == output::OutputMaintenanceStatus::SafetyVeto && f.raw_transport.count == 8U);
+  assert(f.maintenance.requestIdentify(Role::Humidifier, 18000U));
+  f.raw_transport.result = {output::TransportStatus::Failed, output::TransportError::IoFailure};
+  r = f.maintenance.tick(18000U, {});
+  assert(!r.identify_active && r.status == output::OutputMaintenanceStatus::TxFailed);
+  f.maintenance.tick(24000U, {});
+  assert(f.raw_transport.count == 9U);
+}
+
 void testRawDeniedOutsideMaintenance() {
   Fixture f;
   f.bootstrapAutomatic();
@@ -249,6 +288,7 @@ void testEntryFailureFaultLocks() {
 
 int main() {
   testIsolatedServiceBootNeverArmsOrSendsAutomaticCommands();
+  testIdentificationSequence();
   testRawDeniedOutsideMaintenance();
   testSafeEntryCompletesBeforeMaintenanceAndClearsPhysicalTruth();
   testHardSafetyVetoAndAlignedRawCommand();

@@ -214,6 +214,23 @@ ServiceConsoleCommand parseServiceConsoleCommand(const char* line) noexcept {
     }
     return invalidCommand();
   }
+  if (equalsIgnoreCase(tokens[0], "socket")) {
+    if (count == 3U && equalsIgnoreCase(tokens[1], "identify") &&
+        parseDevice(tokens[2], command.device)) {
+      command.kind = ServiceConsoleCommandKind::MaintenanceIdentify;
+      return command;
+    }
+    if (count == 4U && equalsIgnoreCase(tokens[1], "set") &&
+        parseDevice(tokens[2], command.device) && parseState(tokens[3], command.state)) {
+      command.kind = ServiceConsoleCommandKind::MaintenanceRawOutput;
+      return command;
+    }
+    if (count == 2U && equalsIgnoreCase(tokens[1], "status")) {
+      command.kind = ServiceConsoleCommandKind::MaintenanceStatus;
+      return command;
+    }
+    return invalidCommand();
+  }
   if (equalsIgnoreCase(tokens[0], "output")) {
     if (count == 3U && parseDevice(tokens[1], command.device) &&
         parseState(tokens[2], command.state)) {

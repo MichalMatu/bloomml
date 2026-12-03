@@ -26,6 +26,7 @@ enum class ServiceConsoleCommandKind : std::uint8_t {
   SdLogRead,
   SdLogSelfTest,
   Invalid,
+  MaintenanceIdentify,
 };
 
 enum class ServiceConsoleRfDevice : std::uint8_t { Lamp = 0U, Fan, Humidifier };

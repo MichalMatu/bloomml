@@ -7,6 +7,23 @@
 namespace growbox::app::climate_io::runtime {
 namespace {
 
+::growbox::app::output::OutputEndpointRole socketRole(ServiceConsoleRfDevice device) noexcept {
+  ::growbox::app::output::OutputEndpointRole role =
+      ::growbox::app::output::OutputEndpointRole::ScheduledLight;
+  switch (device) {
+  case ServiceConsoleRfDevice::Lamp:
+    role = ::growbox::app::output::OutputEndpointRole::ScheduledLight;
+    break;
+  case ServiceConsoleRfDevice::Fan:
+    role = ::growbox::app::output::OutputEndpointRole::ExhaustFan;
+    break;
+  case ServiceConsoleRfDevice::Humidifier:
+    role = ::growbox::app::output::OutputEndpointRole::Humidifier;
+    break;
+  }
+  return role;
+}
+
 const char* supervisorModeName(::growbox::app::output::SupervisorMode mode) noexcept {
   using ::growbox::app::output::SupervisorMode;
   switch (mode) {
@@ -61,6 +78,9 @@ bool Stage28ServiceConsoleOutputCommands::handle(const ServiceConsoleCommand& co
     return true;
   case ServiceConsoleCommandKind::MaintenanceExit:
     handleMaintenanceRequest(false);
+    return true;
+  case ServiceConsoleCommandKind::MaintenanceIdentify:
+    handleIdentify(command, now_ms);
     return true;
   case ServiceConsoleCommandKind::MaintenanceRawOutput:
     handleMaintenanceRaw(command, now_ms);
@@ -117,6 +137,10 @@ void Stage28ServiceConsoleOutputCommands::printMaintenanceStatus() noexcept {
       static_cast<unsigned>(report.raw_command.state),
       static_cast<unsigned>(report.raw_transport.status),
       static_cast<unsigned>(report.raw_transport.error));
+  sink_.writeFormatted("socket_identify active=%d endpoint=%u completed=%u total=8 "
+                       "physical_state=unknown\r\n",
+                       report.identify_active, static_cast<unsigned>(report.identify_endpoint),
+                       report.identify_completed);
 }
 
 void Stage28ServiceConsoleOutputCommands::handleMaintenanceRequest(bool enter) noexcept {
@@ -130,25 +154,22 @@ void Stage28ServiceConsoleOutputCommands::handleMaintenanceRequest(bool enter) n
                        accepted, supervisorModeName(config_.maintenance_control->mode()));
 }
 
+void Stage28ServiceConsoleOutputCommands::handleIdentify(const ServiceConsoleCommand& command,
+                                                         std::uint64_t now_ms) noexcept {
+  const bool accepted =
+      config_.maintenance_control != nullptr &&
+      config_.maintenance_control->requestIdentify(socketRole(command.device), now_ms);
+  sink_.writeFormatted("socket_identify_request device=%s accepted=%d queued_only=1\r\n",
+                       serviceConsoleRfDeviceName(command.device), accepted);
+}
+
 void Stage28ServiceConsoleOutputCommands::handleMaintenanceRaw(const ServiceConsoleCommand& command,
                                                                std::uint64_t now_ms) noexcept {
   if (config_.maintenance_control == nullptr) {
     sink_.writeText("error: maintenance control unavailable\r\n");
     return;
   }
-  ::growbox::app::output::OutputEndpointRole role =
-      ::growbox::app::output::OutputEndpointRole::ScheduledLight;
-  switch (command.device) {
-  case ServiceConsoleRfDevice::Lamp:
-    role = ::growbox::app::output::OutputEndpointRole::ScheduledLight;
-    break;
-  case ServiceConsoleRfDevice::Fan:
-    role = ::growbox::app::output::OutputEndpointRole::ExhaustFan;
-    break;
-  case ServiceConsoleRfDevice::Humidifier:
-    role = ::growbox::app::output::OutputEndpointRole::Humidifier;
-    break;
-  }
+  const auto role = socketRole(command.device);
   const auto state = command.state == ServiceConsoleRfState::On
                          ? ::growbox::app::output::BinaryOutputState::On
                          : ::growbox::app::output::BinaryOutputState::Off;
@@ -167,19 +188,7 @@ void Stage28ServiceConsoleOutputCommands::handleManualOutput(const ServiceConsol
     return;
   }
 
-  ::growbox::app::output::OutputEndpointRole role =
-      ::growbox::app::output::OutputEndpointRole::ScheduledLight;
-  switch (command.device) {
-  case ServiceConsoleRfDevice::Lamp:
-    role = ::growbox::app::output::OutputEndpointRole::ScheduledLight;
-    break;
-  case ServiceConsoleRfDevice::Fan:
-    role = ::growbox::app::output::OutputEndpointRole::ExhaustFan;
-    break;
-  case ServiceConsoleRfDevice::Humidifier:
-    role = ::growbox::app::output::OutputEndpointRole::Humidifier;
-    break;
-  }
+  const auto role = socketRole(command.device);
 
   const auto state = command.state == ServiceConsoleRfState::On
                          ? ::growbox::app::output::BinaryOutputState::On

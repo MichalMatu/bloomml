@@ -110,6 +110,7 @@ void OutputMaintenanceControl::synchronizeBinary(const OutputCommand& command,
 }
 
 void OutputMaintenanceControl::failClosed() noexcept {
+  identification_.abort();
   enter_pending_ = false;
   exit_pending_ = false;
   rearm_pending_ = false;
@@ -121,7 +122,8 @@ void OutputMaintenanceControl::failClosed() noexcept {
 }
 
 bool OutputMaintenanceControl::requestEnter() noexcept {
-  if (!valid_ || exit_pending_ || rearm_pending_ || raw_pending_ || enter_pending_) {
+  if (identification_.active() || !valid_ || exit_pending_ || rearm_pending_ || raw_pending_ ||
+      enter_pending_) {
     return false;
   }
   if (lifecycle_.mode() == SupervisorMode::MaintenanceLocked) {
@@ -157,7 +159,8 @@ bool OutputMaintenanceControl::requestExit() noexcept {
     last_terminal_status_ = OutputMaintenanceStatus::ModeDenied;
     return false;
   }
-  if (!valid_ || enter_pending_ || exit_pending_ || rearm_pending_ || raw_pending_) {
+  if (identification_.active() || !valid_ || enter_pending_ || exit_pending_ || rearm_pending_ ||
+      raw_pending_) {
     return false;
   }
   if (lifecycle_.mode() != SupervisorMode::MaintenanceLocked ||
@@ -172,7 +175,8 @@ bool OutputMaintenanceControl::requestExit() noexcept {
 
 bool OutputMaintenanceControl::requestRaw(OutputEndpointRole role, BinaryOutputState state,
                                           std::uint64_t monotonic_ms) noexcept {
-  if (!valid_ || enter_pending_ || exit_pending_ || rearm_pending_ || raw_pending_) {
+  if (identification_.active() || !valid_ || enter_pending_ || exit_pending_ || rearm_pending_ ||
+      raw_pending_) {
     last_terminal_status_ = OutputMaintenanceStatus::Busy;
     return false;
   }
@@ -190,8 +194,27 @@ bool OutputMaintenanceControl::requestRaw(OutputEndpointRole role, BinaryOutputS
     last_terminal_status_ = OutputMaintenanceStatus::Invalid;
     return false;
   }
+  queueRaw(endpoint->endpoint, state, monotonic_ms);
+  return true;
+}
+
+bool OutputMaintenanceControl::requestIdentify(OutputEndpointRole role,
+                                               std::uint64_t monotonic_ms) noexcept {
+  if (!valid_ || transitionActive() || lifecycle_.mode() != SupervisorMode::MaintenanceLocked)
+    return false;
+  const auto* endpoint = findOutputPolicyRole(policy_, role);
+  if (endpoint == nullptr || !identification_.start(endpoint->endpoint, monotonic_ms))
+    return false;
+  has_raw_result_ = false;
+  last_raw_transport_ = {};
+  last_terminal_status_ = OutputMaintenanceStatus::Ready;
+  return true;
+}
+
+void OutputMaintenanceControl::queueRaw(OutputEndpointId endpoint, BinaryOutputState state,
+                                        std::uint64_t monotonic_ms) noexcept {
   raw_command_ = {};
-  raw_command_.endpoint = endpoint->endpoint;
+  raw_command_.endpoint = endpoint;
   raw_command_.state = state;
   raw_command_.source = OutputSource::Maintenance;
   raw_command_.reason = OutputReason::MaintenanceRequest;
@@ -201,7 +224,6 @@ bool OutputMaintenanceControl::requestRaw(OutputEndpointRole role, BinaryOutputS
   has_raw_result_ = false;
   last_raw_transport_ = {};
   last_terminal_status_ = OutputMaintenanceStatus::RawPending;
-  return true;
 }
 
 OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_ms,
@@ -211,6 +233,7 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
     return makeReport();
   }
   if (lifecycle_.mode() == SupervisorMode::FaultLocked) {
+    identification_.abort();
     enter_pending_ = false;
     exit_pending_ = false;
     rearm_pending_ = false;
@@ -271,14 +294,29 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
     return makeReport();
   }
 
+  if (identification_.due(monotonic_ms) && !raw_pending_) {
+    // At entry reject an identification whose initial safety envelope forbids
+    // either phase. Later steps still recheck the current safety envelope.
+    if (identification_.completed() == 0U &&
+        (safetyVetoes(findSafety(safety, identification_.endpoint()), BinaryOutputState::On) ||
+         safetyVetoes(findSafety(safety, identification_.endpoint()), BinaryOutputState::Off))) {
+      identification_.abort();
+      last_terminal_status_ = OutputMaintenanceStatus::SafetyVeto;
+      return makeReport();
+    }
+    queueRaw(identification_.endpoint(), identification_.nextState(), monotonic_ms);
+  }
+
   if (raw_pending_) {
     if (lifecycle_.mode() != SupervisorMode::MaintenanceLocked ||
         automation_control_.transitionActive() || lifecycle_executor_.active()) {
+      identification_.abort();
       raw_pending_ = false;
       last_terminal_status_ = OutputMaintenanceStatus::ModeDenied;
       return makeReport();
     }
     if (safetyVetoes(findSafety(safety, raw_command_.endpoint), raw_command_.state)) {
+      identification_.abort();
       raw_pending_ = false;
       has_raw_result_ = false;
       last_raw_transport_ = {};
@@ -301,8 +339,10 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
     raw_pending_ = false;
     if (tx.status == TransportStatus::Completed) {
       synchronizeBinary(raw_command_, monotonic_ms);
+      identification_.finishStep(monotonic_ms);
       last_terminal_status_ = OutputMaintenanceStatus::Ready;
     } else {
+      identification_.abort();
       last_terminal_status_ = OutputMaintenanceStatus::TxFailed;
     }
   }
@@ -321,6 +361,9 @@ OutputMaintenanceReport OutputMaintenanceControl::makeReport() const noexcept {
   value.raw_command = raw_command_;
   value.raw_transport = last_raw_transport_;
   value.physical = PhysicalOutputState::Unknown;
+  value.identify_active = identification_.active();
+  value.identify_endpoint = identification_.endpoint();
+  value.identify_completed = identification_.completed();
   if (!valid_) {
     value.status = OutputMaintenanceStatus::Invalid;
   } else if (value.mode == SupervisorMode::FaultLocked) {

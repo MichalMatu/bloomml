@@ -66,3 +66,19 @@ M01–M05 software milestones are closed in scope; M06 is the next software inte
 The 110-commit research history is now merged into `main`, but the research remains runtime-isolated. No forced integration of v4/v5/v6; no deletion of panels or old evaluation evidence; no new model training solely to increase scores; no new cloud/runtime dependency; no new firmware output authority.
 
 See `AUDIT_STATUS.md` for what has been tested in this audit, and `NEXT_CHAT.md` for the next bounded, closable sprint.
+
+## Operator sockets module — implementation boundary
+One application, an explicit USB-local socket service surface, no second automation
+controller. The compiled Mint registry supplies three known role/endpoint bindings;
+future discovery/renaming and persistent role changes belong to the existing IPO
+draft/profile owner, not a second registry. The firmware socket commands are
+socket status, socket set <role> on|off, socket identify <role>. Identification
+executes eight bounded steps via OutputMaintenanceControl, using a monotonic
+interval of at least two seconds between steps. No browser timer owns output
+execution. It is an unloaded-receiver diagnostic, denied outside MaintenanceLocked
+and on conflicting hard safety; any failure stops the sequence and physical state
+remains unknown. Check the receiver independently; RF TX is not physical ACK.
+The isolated Lab startup keeps automatic transport disabled and cannot rearm;
+normal firmware lifecycle remains unchanged. This work does not admit H1/H2/H3,
+change active profile authority or make a browser draft live. The browser module
+must distinguish queued commands, TX evidence, and unknown physical state.
