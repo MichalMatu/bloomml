@@ -1,4 +1,5 @@
-#include "IpoInputReadingRegistry.h"
+#include "../lab/IpoScenarioAdapters.h"
+#include "../lab/IpoTrace.h"
 #include "climate/ClimateRuntimeController.h"
 #include "climate/application/ClimateApplication.h"
 #include "climate/output/ConfiguredOutputEquipment.h"
@@ -8,98 +9,8 @@
 #include "climate/runtime/profile/IpoProfileWire.h"
 
 #include <cassert>
-#include <limits>
-#include <utility>
-#include <vector>
 
-namespace {
-namespace ipo = growbox::ipo;
-namespace io = growbox::app::climate_io;
-namespace runtime = io::runtime;
-namespace profile = runtime::profile;
-namespace output = growbox::app::output;
-namespace climate = growbox::climate;
-
-// Host fixture only: substitute readings and time, preserve selector,
-// schedule projection, Process and the configured supervisor.
-class ProfileSnapshot final : public io::ClimateSnapshotProvider {
-public:
-  ProfileSnapshot(const profile::DurableIpoProfile& p, climate::ClimateCapabilities caps)
-      : profile_(p), readings_(p.graph), caps_(caps) {}
-  bool snapshot(std::uint64_t, io::ClimateInputSnapshot& out) noexcept override {
-    readings_.clear();
-    assert(
-        readings_.recordFor(ipo::Driver::Tp357, 1U, ipo::Channel::Temperature, 24.0, age_ms, true));
-    assert(readings_.recordFor(ipo::Driver::Tp357, 1U, ipo::Channel::Humidity, 58.0, 0U, true));
-    assert(readings_.recordFor(ipo::Driver::Scd41, 0x62U, ipo::Channel::Co2, 1900.0, 0U, true));
-    const auto& schedule = profile_.schedule;
-    io::ClimateScheduleConfigSnapshot projected{};
-    if (!runtime::projectRuntimeSchedule(hour, schedule, projected))
-      return false;
-    const auto measure = [&](ipo::SignalRole role) -> climate::MeasuredValue {
-      const auto s = readings_.select(role, schedule.sensor_timeout_ms);
-      if (!s.usable())
-        return {};
-      return {static_cast<float>(s.value), true, s.age_ms};
-    };
-    out = {};
-    out.measurements.air_temperature_c = measure(ipo::SignalRole::InsideTemperature);
-    out.measurements.relative_humidity_pct = measure(ipo::SignalRole::InsideHumidity);
-    out.measurements.co2_ppm = measure(ipo::SignalRole::InsideCo2);
-    out.targets = projected.targets;
-    out.schedule = projected.schedule;
-    out.humidity_control_mode = projected.humidity_control_mode;
-    out.sensor_timeout_ms = projected.sensor_timeout_ms;
-    out.capabilities = caps_;
-    last = out;
-    return true;
-  }
-  std::uint8_t hour{12U};
-  std::uint64_t age_ms{0U};
-  io::ClimateInputSnapshot last{};
-
-private:
-  const profile::DurableIpoProfile& profile_;
-  ipo::InputReadingRegistry readings_;
-  climate::ClimateCapabilities caps_;
-};
-
-using CommandTrace = std::vector<std::pair<output::OutputEndpointId, output::BinaryOutputState>>;
-
-// Host-only inference double: valid proposal, provider failure, nonfinite
-// proposal, then recovery. It never substitutes the production Rule.
-class LabShadowInference final : public climate::ClimateInferenceProvider {
-public:
-  bool infer(const climate::ClimateFeatureVector&,
-             climate::ClimatePolicyRequest& request) noexcept override {
-    ++calls;
-    request.exhaust_fan = 1.0F;
-    request.humidifier = 1.0F;
-    request.co2_doser = 1.0F;
-    if (calls == 2U)
-      return false;
-    if (calls == 3U)
-      request.exhaust_fan = std::numeric_limits<float>::quiet_NaN();
-    return true;
-  }
-  unsigned calls{0U};
-};
-
-class RecordingTransport final : public output::OutputTransport {
-public:
-  output::TxResult send(const output::OutputCommand& command) noexcept override {
-    assert(command.endpoint >= 1U && command.endpoint <= 3U);
-    ++calls;
-    trace.emplace_back(command.endpoint, command.state);
-    if (fail)
-      return {output::TransportStatus::Failed, output::TransportError::Unavailable};
-    return {output::TransportStatus::Completed, output::TransportError::None};
-  }
-  unsigned calls{0U};
-  bool fail{false};
-  CommandTrace trace{};
-};
-} // namespace
+using namespace bloomml::test_lab;
 
 static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& decoded,
                                            LabShadowInference* inference) {
@@ -125,9 +36,14 @@ static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& dec
   io::ClimateApplication app(process, source, sink);
   climate::ClimateRuntimeDecision decision{};
   io::ClimateOutputSupervisorCycleContext context{};
-  auto setSchedule = [&](std::uint64_t time) {
+  const auto frames = mintFaultSequence(decoded.schedule.sensor_timeout_ms);
+  auto setFrame = [&](const ScenarioFrame& frame) {
+    source.frame = frame;
+    fake.fail = frame.transport_fails;
+    fake.now_ms = frame.time_ms;
+    const auto time = frame.time_ms;
     io::ClimateScheduleConfigSnapshot projected{};
-    assert(runtime::projectRuntimeSchedule(source.hour, decoded.schedule, projected));
+    assert(runtime::projectRuntimeSchedule(source.frame.hour, decoded.schedule, projected));
     context.schedule.metadata = {time, time, output::OutputSource::Schedule,
                                  output::OutputReason::ScheduleRequest};
     assert(output::setEndpointIntent(context.schedule.endpoints[0], 2U,
@@ -158,8 +74,8 @@ static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& dec
     assert(false);
     return output::OutputEndpointExecutionTelemetry{};
   };
-  setSchedule(300000U);
-  const auto day = app.tick(300000U, decision);
+  setFrame(frames[0]);
+  const auto day = app.tick(frames[0].time_ms, decision);
   assert(day.input_sampled && day.command_applied);
   assert(!decision.authoritative_ml);
   assert(decision.ml_evaluated == (inference != nullptr));
@@ -183,7 +99,8 @@ static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& dec
     assert(state && state->physical.state == output::PhysicalOutputState::Unknown);
     assert(!state->physical.has_independent_feedback);
   }
-  const auto day_observer = observe(300000U);
+  const auto day_observer = observe(frames[0].time_ms);
+  emitTrace(frames[0], source.last, day, decision, day_observer);
   const auto fan_observed = endpoint(day_observer, 1U);
   assert(fan_observed.control.active && fan_observed.control.level > 0.0F);
   assert(fan_observed.resolved && fan_observed.attempted_this_cycle);
@@ -194,34 +111,36 @@ static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& dec
   assert(lamp_day.schedule.active && lamp_day.schedule.level == 1.0F);
   assert(lamp_day.last_command_known &&
          lamp_day.last_command_state == output::BinaryOutputState::On);
-  source.hour = 23U;
-  setSchedule(301000U);
-  const auto night = app.tick(301000U, decision);
+  setFrame(frames[1]);
+  const auto night = app.tick(frames[1].time_ms, decision);
   assert(night.input_sampled && !source.last.targets.co2_enabled);
   assert(!decision.authoritative_ml && !decision.ml_evaluated);
   if (inference)
     assert(night.runtime_status == climate::ClimateRuntimeStatus::MlInferenceFailed);
   assert(source.last.schedule.light_level == 0.0F);
-  const auto lamp_night = endpoint(observe(301000U), 2U);
+  const auto night_observer = observe(frames[1].time_ms);
+  emitTrace(frames[1], source.last, night, decision, night_observer);
+  const auto lamp_night = endpoint(night_observer, 2U);
   assert(lamp_night.schedule.active && lamp_night.schedule.level == 0.0F);
   assert(lamp_night.last_command_known &&
          lamp_night.last_command_state == output::BinaryOutputState::Off);
-  source.age_ms = decoded.schedule.sensor_timeout_ms + 1U;
-  setSchedule(302000U);
-  const auto stale = app.tick(302000U, decision);
+  setFrame(frames[2]);
+  const auto stale = app.tick(frames[2].time_ms, decision);
   assert(stale.input_sampled && !source.last.measurements.air_temperature_c.valid);
   assert(!decision.authoritative_ml && !decision.ml_evaluated);
   if (inference)
     assert(stale.runtime_status == climate::ClimateRuntimeStatus::MlInferenceFailed);
   assert(decision.rule.safe.exhaust_fan == 0.0F);
   assert(decision.rule.safe.humidifier == 0.0F);
-  const auto held = endpoint(observe(302000U), 1U);
+  const auto stale_observer = observe(frames[2].time_ms);
+  emitTrace(frames[2], source.last, stale, decision, stale_observer);
+  const auto held = endpoint(stale_observer, 1U);
   assert(held.held_by_dwell && held.last_command_state == output::BinaryOutputState::On);
   // After dwell expiry the OFF attempt fails. It must not be recorded as
   // a successful command or independent physical state.
-  fake.fail = true;
-  setSchedule(600000U);
-  const auto failed = app.tick(600000U, decision);
+  setFrame(frames[3]);
+  const auto failed = app.tick(frames[3].time_ms, decision);
+  emitTrace(frames[3], source.last, failed, decision, observe(frames[3].time_ms));
   assert(failed.io_status == climate::ClimateLoopIoStatus::ActuatorApplyFailed);
   assert(failed.fail_safe_attempted && !failed.fail_safe_applied);
   assert(app.actuatorFaultLatched());
