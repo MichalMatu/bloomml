@@ -1,6 +1,7 @@
 #pragma once
 
 #include "climate/ClimateControlLoop.h"
+#include "climate/output/OutputTypes.h"
 #include "climate/runtime/admin/MeasurementView.h"
 
 #include <type_traits>
@@ -15,6 +16,13 @@ namespace growbox::app::climate_io::runtime::admin {
 
 // First observer slice: control-cycle evidence only, not the complete API.
 // Captured values retain their original ages and are never resampled.
+struct SupervisorEvidence {
+  bool available = false;
+  output::SupervisorMode mode = output::SupervisorMode::BootLocked;
+  bool transport_available = false;
+  bool output_ready = false;
+};
+
 struct CycleEvidence {
   bool process_ran = false;
   ::growbox::climate::ClimateLoopResult result{};
@@ -27,6 +35,7 @@ struct CycleEvidence {
   ::growbox::climate::ClimatePolicyRequest ml_safe{};
   std::uint32_t arbitration_interventions = 0U;
   std::uint32_t safety_interventions = 0U;
+  SupervisorEvidence supervisor{};
 };
 
 // Project only evidence from this cycle. Failed or diagnostic-only execution
@@ -78,6 +87,8 @@ public:
   bool publish(std::uint64_t captured_ms, const CycleEvidence& evidence) noexcept {
     if (boot_id_ == 0U || captured_ms > kMaxWireInteger ||
         (!evidence.process_ran && evidence.result.input_sampled) ||
+        (evidence.supervisor.available && evidence.supervisor.output_ready &&
+         !evidence.supervisor.transport_available) ||
         (evidence.result.fail_safe_applied && !evidence.result.fail_safe_attempted))
       return false;
     Guard guard(lock_);
