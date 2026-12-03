@@ -1,0 +1,20 @@
+# BloomML Test Lab — integration plan and scope
+
+Baseline: c94141c. Test-only first slice; no physical admission.
+
+## TL01 inventory
+- Virtual HIL (host): scripted input, virtual timestamps, shadow provider, role sink.
+- Deterministic fake runtime: existing timestamp-driven scenario generator.
+- Fault soak: stale/invalid/unavailable input, actuator rejects, latch/recovery.
+- Runtime parity: Python replay fixtures and real C++ runtime.
+- M06 vertical: real JSON decoder, graph selection, schedule, Rule, configured supervisor, fake transport, execution telemetry.
+- LampSafety and IPO transaction/journal: component tests, not independent hardware qualification.
+- Research v4/v5 simulator and MPC are separate from production climate-v6.
+
+## TL02/TL03 initial slice
+Reuse the M06 vertical fixture; record every attempted endpoint/state and compare Rule vs ML Shadow with valid, failed and nonfinite inference and recovery. No second Process or physical transport. make test-lab groups existing host gates in one reusable HOST_BUILD_DIR; cJSON from an existing ESP-IDF checkout is mandatory. Individual impacted tests remain the fast path. No downloads or firmware build.
+
+## Next slices
+TL02: extract scenario frames and virtual time from existing fixtures, with validity/age, schedule, device identities, deterministic seeds. TL03: structured per-tick trace of inputs, Rule, ML proposal/status, requested/resolved/attempted/observed outputs, virtual time; no fabricated physical ACK. TL04: matrix of novel cross-layer failure transitions, expected invariants, replay IDs. TL05: host-only H2 lifecycle lock/quiesce and H3 transaction denial/rollback; physical admission remains blocked by H1. TL06: timestamped SD/Shelly replay with provenance and aggregate power only. TL07: same fixtures on an explicitly isolated ESP32-S3 target; compare actual model/encoder versions, numerical tolerance, inference latency, heap/stack, watchdog and Rule invariance. Separate model/mock evidence. HIL is not Virtual HIL: hardware and real inference need exact firmware/model SHA and fresh independent isolation.
+
+Existing ClimateInferenceProvider is the inference boundary. Do not enable MlActive or wire v4/v5 research model into climate-v6. First inventory exact deployed provider and compatible model artifacts. Keep ClosedIpoActivationGate closed, Mint boot and independent LampSafety unchanged. OutputSupervisor owns outputs. No flash, serial, RF, relay writes or production changes in initial Lab.

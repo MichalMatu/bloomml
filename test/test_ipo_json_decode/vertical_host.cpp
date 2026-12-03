@@ -8,6 +8,9 @@
 #include "climate/runtime/profile/IpoProfileWire.h"
 
 #include <cassert>
+#include <limits>
+#include <utility>
+#include <vector>
 
 namespace {
 namespace ipo = growbox::ipo;
@@ -25,18 +28,18 @@ public:
       : profile_(p), readings_(p.graph), caps_(caps) {}
   bool snapshot(std::uint64_t, io::ClimateInputSnapshot& out) noexcept override {
     readings_.clear();
-    assert(readings_.recordFor(ipo::Driver::Tp357, 1U, ipo::Channel::Temperature,
-                               24.0, age_ms, true));
-    assert(readings_.recordFor(ipo::Driver::Tp357, 1U, ipo::Channel::Humidity,
-                               58.0, 0U, true));
-    assert(readings_.recordFor(ipo::Driver::Scd41, 0x62U, ipo::Channel::Co2,
-                               1900.0, 0U, true));
+    assert(
+        readings_.recordFor(ipo::Driver::Tp357, 1U, ipo::Channel::Temperature, 24.0, age_ms, true));
+    assert(readings_.recordFor(ipo::Driver::Tp357, 1U, ipo::Channel::Humidity, 58.0, 0U, true));
+    assert(readings_.recordFor(ipo::Driver::Scd41, 0x62U, ipo::Channel::Co2, 1900.0, 0U, true));
     const auto& schedule = profile_.schedule;
     io::ClimateScheduleConfigSnapshot projected{};
-    if (!runtime::projectRuntimeSchedule(hour, schedule, projected)) return false;
+    if (!runtime::projectRuntimeSchedule(hour, schedule, projected))
+      return false;
     const auto measure = [&](ipo::SignalRole role) -> climate::MeasuredValue {
       const auto s = readings_.select(role, schedule.sensor_timeout_ms);
-      if (!s.usable()) return {};
+      if (!s.usable())
+        return {};
       return {static_cast<float>(s.value), true, s.age_ms};
     };
     out = {};
@@ -54,10 +57,32 @@ public:
   std::uint8_t hour{12U};
   std::uint64_t age_ms{0U};
   io::ClimateInputSnapshot last{};
+
 private:
   const profile::DurableIpoProfile& profile_;
   ipo::InputReadingRegistry readings_;
   climate::ClimateCapabilities caps_;
+};
+
+using CommandTrace = std::vector<std::pair<output::OutputEndpointId, output::BinaryOutputState>>;
+
+// Host-only inference double: valid proposal, provider failure, nonfinite
+// proposal, then recovery. It never substitutes the production Rule.
+class LabShadowInference final : public climate::ClimateInferenceProvider {
+public:
+  bool infer(const climate::ClimateFeatureVector&,
+             climate::ClimatePolicyRequest& request) noexcept override {
+    ++calls;
+    request.exhaust_fan = 1.0F;
+    request.humidifier = 1.0F;
+    request.co2_doser = 1.0F;
+    if (calls == 2U)
+      return false;
+    if (calls == 3U)
+      request.exhaust_fan = std::numeric_limits<float>::quiet_NaN();
+    return true;
+  }
+  unsigned calls{0U};
 };
 
 class RecordingTransport final : public output::OutputTransport {
@@ -65,25 +90,29 @@ public:
   output::TxResult send(const output::OutputCommand& command) noexcept override {
     assert(command.endpoint >= 1U && command.endpoint <= 3U);
     ++calls;
-    if (fail) return {output::TransportStatus::Failed, output::TransportError::Unavailable};
+    trace.emplace_back(command.endpoint, command.state);
+    if (fail)
+      return {output::TransportStatus::Failed, output::TransportError::Unavailable};
     return {output::TransportStatus::Completed, output::TransportError::None};
   }
   unsigned calls{0U};
   bool fail{false};
+  CommandTrace trace{};
 };
 } // namespace
 
-void testProfileVerticalHost(const profile::DurableIpoProfile& decoded) {
+static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& decoded,
+                                           LabShadowInference* inference) {
   assert(!ipo::assessCrowPanelReference(decoded.graph).apply_authorized);
   RecordingTransport fake;
   output::ConfiguredOutputEquipment::Bindings bindings{};
   for (std::uint16_t i = 1U; i <= 3U; ++i)
-    bindings[i-1U] = {ipo::Driver::Rf433BinarySocket, i, i, i, &fake};
+    bindings[i - 1U] = {ipo::Driver::Rf433BinarySocket, i, i, i, &fake};
   output::ConfiguredOutputEquipment equipment(decoded.graph, bindings, 3U);
   assert(equipment.valid());
   output::ConfiguredOutputPolicies policies(equipment);
   output::OutputStateStore store;
-  const std::array<output::OutputEndpointId, output::kOutputEndpointCapacity> endpoints{1U,2U,3U};
+  const std::array<output::OutputEndpointId, output::kOutputEndpointCapacity> endpoints{1U, 2U, 3U};
   assert(store.configure(endpoints, 3U));
   output::ConfiguredOutputTransport transport(equipment);
   output::OutputSupervisorResolver resolver(policies.config());
@@ -91,8 +120,8 @@ void testProfileVerticalHost(const profile::DurableIpoProfile& decoded) {
   io::ClimateOutputSupervisorSink sink(equipment.semantic(), resolver, executor, store);
   ProfileSnapshot source(decoded, equipment.capabilities());
   climate::ClimateRuntimeConfig config{};
-  config.mode = climate::ClimatePolicyMode::Rule;
-  climate::ClimateRuntimeController process(nullptr, config);
+  config.mode = inference ? climate::ClimatePolicyMode::MlShadow : climate::ClimatePolicyMode::Rule;
+  climate::ClimateRuntimeController process(inference, config);
   io::ClimateApplication app(process, source, sink);
   climate::ClimateRuntimeDecision decision{};
   io::ClimateOutputSupervisorCycleContext context{};
@@ -102,7 +131,7 @@ void testProfileVerticalHost(const profile::DurableIpoProfile& decoded) {
     context.schedule.metadata = {time, time, output::OutputSource::Schedule,
                                  output::OutputReason::ScheduleRequest};
     assert(output::setEndpointIntent(context.schedule.endpoints[0], 2U,
-                                    projected.schedule.light_level));
+                                     projected.schedule.light_level));
     sink.setCycleContext(context);
   };
   auto observe = [&](std::uint64_t time) {
@@ -111,8 +140,9 @@ void testProfileVerticalHost(const profile::DurableIpoProfile& decoded) {
     cycle.control = sink.lastControlIntent();
     cycle.schedule = context.schedule;
     output::OutputExecutionTelemetrySnapshot snapshot{};
-    assert(output::buildOutputExecutionTelemetry(cycle, sink.lastResolution(), store,
-           true, false, output::OutputLifecycleEvent::Boot, true, snapshot));
+    assert(output::buildOutputExecutionTelemetry(cycle, sink.lastResolution(), store, true, false,
+                                                 output::OutputLifecycleEvent::Boot, true,
+                                                 snapshot));
     assert(snapshot.endpoint_count == 3U);
     for (unsigned i = 0; i < snapshot.endpoint_count; ++i) {
       assert(snapshot.endpoints[i].physical_state == output::PhysicalOutputState::Unknown);
@@ -123,13 +153,16 @@ void testProfileVerticalHost(const profile::DurableIpoProfile& decoded) {
   auto endpoint = [](const output::OutputExecutionTelemetrySnapshot& snapshot,
                      output::OutputEndpointId id) {
     for (unsigned i = 0; i < snapshot.endpoint_count; ++i)
-      if (snapshot.endpoints[i].endpoint == id) return snapshot.endpoints[i];
+      if (snapshot.endpoints[i].endpoint == id)
+        return snapshot.endpoints[i];
     assert(false);
     return output::OutputEndpointExecutionTelemetry{};
   };
   setSchedule(300000U);
   const auto day = app.tick(300000U, decision);
   assert(day.input_sampled && day.command_applied);
+  assert(!decision.authoritative_ml);
+  assert(decision.ml_evaluated == (inference != nullptr));
   assert(source.last.targets.co2_enabled && source.last.targets.co2_ppm == 900.0F);
   assert(source.last.schedule.light_level == 1.0F);
   assert(decision.rule.safe.exhaust_fan > 0.0F);
@@ -139,7 +172,8 @@ void testProfileVerticalHost(const profile::DurableIpoProfile& decoded) {
   // resolved commands and attempts, not the coordinator's desired snapshot.
   bool requested_fan = false;
   for (const auto& intent : sink.lastControlIntent().endpoints)
-    if (intent.endpoint == 1U) requested_fan = intent.level > 0.0F;
+    if (intent.endpoint == 1U)
+      requested_fan = intent.level > 0.0F;
   assert(requested_fan);
   assert(fan && fan->has_resolved && fan->has_attempt && fan->has_successful_command);
   assert(fan->last_successful_command.state == output::BinaryOutputState::On);
@@ -158,19 +192,27 @@ void testProfileVerticalHost(const profile::DurableIpoProfile& decoded) {
          fan_observed.last_command_state == output::BinaryOutputState::On);
   const auto lamp_day = endpoint(day_observer, 2U);
   assert(lamp_day.schedule.active && lamp_day.schedule.level == 1.0F);
-  assert(lamp_day.last_command_known && lamp_day.last_command_state == output::BinaryOutputState::On);
+  assert(lamp_day.last_command_known &&
+         lamp_day.last_command_state == output::BinaryOutputState::On);
   source.hour = 23U;
   setSchedule(301000U);
   const auto night = app.tick(301000U, decision);
   assert(night.input_sampled && !source.last.targets.co2_enabled);
+  assert(!decision.authoritative_ml && !decision.ml_evaluated);
+  if (inference)
+    assert(night.runtime_status == climate::ClimateRuntimeStatus::MlInferenceFailed);
   assert(source.last.schedule.light_level == 0.0F);
   const auto lamp_night = endpoint(observe(301000U), 2U);
   assert(lamp_night.schedule.active && lamp_night.schedule.level == 0.0F);
-  assert(lamp_night.last_command_known && lamp_night.last_command_state == output::BinaryOutputState::Off);
+  assert(lamp_night.last_command_known &&
+         lamp_night.last_command_state == output::BinaryOutputState::Off);
   source.age_ms = decoded.schedule.sensor_timeout_ms + 1U;
   setSchedule(302000U);
   const auto stale = app.tick(302000U, decision);
   assert(stale.input_sampled && !source.last.measurements.air_temperature_c.valid);
+  assert(!decision.authoritative_ml && !decision.ml_evaluated);
+  if (inference)
+    assert(stale.runtime_status == climate::ClimateRuntimeStatus::MlInferenceFailed);
   assert(decision.rule.safe.exhaust_fan == 0.0F);
   assert(decision.rule.safe.humidifier == 0.0F);
   const auto held = endpoint(observe(302000U), 1U);
@@ -189,4 +231,16 @@ void testProfileVerticalHost(const profile::DurableIpoProfile& decoded) {
   assert(failed_fan->physical.state == output::PhysicalOutputState::Unknown);
   assert(!failed_fan->physical.has_independent_feedback);
   assert(!ipo::assessCrowPanelReference(decoded.graph).apply_authorized);
+  assert(!decision.authoritative_ml);
+  if (inference)
+    assert(inference->calls == 4U && decision.ml_evaluated);
+  return fake.trace;
+}
+
+void testProfileVerticalHost(const profile::DurableIpoProfile& decoded) {
+  const auto rule = runProfileVerticalHost(decoded, nullptr);
+  LabShadowInference inference;
+  const auto shadow = runProfileVerticalHost(decoded, &inference);
+  assert(!rule.empty());
+  assert(rule == shadow); // every attempted endpoint/state, including fail-safe
 }

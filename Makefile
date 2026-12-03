@@ -9,6 +9,9 @@ IDF_BUILD_DIR ?= build/idf
 IDF_GATE_BUILD_DIR ?= build/idf-gate
 HOST_BUILD_DIR ?= build/host-tests
 HOST_BUILD_JOBS ?= 4
+LAB_CJSON_SOURCE_DIR ?= $(if $(IDF_PATH),$(IDF_PATH)/components/json/cJSON)
+LAB_HOST_TARGETS := climate_virtual_hil_tests climate_deterministic_fake_runtime_tests climate_fault_soak_tests climate_runtime_parity_tests stage28d_lamp_safety_tests ipo_activation_tests ipo_json_decode_tests
+LAB_HOST_REGEX := ^(climate_virtual_hil_tests|climate_deterministic_fake_runtime_tests|climate_fault_soak_tests|climate_runtime_parity_tests|stage28d_lamp_safety_tests|ipo_activation_tests|ipo_json_decode_tests)$$
 N8_BUILD_DIR ?= build/idf-n8
 N32R16V_BUILD_DIR ?= build/idf-n32r16v
 CROWPANEL_BUILD_DIR ?= build/idf-stage27c-crowpanel
@@ -23,7 +26,7 @@ endif
 
 .DEFAULT_GOAL := help
 
-.PHONY: test-ipo
+.PHONY: test-ipo test-lab
 .PHONY: help setup setup-dev install-hooks ensure-venv ensure-idf \
         check check-fast check-push fmt lint clang-tidy-host schema schema-check \
         train-quick train-full probe-sim \
@@ -157,6 +160,13 @@ test-host:
 	bash scripts/test_display_host.sh
 
 # New IPO v2 narrow gate: transaction and production NVS adapter (mocked NVS API).
+# One host build directory; real decoder is mandatory for full IPO Lab.
+test-lab:
+	@test -n "$(LAB_CJSON_SOURCE_DIR)" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.c" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.h" || { echo 'Set LAB_CJSON_SOURCE_DIR to existing cJSON source (or source ESP-IDF).' >&2; exit 2; }
+	cmake -S test/host -B "$(HOST_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)"
+	cmake --build "$(HOST_BUILD_DIR)" --target $(LAB_HOST_TARGETS) --parallel $(HOST_BUILD_JOBS)
+	ctest --test-dir "$(HOST_BUILD_DIR)" --no-tests=error -R '$(LAB_HOST_REGEX)' --output-on-failure
+
 test-ipo:
 	cmake -S test/host -B $(HOST_BUILD_DIR)
 	cmake --build $(HOST_BUILD_DIR) --target ipo_profile_tests ipo_activation_tests ipo_nvs_journal_tests --parallel 2
