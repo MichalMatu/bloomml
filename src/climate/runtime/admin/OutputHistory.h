@@ -32,8 +32,7 @@ struct OutputHistory {
 inline OutputHistory captureOutputHistory(const output::OutputStateStore& store,
                                           std::uint64_t now_ms) noexcept {
   OutputHistory result{};
-  if (!store.valid() || now_ms > kMaxWireInteger ||
-      store.configuredCount() > result.entries.size())
+  if (!store.valid() || now_ms > kMaxWireInteger || store.configuredCount() > result.entries.size())
     return {};
   result.captured_ms = now_ms;
   for (std::size_t i = 0U; i < store.configuredCount(); ++i) {
