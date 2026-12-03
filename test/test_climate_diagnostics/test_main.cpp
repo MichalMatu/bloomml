@@ -1,8 +1,10 @@
 #include "climate/ClimateDiagnostics.h"
+#include "climate/runtime/admin/MeasurementView.h"
 
 #include <cassert>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 
 using namespace growbox::app::climate_io;
 using namespace growbox::climate;
@@ -156,11 +158,44 @@ void testDiagnosticsCopiesExistingControlEvidenceOnly() {
   assert(diagnostics.actuator_fault_latched);
 }
 
+void testNativeMeasurementViewPreservesEvidence() {
+  using runtime::admin::kMaxWireInteger;
+  using runtime::admin::projectMeasurement;
+
+  const auto missing = projectMeasurement({420.0F, false, kUnknownMeasurementAgeMs}, 100U);
+  assert(missing && missing->status == MeasurementStatus::Unavailable);
+  assert(!missing->value && !missing->age_ms);
+
+  const auto invalid = projectMeasurement({420.0F, false, 1U}, 100U);
+  assert(invalid && invalid->status == MeasurementStatus::Invalid);
+  assert(!invalid->value && invalid->age_ms == 1U);
+
+  const auto nan =
+      projectMeasurement({std::numeric_limits<float>::quiet_NaN(), true, 0U}, 100U);
+  assert(nan && nan->status == MeasurementStatus::Invalid && !nan->value);
+  const auto infinity =
+      projectMeasurement({std::numeric_limits<float>::infinity(), true, 0U}, 100U);
+  assert(infinity && infinity->status == MeasurementStatus::Invalid && !infinity->value);
+
+  const auto fresh = projectMeasurement({0.0F, true, 100U}, 100U);
+  assert(fresh && fresh->status == MeasurementStatus::Fresh);
+  assert(fresh->value == 0.0F && fresh->age_ms == 100U);
+  const auto stale = projectMeasurement({22.0F, true, 101U}, 100U);
+  assert(stale && stale->status == MeasurementStatus::Stale);
+  assert(stale->value == 22.0F && stale->age_ms == 101U);
+
+  assert(projectMeasurement({22.0F, true, kMaxWireInteger}, 100U));
+  assert(!projectMeasurement({22.0F, true, kMaxWireInteger + 1U}, 100U));
+  assert(!projectMeasurement({22.0F, true, 0U}, 0U));
+  assert(!projectMeasurement({22.0F, true, 0U}, kMaxWireInteger + 1U));
+}
+
 } // namespace
 
 int main() {
   testObservedProviderIsTransparentAndSingleRead();
   testObservedProviderRecordsUnavailableWithoutInventingSnapshot();
   testDiagnosticsCopiesExistingControlEvidenceOnly();
+  testNativeMeasurementViewPreservesEvidence();
   return 0;
 }
