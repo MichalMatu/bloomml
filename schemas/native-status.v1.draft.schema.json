@@ -1,0 +1,925 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BloomML native admin status v1 — proposed read-only wire contract",
+  "description": "Draft for A1 review, not a deployed API or an activation contract. All times are monotonic milliseconds within the named boot, not wall-clock timestamps. Null denotes unavailable evidence. Cross-field freshness, identity and uniqueness require semantic tests in addition to JSON Schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "schema_version",
+    "boot_id",
+    "generation",
+    "captured_ms",
+    "cycle",
+    "supervisor",
+    "outputs",
+    "health"
+  ],
+  "properties": {
+    "kind": {
+      "const": "bloomml.native-status"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "boot_id": {
+      "type": "string",
+      "pattern": "^(?!0{16}$)[0-9a-f]{16}$"
+    },
+    "generation": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "captured_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "cycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "input_sampled",
+        "process_ran",
+        "input",
+        "decision"
+      ],
+      "properties": {
+        "input_sampled": {
+          "type": "boolean"
+        },
+        "process_ran": {
+          "type": "boolean"
+        },
+        "input": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/control_input"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/decision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "input_sampled": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "input": {
+                "$ref": "#/$defs/control_input"
+              },
+              "process_ran": {
+                "const": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "process_ran": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "decision": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "decision": {
+                "$ref": "#/$defs/decision"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "supervisor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "transport_available",
+        "output_ready"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "boot_locked",
+            "arming",
+            "automatic",
+            "recovering",
+            "disabled",
+            "fault_locked",
+            "maintenance_locked"
+          ]
+        },
+        "transport_available": {
+          "type": "boolean"
+        },
+        "output_ready": {
+          "type": "boolean"
+        }
+      },
+      "if": {
+        "properties": {
+          "transport_available": {
+            "const": false
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "output_ready": {
+            "const": false
+          }
+        }
+      }
+    },
+    "outputs": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "captured_ms",
+            "endpoints"
+          ],
+          "properties": {
+            "captured_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "endpoints": {
+              "type": "array",
+              "maxItems": 7,
+              "items": {
+                "$ref": "#/$defs/endpoint"
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "health": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wifi",
+        "storage",
+        "profile"
+      ],
+      "properties": {
+        "wifi": {
+          "enum": [
+            "unknown",
+            "disconnected",
+            "ip_ready"
+          ]
+        },
+        "storage": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "captured_ms",
+                "backend",
+                "sd_mounted",
+                "last_write_ms",
+                "write_errors",
+                "queue_drops"
+              ],
+              "properties": {
+                "captured_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "backend": {
+                  "enum": [
+                    "none",
+                    "sd",
+                    "flash"
+                  ]
+                },
+                "sd_mounted": {
+                  "type": "boolean"
+                },
+                "last_write_ms": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "write_errors": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4294967295
+                },
+                "queue_drops": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4294967295
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "captured_ms",
+                "active_origin",
+                "active_generation",
+                "stored_generation",
+                "activation_admitted"
+              ],
+              "properties": {
+                "captured_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "active_origin": {
+                  "enum": [
+                    "unknown",
+                    "builtin_mint",
+                    "operator_v2"
+                  ]
+                },
+                "active_generation": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 4294967295
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "stored_generation": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 4294967295
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "activation_admitted": {
+                  "type": "boolean"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "measurement": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "value",
+            "age_ms"
+          ],
+          "properties": {
+            "status": {
+              "const": "unavailable"
+            },
+            "value": {
+              "type": "null"
+            },
+            "age_ms": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "value",
+            "age_ms"
+          ],
+          "properties": {
+            "status": {
+              "const": "invalid"
+            },
+            "value": {
+              "type": "null"
+            },
+            "age_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "value",
+            "age_ms"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "fresh",
+                "stale"
+              ]
+            },
+            "value": {
+              "type": "number"
+            },
+            "age_ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        }
+      ]
+    },
+    "control_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sensor_timeout_ms",
+        "measurements",
+        "humidity_mode",
+        "targets",
+        "light_level",
+        "capabilities"
+      ],
+      "properties": {
+        "sensor_timeout_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "measurements": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "air_temperature_c",
+            "relative_humidity_pct",
+            "co2_ppm",
+            "outside_temperature_c",
+            "outside_humidity_pct"
+          ],
+          "properties": {
+            "air_temperature_c": {
+              "$ref": "#/$defs/measurement"
+            },
+            "relative_humidity_pct": {
+              "$ref": "#/$defs/measurement"
+            },
+            "co2_ppm": {
+              "$ref": "#/$defs/measurement"
+            },
+            "outside_temperature_c": {
+              "$ref": "#/$defs/measurement"
+            },
+            "outside_humidity_pct": {
+              "$ref": "#/$defs/measurement"
+            }
+          }
+        },
+        "humidity_mode": {
+          "enum": [
+            "rh",
+            "vpd"
+          ]
+        },
+        "targets": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "air_temperature_c",
+            "relative_humidity_pct",
+            "air_vpd_kpa",
+            "co2_enabled",
+            "co2_ppm"
+          ],
+          "properties": {
+            "air_temperature_c": {
+              "type": "number"
+            },
+            "relative_humidity_pct": {
+              "type": "number"
+            },
+            "air_vpd_kpa": {
+              "type": "number"
+            },
+            "co2_enabled": {
+              "type": "boolean"
+            },
+            "co2_ppm": {
+              "type": "number"
+            }
+          }
+        },
+        "light_level": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "capabilities": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "heater",
+            "cooler",
+            "exhaust_fan",
+            "humidifier",
+            "dehumidifier",
+            "co2_doser"
+          ],
+          "properties": {
+            "heater": {
+              "type": "boolean"
+            },
+            "cooler": {
+              "type": "boolean"
+            },
+            "exhaust_fan": {
+              "type": "boolean"
+            },
+            "humidifier": {
+              "type": "boolean"
+            },
+            "dehumidifier": {
+              "type": "boolean"
+            },
+            "co2_doser": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "levels": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "heater",
+        "cooler",
+        "exhaust_fan",
+        "humidifier",
+        "dehumidifier",
+        "co2_doser"
+      ],
+      "properties": {
+        "heater": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "cooler": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "exhaust_fan": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "humidifier": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "dehumidifier": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "co2_doser": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "known_levels": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "heater",
+        "cooler",
+        "exhaust_fan",
+        "humidifier",
+        "dehumidifier",
+        "co2_doser"
+      ],
+      "properties": {
+        "heater": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cooler": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "exhaust_fan": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "humidifier": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dehumidifier": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "co2_doser": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "authoritative_ml",
+        "rule_safe",
+        "ml_safe",
+        "execution",
+        "arbitration_interventions",
+        "safety_interventions"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "rule",
+            "ml_shadow",
+            "ml_active"
+          ]
+        },
+        "authoritative_ml": {
+          "type": "boolean"
+        },
+        "rule_safe": {
+          "$ref": "#/$defs/levels"
+        },
+        "ml_safe": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/levels"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "execution": {
+          "$ref": "#/$defs/known_levels"
+        },
+        "arbitration_interventions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "safety_interventions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      "if": {
+        "properties": {
+          "authoritative_ml": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "mode": {
+            "const": "ml_active"
+          },
+          "ml_safe": {
+            "$ref": "#/$defs/levels"
+          }
+        }
+      }
+    },
+    "endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "endpoint_id",
+        "requested",
+        "resolved",
+        "attempt",
+        "last_successful_command",
+        "physical_observation"
+      ],
+      "properties": {
+        "endpoint_id": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65534
+        },
+        "requested": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "level",
+                "source"
+              ],
+              "properties": {
+                "level": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "source": {
+                  "enum": [
+                    "climate",
+                    "schedule",
+                    "manual",
+                    "safety",
+                    "lifecycle",
+                    "maintenance"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resolved": {
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "on"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attempt": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "command",
+                "status",
+                "error"
+              ],
+              "properties": {
+                "command": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "state",
+                    "source",
+                    "at_ms"
+                  ],
+                  "properties": {
+                    "state": {
+                      "enum": [
+                        "off",
+                        "on"
+                      ]
+                    },
+                    "source": {
+                      "enum": [
+                        "climate",
+                        "schedule",
+                        "manual",
+                        "safety",
+                        "lifecycle",
+                        "maintenance"
+                      ]
+                    },
+                    "at_ms": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                },
+                "status": {
+                  "enum": [
+                    "completed",
+                    "failed"
+                  ]
+                },
+                "error": {
+                  "enum": [
+                    "none",
+                    "invalid_endpoint",
+                    "invalid_command",
+                    "unavailable",
+                    "busy",
+                    "io_failure"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_successful_command": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "state",
+                "source",
+                "at_ms"
+              ],
+              "properties": {
+                "state": {
+                  "enum": [
+                    "off",
+                    "on"
+                  ]
+                },
+                "source": {
+                  "enum": [
+                    "climate",
+                    "schedule",
+                    "manual",
+                    "safety",
+                    "lifecycle",
+                    "maintenance"
+                  ]
+                },
+                "at_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "physical_observation": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "state",
+                "observed_ms",
+                "independent"
+              ],
+              "properties": {
+                "state": {
+                  "enum": [
+                    "off",
+                    "on"
+                  ]
+                },
+                "observed_ms": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "independent": {
+                  "type": "boolean"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
