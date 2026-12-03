@@ -2,6 +2,15 @@
 
 Decision date: 2026-11-07. This document describes the intended product and current limitations; it does not authorize ML to actuate hardware.
 
+## Native operator administration (2026-12-03)
+
+The operator approved an ESP32-hosted admin application and same-origin
+versioned API in place of the temporary Web Serial Sockets panel.
+[NATIVE_ADMIN.md](NATIVE_ADMIN.md) owns the migration order. Reuse the IPO
+draft and existing runtime owners; no parallel product, arbitrary RPC proxy,
+or physical authority is introduced. Previous browser USB commissioning
+instructions are superseded.
+
 ## IPO v2 evolution (2026-11-07)
 
 The operator homepage now edits a bounded, draft-only **DeviceProfile v2**, with device/driver instances, prioritized signals, typable processing, output roles and many-to-one links. Fixed v1 is preserved at `/lab/profile-v1`; v5 research at `/lab/v5`. Actual hardware still uses fixed Mint and three RF433 outputs. The typed transaction exists in firmware source and diagnostics show stored vs active, but production `ClosedIpoActivationGate` prevents apply. The offline draft is not active ML or hardware configuration. Details and capability truth are in `CONFIGURATION_FLOW.md`.

@@ -32,7 +32,6 @@ Stage28ServiceConsole::Stage28ServiceConsole(Config config, native::BleClimateSc
                        ble, scd41, clock, rf_diagnostics, *this, output_commands_) {
 #ifdef BLOOMML_LAB_SHELLY_READONLY
   wifi_provisioning_ = config.wifi_provisioning;
-  shelly_probe_ = config.shelly_probe;
 #endif
 }
 
@@ -75,8 +74,6 @@ void Stage28ServiceConsole::poll(std::uint64_t now_ms) noexcept {
 
 #ifdef BLOOMML_LAB_SHELLY_READONLY
   wifi_ingress_.tick(now_ms);
-  if (shelly_probe_)
-    shelly_probe_->tick(now_ms, wifi_provisioning_ && wifi_provisioning_->ready());
   const auto wipeBytes = [](auto& bytes) {
     auto* data = reinterpret_cast<volatile unsigned char*>(bytes.data());
     for (std::size_t i = 0; i < bytes.size(); ++i)
@@ -170,23 +167,6 @@ void Stage28ServiceConsole::poll(std::uint64_t now_ms) noexcept {
 
 void Stage28ServiceConsole::processLine(std::uint64_t now_ms) noexcept {
 #ifdef BLOOMML_LAB_SHELLY_READONLY
-  if (std::strcmp(line_.data(), "shelly status") == 0) {
-    const auto status = shelly_probe_ ? shelly_probe_->status() : output::ShellySwitchReadback{};
-    writeFormatted("shelly state=%s available=%d relay=%s power_available=%d power_w=%.3f\r\n",
-                   shelly_probe_ ? shelly_probe_->stateName() : "unavailable", status.available,
-                   status.available ? (status.output ? "on" : "off") : "unknown", status.has_power,
-                   static_cast<double>(status.has_power ? status.power_w : 0.0F));
-    return;
-  }
-  if (std::strncmp(line_.data(), "shelly probe ", 13U) == 0) {
-    ShellyReadOnlyLocation location{};
-    const bool accepted = shelly_probe_ && wifi_provisioning_ && wifi_provisioning_->ready() &&
-                          !realOutputsActive() &&
-                          parseShellyProbeLocation(line_.data() + 13U, location) &&
-                          shelly_probe_->start(location, now_ms, true);
-    writeText(accepted ? "shelly probe accepted\r\n" : "shelly probe rejected\r\n");
-    return;
-  }
   if (std::strcmp(line_.data(), "wifi status") == 0) {
     writeFormatted("wifi state=%s ready=%d\r\n",
                    wifi_provisioning_ ? wifi_provisioning_->status() : "unavailable",

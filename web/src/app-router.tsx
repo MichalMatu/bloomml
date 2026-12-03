@@ -20,22 +20,9 @@ const Chamber3dPage = lazy(async () => {
   return { default: module.Chamber3dPage }
 })
 
-const SocketsPage = lazy(async () => {
-  const module = await import("@/pages/sockets-page")
-  return { default: module.SocketsPage }
-})
-
 /** Operator setup at `/`, original research v5 at `/lab/v5`, optional R3F preview. */
 export function AppRouter() {
   const pathname = usePathname()
-
-  if (pathname === ROUTES.sockets) {
-    return (
-      <Suspense fallback={<AppPageLoading>Loading sockets…</AppPageLoading>}>
-        <SocketsPage />
-      </Suspense>
-    )
-  }
 
   if (
     pathname === ROUTES.chamber3d ||

@@ -257,7 +257,6 @@ export function IpoSetupPage() {
         badges={<><Badge variant="secondary">Profil v2</Badge><Badge variant="outline">Szkic offline · bez apply</Badge></>}
         description="Jeden proces: urządzenia → sygnały → procesy → wyjścia → cele. Fizyczne urządzenie pozostaje sterowane przez sprawdzony Rule, Safety i OutputSupervisor."
         actions={<AppActionRow>
-          <Button type="button" variant="outline" onClick={() => navigate(ROUTES.sockets)}>Sockets</Button>
           <Button type="button" variant="outline" onClick={() => navigate(ROUTES.chamber3d)}>Wizualizacja 3D</Button>
           <Button type="button" variant="ghost" onClick={() => navigate(ROUTES.profileV1)}>Archiwalny profil v1</Button>
           <Button type="button" variant="ghost" onClick={() => navigate(ROUTES.legacyV5)}>Laboratorium v5</Button>
