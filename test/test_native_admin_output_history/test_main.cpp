@@ -54,8 +54,38 @@ void testHistory() {
   check(history.available && !history.entries[0].has_success);
 }
 
+void testResolutionJoin() {
+  OutputStateStore store;
+  check(store.configure({10U, 20U}, 2U));
+  auto history = captureOutputHistory(store, 10U);
+  OutputSupervisorResolution resolution{};
+  resolution.endpoint_count = 2U;
+  resolution.endpoints[0].endpoint = 20U;
+  resolution.endpoints[0].has_selected_input = true;
+  resolution.endpoints[0].requested_level = 0.25F;
+  resolution.endpoints[0].source = OutputSource::Climate;
+  resolution.endpoints[0].has_resolved_state = true;
+  resolution.endpoints[0].resolved_state = BinaryOutputState::On;
+  resolution.endpoints[1].endpoint = 10U;
+  check(attachOutputResolution(history, resolution));
+  check(!history.entries[0].has_requested);
+  check(history.entries[1].has_requested && history.entries[1].requested_level == 0.25F);
+  check(history.entries[1].has_resolved && history.entries[1].resolved_state == BinaryOutputState::On);
+  check(!history.entries[1].has_attempt && !history.entries[1].physical.has_independent_feedback);
+
+  history = captureOutputHistory(store, 10U);
+  resolution.endpoints[1].endpoint = 20U;
+  check(!attachOutputResolution(history, resolution));
+  check(!history.entries[1].has_requested && !history.entries[1].has_resolved);
+  resolution.endpoints[1].endpoint = 10U;
+  resolution.endpoints[0].requested_level = 2.0F;
+  check(!attachOutputResolution(history, resolution));
+  check(!history.entries[1].has_requested);
+}
+
 } // namespace
 
 int main() {
   testHistory();
+  testResolutionJoin();
 }
