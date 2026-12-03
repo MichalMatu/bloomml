@@ -27,3 +27,6 @@ Nine additional virtual thermal frames use the real LampSafety and configured su
 
 ## TL05 host lifecycle/activation slice
 Exercise the real lifecycle executor, AutomationOff, runtime fault containment and resolver alongside the existing transaction with fake journal and test-only gate. Disabled can retain the scheduled lamp; deny until completed simulated OFF commands and explicit synthetic isolation. Rollback failure must quarantine, block normal commands after end(), and preserve independent safety priority. No claim of physical quiescence, real authentication, native NVS or production gate readiness. H1/H2/H3 physical gates remain unchanged.
+
+## TL06 offline replay preparation
+The existing calibration importer intentionally drops stale samples; the Lab adapter instead preserves missing/stale input frames and original sample intervals. Reuse the existing output-v2 decoder. `python -m tools.test_lab_replay --sd copied.JL [--meter copied.ndjson]` exports versioned input evidence with SHA256. Meter input explicitly uses unix_ms and apower; it remains a separate aggregate stream, not endpoint ACK. No implicit clock alignment, gap interpolation, invented targets, full runtime replay or real model qualification. A copied real capture, profile identity and verified synchronization are still needed before the C++ scenario bridge and hardware comparison.
