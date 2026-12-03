@@ -50,6 +50,37 @@ void testFreshnessAndIdentity() {
   check(result.boot_id == 2U && result.generation == 1U);
 }
 
+void testCycleEvidenceProjection() {
+  using namespace growbox::climate;
+  ClimateStepObservation step{};
+  ClimateLoopResult result{};
+  ClimateRuntimeDecision decision{};
+  decision.rule.safe.heater = 0.5F;
+  decision.ml_evaluated = true;
+  decision.ml.safe.heater = 0.75F;
+  decision.execution.known_mask = ClimateExecutionKnownHeater;
+  decision.execution.executed.heater = 1.0F;
+  result.command_applied = true;
+  auto evidence = makeCycleEvidence(step, result, decision);
+  check(!evidence.process_ran && !evidence.ml_evaluated);
+  check(evidence.execution.known_mask == ClimateExecutionKnownNone);
+
+  step.process_ran = true;
+  step.input.state.measurements.air_temperature_c = {20.0F, true, 1U};
+  evidence = makeCycleEvidence(step, result, decision);
+  check(evidence.process_ran && evidence.ml_evaluated);
+  check(evidence.rule_safe.heater == 0.5F && evidence.ml_safe.heater == 0.75F);
+  check(evidence.execution.known(ClimateExecutionKnownHeater));
+  check(evidence.input.state.measurements.air_temperature_c.value == 20.0F);
+  result.io_status = ClimateLoopIoStatus::ActuatorFaultLatched;
+  evidence = makeCycleEvidence(step, result, decision);
+  check(evidence.execution.known_mask == ClimateExecutionKnownNone);
+  result.io_status = ClimateLoopIoStatus::ActuatorApplyFailed;
+  result.command_applied = false;
+  evidence = makeCycleEvidence(step, result, decision);
+  check(evidence.execution.known_mask == ClimateExecutionKnownNone);
+}
+
 void testConcurrentReaders() {
   CycleSnapshotMailbox mailbox(3U);
   CycleEvidence first{};
@@ -86,6 +117,7 @@ void testConcurrentReaders() {
 
 int main() {
   testFreshnessAndIdentity();
+  testCycleEvidenceProjection();
   testConcurrentReaders();
   std::cout << "CycleSnapshot bytes=" << sizeof(CycleSnapshot)
             << "; mailbox bytes=" << sizeof(CycleSnapshotMailbox) << '\n';
