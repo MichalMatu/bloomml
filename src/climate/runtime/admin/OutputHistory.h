@@ -1,6 +1,9 @@
 #pragma once
 
 #include "climate/output/OutputStateStore.h"
+#include "climate/output/supervisor/OutputSupervisorResolver.h"
+
+#include <cmath>
 #include "climate/runtime/admin/MeasurementView.h"
 
 namespace growbox::app::climate_io::runtime::admin {
@@ -20,6 +23,11 @@ struct OutputHistoryEntry {
   output::OutputSource successful_source = output::OutputSource::None;
   std::uint64_t successful_ms = 0U;
   output::PhysicalObservation physical{};
+  bool has_requested = false;
+  float requested_level = 0.0F;
+  output::OutputSource requested_source = output::OutputSource::None;
+  bool has_resolved = false;
+  output::BinaryOutputState resolved_state = output::BinaryOutputState::Off;
 };
 
 struct OutputHistory {
@@ -71,6 +79,45 @@ inline OutputHistory captureOutputHistory(const output::OutputStateStore& store,
   }
   result.available = true;
   return result;
+}
+
+// The caller supplies only a resolution known to belong to this cycle.
+// Validate the complete endpoint set before attaching any current intent.
+inline bool attachOutputResolution(OutputHistory& history,
+                                   const output::OutputSupervisorResolution& resolution) noexcept {
+  if (!history.available || history.count > history.entries.size() ||
+      resolution.endpoint_count != history.count)
+    return false;
+  std::array<std::size_t, output::kOutputEndpointCapacity> positions{};
+  std::array<bool, output::kOutputEndpointCapacity> seen{};
+  for (std::size_t i = 0U; i < resolution.endpoint_count; ++i) {
+    const auto& item = resolution.endpoints[i];
+    std::size_t index = 0U;
+    while (index < history.count && history.entries[index].endpoint != item.endpoint)
+      ++index;
+    if (index == history.count || seen[index])
+      return false;
+    if (item.has_selected_input &&
+        (!std::isfinite(item.requested_level) || item.requested_level < 0.0F ||
+         item.requested_level > 1.0F || item.source == output::OutputSource::None))
+      return false;
+    if (item.has_resolved_state && item.resolved_state != output::BinaryOutputState::On &&
+        item.resolved_state != output::BinaryOutputState::Off)
+      return false;
+    seen[index] = true;
+    positions[i] = index;
+  }
+  for (std::size_t i = 0U; i < resolution.endpoint_count; ++i) {
+    const auto& item = resolution.endpoints[i];
+    auto& entry = history.entries[positions[i]];
+    entry.has_requested = item.has_selected_input;
+    entry.requested_level = item.has_selected_input ? item.requested_level : 0.0F;
+    entry.requested_source = item.has_selected_input ? item.source : output::OutputSource::None;
+    entry.has_resolved = item.has_resolved_state;
+    entry.resolved_state =
+        item.has_resolved_state ? item.resolved_state : output::BinaryOutputState::Off;
+  }
+  return true;
 }
 
 } // namespace growbox::app::climate_io::runtime::admin
