@@ -157,3 +157,53 @@ unnecessary flash/build repetitions, but run affected regression and required
 gates. Record exact SHA and scope (host, compile, native, physical) in each
 checkpoint. Blocked hardware does not prevent independent software design.
 No physical authority is granted by this plan.
+
+## A1 preflight — resource evidence and observer semantics
+
+Source reviewed at 3301257532c2e9cfb88c56e14bcfaafd2dcc8d4f.
+The current CrowPanel N8R8 defaults specify 8 MiB flash and 8 MiB PSRAM.
+The Stage27C factory application partition is 0x400000 bytes (4 MiB),
+not the full flash. The previously installed locked network candidate
+594a703 is 1,429,120 bytes, leaving 2,765,184 bytes of nominal space
+within that factory partition (65.9%). This arithmetic is not a budget for
+new web assets: current linked size, alignment, TLS, reserve and growth
+must be measured before admission. Do not change the partition table.
+The configured main-task stack is 16 KiB. The existing Shelly read worker
+allocates an 8 KiB task stack and has an 8 KiB response buffer. The earlier
+TL07 inference-only live capture reported minimum internal heap 197,656
+bytes; this is a different firmware/profile and cannot establish the
+current Wi-Fi/TLS headroom. The network profile disables secret-bearing
+coredumps. Preserve that effective SDK configuration. No new resource
+measurements, native build or hardware access were performed here.
+
+### Proposed read-only contract review (not implemented)
+
+| Data group | Authoritative source | Required distinction |
+| --- | --- | --- |
+| Cycle identity | Monotonic time, boot identity and producer sequence | Reboot and missing/stale snapshots must be distinguishable |
+| Control input | ClimateControlLoop input after sample/default and previous-execution preparation | Sample success versus fallback; validity and measurement age; no second sensor read |
+| Decision | ClimateRuntimeDecision after execution reconciliation; ClimateLoopResult | Whether process actually ran, Rule request, Shadow proposal and actual execution known mask; a default decision in a latched fault is not a new inference |
+| Outputs | OutputExecutionTelemetrySnapshot plus observation timestamps from OutputStateStore | Requested, resolved, transport attempt/result, last successful command and physical observation are distinct; stale readback is not live |
+| Health | Existing Stage27StorageStatus, Wi-Fi station owner and IPO readback | Mounted is not recently writing; Wi-Fi association is not a verified Shelly exchange; stored is not active |
+
+The current output telemetry projection omits physical observation and
+last-attempt timestamps even though OutputStateStore retains them.
+Preserve the existing telemetry v2 schema; derive the additional API
+age fields from the same authoritative store on the owning task.
+The coordinator currently builds this projection every ten ticks.
+Do not present it as a new per-second observation unless it was
+actually rebuilt. If projection construction fails, publish unavailable,
+not an empty successful list. Keep old data marked with its own capture
+time; use canonical measurementStatus and saturating age arithmetic.
+Do not expose raw C++ layout, default enum ordinals or non-finite floats
+on the wire. Unknown values must remain unknown, not zero.
+
+Acceptance checklist for the next software slice: deterministic fake
+input/decision identity including missing input and fault-latched no-step;
+all seven bounded output slots and unknown physical evidence; stale,
+clock regression and boot transitions; concurrent observer reads;
+no additional hardware sampling, I/O, allocation or network calls in
+the control tick. Existing command/output behavior must remain identical.
+Choose the actual byte/latency limits after measuring the selected DTO
+on host and target, not by guessing headroom. No network listener,
+profile mutation or physical output authorization in A1.
