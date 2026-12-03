@@ -19,7 +19,12 @@
 #include "climate/runtime/core/RuntimeOutputTransport.h"
 #include "climate/runtime/diagnostics/RfDiagnostics.h"
 #include "climate/runtime/diagnostics/Stage28eDiagnosticsCore.h"
+#include "climate/runtime/profile/IpoProfileActivationTransaction.h"
 #include "climate/runtime/schedule/ScheduleIntentAdapter.h"
+#ifdef BLOOMML_LAB_SHELLY_READONLY
+#include "climate/runtime/network/RuntimeWifiProvisioningTask.h"
+#include <cstring>
+#endif
 #include "climate/runtime/telemetry/RuntimeOutputTelemetryLog.h"
 #include "climate/runtime/telemetry/TelemetryReporter.h"
 
@@ -217,6 +222,20 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       (void)admin::attachOutputResolution(evidence.outputs,
                                           services_.outputs.supervisor_sink.lastResolution());
     }
+    evidence.health.wifi = admin::projectWifi(false, false, now_ms);
+#ifdef BLOOMML_LAB_SHELLY_READONLY
+    if (services_.support.wifi != nullptr) {
+      const auto& wifi = *services_.support.wifi;
+      evidence.health.wifi =
+          admin::projectWifi(std::strcmp(wifi.status(), "started") == 0, wifi.ready(), now_ms);
+    }
+#endif
+    if (services_.support.storage_logger != nullptr)
+      evidence.health.storage =
+          admin::projectStorage(services_.support.storage_logger->status(), now_ms);
+    if (services_.support.profile_readback != nullptr)
+      evidence.health.profile =
+          admin::projectProfile(services_.support.profile_readback->readback(), now_ms);
     (void)observer->publish(now_ms, evidence);
   }
   services_.support.timing.control_cycle.observe(static_cast<std::uint64_t>(esp_timer_get_time()) -
