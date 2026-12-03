@@ -895,7 +895,8 @@ add_executable(shelly_channel_contract_tests
   "${PROJECT_ROOT}/test/test_shelly_channel_contract/rpc_transaction.cpp"
   "${PROJECT_ROOT}/test/test_shelly_channel_contract/maintenance_adapter.cpp"
   "${PROJECT_ROOT}/test/test_shelly_channel_contract/readonly_mailbox.cpp"
-  "${PROJECT_ROOT}/test/test_shelly_channel_contract/wifi_config.cpp")
+  "${PROJECT_ROOT}/test/test_shelly_channel_contract/wifi_config.cpp"
+  "${PROJECT_ROOT}/test/test_shelly_channel_contract/wifi_provisioning.cpp")
 target_include_directories(shelly_channel_contract_tests PRIVATE "${PROJECT_ROOT}/src")
 target_compile_features(shelly_channel_contract_tests PRIVATE cxx_std_17)
 target_compile_options(shelly_channel_contract_tests PRIVATE -Wall -Wextra -Wpedantic)

@@ -120,3 +120,16 @@ Partial initialization is not a restart path; a later integration must use
 firmware-lifetime storage and qualify event sequencing and error cleanup.
 The caller still owns credential provisioning and erasure. Board BLE/Wi-Fi
 coexistence, actual connection and runtime admission remain unqualified.
+
+Rollback preflight found two preserved binary candidates but neither matched
+the previously recorded running app SHA-256. Flash remains blocked pending
+an exact verified backup and operator-approved installation. The existing
+service UART echoes input bytes and the Stage27C configuration captures
+internal DRAM in flash coredumps. Do not send Wi-Fi secrets through that
+console or via agent tasks. The private provisioning decoder is host-only;
+it validates a bounded hex frame and wipes its output on rejection. Hex is
+not encryption. Before integration, use an explicitly armed, dedicated
+no-echo ingress, wipe every input buffer, keep credentials out of task
+receipts and browser storage, disable secret-bearing crash capture in the
+credential-enabled build and verify actual generated SDK configuration.
+No credential intake or Wi-Fi activation is exposed by this slice.

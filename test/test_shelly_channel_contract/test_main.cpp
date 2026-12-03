@@ -9,12 +9,14 @@ void testShellyRpcTransaction();
 void testShellyMaintenanceAdapter();
 void testShellyReadOnlyMailbox();
 void testRuntimeWifiConfig();
+void testRuntimeWifiProvisioning();
 
 int main() {
   testShellyRpcTransaction();
   testShellyMaintenanceAdapter();
   testShellyReadOnlyMailbox();
   testRuntimeWifiConfig();
+  testRuntimeWifiProvisioning();
   using output::ShellyAdmission;
   for (auto gen : {3U, 4U}) {
     for (unsigned id = 0U; id < (gen == 3U ? 1U : 4U); ++id) {
