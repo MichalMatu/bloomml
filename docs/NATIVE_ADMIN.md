@@ -207,3 +207,19 @@ the control tick. Existing command/output behavior must remain identical.
 Choose the actual byte/latency limits after measuring the selected DTO
 on host and target, not by guessing headroom. No network listener,
 profile mutation or physical output authorization in A1.
+
+## A1 implementation checkpoint — 2026-12-04
+
+- Draft schema: eight Python contract cases passed at 1635c2e.
+- Captured measurement projection and control-step observation: focused host
+  tests passed; the caller receives the exact input supplied to the process.
+- Cycle snapshot mailbox and decision projection: host concurrency/freshness
+  tests passed; host snapshot size was 320 bytes before supervisor evidence.
+- Runtime wiring: exact-source CrowPanel production build at eac7659 passed,
+  binary 0xd4cb0 bytes within a 0x400000-byte application partition. No flash.
+  This is the production CrowPanel build, not the previously installed
+  Wi-Fi/Shelly diagnostic profile; size comparison is not a network budget.
+- Next: capture supervisor evidence in the same generation, then bounded
+  output truth and health projections and wire encoding. Target lock latency,
+  stack margin, network profile, complete API and hardware remain unqualified.
+  No listener, mutation, physical authority or ML authority is added.
