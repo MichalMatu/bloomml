@@ -31,7 +31,7 @@ Cel: użytkownik opisuje wyposażenie i cele klimatu, system przetwarza je przez
 
 ## Bieżące H1 — 2026-12-03
 
-[Checkpoint sprzętowy](checkpoints/2026-12-03-bloomml-h1-sd-freshness.md): H1 wznowiony, fake-locked firmware `d10d549`, SD włożona. Następny test: zwykły start z kartą i ścisła bramka SD/świeżości. Nie powtarzać zamkniętego M06 ani zablokowanego native NVS.
+[Checkpoint sprzętowy](checkpoints/2026-12-03-bloomml-h1-sd-freshness.md): H1 wznowiony, fake-locked firmware `d10d549`, SD włożona. Zwykły start z kartą i ścisła bramka SD/świeżości PASS. Następne: kontrolowana kwalifikacja stale/invalid, termika, niezależne potwierdzenie RF. Nie powtarzać zamkniętego M06 ani zablokowanego native NVS.
 
 ## Niezależne, odroczone bramki sprzętowe
 
