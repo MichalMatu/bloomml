@@ -1,6 +1,6 @@
 #include "ClimateContract.h"
-#include "ClimateRuntimeController.h"
 #include "ClimateControlLoop.h"
+#include "ClimateRuntimeController.h"
 
 #include <cassert>
 #include <cmath>
