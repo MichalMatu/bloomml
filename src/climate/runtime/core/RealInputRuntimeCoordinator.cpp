@@ -204,8 +204,11 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
     }
   }
   if (observer != nullptr) {
-    (void)observer->publish(now_ms,
-                            admin::makeCycleEvidence(step_observation, loop_result, decision));
+    auto evidence = admin::makeCycleEvidence(step_observation, loop_result, decision);
+    evidence.supervisor = {true, services_.outputs.lifecycle.mode(),
+                           services_.outputs.execution_status.transport_available,
+                           services_.outputs.execution_status.output_ready};
+    (void)observer->publish(now_ms, evidence);
   }
   services_.support.timing.control_cycle.observe(static_cast<std::uint64_t>(esp_timer_get_time()) -
                                                  control_started_us);
