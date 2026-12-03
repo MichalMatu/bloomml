@@ -1,0 +1,92 @@
+#include "climate/runtime/admin/CycleSnapshotMailbox.h"
+
+#include <atomic>
+#include <cstdlib>
+#include <iostream>
+#include <thread>
+
+using namespace growbox::app::climate_io::runtime::admin;
+
+namespace {
+
+void check(bool condition) {
+  if (!condition)
+    std::abort();
+}
+
+void testFreshnessAndIdentity() {
+  CycleSnapshotMailbox mailbox(1U);
+  CycleSnapshot result{};
+  check(mailbox.read(0U, 100U, result) == SnapshotReadStatus::Unavailable);
+
+  CycleEvidence evidence{};
+  evidence.process_ran = true;
+  evidence.result.input_sampled = true;
+  evidence.input.state.measurements.air_temperature_c = {22.0F, true, 7U};
+  check(mailbox.publish(100U, evidence));
+  check(mailbox.read(200U, 100U, result) == SnapshotReadStatus::Fresh);
+  check(result.generation == 1U && result.boot_id == 1U);
+  check(result.evidence.input.state.measurements.air_temperature_c.age_ms == 7U);
+  check(mailbox.read(201U, 100U, result) == SnapshotReadStatus::Stale);
+  check(result.generation == 0U);
+  check(mailbox.read(99U, 100U, result) == SnapshotReadStatus::Unavailable);
+  check(!mailbox.publish(99U, evidence));
+  check(!mailbox.publish(kMaxWireInteger + 1U, evidence));
+  evidence.process_ran = false;
+  check(!mailbox.publish(101U, evidence));
+  evidence.result.input_sampled = false;
+  evidence.result.fail_safe_applied = true;
+  check(!mailbox.publish(101U, evidence));
+  evidence.result.fail_safe_applied = false;
+  check(mailbox.publish(101U, evidence));
+  check(mailbox.read(101U, 0U, result) == SnapshotReadStatus::Fresh);
+  check(result.generation == 2U && !result.evidence.process_ran);
+
+  CycleSnapshotMailbox invalid(0U);
+  check(!invalid.publish(0U, evidence));
+  CycleSnapshotMailbox reboot(2U);
+  check(reboot.publish(0U, evidence));
+  check(reboot.read(0U, 0U, result) == SnapshotReadStatus::Fresh);
+  check(result.boot_id == 2U && result.generation == 1U);
+}
+
+void testConcurrentReaders() {
+  CycleSnapshotMailbox mailbox(3U);
+  CycleEvidence first{};
+  first.process_ran = true;
+  first.input.state.measurements.air_temperature_c.value = 1.0F;
+  check(mailbox.publish(1U, first));
+  std::atomic<bool> done{false};
+  std::atomic<unsigned> reads{0U};
+  auto reader = [&] {
+    do {
+      CycleSnapshot copy{};
+      check(mailbox.read(1U, 0U, copy) == SnapshotReadStatus::Fresh);
+      check(copy.boot_id == 3U);
+      check(copy.evidence.input.state.measurements.air_temperature_c.value ==
+            static_cast<float>(copy.generation));
+      ++reads;
+    } while (!done.load());
+  };
+  std::thread a(reader);
+  std::thread b(reader);
+  for (unsigned i = 2U; i <= 10000U; ++i) {
+    CycleEvidence next{};
+    next.process_ran = true;
+    next.input.state.measurements.air_temperature_c.value = static_cast<float>(i);
+    check(mailbox.publish(1U, next));
+  }
+  done = true;
+  a.join();
+  b.join();
+  check(reads >= 2U);
+}
+
+} // namespace
+
+int main() {
+  testFreshnessAndIdentity();
+  testConcurrentReaders();
+  std::cout << "CycleSnapshot bytes=" << sizeof(CycleSnapshot)
+            << "; mailbox bytes=" << sizeof(CycleSnapshotMailbox) << '\n';
+}
