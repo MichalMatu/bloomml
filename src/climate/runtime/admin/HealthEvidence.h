@@ -83,8 +83,8 @@ inline ProfileEvidence projectProfile(const profile::IpoProfileReadback& readbac
   if (readback.runtime_valid) {
     out.active_generation = readback.active_ram_generation;
     if (readback.active_is_builtin_mint != readback.active_is_operator_v2)
-      out.active_origin = readback.active_is_builtin_mint ? ProfileOrigin::BuiltinMint
-                                                        : ProfileOrigin::OperatorV2;
+      out.active_origin =
+          readback.active_is_builtin_mint ? ProfileOrigin::BuiltinMint : ProfileOrigin::OperatorV2;
   }
   out.stored_generation_known = readback.stored_record_valid;
   if (out.stored_generation_known)
