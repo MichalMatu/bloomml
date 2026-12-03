@@ -10,8 +10,12 @@ IDF_GATE_BUILD_DIR ?= build/idf-gate
 HOST_BUILD_DIR ?= build/host-tests
 HOST_BUILD_JOBS ?= 4
 LAB_CJSON_SOURCE_DIR ?= $(if $(IDF_PATH),$(IDF_PATH)/components/json/cJSON)
-LAB_HOST_TARGETS := climate_virtual_hil_tests climate_deterministic_fake_runtime_tests climate_fault_soak_tests climate_runtime_parity_tests stage28d_lamp_safety_tests ipo_activation_tests ipo_json_decode_tests
-LAB_HOST_REGEX := ^(climate_virtual_hil_tests|climate_deterministic_fake_runtime_tests|climate_fault_soak_tests|climate_runtime_parity_tests|stage28d_lamp_safety_tests|ipo_activation_tests|ipo_json_decode_tests)$$
+LAB_HOST_TARGETS := climate_virtual_hil_tests climate_deterministic_fake_runtime_tests climate_fault_soak_tests climate_runtime_parity_tests stage28d_lamp_safety_tests ipo_activation_tests ipo_json_decode_tests scd41_recovery_tests
+LAB_STAGE13_TARGETS := ipo_json_decode_tests stage13_inference_tests
+empty :=
+space := $(empty) $(empty)
+LAB_HOST_REGEX := ^($(subst $(space),|,$(strip $(LAB_HOST_TARGETS))))$$
+LAB_STAGE13_REGEX := ^($(subst $(space),|,$(strip $(LAB_STAGE13_TARGETS))))$$
 N8_BUILD_DIR ?= build/idf-n8
 N32R16V_BUILD_DIR ?= build/idf-n32r16v
 CROWPANEL_BUILD_DIR ?= build/idf-stage27c-crowpanel
@@ -50,6 +54,8 @@ help: ## Lista komend make (domyślny cel)
 	@printf '    make ports          — lista portów USB (do Połącz w panelu)\n\n'
 	@printf '  Testy i jakość:\n'
 	@printf '    make test           — pytest + testy host C++\n'
+	@printf '    make test-lab       — host Test Lab + parser/replay regression (bez sprzętu)\n'
+	@printf '    make test-lab-stage13 — testy prawdziwego modelu Stage13 na hoście\n'
 	@printf '    make test-panel     — testy panelu (API + E2E)\n'
 	@printf '    make test-layout    — regresja układu UI panelu\n'
 	@printf '    make test-visual    — screenshot diff panelu (wymaga setup-dev)\n'
@@ -159,22 +165,25 @@ test-host:
 	ctest --test-dir $(HOST_BUILD_DIR) --output-on-failure
 	bash scripts/test_display_host.sh
 
-# New IPO v2 narrow gate: transaction and production NVS adapter (mocked NVS API).
 # One host build directory; real decoder is mandatory for full IPO Lab.
 test-lab:
 	@test -n "$(LAB_CJSON_SOURCE_DIR)" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.c" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.h" || { echo 'Set LAB_CJSON_SOURCE_DIR to existing cJSON source (or source ESP-IDF).' >&2; exit 2; }
 	cmake -S test/host -B "$(HOST_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_LAB_STAGE13_DIR="" -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)"
 	cmake --build "$(HOST_BUILD_DIR)" --target $(LAB_HOST_TARGETS) --parallel $(HOST_BUILD_JOBS)
+	ctest --test-dir "$(HOST_BUILD_DIR)" -R '$(LAB_HOST_REGEX)' --show-only=json-v1 | $(PYTHON) -c 'import json,sys; actual=[t["name"] for t in json.load(sys.stdin)["tests"]]; expected=sys.argv[1:]; sys.exit(0 if sorted(actual)==sorted(expected) else "Test Lab registration mismatch: "+repr(actual))' $(LAB_HOST_TARGETS)
 	ctest --test-dir "$(HOST_BUILD_DIR)" --no-tests=error -R '$(LAB_HOST_REGEX)' --output-on-failure
+	$(PYTHON) -m pytest tests/test_test_lab_replay.py -q
 # Optional real-model lab: generated weights stay outside version control.
 test-lab-stage13:
 	@test -n "$(LAB_CJSON_SOURCE_DIR)" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.c" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.h" || { echo 'Set LAB_CJSON_SOURCE_DIR to existing cJSON source (or source ESP-IDF).' >&2; exit 2; }
 	$(PYTHON) -m tools.ml.generate_stage13_lab_fixture --out "$(HOST_BUILD_DIR)/lab-stage13/Stage13Weights.h"
 	cmake -S test/host -B "$(HOST_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)" -DBLOOMML_LAB_STAGE13_DIR="$(abspath $(HOST_BUILD_DIR)/lab-stage13)"
-	cmake --build "$(HOST_BUILD_DIR)" --target ipo_json_decode_tests --parallel $(HOST_BUILD_JOBS)
-	ctest --test-dir "$(HOST_BUILD_DIR)" --no-tests=error -R '^ipo_json_decode_tests$$' --output-on-failure -V
+	cmake --build "$(HOST_BUILD_DIR)" --target $(LAB_STAGE13_TARGETS) --parallel $(HOST_BUILD_JOBS)
+	ctest --test-dir "$(HOST_BUILD_DIR)" -R '$(LAB_STAGE13_REGEX)' --show-only=json-v1 | $(PYTHON) -c 'import json,sys; actual=[t["name"] for t in json.load(sys.stdin)["tests"]]; expected=sys.argv[1:]; sys.exit(0 if sorted(actual)==sorted(expected) else "Stage13 registration mismatch: "+repr(actual))' $(LAB_STAGE13_TARGETS)
+	ctest --test-dir "$(HOST_BUILD_DIR)" --no-tests=error -R '$(LAB_STAGE13_REGEX)' --output-on-failure -V
 
 
+# New IPO v2 narrow gate: transaction and production NVS adapter (mocked NVS API).
 test-ipo:
 	cmake -S test/host -B $(HOST_BUILD_DIR)
 	cmake --build $(HOST_BUILD_DIR) --target ipo_profile_tests ipo_activation_tests ipo_nvs_journal_tests --parallel 2

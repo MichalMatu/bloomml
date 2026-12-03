@@ -850,6 +850,19 @@ if(BLOOMML_CJSON_SOURCE_DIR)
     endif()
     target_include_directories(ipo_json_decode_tests PRIVATE "${BLOOMML_LAB_STAGE13_DIR}")
     target_compile_definitions(ipo_json_decode_tests PRIVATE BLOOMML_LAB_STAGE13=1)
+    add_executable(stage13_inference_tests
+      "${PROJECT_ROOT}/test/lab/stage13_inference_test.cpp"
+      "${PROJECT_ROOT}/lib/environment_control/src/climate/ClimateRuntimeController.cpp"
+      "${PROJECT_ROOT}/lib/environment_control/src/climate/ClimateFeatureEncoder.cpp"
+      "${PROJECT_ROOT}/lib/environment_control/src/climate/ClimatePolicy.cpp"
+      "${PROJECT_ROOT}/lib/environment_control/src/climate/ClimateTrendEstimator.cpp")
+    target_include_directories(stage13_inference_tests PRIVATE
+      "${PROJECT_ROOT}/lib/environment_control/src"
+      "${BLOOMML_LAB_STAGE13_DIR}")
+    target_compile_features(stage13_inference_tests PRIVATE cxx_std_17)
+    target_compile_options(stage13_inference_tests PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME stage13_inference_tests COMMAND stage13_inference_tests)
+
   endif()
   target_compile_features(ipo_json_decode_tests PRIVATE cxx_std_17)
   add_test(NAME ipo_json_decode_tests COMMAND ipo_json_decode_tests
