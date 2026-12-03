@@ -1,4 +1,5 @@
 #include "Stage13Inference.h"
+#include "climate/inference/Stage13Parity.h"
 
 #include <cassert>
 #include <iostream>
@@ -12,17 +13,18 @@ static std::array<float, 6> values(const climate::ClimatePolicyRequest& p) {
 
 int main() {
   Stage13Inference model;
-  float max_delta = 0.0F;
-  for (std::size_t i = 0; i < 12U; ++i) {
-    climate::ClimateFeatureVector x{};
-    std::copy_n(weights::features + i * 44U, 44U, x.values.begin());
-    climate::ClimatePolicyRequest proposal{};
-    assert(model.infer(x, proposal));
-    const auto actual = values(proposal);
-    for (std::size_t j = 0; j < actual.size(); ++j)
-      max_delta = std::max(max_delta, std::abs(actual[j] - weights::expected[i * 6U + j]));
-  }
-  assert(max_delta <= 2.0e-5F);
+  const auto parity = growbox::climate::inference::verifyStage13Canonical(model);
+  assert(parity.passed && parity.vectors == 12U);
+  class InvalidProvider final : public climate::ClimateInferenceProvider {
+  public:
+    bool infer(const climate::ClimateFeatureVector&,
+               climate::ClimatePolicyRequest& p) noexcept override {
+      p.heater = std::numeric_limits<float>::quiet_NaN();
+      return true;
+    }
+  } invalid_provider;
+  const auto failed = growbox::climate::inference::verifyStage13Canonical(invalid_provider);
+  assert(!failed.passed && failed.vectors == 0U);
   climate::ClimateFeatureVector bad{};
   bad.values[0] = std::numeric_limits<float>::quiet_NaN();
   climate::ClimatePolicyRequest invalid{};
@@ -45,6 +47,6 @@ int main() {
     assert(b.ml_evaluated && !b.authoritative_ml);
     assert(values(a.applied) == values(b.applied));
   }
-  std::cout << "STAGE13_NUMPY_CPP_PASS vectors=12 max_delta=" << max_delta
+  std::cout << "STAGE13_NUMPY_CPP_PASS vectors=12 max_delta=" << parity.max_delta
             << " shadow_rule_frames=4\n";
 }

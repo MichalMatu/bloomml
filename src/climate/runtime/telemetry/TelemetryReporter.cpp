@@ -144,6 +144,12 @@ void TelemetryReporter::record(
   snapshot.ml_evaluated = decision.ml_evaluated;
 #ifdef BLOOMML_LAB_STAGE13
   if (shadow_provider_) {
+    const auto& parity = shadow_provider_->canonicalParity();
+    ESP_LOGI(kTag, "ml_parity_v=1 vectors=%u max_delta=%.9g passed=%d",
+             static_cast<unsigned>(parity.vectors), static_cast<double>(parity.max_delta),
+             parity.passed);
+    ESP_LOGI(kTag, "scd_recovery_v=1 attempts=%lu",
+             static_cast<unsigned long>(scd41_.recoveryAttemptCount()));
     const auto& m = shadow_provider_->metrics();
     ESP_LOGI(kTag,
              "ml_shadow_v=1 model_sha256=%s calls=%llu failures=%llu last_us=%llu "

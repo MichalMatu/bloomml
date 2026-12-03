@@ -1,6 +1,6 @@
 #pragma once
 
-#include "climate/inference/Stage13Inference.h"
+#include "climate/inference/Stage13Parity.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -37,8 +37,15 @@ public:
     return metrics_;
   }
 
+  const ::growbox::climate::inference::Stage13ParityResult& canonicalParity() const noexcept {
+    return canonical_parity_;
+  }
+
 private:
   ::growbox::climate::inference::Stage13Inference provider_{};
+  // Runs once during test-only owner construction, not in the live inference path.
+  const ::growbox::climate::inference::Stage13ParityResult canonical_parity_{
+      ::growbox::climate::inference::verifyStage13Canonical(provider_)};
   Metrics metrics_{};
 };
 } // namespace growbox::app::climate_io::runtime
