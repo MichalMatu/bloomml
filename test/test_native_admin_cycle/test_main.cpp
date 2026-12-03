@@ -81,6 +81,27 @@ void testCycleEvidenceProjection() {
   check(evidence.execution.known_mask == ClimateExecutionKnownNone);
 }
 
+void testSupervisorEvidence() {
+  using growbox::app::output::SupervisorMode;
+  CycleSnapshotMailbox mailbox(4U);
+  CycleEvidence evidence{};
+  evidence.supervisor = {true, SupervisorMode::FaultLocked, false, false};
+  check(mailbox.publish(100U, evidence));
+  CycleSnapshot copy{};
+  check(mailbox.read(100U, 0U, copy) == SnapshotReadStatus::Fresh);
+  check(copy.evidence.supervisor.available);
+  check(copy.evidence.supervisor.mode == SupervisorMode::FaultLocked);
+  check(!copy.evidence.supervisor.output_ready);
+  evidence.supervisor.output_ready = true;
+  check(!mailbox.publish(101U, evidence));
+  check(mailbox.read(101U, 1U, copy) == SnapshotReadStatus::Fresh);
+  check(copy.generation == 1U);
+  evidence.supervisor = {true, SupervisorMode::Automatic, true, true};
+  check(mailbox.publish(102U, evidence));
+  check(mailbox.read(102U, 0U, copy) == SnapshotReadStatus::Fresh);
+  check(copy.evidence.supervisor.output_ready && copy.generation == 2U);
+}
+
 void testConcurrentReaders() {
   CycleSnapshotMailbox mailbox(3U);
   CycleEvidence first{};
@@ -118,6 +139,7 @@ void testConcurrentReaders() {
 int main() {
   testFreshnessAndIdentity();
   testCycleEvidenceProjection();
+  testSupervisorEvidence();
   testConcurrentReaders();
   std::cout << "CycleSnapshot bytes=" << sizeof(CycleSnapshot)
             << "; mailbox bytes=" << sizeof(CycleSnapshotMailbox) << '\n';
