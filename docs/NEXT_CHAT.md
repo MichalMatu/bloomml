@@ -1,5 +1,11 @@
 # BloomML — handoff do następnego czatu (2026-12-03)
 
+## Current autonomous execution rule — 2026-12-03
+
+The operator explicitly directs that waiting for consent must not block software development. Continue safe coding, audits, tests, documentation and Git synchronization autonomously; isolate any blocked hardware gate and continue independent work. Do not repeatedly request approval for already authorized operations. The operator approved the read-only rollback-image recovery and associated restart of the designated ESP32-S3 on the previously authorized port, at 115200 baud. This approval does not grant automatic output authority, bypass H1/H2/H3, or authorize unrelated hardware or destructive storage operations.
+
+The linked read-only Shelly candidate at source SHA `594a703946f4376ac2b12f3fbcdf08c5c2268342` passed the full build, with physical automation and RF disabled. Its preserved application is 1429120 bytes, SHA-256 `06517ad88035d6d2c953f503eca77b4abed51f21da41657164924413855211ca`. The candidate is not installed. The previous application rollback SHA-256 is `20742efd1a8ccaa9a702d549bc86f767201417900d0d62e84a7ab28e15f8429f`; recovery remains a separate hardware gate. See [Shelly integration checkpoint](checkpoints/2026-12-03-shelly-transport-integration.md). Do not publish raw flash reads or credentials. All new code and project documentation are in English.
+
 ## Zweryfikowany punkt wznowienia
 
 **Aktualny closeout Test Lab:** konsolidacja cdb2587, 8/8 host + 9/9 Python + 2/2 Stage13 PASS. TL06 SD prefix (25 próbek) i crosscheck 843/843 PASS, bez pełnego replay. TL07 inference CLOSED_SCOPED. Zobacz końcowe sekcje [TEST_LAB.md](TEST_LAB.md). Pozostałe warunki: dostęp do niezależnego Shelly (GET), pełna tożsamość kontekstu i ścieżka replay, osobna kwalifikacja jakości ML, fizyczne H1 stale/invalid, LampSafety i ACK, operator-owned NVS. Nie powtarzać nominalnych testów i nie budować ponownie bez celowej regresji. H2/H3 NOT ADMITTED, gate closed.
