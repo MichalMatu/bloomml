@@ -462,6 +462,26 @@ void testProcessFeedbackAndReset() {
   assert(process.resets == 1U);
 }
 
+void testApplicationForwardsStepObservation() {
+  FakeProcess process{};
+  ScriptedSnapshotProvider input({{true, snapshotFor(20.0F)}, {false, {}}});
+  RecordingActuatorSink output{};
+  ClimateApplication app(process, input, output);
+  ClimateRuntimeDecision decision{};
+  ClimateStepObservation observed{};
+  const auto nominal = app.tick(1000U, decision, ClimateFaultObservation::Disabled, &observed);
+  assert(nominal.input_sampled && observed.process_ran);
+  assert(near(observed.input.state.measurements.air_temperature_c.value,
+              process.last_input.state.measurements.air_temperature_c.value));
+  assert(near(observed.input.previous.exhaust_fan, process.last_input.previous.exhaust_fan));
+
+  const auto fallback = app.tick(2000U, decision, ClimateFaultObservation::Disabled, &observed);
+  assert(!fallback.input_sampled && observed.process_ran);
+  assert(!observed.input.state.measurements.air_temperature_c.valid);
+  assert(near(observed.input.previous.exhaust_fan, process.last_input.previous.exhaust_fan));
+  assert(input.calls == 2U && process.steps == 2U && output.calls == 2U);
+}
+
 void testInputPortCanBeReplacedIndependently() {
   FakeProcess process{};
   RecordingActuatorSink output{};
@@ -535,6 +555,7 @@ void testMeasurementStatusContract() {
 
 int main() {
   testProcessFeedbackAndReset();
+  testApplicationForwardsStepObservation();
   testInputPortCanBeReplacedIndependently();
   testOutputPortCanBeReplacedIndependently();
   testProcessPortCanBeReplacedIndependently();
