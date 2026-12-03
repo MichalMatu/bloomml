@@ -14,6 +14,7 @@
 #include "climate/output/lifecycle/OutputSupervisorLifecycle.h"
 #include "climate/output/persistence/OutputPersistenceCoordinator.h"
 #include "climate/output/supervisor/ClimateOutputSupervisorSink.h"
+#include "climate/runtime/admin/CycleSnapshotMailbox.h"
 #include "climate/runtime/console/Stage28ServiceConsole.h"
 #include "climate/runtime/core/RuntimeOutputTransport.h"
 #include "climate/runtime/diagnostics/RfDiagnostics.h"
@@ -155,13 +156,18 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   supervisor_context.safety = safety_snapshot.envelope;
   services_.outputs.supervisor_sink.setCycleContext(supervisor_context);
 
+  ::growbox::climate::ClimateStepObservation step_observation{};
+  auto* const observer = services_.support.cycle_observer;
+  auto* const captured_step = observer != nullptr ? &step_observation : nullptr;
 #ifdef BLOOMML_LAB_STAGE13
   const auto observation = services_.outputs.execution_status.transport_available
                                ? ::growbox::climate::ClimateFaultObservation::Disabled
                                : ::growbox::climate::ClimateFaultObservation::Enabled;
-  loop_result = services_.application.tick(now_ms, decision, observation);
+  loop_result = services_.application.tick(now_ms, decision, observation, captured_step);
 #else
-  loop_result = services_.application.tick(now_ms, decision);
+  loop_result = services_.application.tick(now_ms, decision,
+                                           ::growbox::climate::ClimateFaultObservation::Disabled,
+                                           captured_step);
 #endif
   if (services_.outputs.execution_status.transport_available && !loop_result.command_applied &&
       services_.outputs.lifecycle.mode() != output::SupervisorMode::FaultLocked) {
@@ -197,6 +203,9 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       }
       persistence_retry_state_.onSuccess();
     }
+  }
+  if (observer != nullptr) {
+    (void)observer->publish(now_ms, admin::makeCycleEvidence(step_observation, loop_result, decision));
   }
   services_.support.timing.control_cycle.observe(static_cast<std::uint64_t>(esp_timer_get_time()) -
                                                  control_started_us);
