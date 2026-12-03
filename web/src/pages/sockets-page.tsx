@@ -11,18 +11,26 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { navigate, ROUTES } from "@/lib/routing"
-import { browserSerial, canControl, SocketConsole } from "@/lib/socket-console"
+import {
+  browserSerial,
+  canControl,
+  PRIVATE_WIFI_FIRMWARE,
+  SocketConsole,
+} from "@/lib/socket-console"
 import type {
   DeviceIdentity,
   KnownSocket,
   SocketReport,
 } from "@/lib/socket-console"
 
+import { SocketNetworkCard } from "./socket-network-card"
+
 const roleName = { fan: "Fan", lamp: "Lamp", humidifier: "Humidifier" }
 type Snapshot = { identity: DeviceIdentity; report: SocketReport }
 
 export function SocketsPage() {
   const client = useRef<SocketConsole | null>(null)
+  const [connection, setConnection] = useState<SocketConsole | null>(null)
   const busyRef = useRef(false)
   const [busy, setBusy] = useState(false)
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
@@ -48,6 +56,7 @@ export function SocketsPage() {
       await action()
     } catch (error) {
       setSnapshot(null)
+      setConnection(null)
       setSockets([])
       setUnloaded(false)
       const current = client.current
@@ -75,6 +84,7 @@ export function SocketsPage() {
       return
     }
     setSnapshot(result)
+    setConnection(connection)
     setSockets(result.sockets)
   }
 
@@ -132,6 +142,7 @@ export function SocketsPage() {
                       client.current = null
                       if (current) await current.close()
                       setSnapshot(null)
+                      setConnection(null)
                       setSockets([])
                       setUnloaded(false)
                     })
@@ -189,6 +200,12 @@ export function SocketsPage() {
           </AppCardBody>
         </CardContent>
       </Card>
+      {snapshot?.identity.firmware === PRIVATE_WIFI_FIRMWARE &&
+      snapshot.identity.automaticLocked &&
+      !snapshot.identity.rfReady &&
+      connection ? (
+        <SocketNetworkCard client={connection} busy={busy} run={run} />
+      ) : null}
       <AppStack>
         {sockets.map((socket) => (
           <Card key={socket.endpoint}>

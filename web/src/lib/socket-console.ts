@@ -225,6 +225,81 @@ export function parseWifiStatus(response: string) {
   return { state, ready }
 }
 
+export function formatShellyProbe(
+  ip: string,
+  mac: string,
+  generation: number,
+  component: number
+) {
+  const parts = ip.split(".")
+  if (
+    parts.length !== 4 ||
+    parts.some((p) => !/^(0|[1-9]\d{0,2})$/.test(p) || Number(p) > 255)
+  )
+    throw new Error("Invalid IPv4 address.")
+  const [a, b, c, d] = parts.map(Number)
+  if (
+    !(
+      a === 10 ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    ) ||
+    d === 0 ||
+    d === 255
+  )
+    throw new Error("A private unicast IPv4 address is required.")
+  if (!/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$|^[0-9a-f]{12}$/i.test(mac))
+    throw new Error("Invalid device MAC.")
+  const id = mac.replaceAll(":", "").toUpperCase()
+  if (id === "000000000000" || (parseInt(id.slice(0, 2), 16) & 1) !== 0)
+    throw new Error("A unicast device MAC is required.")
+  if (
+    (generation !== 3 && generation !== 4) ||
+    !Number.isInteger(component) ||
+    component < 0 ||
+    component > 3 ||
+    (generation === 3 && component !== 0)
+  )
+    throw new Error("Invalid Shelly channel.")
+  return (
+    [a, b, c, d]
+      .map((n) => n.toString(16).padStart(2, "0"))
+      .join("")
+      .toUpperCase() +
+    " " +
+    id +
+    " " +
+    generation +
+    " " +
+    component
+  )
+}
+
+export function parseShellyStatus(response: string) {
+  const v = fields(response, "shelly ")
+  const available = flag(v, "available")
+  const powerAvailable = flag(v, "power_available")
+  const state = v.state
+  const relay = v.relay
+  if (
+    !["idle", "identity", "channel", "completed", "failed", "expired"].includes(
+      state
+    ) ||
+    available !== (state === "completed") ||
+    (available ? !["on", "off"].includes(relay) : relay !== "unknown") ||
+    (powerAvailable && !available) ||
+    !/^-?\d+(?:\.\d+)?$/.test(v.power_w ?? "") ||
+    !Number.isFinite(Number(v.power_w))
+  )
+    throw new Error("Invalid Shelly status.")
+  return {
+    state,
+    available,
+    relay,
+    power: powerAvailable ? Number(v.power_w) : null,
+  }
+}
+
 type Waiter = {
   requirePrompt: boolean
   privateReply: boolean
@@ -457,6 +532,45 @@ export class SocketConsole {
       } finally {
         frame.fill(0)
       }
+    })
+  }
+
+  private async shellyStatusInternal() {
+    return parseShellyStatus(
+      await this.request("shelly status", /shelly state=[^\r\n]+\r?\n/)
+    )
+  }
+
+  async shellyStatus() {
+    return this.exclusive(async () => {
+      await this.verifyPrivateFirmware()
+      return this.shellyStatusInternal()
+    })
+  }
+
+  async probeShelly(
+    ip: string,
+    mac: string,
+    generation: number,
+    component: number
+  ) {
+    return this.exclusive(async () => {
+      const target = formatShellyProbe(ip, mac, generation, component)
+      await this.verifyPrivateFirmware()
+      if (
+        !(await this.wifiStatusInternal()).ready ||
+        (await this.shellyStatusInternal()).state !== "idle"
+      )
+        throw new Error(
+          "A connected Wi-Fi and unused diagnostic probe are required."
+        )
+      const reply = await this.request(
+        "shelly probe " + target,
+        /shelly probe (?:accepted|rejected)\r?\n/
+      )
+      if (!reply.includes("shelly probe accepted"))
+        throw new Error("Shelly probe rejected.")
+      return this.shellyStatusInternal()
     })
   }
 
