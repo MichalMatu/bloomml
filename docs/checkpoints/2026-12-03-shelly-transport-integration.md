@@ -110,3 +110,13 @@ method is admitted. A slow HTTP exchange can still delay drain; the deadline
 does not interrupt a blocking SDK call. Worker lifetime is firmware-long and
 the first runtime composition must use static storage. No Wi-Fi credentials,
 runtime instance, board link/build or hardware activation are included.
+
+The Wi-Fi station owner is an explicit boot-time primitive, not instantiated
+by the current runtime. It requires operator-supplied WPA2-or-stronger
+credentials in RAM, disables Wi-Fi NVS usage and never embeds secrets in
+the IPO profile. It does not silently adopt an existing default event loop.
+Disconnect or lost IP clears readiness; no implicit reconnect is performed.
+Partial initialization is not a restart path; a later integration must use
+firmware-lifetime storage and qualify event sequencing and error cleanup.
+The caller still owns credential provisioning and erasure. Board BLE/Wi-Fi
+coexistence, actual connection and runtime admission remain unqualified.
