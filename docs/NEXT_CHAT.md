@@ -29,6 +29,10 @@ Cel: użytkownik opisuje wyposażenie i cele klimatu, system przetwarza je przez
 - Ujednolić minimalną ścieżkę konfiguratora, bez sugerowania dostępności fizycznego apply. Większy redesign UX, nowe transporty i ML/MPC poza M06.
 - Etapy małe, odwracalne; pełna regresja host, Python parity, web, trzy guardy architektury i build CrowPanel dla zmian kodu. Zapisz exact SHA, dowody, checkpoint i status CLOSED_SCOPED/BLOCKED. Nie przechodź automatycznie do kwalifikacji sprzętowej.
 
+## Bieżące H1 — 2026-12-03
+
+[Checkpoint sprzętowy](checkpoints/2026-12-03-bloomml-h1-sd-freshness.md): H1 wznowiony, fake-locked firmware `d10d549`, SD włożona. Następny test: zwykły start z kartą i ścisła bramka SD/świeżości. Nie powtarzać zamkniętego M06 ani zablokowanego native NVS.
+
 ## Niezależne, odroczone bramki sprzętowe
 
 H0 historycznie PASS, H1 PARTIAL, H2/H3 NOT ADMITTED. [Checkpoint fizyczny](checkpoints/2026-11-27-bloomml-hardware-progress.md). Ostatni test fizyczny `2199a75` fake-locked. Native NVS/recovery SKIPPED — TOOL BLOCK, operator-owned local follow-up; nie ponawiaj zablokowanej próby. Brak/stale/invalid, termika, długotrwała stabilność, ACK odbiorników i SD (po włożeniu karty) niezaliczone. H2 supervisor-owned quiesce/emergency-lock, H3 uwierzytelniony preview/activate/status/rollback dopiero po osobnej kwalifikacji. H4 real-data calibration i shadow później.
