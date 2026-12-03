@@ -162,6 +162,11 @@ class SoakSummary:
     max_ble_scan_errors: int = 0
     max_ble_adv_lock_drops: int = 0
     sd_fields_seen: bool = False
+    post_startup_records: int = 0
+    missing_scd_samples: int = 0
+    missing_tp_samples: int = 0
+    missing_xiaomi_samples: int = 0
+    untrusted_clock_samples: int = 0
     sd_unmounted_records: int = 0
     max_sd_mount_errors: int = 0
     first_sd_mount_errors: int | None = None
@@ -270,6 +275,14 @@ class SoakSummary:
                     self.sd_write_counter_regressions += int(delta < 0)
                 self._previous_sd_records_written = written
             self.last_sd_records_written = int(record.get("sd_records_written", 0))
+        # A zero age without a valid sample is not freshness evidence.
+        # Allow the initial 30 seconds for the real sensors to start.
+        if uptime_ms >= 30_000:
+            self.post_startup_records += 1
+            self.missing_scd_samples += int(record.get("scd_sample") != 1)
+            self.missing_tp_samples += int(record.get("tp_sample") != 1)
+            self.missing_xiaomi_samples += int(record.get("xiaomi_sample") != 1)
+            self.untrusted_clock_samples += int(record.get("rtc_trusted") != 1)
         self.records += 1
 
     def violations(
@@ -279,6 +292,7 @@ class SoakSummary:
         max_tp_age_ms: int | None = None,
         max_xiaomi_age_ms: int | None = None,
         require_sd: bool = False,
+        require_valid_inputs: bool = False,
     ) -> list[str]:
         failures: list[str] = []
         hard_checks = {
@@ -300,6 +314,15 @@ class SoakSummary:
             "BLE advertisement lock drops": self.max_ble_adv_lock_drops > 0,
         }
         failures.extend(label for label, failed in hard_checks.items() if failed)
+        if require_valid_inputs:
+            input_checks = {
+                "no post-startup input records": self.post_startup_records == 0,
+                "SCD41 sample missing": self.missing_scd_samples > 0,
+                "TP357 sample missing": self.missing_tp_samples > 0,
+                "Xiaomi sample missing": self.missing_xiaomi_samples > 0,
+                "RTC sample untrusted": self.untrusted_clock_samples > 0,
+            }
+            failures.extend(label for label, failed in input_checks.items() if failed)
         if require_sd:
             sd_checks = {
                 "SD telemetry fields missing": not self.sd_fields_seen,
@@ -443,6 +466,7 @@ def capture(args: argparse.Namespace) -> tuple[SoakSummary, list[str]]:
                         max_tp_age_ms=args.max_tp_age_ms,
                         max_xiaomi_age_ms=args.max_xiaomi_age_ms,
                         require_sd=args.require_sd,
+                        require_valid_inputs=args.require_valid_inputs,
                     )
                     _write_summary(summary_path, summary, current_violations)
     finally:
@@ -456,6 +480,7 @@ def capture(args: argparse.Namespace) -> tuple[SoakSummary, list[str]]:
         max_tp_age_ms=args.max_tp_age_ms,
         max_xiaomi_age_ms=args.max_xiaomi_age_ms,
         require_sd=args.require_sd,
+        require_valid_inputs=args.require_valid_inputs,
     )
     _write_summary(summary_path, summary, violations)
     return summary, violations
@@ -473,6 +498,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--baud", type=int, default=115_200)
     parser.add_argument("--expected-sha")
     parser.add_argument("--max-scd-age-ms", type=int)
+    parser.add_argument(
+        "--require-valid-inputs", action="store_true",
+        help="Require valid sensor samples and trusted RTC after 30 seconds of device uptime.",
+    )
     parser.add_argument("--max-tp-age-ms", type=int)
     parser.add_argument("--max-xiaomi-age-ms", type=int)
     parser.add_argument(

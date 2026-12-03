@@ -290,3 +290,30 @@ def test_sd_window_diagnostics_do_not_hide_counter_regressions() -> None:
     assert summary.sd_mount_counter_regressions == 1
     assert summary.sd_write_counter_regressions == 1
     assert summary.max_sd_mount_errors == 9
+
+
+def test_valid_input_gate_rejects_missing_sample_even_at_zero_age() -> None:
+    summary = SoakSummary()
+    record = parse_soak_line(_line_v3(uptime_ms=31000, scd_sample=0, scd_age_ms=0,
+                                     tp_sample=0, tp_age_ms=0, xiaomi_sample=0,
+                                     xiaomi_age_ms=0, rtc_trusted=0))
+    assert record is not None
+    summary.observe(record)
+    assert summary.violations() == []
+    assert set(summary.violations(require_valid_inputs=True)) == {
+        "SCD41 sample missing", "TP357 sample missing",
+        "Xiaomi sample missing", "RTC sample untrusted",
+    }
+
+
+def test_valid_input_gate_allows_boot_grace_but_requires_later_evidence() -> None:
+    summary = SoakSummary()
+    first = parse_soak_line(_line_v3(uptime_ms=1152, scd_sample=0, tp_sample=0,
+                                    xiaomi_sample=0))
+    assert first is not None
+    summary.observe(first)
+    assert summary.violations(require_valid_inputs=True) == ["no post-startup input records"]
+    next_record = parse_soak_line(_line_v3(uptime_ms=30000))
+    assert next_record is not None
+    summary.observe(next_record)
+    assert summary.violations(require_valid_inputs=True) == []
