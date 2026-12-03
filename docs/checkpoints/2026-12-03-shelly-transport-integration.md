@@ -101,3 +101,12 @@ The body is bounded to 8192 bytes and parsed by the qualified codec.
 The HTTP API's socket timeout is not a transaction deadline; worker
 lifetime, task scheduling, Wi-Fi provisioning and hard drain semantics
 remain separate gates. No firmware composition or output authority changes.
+
+The read-only worker uses a single-flight lock-free mailbox and a dedicated
+low-priority FreeRTOS task. The control tick submits or polls without network
+I/O. Cancellation discards the eventual read result; the slot cannot be
+reused until worker drain. Expired and stale results fail closed. No write
+method is admitted. A slow HTTP exchange can still delay drain; the deadline
+does not interrupt a blocking SDK call. Worker lifetime is firmware-long and
+the first runtime composition must use static storage. No Wi-Fi credentials,
+runtime instance, board link/build or hardware activation are included.
