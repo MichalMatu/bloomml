@@ -11,8 +11,7 @@ inline constexpr std::uint64_t kMaxWireInteger = 9'007'199'254'740'991ULL;
 // Read-only projection of an existing measurement at its capture time.
 // Missing and invalid readings cannot accidentally serialize fallback values.
 struct MeasurementView {
-  ::growbox::climate::MeasurementStatus status =
-      ::growbox::climate::MeasurementStatus::Unavailable;
+  ::growbox::climate::MeasurementStatus status = ::growbox::climate::MeasurementStatus::Unavailable;
   std::optional<float> value{};
   std::optional<std::uint64_t> age_ms{};
 };
