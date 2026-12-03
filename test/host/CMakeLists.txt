@@ -757,6 +757,14 @@ add_test(NAME ipo_profile_tests COMMAND ipo_profile_tests)
 # fake storage/qualification gate and does NOT compile ESP-IDF or RF drivers.
 add_executable(ipo_activation_tests
   "${PROJECT_ROOT}/test/test_ipo_activation/test_main.cpp"
+  "${PROJECT_ROOT}/src/climate/output/control/OutputAutomationControl.cpp"
+  "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputRuntimeLifecycleControl.cpp"
+  "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputLifecycleExecutor.cpp"
+  "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputSupervisorLifecycle.cpp"
+  "${PROJECT_ROOT}/src/climate/output/supervisor/OutputSupervisorResolver.cpp"
+  "${PROJECT_ROOT}/src/climate/output/policy/OutputPolicyConfig.cpp"
+  "${PROJECT_ROOT}/src/climate/output/OutputStateStore.cpp"
+  "${PROJECT_ROOT}/src/climate/output/policy/BinaryActuatorPolicy.cpp"
 )
 target_include_directories(ipo_activation_tests PRIVATE
   "${PROJECT_ROOT}/lib/ipo_profile/src"

@@ -24,3 +24,6 @@ Host-only adapters live in test/lab/. ScenarioFrame separates raw inputs, virtua
 
 ## TL04 thermal matrix slice
 Nine additional virtual thermal frames use the real LampSafety and configured supervisor in Rule and fake ML Shadow. Exact trip and recovery boundaries, stale interruption, old deadline rejection and retrip; no physical claims. The trace is an observer reconstruction: on failed cycles the sink may substitute a fail-safe envelope internally, so context intents are not proof of the final safety envelope. Further trace refinement and independent hardware admission remain open.
+
+## TL05 host lifecycle/activation slice
+Exercise the real lifecycle executor, AutomationOff, runtime fault containment and resolver alongside the existing transaction with fake journal and test-only gate. Disabled can retain the scheduled lamp; deny until completed simulated OFF commands and explicit synthetic isolation. Rollback failure must quarantine, block normal commands after end(), and preserve independent safety priority. No claim of physical quiescence, real authentication, native NVS or production gate readiness. H1/H2/H3 physical gates remain unchanged.
