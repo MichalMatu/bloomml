@@ -170,8 +170,7 @@ void testNativeMeasurementViewPreservesEvidence() {
   assert(invalid && invalid->status == MeasurementStatus::Invalid);
   assert(!invalid->value && invalid->age_ms == 1U);
 
-  const auto nan =
-      projectMeasurement({std::numeric_limits<float>::quiet_NaN(), true, 0U}, 100U);
+  const auto nan = projectMeasurement({std::numeric_limits<float>::quiet_NaN(), true, 0U}, 100U);
   assert(nan && nan->status == MeasurementStatus::Invalid && !nan->value);
   const auto infinity =
       projectMeasurement({std::numeric_limits<float>::infinity(), true, 0U}, 100U);
