@@ -1,5 +1,9 @@
 # BloomML — handoff do następnego czatu (2026-12-03)
 
+## Operator decision — exact rollback waived (2026-12-03)
+
+The operator explicitly directed us to stop old-firmware backup attempts and proceed. The original binary was not recovered; do not claim exact rollback is available. The read-only linked candidate may be installed on the previously identified ESP32-S3 only, after validating its preserved SHA-256, disabled physical-output/RF flags and existing factory partition layout. Install the application partition only, without modifying bootloader, partition table, NVS or telemetry. Keep H1/H2/H3 and real output authority closed. Do not send Wi-Fi credentials or switch any receiver as part of this installation. A recovery build from source is not an exact rollback. No further old-application backup attempts.
+
 ## Current autonomous execution rule — 2026-12-03
 
 The operator explicitly directs that waiting for consent must not block software development. Continue safe coding, audits, tests, documentation and Git synchronization autonomously; isolate any blocked hardware gate and continue independent work. Do not repeatedly request approval for already authorized operations. The operator approved the read-only rollback-image recovery and associated restart of the designated ESP32-S3 on the previously authorized port, at 115200 baud. This approval does not grant automatic output authority, bypass H1/H2/H3, or authorize unrelated hardware or destructive storage operations.
