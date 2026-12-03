@@ -133,3 +133,12 @@ no-echo ingress, wipe every input buffer, keep credentials out of task
 receipts and browser storage, disable secret-bearing crash capture in the
 credential-enabled build and verify actual generated SDK configuration.
 No credential intake or Wi-Fi activation is exposed by this slice.
+
+The private ingress state machine is one-shot and retains exclusive input
+ownership after malformed input or timeout until the next LF. It clears
+accumulated secret bytes without allowing late fragments to fall through
+to ordinary commands. Host tests use synthetic credentials only. It is
+not connected to the existing echoing UART or a Wi-Fi initializer yet.
+Integration must additionally wipe UART scratch buffers and ensure that
+remaining bytes from the same private read batch cannot become ordinary
+commands. No new runtime path is enabled by this slice.
