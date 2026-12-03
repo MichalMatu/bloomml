@@ -208,6 +208,15 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
     evidence.supervisor = {true, services_.outputs.lifecycle.mode(),
                            services_.outputs.execution_status.transport_available,
                            services_.outputs.execution_status.output_ready};
+    evidence.outputs = admin::captureOutputHistory(services_.outputs.state_store, now_ms);
+    // Failed or latched cycles may retain an earlier resolution. Keep their
+    // command history but do not label it as a new requested/resolved state.
+    if (loop_result.command_applied &&
+        (loop_result.io_status == ::growbox::climate::ClimateLoopIoStatus::Ok ||
+         loop_result.io_status == ::growbox::climate::ClimateLoopIoStatus::InputUnavailable)) {
+      (void)admin::attachOutputResolution(evidence.outputs,
+                                          services_.outputs.supervisor_sink.lastResolution());
+    }
     (void)observer->publish(now_ms, evidence);
   }
   services_.support.timing.control_cycle.observe(static_cast<std::uint64_t>(esp_timer_get_time()) -
