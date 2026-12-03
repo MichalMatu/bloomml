@@ -2,6 +2,7 @@
 
 #include "climate/ClimateControlLoop.h"
 #include "climate/output/OutputTypes.h"
+#include "climate/runtime/admin/HealthEvidence.h"
 #include "climate/runtime/admin/MeasurementView.h"
 #include "climate/runtime/admin/OutputHistory.h"
 
@@ -38,6 +39,7 @@ struct CycleEvidence {
   std::uint32_t safety_interventions = 0U;
   SupervisorEvidence supervisor{};
   OutputHistory outputs{};
+  HealthEvidence health{};
 };
 
 // Project only evidence from this cycle. Failed or diagnostic-only execution
