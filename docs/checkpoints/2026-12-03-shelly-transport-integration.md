@@ -86,3 +86,10 @@ Completion commits only the exact pending request; a mismatched reply,
 timeout, veto or failure fault-locks and cancels future dispatch. Physical
 state remains unknown. Actual worker cancellation and in-flight write
 containment are still unqualified; the interface is not a safety guarantee.
+
+The Shelly maintenance adapter bridges the existing asynchronous owner to the
+typed RPC transaction with a single-flight port. Each RPC phase dispatches only
+on an owner-authorized poll; the next phase is never dispatched while consuming
+the previous reply. The fake port qualifies cancellation, stale reply,
+deadline, meter rejection and completion ordering. It is not a real HTTP
+worker, and no board composition or physical authority has changed.

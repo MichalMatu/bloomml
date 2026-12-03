@@ -1,0 +1,110 @@
+#include "climate/output/transport/ShellyMaintenanceAdapter.h"
+
+#include <cassert>
+
+namespace o = growbox::app::output;
+
+namespace {
+class FakePort final : public o::ShellyRpcPort {
+public:
+  bool idle() const noexcept override {
+    return !busy;
+  }
+  bool dispatch(const o::ShellyRpcRequest& request, std::uint64_t deadline) noexcept override {
+    if (busy)
+      return false;
+    last = request;
+    assert(deadline == 5100U);
+    ++dispatches;
+    if (request.method == o::ShellyRpcMethod::Set)
+      ++writes;
+    busy = true;
+    return true;
+  }
+  bool receive(o::ShellyRpcResponse& response) noexcept override {
+    if (!busy || !ready)
+      return false;
+    response = {
+        last.token, last.method, true, last.target, {last.target, true, reported_on, true, 2.0F}};
+    if (wrong_token)
+      ++response.token;
+    ready = false;
+    busy = false;
+    return true;
+  }
+  void cancel() noexcept override {
+    ++cancels;
+    busy = false;
+    ready = false;
+  }
+  o::ShellyRpcRequest last{};
+  bool busy{}, ready{}, reported_on{}, wrong_token{};
+  unsigned dispatches{}, writes{}, cancels{};
+};
+} // namespace
+
+void testShellyMaintenanceAdapter() {
+  using Method = o::ShellyRpcMethod;
+  o::ShellyBinding binding{1U, {{2U, 2U, 3U, 4U, 5U, 6U}, 4U, 3U, true}};
+  o::AsyncMaintenanceRequest req{};
+  req.command = {1U,
+                 o::BinaryOutputState::On,
+                 o::OutputSource::Maintenance,
+                 o::OutputReason::MaintenanceRequest,
+                 1U,
+                 100U};
+  req.lifecycle_generation = 5U;
+  req.deadline_ms = 5100U;
+  FakePort port;
+  o::ShellyMaintenanceAdapter adapter(binding, port);
+  o::AsyncMaintenanceCompletion result{};
+  assert(adapter.handles(1U) && !adapter.handles(2U));
+  assert(adapter.start(req) && port.dispatches == 0U);
+  assert(!adapter.start(req));
+  assert(!adapter.poll(req, 101U, result) && port.last.method == Method::GetDeviceInfo);
+  assert(!adapter.poll(req, 102U, result) && port.dispatches == 1U);
+  port.ready = true;
+  assert(!adapter.poll(req, 103U, result) && port.dispatches == 1U);
+  assert(!adapter.poll(req, 104U, result) && port.last.method == Method::GetStatus);
+  port.ready = true;
+  assert(!adapter.poll(req, 105U, result) && port.writes == 0U);
+  assert(!adapter.poll(req, 106U, result) && port.last.method == Method::Set && port.writes == 1U);
+  assert(adapter.writeMayHaveBeenDispatched());
+  port.ready = true;
+  assert(!adapter.poll(req, 107U, result) && port.dispatches == 3U);
+  assert(!adapter.poll(req, 108U, result) && port.last.method == Method::GetStatus);
+  port.ready = true;
+  port.reported_on = true;
+  assert(adapter.poll(req, 109U, result));
+  assert(o::sameAsyncRequest(req, result.request) &&
+         result.result.status == o::TransportStatus::Completed);
+  assert(!adapter.poll(req, 110U, result) && port.writes == 1U);
+
+  FakePort cancelled;
+  o::ShellyMaintenanceAdapter second(binding, cancelled);
+  assert(second.start(req));
+  assert(!second.poll(req, 101U, result));
+  cancelled.ready = true;
+  assert(!second.poll(req, 102U, result));
+  second.cancel(req);
+  assert(!second.poll(req, 103U, result) && cancelled.writes == 0U && cancelled.cancels == 1U);
+
+  FakePort stale;
+  o::ShellyMaintenanceAdapter third(binding, stale);
+  assert(third.start(req));
+  assert(!third.poll(req, 101U, result));
+  stale.ready = true;
+  stale.wrong_token = true;
+  assert(third.poll(req, 102U, result) && result.result.status == o::TransportStatus::Failed);
+  assert(stale.writes == 0U && stale.cancels == 1U);
+
+  FakePort expired;
+  o::ShellyMaintenanceAdapter fourth(binding, expired);
+  assert(fourth.start(req));
+  assert(fourth.poll(req, 5100U, result) && result.result.status == o::TransportStatus::Failed);
+  assert(expired.dispatches == 0U);
+
+  binding.channel.actuator = false;
+  o::ShellyMaintenanceAdapter meter(binding, expired);
+  assert(meter.handles(1U) && !meter.start(req));
+}
