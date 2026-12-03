@@ -27,8 +27,16 @@ namespace stage28d {
 class LampSafetyController;
 } // namespace stage28d
 
+namespace storage {
+class Stage27TelemetryLogger;
+}
+
 namespace runtime {
 class RfDiagnostics;
+class RuntimeWifiProvisioningTask;
+namespace profile {
+class IpoProfileActivationTransaction;
+}
 class RuntimeScheduleProfileOwner;
 class RuntimeOutputTransport;
 class Stage28ServiceConsole;
@@ -69,6 +77,9 @@ struct RealInputRuntimeSupportServices final {
   TelemetryReporter& telemetry_reporter;
   RuntimeTimingMetrics& timing;
   admin::CycleSnapshotMailbox* cycle_observer{nullptr};
+  const storage::Stage27TelemetryLogger* storage_logger{nullptr};
+  const profile::IpoProfileActivationTransaction* profile_readback{nullptr};
+  const RuntimeWifiProvisioningTask* wifi{nullptr};
 };
 
 struct RealInputRuntimeServices final {
