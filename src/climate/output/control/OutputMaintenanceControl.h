@@ -4,6 +4,7 @@
 #include "climate/output/OutputTransport.h"
 #include "climate/output/control/OutputAutomationControl.h"
 #include "climate/output/control/OutputIdentificationSequence.h"
+#include "climate/output/transport/AsyncMaintenanceTransport.h"
 
 #include <cstdint>
 
@@ -45,7 +46,8 @@ public:
                            OutputLifecycleExecutor& lifecycle_executor,
                            OutputStateStore& state_store,
                            OutputSupervisorResolverConfig resolver_config,
-                           OutputTransport& raw_transport) noexcept;
+                           OutputTransport& raw_transport,
+                           AsyncMaintenanceTransport* async_transport = nullptr) noexcept;
 
   bool valid() const noexcept {
     return valid_;
@@ -80,6 +82,8 @@ private:
   void synchronizeBinary(const OutputCommand& command, std::uint64_t monotonic_ms) noexcept;
   OutputMaintenanceReport makeReport() const noexcept;
   void failClosed() noexcept;
+  void cancelAsync() noexcept;
+  bool finishRaw(std::uint64_t now, TxResult result) noexcept;
   void queueRaw(OutputEndpointId endpoint, BinaryOutputState state, std::uint64_t now) noexcept;
 
   OutputPolicyConfig policy_{};
@@ -89,6 +93,9 @@ private:
   OutputStateStore& state_store_;
   OutputSupervisorResolverConfig resolver_config_{};
   OutputTransport& raw_transport_;
+  AsyncMaintenanceTransport* async_transport_{};
+  AsyncMaintenanceRequest async_request_{};
+  bool async_active_{false};
   bool valid_{false};
   bool enter_pending_{false};
   bool exit_pending_{false};

@@ -77,3 +77,12 @@ until real console framing and session tests pass.
 
 The next code slice is the maintenance asynchronous completion boundary.
 No full firmware build or flash is required for this design checkpoint.
+
+The optional maintenance async port is host-tested only. It is not wired into
+the board composition. It preserves the legacy synchronous RF path and
+permits asynchronous reservations only in isolated maintenance startup.
+Current safety and lifecycle generation are checked before every poll.
+Completion commits only the exact pending request; a mismatched reply,
+timeout, veto or failure fault-locks and cancels future dispatch. Physical
+state remains unknown. Actual worker cancellation and in-flight write
+containment are still unqualified; the interface is not a safety guarantee.

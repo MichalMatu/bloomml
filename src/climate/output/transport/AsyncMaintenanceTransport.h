@@ -1,0 +1,42 @@
+#pragma once
+
+#include "climate/output/OutputExecution.h"
+
+namespace growbox::app::output {
+
+struct AsyncMaintenanceRequest {
+  OutputCommand command{};
+  std::uint64_t lifecycle_generation{};
+  std::uint64_t deadline_ms{};
+};
+
+struct AsyncMaintenanceCompletion {
+  AsyncMaintenanceRequest request{};
+  TxResult result{};
+};
+
+inline bool sameAsyncRequest(const AsyncMaintenanceRequest& a,
+                             const AsyncMaintenanceRequest& b) noexcept {
+  return a.lifecycle_generation == b.lifecycle_generation && a.deadline_ms == b.deadline_ms &&
+         a.command.sequence == b.command.sequence && a.command.endpoint == b.command.endpoint &&
+         a.command.state == b.command.state && a.command.source == b.command.source &&
+         a.command.reason == b.command.reason && a.command.due_ms == b.command.due_ms;
+}
+
+// Optional maintenance-only port. All calls are bounded and nonblocking.
+// start reserves work, never writes. poll is called only after current safety
+// and lifecycle checks; it is the only call allowed to authorize dispatch.
+// A worker must not autonomously dispatch queued writes between polls.
+// cancel revokes future dispatch, but cannot undo in-flight effects.
+// No concrete network implementation is admitted by this interface alone.
+class AsyncMaintenanceTransport {
+public:
+  virtual ~AsyncMaintenanceTransport() = default;
+  virtual bool handles(OutputEndpointId endpoint) const noexcept = 0;
+  virtual bool start(const AsyncMaintenanceRequest& request) noexcept = 0;
+  virtual bool poll(const AsyncMaintenanceRequest& request, std::uint64_t now_ms,
+                    AsyncMaintenanceCompletion& completion) noexcept = 0;
+  virtual void cancel(const AsyncMaintenanceRequest& request) noexcept = 0;
+};
+
+} // namespace growbox::app::output

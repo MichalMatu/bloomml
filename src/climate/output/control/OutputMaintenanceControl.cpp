@@ -1,19 +1,19 @@
 #include "climate/output/control/OutputMaintenanceControl.h"
 
 #include <cstddef>
+#include <limits>
 
 namespace growbox::app::output {
 
-OutputMaintenanceControl::OutputMaintenanceControl(const OutputPolicyConfig& policy,
-                                                   OutputSupervisorLifecycle& lifecycle,
-                                                   OutputAutomationControl& automation_control,
-                                                   OutputLifecycleExecutor& lifecycle_executor,
-                                                   OutputStateStore& state_store,
-                                                   OutputSupervisorResolverConfig resolver_config,
-                                                   OutputTransport& raw_transport) noexcept
+OutputMaintenanceControl::OutputMaintenanceControl(
+    const OutputPolicyConfig& policy, OutputSupervisorLifecycle& lifecycle,
+    OutputAutomationControl& automation_control, OutputLifecycleExecutor& lifecycle_executor,
+    OutputStateStore& state_store, OutputSupervisorResolverConfig resolver_config,
+    OutputTransport& raw_transport, AsyncMaintenanceTransport* async_transport) noexcept
     : policy_(policy), lifecycle_(lifecycle), automation_control_(automation_control),
       lifecycle_executor_(lifecycle_executor), state_store_(state_store),
-      resolver_config_(resolver_config), raw_transport_(raw_transport) {
+      resolver_config_(resolver_config), raw_transport_(raw_transport),
+      async_transport_(async_transport) {
   valid_ = validateOutputPolicyConfig(policy_) == OutputPolicyConfigStatus::Ok &&
            lifecycle_.valid() && automation_control_.valid() && lifecycle_executor_.valid() &&
            state_store_.valid() && resolver_config_.count == policy_.count &&
@@ -109,7 +109,17 @@ void OutputMaintenanceControl::synchronizeBinary(const OutputCommand& command,
   }
 }
 
+void OutputMaintenanceControl::cancelAsync() noexcept {
+  if (async_active_) {
+    async_transport_->cancel(async_request_);
+    async_active_ = false;
+    has_raw_result_ = true;
+    last_raw_transport_ = {TransportStatus::Failed, TransportError::IoFailure};
+  }
+}
+
 void OutputMaintenanceControl::failClosed() noexcept {
+  cancelAsync();
   identification_.abort();
   enter_pending_ = false;
   exit_pending_ = false;
@@ -233,6 +243,7 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
     return makeReport();
   }
   if (lifecycle_.mode() == SupervisorMode::FaultLocked) {
+    cancelAsync();
     identification_.abort();
     enter_pending_ = false;
     exit_pending_ = false;
@@ -308,6 +319,28 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
   }
 
   if (raw_pending_) {
+    if (async_active_) {
+      if (lifecycle_.mode() != SupervisorMode::MaintenanceLocked ||
+          lifecycle_.generation() != async_request_.lifecycle_generation ||
+          automation_control_.transitionActive() || lifecycle_executor_.active() ||
+          monotonic_ms >= async_request_.deadline_ms ||
+          safetyVetoes(findSafety(safety, raw_command_.endpoint), raw_command_.state)) {
+        failClosed();
+        return makeReport();
+      }
+      AsyncMaintenanceCompletion completion{};
+      if (!async_transport_->poll(async_request_, monotonic_ms, completion))
+        return makeReport();
+      if (!sameAsyncRequest(async_request_, completion.request) ||
+          completion.result.status != TransportStatus::Completed ||
+          completion.result.error != TransportError::None) {
+        failClosed();
+        return makeReport();
+      }
+      async_active_ = false;
+      finishRaw(monotonic_ms, completion.result);
+      return makeReport();
+    }
     if (lifecycle_.mode() != SupervisorMode::MaintenanceLocked ||
         automation_control_.transitionActive() || lifecycle_executor_.active()) {
       identification_.abort();
@@ -329,24 +362,45 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
       failClosed();
       return makeReport();
     }
-    const TxResult tx = raw_transport_.send(raw_command_);
-    if (!state_store_.recordAttempt(raw_command_, monotonic_ms, tx)) {
-      failClosed();
+    if (async_transport_ && async_transport_->handles(raw_command_.endpoint)) {
+      // Only the isolated maintenance lifecycle may use this initial async
+      // boundary. A failed reservation never falls through to synchronous RF.
+      constexpr std::uint64_t timeout_ms = 5000U;
+      if (!lifecycle_.maintenanceOnly() ||
+          monotonic_ms > std::numeric_limits<std::uint64_t>::max() - timeout_ms) {
+        failClosed();
+        return makeReport();
+      }
+      async_request_ = {raw_command_, lifecycle_.generation(), monotonic_ms + timeout_ms};
+      if (!async_transport_->start(async_request_)) {
+        failClosed();
+        return makeReport();
+      }
+      async_active_ = true;
       return makeReport();
     }
-    has_raw_result_ = true;
-    last_raw_transport_ = tx;
-    raw_pending_ = false;
-    if (tx.status == TransportStatus::Completed) {
-      synchronizeBinary(raw_command_, monotonic_ms);
-      identification_.finishStep(monotonic_ms);
-      last_terminal_status_ = OutputMaintenanceStatus::Ready;
-    } else {
-      identification_.abort();
-      last_terminal_status_ = OutputMaintenanceStatus::TxFailed;
-    }
+    finishRaw(monotonic_ms, raw_transport_.send(raw_command_));
   }
   return makeReport();
+}
+
+bool OutputMaintenanceControl::finishRaw(std::uint64_t now, TxResult tx) noexcept {
+  if (!state_store_.recordAttempt(raw_command_, now, tx)) {
+    failClosed();
+    return false;
+  }
+  has_raw_result_ = true;
+  last_raw_transport_ = tx;
+  raw_pending_ = false;
+  if (tx.status == TransportStatus::Completed) {
+    synchronizeBinary(raw_command_, now);
+    identification_.finishStep(now);
+    last_terminal_status_ = OutputMaintenanceStatus::Ready;
+  } else {
+    identification_.abort();
+    last_terminal_status_ = OutputMaintenanceStatus::TxFailed;
+  }
+  return true;
 }
 
 OutputMaintenanceReport OutputMaintenanceControl::makeReport() const noexcept {

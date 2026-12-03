@@ -19,6 +19,35 @@ public:
   unsigned count{0U};
 };
 
+class FakeAsync final : public output::AsyncMaintenanceTransport {
+public:
+  bool handles(output::OutputEndpointId endpoint) const noexcept override {
+    return enabled && endpoint == 1U;
+  }
+  bool start(const output::AsyncMaintenanceRequest& request) noexcept override {
+    ++starts;
+    last = request;
+    return accept_start;
+  }
+  bool poll(const output::AsyncMaintenanceRequest&, std::uint64_t,
+            output::AsyncMaintenanceCompletion& completion) noexcept override {
+    ++polls;
+    if (!ready)
+      return false;
+    completion = {last, result};
+    if (stale)
+      ++completion.request.command.sequence;
+    return true;
+  }
+  void cancel(const output::AsyncMaintenanceRequest&) noexcept override {
+    ++cancels;
+  }
+  bool enabled{}, ready{}, stale{}, accept_start{true};
+  unsigned starts{}, polls{}, cancels{};
+  output::AsyncMaintenanceRequest last{};
+  output::TxResult result{output::TransportStatus::Completed, output::TransportError::None};
+};
+
 struct Fixture {
   output::OutputPolicyConfig policy{output::makeSafeDefaultOutputPolicyConfig(1U, 2U, 3U)};
   output::OutputStateStore state{};
@@ -30,13 +59,14 @@ struct Fixture {
   output::OutputLifecycleExecutor executor;
   output::OutputAutomationControl automation;
   FakeTransport raw_transport{};
+  FakeAsync async_transport{};
   output::OutputMaintenanceControl maintenance;
 
   explicit Fixture(output::OutputStartupMode startup = output::OutputStartupMode::Normal)
       : lifecycle(policy, startup),
         executor(policy, lifecycle, lifecycle_transport, state, configureResolver()),
-        automation(lifecycle, executor),
-        maintenance(policy, lifecycle, automation, executor, state, resolver, raw_transport) {
+        automation(lifecycle, executor), maintenance(policy, lifecycle, automation, executor, state,
+                                                     resolver, raw_transport, &async_transport) {
     assert(output::validateOutputPolicyConfig(policy) == output::OutputPolicyConfigStatus::Ok);
     assert(state.valid());
     assert(executor.valid());
@@ -164,6 +194,63 @@ void testIdentificationSequence() {
   assert(f.raw_transport.count == 9U);
 }
 
+void testAsyncMaintenanceBoundary() {
+  using Mode = output::OutputStartupMode;
+  using Role = output::OutputEndpointRole;
+  using State = output::BinaryOutputState;
+  using Status = output::OutputMaintenanceStatus;
+  Fixture f(Mode::MaintenanceOnly);
+  f.async_transport.enabled = true;
+  f.enterMaintenance();
+  assert(f.maintenance.requestIdentify(Role::ExhaustFan, 200U));
+  auto r = f.maintenance.tick(200U, {});
+  assert(r.raw_pending && r.identify_completed == 0U && !r.has_raw_result);
+  assert(f.async_transport.starts == 1U && f.raw_transport.count == 0U);
+  assert(!f.state.find(1U)->has_successful_command);
+  assert(!f.maintenance.requestRaw(Role::Humidifier, State::On, 201U));
+  r = f.maintenance.tick(201U, {});
+  assert(r.raw_pending && f.async_transport.polls == 1U && r.identify_completed == 0U);
+  f.async_transport.ready = true;
+  r = f.maintenance.tick(300U, {});
+  assert(!r.raw_pending && r.identify_completed == 1U && r.has_raw_result);
+  assert(f.state.find(1U)->last_successful_ms == 300U);
+  assert(f.state.find(1U)->physical.state == output::PhysicalOutputState::Unknown);
+  f.maintenance.tick(2299U, {});
+  assert(f.async_transport.starts == 1U);
+  f.maintenance.tick(2300U, {});
+  assert(f.async_transport.starts == 2U);
+  f.async_transport.stale = true;
+  r = f.maintenance.tick(2301U, {});
+  assert(r.status == Status::FaultLocked && !r.raw_pending && !r.identify_active);
+  assert(f.async_transport.cancels == 1U && f.raw_transport.count == 0U);
+
+  for (unsigned fault = 0; fault < 4U; ++fault) {
+    Fixture g(Mode::MaintenanceOnly);
+    g.async_transport.enabled = true;
+    g.enterMaintenance();
+    assert(g.maintenance.requestRaw(Role::ExhaustFan, State::On, 200U));
+    g.maintenance.tick(200U, {});
+    output::SafetyEnvelope safety{};
+    if (fault == 0U)
+      assert(output::setSafetyConstraint(safety.endpoints[0], 1U,
+                                         output::SafetyConstraint::ForceOff,
+                                         output::OutputReason::ThermalSafety));
+    if (fault == 1U)
+      g.lifecycle.apply(output::OutputLifecycleCommand::EnterFault);
+    if (fault == 3U) {
+      g.async_transport.ready = true;
+      g.async_transport.result = {output::TransportStatus::Failed,
+                                  output::TransportError::IoFailure};
+    }
+    r = g.maintenance.tick(fault == 2U ? 5200U : 201U, safety);
+    assert(r.status == Status::FaultLocked && !r.raw_pending);
+    assert(g.async_transport.cancels == 1U && g.raw_transport.count == 0U);
+    assert(g.async_transport.polls == (fault == 3U ? 1U : 0U));
+    assert(!g.state.find(1U)->has_successful_command);
+    assert(!g.maintenance.requestRaw(Role::ExhaustFan, State::On, 6000U));
+  }
+}
+
 void testRawDeniedOutsideMaintenance() {
   Fixture f;
   f.bootstrapAutomatic();
@@ -289,6 +376,7 @@ void testEntryFailureFaultLocks() {
 int main() {
   testIsolatedServiceBootNeverArmsOrSendsAutomaticCommands();
   testIdentificationSequence();
+  testAsyncMaintenanceBoundary();
   testRawDeniedOutsideMaintenance();
   testSafeEntryCompletesBeforeMaintenanceAndClearsPhysicalTruth();
   testHardSafetyVetoAndAlignedRawCommand();
