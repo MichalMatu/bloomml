@@ -119,3 +119,12 @@ tested using typed fake responses; it is not a wire client, a network worker,
 an active adapter, or an independent physical confirmation. A real network
 client must verify component availability, identity and authentication and
 must not bypass the existing safety owner.
+
+The real local inventory verified two single-channel Gen3 plugs and a
+four-channel Gen4 strip, all six reporting relay state and power. Addresses
+and identities remain operator-local, not compiled into the product.
+The offline JSON-RPC codec uses the existing cJSON implementation and
+correlates a string RPC ID, source MAC suffix, component ID and typed
+response. This is not authenticated transport and is not connected to a
+physical output path. HTTP worker, trusted binding, asynchronous completion
+integration, and unloaded-device acceptance remain open.
