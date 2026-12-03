@@ -1,0 +1,79 @@
+# Shelly transport integration gate
+
+## Evidence and scope
+
+The inventory and native host C++ codec read-only acceptance are complete:
+two Gen3 plugs and one Gen4 strip, six switch channels, nine correlated
+read-only JSON-RPC replies. Device identity and channel status passed.
+The actual receipt is
+la-bloomml-shelly-live-codec-readonly-20261203-v1.
+The tested source was f7615e892c5ab96f4fed7ee5f49547093f6b5bac.
+This is a host/LAN qualification, not an ESP32 or actuator qualification.
+No switching, flashing, NVS mutation, or automatic output admission occurred.
+Addresses and MACs remain operator-local.
+
+## Existing execution boundary
+
+OutputTransport::send is synchronous. OutputSupervisorExecutor records an
+attempt and commits its binary policy immediately; OutputLifecycleExecutor
+records the result, advances the step or retries; OutputMaintenanceControl
+records a raw result and advances the identification sequence. A queued
+network operation cannot return Completed, nor can NotAttempted be used as
+a pending marker without changing these callers. Blocking network I/O in
+send would stall the climate/safety tick. Do not overload these outcomes.
+
+ConfiguredOutputEquipment already owns the driver/locator/endpoint mapping.
+The built-in runtime composition currently supplies RF433 adapters only.
+Extend that composition rather than registering an independent Shelly
+automation owner, a browser RPC proxy, or a duplicate climate scheduler.
+
+## Ordered implementation slices
+
+1. Network and ownership preflight: enumerate the existing Wi-Fi/event-loop
+   ownership, component dependencies, configuration and task budgets.
+   Identify the single owner before introducing an ESP-IDF network worker.
+   Station configuration must be explicit, private and separate from IPO
+   graph documents. No hardcoded LAN credentials or production addresses.
+2. Introduce a bounded asynchronous execution contract in the existing
+   output layer, preserving synchronous RF433 completion behavior. First
+   qualify a fake pending/completed/cancelled transport through the current
+   maintenance path. Correlate completions to an immutable request identity
+   and lifecycle generation; no double-send or early completion. Use a
+   fresh safety/mode check before dispatch; stale queued ON must not survive
+   fault/lock/cancel. The transport must expose uncertain in-flight effects
+   separately from cancellation. Identification advances only after actual
+   completion, and must stop on error.
+3. Add an ESP-IDF HTTP worker with bounded queue, response size, deadline
+   and cancellation/drain semantics, one owner of sockets, no redirects,
+   no generic RPC interface, no implicit writes. First integrate only
+   read-only GetDeviceInfo/GetStatus with the qualified codec. Measure
+   climate-cycle latency, BLE sensor freshness, SD logging and memory
+   before and during network failure. No runtime network write admission.
+4. Compose explicitly provisioned Shelly actuator bindings and separate
+   read-only meters. Bind verified device/channel and trusted network
+   location. An advertised name, IP, source string or MAC alone is not
+   cryptographic authentication. Handle credential/authentication policy
+   explicitly; never treat discovery as write authorization.
+5. Connect the existing maintenance owner to asynchronous switching for
+   one supervised unloaded channel, only after prior slices pass. Use
+   Switch.Set and a correlated fresh Switch.GetStatus; preserve physical
+   uncertainty after lost replies. No blind retries. No automatic enable.
+   Qualify mode changes, deadline, reconnect and cancellation including a
+   late write, with a physical recovery procedure. Never switch the master
+   supply/meter by default.
+6. Extend the normal supervisor/lifecycle completion contract and qualify
+   fault containment, cancellation, retry policy and dwell timing before
+   any automatic use. Existing H1/H2/H3 gates stay closed. A Shelly OFF
+   readback is not an independent thermal safety mechanism.
+
+## Sockets UI
+
+Maintain one Sockets page. RF433 identification remains separate from
+Shelly device-reported relay readback and independent physical evidence.
+The browser consumes a typed controller protocol, not arbitrary RPC.
+Confirm real firmware console output matches the existing USB parser
+before commissioning. No claim of browser/firmware E2E qualification
+until real console framing and session tests pass.
+
+The next code slice is the maintenance asynchronous completion boundary.
+No full firmware build or flash is required for this design checkpoint.
