@@ -17,8 +17,9 @@ ClimateApplication::ClimateApplication(
 ::growbox::climate::ClimateLoopResult
 ClimateApplication::tick(std::uint64_t monotonic_ms,
                          ::growbox::climate::ClimateRuntimeDecision& decision,
-                         ::growbox::climate::ClimateFaultObservation observation) noexcept {
-  return control_loop_.tick(monotonic_ms, decision, observation);
+                         ::growbox::climate::ClimateFaultObservation observation,
+                         ::growbox::climate::ClimateStepObservation* step_observation) noexcept {
+  return control_loop_.tick(monotonic_ms, decision, observation, step_observation);
 }
 
 void ClimateApplication::reset() noexcept {
