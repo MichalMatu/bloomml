@@ -30,7 +30,9 @@ def frame():
             "fail_safe_applied": False,
         },
         "supervisor": {
-            "mode": "fault_locked", "transport_available": False, "output_ready": False,
+            "mode": "fault_locked",
+            "transport_available": False,
+            "output_ready": False,
         },
         "outputs": None,
         "health": {
@@ -51,21 +53,34 @@ def fallback_step():
             "sensor_timeout_ms": 30000,
             "measurements": {
                 key: {"status": "unavailable", "value": None, "age_ms": None}
-                for key in ("air_temperature_c", "relative_humidity_pct", "co2_ppm",
-                            "outside_temperature_c", "outside_humidity_pct")
+                for key in (
+                    "air_temperature_c",
+                    "relative_humidity_pct",
+                    "co2_ppm",
+                    "outside_temperature_c",
+                    "outside_humidity_pct",
+                )
             },
             "humidity_mode": "rh",
-            "targets": {"air_temperature_c": 24, "relative_humidity_pct": 60,
-                        "air_vpd_kpa": 1, "co2_enabled": False, "co2_ppm": 420},
+            "targets": {
+                "air_temperature_c": 24,
+                "relative_humidity_pct": 60,
+                "air_vpd_kpa": 1,
+                "co2_enabled": False,
+                "co2_ppm": 420,
+            },
             "light_level": 0,
             "capabilities": dict.fromkeys(ROLES, False),
             "previous": dict.fromkeys(ROLES, 0),
         },
         decision={
-            "mode": "rule", "authoritative_ml": False,
-            "rule_safe": dict.fromkeys(ROLES, 0), "ml_safe": None,
+            "mode": "rule",
+            "authoritative_ml": False,
+            "rule_safe": dict.fromkeys(ROLES, 0),
+            "ml_safe": None,
             "execution": dict.fromkeys(ROLES, None),
-            "arbitration_interventions": 0, "safety_interventions": 0,
+            "arbitration_interventions": 0,
+            "safety_interventions": 0,
             "runtime_status": "ok",
         },
     )
@@ -103,10 +118,19 @@ def test_unavailable_transport_cannot_be_ready():
 def test_restored_command_has_no_current_boot_timestamp():
     data = frame()
     command = {"state": "on", "source": None, "at_ms": None, "provenance": "restored"}
-    data["outputs"] = {"captured_ms": 1000, "endpoints": [{
-        "endpoint_id": 1, "requested": None, "resolved": None, "attempt": None,
-        "last_successful_command": command, "physical_observation": None,
-    }]}
+    data["outputs"] = {
+        "captured_ms": 1000,
+        "endpoints": [
+            {
+                "endpoint_id": 1,
+                "requested": None,
+                "resolved": None,
+                "attempt": None,
+                "last_successful_command": command,
+                "physical_observation": None,
+            }
+        ],
+    }
     VALIDATOR.validate(data)
     command["at_ms"] = 0
     assert not VALIDATOR.is_valid(data)
