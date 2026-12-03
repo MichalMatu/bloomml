@@ -2,8 +2,10 @@
 
 namespace growbox::app::output {
 
-OutputSupervisorLifecycle::OutputSupervisorLifecycle(const OutputPolicyConfig& policy) noexcept
-    : valid_(validateOutputPolicyConfig(policy) == OutputPolicyConfigStatus::Ok) {
+OutputSupervisorLifecycle::OutputSupervisorLifecycle(const OutputPolicyConfig& policy,
+                                                     OutputStartupMode startup) noexcept
+    : startup_(startup),
+      valid_(validateOutputPolicyConfig(policy) == OutputPolicyConfigStatus::Ok) {
   if (!valid_) {
     mode_ = SupervisorMode::FaultLocked;
     fault_ = OutputLifecycleFaultReason::InvalidPolicy;
@@ -68,6 +70,20 @@ OutputSupervisorLifecycle::apply(OutputLifecycleCommand command) noexcept {
             false,
             OutputLifecycleEvent::Boot,
             generation_};
+  }
+
+  if (maintenanceOnly() && command != OutputLifecycleCommand::EnterFault) {
+    if (command == OutputLifecycleCommand::EnterMaintenance) {
+      if (mode_ == SupervisorMode::BootLocked) {
+        return transition(SupervisorMode::MaintenanceLocked, OutputLifecycleFaultReason::None,
+                          false, OutputLifecycleEvent::AutomationOff);
+      }
+      if (mode_ == SupervisorMode::MaintenanceLocked) {
+        return noChange();
+      }
+    }
+    // Never arm, recover from fault, or exit to automatic in this build mode.
+    return failClosed(OutputLifecycleFaultReason::IllegalTransition);
   }
 
   switch (command) {

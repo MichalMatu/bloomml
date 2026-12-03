@@ -21,6 +21,21 @@ output::OutputSupervisorLifecycle automaticLifecycle() {
   return lifecycle;
 }
 
+void testMaintenanceOnlyLifecycleCannotArmOrRecover() {
+  using Mode = output::OutputStartupMode;
+  using Command = output::OutputLifecycleCommand;
+  using State = output::SupervisorMode;
+  for (auto prohibited : {Command::BeginArming, Command::ArmingSucceeded, Command::EnableAutomation,
+                          Command::ExitMaintenance, Command::BeginRecovery}) {
+    output::OutputSupervisorLifecycle lifecycle(validPolicy(), Mode::MaintenanceOnly);
+    assert(lifecycle.mode() == State::BootLocked);
+    assert(lifecycle.apply(Command::EnterMaintenance).after == State::MaintenanceLocked);
+    assert(lifecycle.apply(prohibited).after == State::FaultLocked);
+    assert(lifecycle.apply(Command::EnterMaintenance).after == State::FaultLocked);
+    assert(!lifecycle.normalExecutionEnabled());
+  }
+}
+
 void testBootArmingAutomaticSequence() {
   output::OutputSupervisorLifecycle lifecycle(validPolicy());
   assert(lifecycle.valid());
@@ -141,6 +156,7 @@ void testExplicitFaultIsAvailableFromNormalStates() {
 } // namespace
 
 int main() {
+  testMaintenanceOnlyLifecycleCannotArmOrRecover();
   testBootArmingAutomaticSequence();
   testDisableAndReenableAreExplicit();
   testArmingFailureAndRecovery();

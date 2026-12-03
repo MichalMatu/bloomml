@@ -127,6 +127,12 @@ bool OutputMaintenanceControl::requestEnter() noexcept {
   if (lifecycle_.mode() == SupervisorMode::MaintenanceLocked) {
     return true;
   }
+  if (lifecycle_.maintenanceOnly() && lifecycle_.mode() == SupervisorMode::BootLocked &&
+      !automation_control_.transitionActive() && !lifecycle_executor_.active()) {
+    enter_pending_ = true;
+    last_terminal_status_ = OutputMaintenanceStatus::EnterPending;
+    return true;
+  }
   if (lifecycle_.mode() == SupervisorMode::Automatic) {
     if (automation_control_.transitionActive() || !automation_control_.requestEnabled(false)) {
       last_terminal_status_ = OutputMaintenanceStatus::Busy;
@@ -147,6 +153,10 @@ bool OutputMaintenanceControl::requestEnter() noexcept {
 }
 
 bool OutputMaintenanceControl::requestExit() noexcept {
+  if (lifecycle_.maintenanceOnly()) {
+    last_terminal_status_ = OutputMaintenanceStatus::ModeDenied;
+    return false;
+  }
   if (!valid_ || enter_pending_ || exit_pending_ || rearm_pending_ || raw_pending_) {
     return false;
   }
@@ -226,7 +236,8 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
       last_terminal_status_ = OutputMaintenanceStatus::Ready;
       return makeReport();
     }
-    if (lifecycle_.mode() != SupervisorMode::Disabled) {
+    if (lifecycle_.mode() != SupervisorMode::Disabled &&
+        !(lifecycle_.maintenanceOnly() && lifecycle_.mode() == SupervisorMode::BootLocked)) {
       failClosed();
       return makeReport();
     }

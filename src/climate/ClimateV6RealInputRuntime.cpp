@@ -174,6 +174,17 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
     execution_status.output_ready = false;
   }
 
+#ifdef BLOOMML_LAB_RF_SERVICE
+  if (!rf_ready || !nvs_ready || !output_owner.valid() || !output_bindings_valid ||
+      !schedule_profile_valid || !ipo_admission.matches_compiled_board ||
+      persistence_owner.initResult().status ==
+          output::OutputPersistenceCoordinatorStatus::InvalidPolicy) {
+    (void)output_owner.lifecycle().apply(output::OutputLifecycleCommand::EnterFault);
+  }
+  ESP_LOGI(kTag, "rf_service_v=1 maintenance_only=1 automation_transport=0 mode=%u",
+           static_cast<unsigned>(output_owner.lifecycle().mode()));
+#endif
+
   runtime::Stage28ServiceConsole service_console(
       {runtime_config::kServiceConsoleEnabled, runtime_config::kFirmwareGitSha,
        &execution_status.output_ready, &storage_logger, &runtime_timing,

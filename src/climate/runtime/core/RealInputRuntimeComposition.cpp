@@ -10,6 +10,19 @@
 namespace growbox::app::climate_io::runtime {
 namespace {
 
+constexpr output::OutputStartupMode outputStartupMode() noexcept {
+#ifdef BLOOMML_LAB_RF_SERVICE
+  static_assert(!runtime_config::kRealOutputsEnabled);
+  static_assert(runtime_config::kRf433LoopbackEnabled);
+  static_assert(!runtime_config::kRf433RemoteCaptureEnabled);
+  static_assert(!runtime_config::kThermalTestSequenceEnabled);
+  static_assert(runtime_config::kServiceConsoleEnabled);
+  return output::OutputStartupMode::MaintenanceOnly;
+#else
+  return output::OutputStartupMode::Normal;
+#endif
+}
+
 storage::Stage27TelemetryLogger::Config makeStorageConfig() noexcept {
   storage::Stage27TelemetryLogger::Config config{};
   config.sd_pins = {runtime_config::kSdMosiGpio, runtime_config::kSdMisoGpio,
@@ -105,7 +118,8 @@ RuntimeOutputOwner::RuntimeOutputOwner(const output::ConfiguredOutputEquipment& 
                                        output::OutputStateStore& state_store) noexcept
     : policy_(policy), semantic_output_config_(equipment.semantic()), binary_policies_(equipment),
       configured_transport_(equipment), supervisor_config_(binary_policies_.config()),
-      supervisor_transport_(configured_transport_, execution_status), output_lifecycle_(policy_),
+      supervisor_transport_(configured_transport_, execution_status),
+      output_lifecycle_(policy_, outputStartupMode()),
       lifecycle_executor_(policy_, output_lifecycle_, supervisor_transport_, state_store,
                           supervisor_config_),
       runtime_lifecycle_(output_lifecycle_, lifecycle_executor_),

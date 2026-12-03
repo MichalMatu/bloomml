@@ -190,3 +190,11 @@ if(DEFINED ENV{BLOOMML_LAB_STAGE13_DIR} AND NOT "$ENV{BLOOMML_LAB_STAGE13_DIR}" 
   target_include_directories(${COMPONENT_LIB} PRIVATE "$ENV{BLOOMML_LAB_STAGE13_DIR}")
   target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LAB_STAGE13=1)
 endif()
+
+# Explicit isolated service build: no normal RF output authority.
+if("$ENV{BLOOMML_LAB_RF_SERVICE}" STREQUAL "1")
+  if(NOT GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs")
+    message(FATAL_ERROR "RF service requires real-input runtime")
+  endif()
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LAB_RF_SERVICE=1)
+endif()

@@ -25,15 +25,16 @@ struct Fixture {
   output::BinaryActuatorPolicy fan{};
   output::BinaryActuatorPolicy humidifier{};
   output::OutputSupervisorResolverConfig resolver{};
-  output::OutputSupervisorLifecycle lifecycle{policy};
+  output::OutputSupervisorLifecycle lifecycle;
   FakeTransport lifecycle_transport{};
   output::OutputLifecycleExecutor executor;
   output::OutputAutomationControl automation;
   FakeTransport raw_transport{};
   output::OutputMaintenanceControl maintenance;
 
-  Fixture()
-      : executor(policy, lifecycle, lifecycle_transport, state, configureResolver()),
+  explicit Fixture(output::OutputStartupMode startup = output::OutputStartupMode::Normal)
+      : lifecycle(policy, startup),
+        executor(policy, lifecycle, lifecycle_transport, state, configureResolver()),
         automation(lifecycle, executor),
         maintenance(policy, lifecycle, automation, executor, state, resolver, raw_transport) {
     assert(output::validateOutputPolicyConfig(policy) == output::OutputPolicyConfigStatus::Ok);
@@ -86,6 +87,43 @@ struct Fixture {
     assert(!maintenance.transitionActive());
   }
 };
+
+void testIsolatedServiceBootNeverArmsOrSendsAutomaticCommands() {
+  Fixture f(output::OutputStartupMode::MaintenanceOnly);
+  assert(f.lifecycle.mode() == output::SupervisorMode::BootLocked);
+  assert(!f.automation.requestEnabled(true));
+  assert(!f.maintenance.requestRaw(output::OutputEndpointRole::ExhaustFan,
+                                   output::BinaryOutputState::On, 1U));
+  assert(f.maintenance.requestEnter());
+  auto report = f.maintenance.tick(2U, {});
+  assert(report.mode == output::SupervisorMode::MaintenanceLocked);
+  assert(f.lifecycle_transport.count == 0U && f.raw_transport.count == 0U);
+  assert(!f.automation.requestEnabled(true));
+  assert(!f.maintenance.requestExit());
+  for (unsigned n = 0; n < 4U; ++n) {
+    for (auto state : {output::BinaryOutputState::On, output::BinaryOutputState::Off}) {
+      assert(f.maintenance.requestRaw(output::OutputEndpointRole::ExhaustFan, state, 10U + n));
+      report = f.maintenance.tick(10U + n, {});
+      assert(report.has_raw_result &&
+             report.raw_transport.status == output::TransportStatus::Completed);
+      assert(f.raw_transport.last.endpoint == 1U && f.raw_transport.last.state == state);
+    }
+  }
+  assert(f.raw_transport.count == 8U && f.lifecycle_transport.count == 0U);
+  assert(f.state.find(1U)->physical.state == output::PhysicalOutputState::Unknown);
+  output::SafetyEnvelope safety{};
+  assert(output::setSafetyConstraint(safety.endpoints[0], 1U, output::SafetyConstraint::ForceOn,
+                                     output::OutputReason::ThermalSafety));
+  assert(f.maintenance.requestRaw(output::OutputEndpointRole::ExhaustFan,
+                                  output::BinaryOutputState::Off, 30U));
+  assert(f.maintenance.tick(30U, safety).status == output::OutputMaintenanceStatus::SafetyVeto);
+  assert(f.raw_transport.count == 8U);
+  f.lifecycle.apply(output::OutputLifecycleCommand::EnterFault);
+  assert(!f.maintenance.requestEnter());
+  assert(!f.maintenance.requestRaw(output::OutputEndpointRole::ExhaustFan,
+                                   output::BinaryOutputState::On, 31U));
+  assert(!f.automation.requestEnabled(true));
+}
 
 void testRawDeniedOutsideMaintenance() {
   Fixture f;
@@ -210,6 +248,7 @@ void testEntryFailureFaultLocks() {
 } // namespace
 
 int main() {
+  testIsolatedServiceBootNeverArmsOrSendsAutomaticCommands();
   testRawDeniedOutsideMaintenance();
   testSafeEntryCompletesBeforeMaintenanceAndClearsPhysicalTruth();
   testHardSafetyVetoAndAlignedRawCommand();

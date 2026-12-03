@@ -46,9 +46,17 @@ struct OutputLifecycleTransitionReport {
   std::uint64_t generation = 0U;
 };
 
+// Service-only boot is deliberately not a recovery path from an existing fault.
+enum class OutputStartupMode : std::uint8_t { Normal, MaintenanceOnly };
+
 class OutputSupervisorLifecycle final {
 public:
-  explicit OutputSupervisorLifecycle(const OutputPolicyConfig& policy) noexcept;
+  explicit OutputSupervisorLifecycle(
+      const OutputPolicyConfig& policy,
+      OutputStartupMode startup = OutputStartupMode::Normal) noexcept;
+  bool maintenanceOnly() const noexcept {
+    return startup_ == OutputStartupMode::MaintenanceOnly;
+  }
 
   bool valid() const noexcept {
     return valid_;
@@ -78,6 +86,7 @@ private:
   OutputLifecycleTransitionReport noChange() const noexcept;
   OutputLifecycleTransitionReport failClosed(OutputLifecycleFaultReason fault) noexcept;
 
+  OutputStartupMode startup_{OutputStartupMode::Normal};
   bool valid_{false};
   SupervisorMode mode_{SupervisorMode::BootLocked};
   OutputLifecycleFaultReason fault_{OutputLifecycleFaultReason::None};

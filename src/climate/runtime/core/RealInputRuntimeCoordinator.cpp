@@ -92,6 +92,11 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   const bool safety_envelope_ready = stage28d::buildLampSafetyEnvelope(
       lamp_safety_input, lamp_decision, cycle_state_.nextOutputIntentSequence(),
       services_.outputs.lamp_endpoint, services_.outputs.exhaust_endpoint, safety_snapshot);
+  // The explicitly isolated service boot does not run the automatic boot plan.
+  // An invalid safety envelope still quarantines the maintenance path.
+  if (!safety_envelope_ready && services_.outputs.lifecycle.maintenanceOnly()) {
+    (void)services_.outputs.lifecycle.apply(output::OutputLifecycleCommand::EnterFault);
+  }
   if (!safety_envelope_ready && services_.outputs.execution_status.transport_available &&
       services_.outputs.lifecycle.mode() != output::SupervisorMode::FaultLocked) {
     ESP_LOGE(kTag, "Lamp safety envelope build failed; requesting supervisor fault containment");
@@ -100,7 +105,7 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       services_.outputs.execution_status.transport_available = false;
     }
     services_.outputs.execution_status.output_ready = false;
-  } else if (safety_envelope_ready &&
+  } else if (safety_envelope_ready && !services_.outputs.lifecycle.maintenanceOnly() &&
              services_.outputs.lifecycle.mode() == output::SupervisorMode::BootLocked &&
              !services_.outputs.runtime_lifecycle.transitionActive()) {
     if (!services_.outputs.runtime_lifecycle.beginBoot(now_ms, schedule_intent)) {
