@@ -23,6 +23,14 @@ if [[ "${GROWBOX_RF433_LOOPBACK_ENABLED:-0}" == "1" ]]; then
   SDKCONFIG_DEFAULTS+=";config/idf/sdkconfig.defaults.stage28rf"
 fi
 
+if [[ "${BLOOMML_LAB_SHELLY_READONLY:-0}" == "1" ]]; then
+  if [[ "$COMMAND" != "build" && "$COMMAND" != "configure" ]]; then
+    echo "Shelly read-only integration is not approved for hardware installation" >&2
+    exit 2
+  fi
+  SDKCONFIG_DEFAULTS+=";config/idf/sdkconfig.defaults.shelly_readonly"
+fi
+
 idf_args=(
   -B "$BUILD_DIR"
   -D "SDKCONFIG=$SDKCONFIG_PATH"
@@ -73,6 +81,9 @@ verify_esp32s3_port() {
 }
 
 case "$COMMAND" in
+  configure)
+    idf.py "${idf_args[@]}" reconfigure
+    ;;
   build)
     idf.py "${idf_args[@]}" build
     ;;
@@ -94,7 +105,7 @@ case "$COMMAND" in
     rm -rf "$BUILD_DIR"
     ;;
   *)
-    echo "Usage: $0 {build|flash|monitor|flash-monitor|clean}" >&2
+    echo "Usage: $0 {configure|build|flash|monitor|flash-monitor|clean}" >&2
     exit 2
     ;;
 esac

@@ -5,6 +5,13 @@ if(GROWBOX_APP_MODE STREQUAL "")
   message(FATAL_ERROR "GROWBOX_APP_MODE was not exported by the project root")
 endif()
 
+# The read-only networking slice is opt-in. The default firmware retains its
+# existing component graph and crash diagnostics.
+set(BLOOMML_SHELLY_REQUIRES "")
+if("$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")
+  set(BLOOMML_SHELLY_REQUIRES esp_wifi esp_event esp_netif esp_http_client)
+endif()
+
 idf_component_register(
   SRCS
     "main.cpp"
@@ -60,6 +67,7 @@ idf_component_register(
     wear_levelling
     mbedtls
     espcoredump
+    ${BLOOMML_SHELLY_REQUIRES}
 )
 
 target_compile_features(${COMPONENT_LIB} PUBLIC cxx_std_17)
@@ -197,4 +205,22 @@ if("$ENV{BLOOMML_LAB_RF_SERVICE}" STREQUAL "1")
     message(FATAL_ERROR "RF service requires real-input runtime")
   endif()
   target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LAB_RF_SERVICE=1)
+endif()
+
+# Compile-only runtime integration gate. No credential ingress, worker instance
+# or automatic authority is enabled by adding these sources.
+if("$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")
+  if(NOT GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs")
+    message(FATAL_ERROR "Shelly read-only support requires the real-input runtime")
+  endif()
+  if(NOT CONFIG_ESP_COREDUMP_ENABLE_TO_NONE OR CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH
+      OR CONFIG_ESP_COREDUMP_ENABLE_TO_UART OR CONFIG_ESP_COREDUMP_CAPTURE_DRAM)
+    message(FATAL_ERROR "Shelly read-only build requires disabled crash capture")
+  endif()
+  target_sources(${COMPONENT_LIB} PRIVATE
+    "climate/runtime/network/RuntimeWifiStation.cpp"
+    "climate/runtime/network/ShellyReadOnlyHttp.cpp"
+    "climate/runtime/network/ShellyReadOnlyWorker.cpp"
+    "climate/output/transport/ShellyRpcCodec.cpp")
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LAB_SHELLY_READONLY=1)
 endif()

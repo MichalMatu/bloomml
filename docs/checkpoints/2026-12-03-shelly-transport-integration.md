@@ -102,7 +102,7 @@ The HTTP API's socket timeout is not a transaction deadline; worker
 lifetime, task scheduling, Wi-Fi provisioning and hard drain semantics
 remain separate gates. No firmware composition or output authority changes.
 
-The read-only worker uses a single-flight lock-free mailbox and a dedicated
+The read-only worker uses a single-flight mailbox and a dedicated
 low-priority FreeRTOS task. The control tick submits or polls without network
 I/O. Cancellation discards the eventual read result; the slot cannot be
 reused until worker drain. Expired and stale results fail closed. No write
@@ -142,3 +142,18 @@ not connected to the existing echoing UART or a Wi-Fi initializer yet.
 Integration must additionally wipe UART scratch buffers and ensure that
 remaining bytes from the same private read batch cannot become ordinary
 commands. No new runtime path is enabled by this slice.
+
+The real-input component graph now has an explicit compile-only read-only
+network opt-in. Its SDK overlay disables flash/UART coredumps; CMake rejects
+an incompatible effective configuration. The stage27c wrapper refuses flash
+and monitor operations with this opt-in. The actual component compilation
+database, not a stand-alone miniature project, qualifies the four network
+sources. This is not a linked firmware or runtime admission. The existing
+default build retains its previous diagnostics. Actual private input routing
+and static runtime composition must precede any credential-enabled install.
+
+Real component compilation exposed that the full target configuration does
+not guarantee lock-free std::atomic<State>. The mailbox now uses short
+ESP-IDF portMUX critical sections for metadata only (std::mutex on host).
+HTTP exchange and clock callbacks remain outside the guard. Actual
+critical-section timing and BLE/Wi-Fi coexistence require board acceptance.
