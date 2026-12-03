@@ -70,7 +70,8 @@ void testResolutionJoin() {
   check(attachOutputResolution(history, resolution));
   check(!history.entries[0].has_requested);
   check(history.entries[1].has_requested && history.entries[1].requested_level == 0.25F);
-  check(history.entries[1].has_resolved && history.entries[1].resolved_state == BinaryOutputState::On);
+  check(history.entries[1].has_resolved &&
+        history.entries[1].resolved_state == BinaryOutputState::On);
   check(!history.entries[1].has_attempt && !history.entries[1].physical.has_independent_feedback);
 
   history = captureOutputHistory(store, 10U);
