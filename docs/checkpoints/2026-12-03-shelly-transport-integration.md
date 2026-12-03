@@ -205,3 +205,9 @@ Byte arrays are cleared; JavaScript strings and browser/USB internal
 buffers cannot be guaranteed erased. There is no automatic retry,
 persistence, logging, or physical write. Real network and browser acceptance
 remain separate; only synthetic stream fixtures are used here.
+
+## Sockets native parser and local preview — current status
+
+Web source `89369f995e3c3c9c39463a4d10c15e793eca4bc8` passed 15/15 focused tests, TypeScript, lint and production build; the existing large 3D chunk warning remains. Receipt `la-bloomml-socket-console-native-parser-gate-20261203-v1` passed two parser contract tests with actual installed firmware responses. No credentials, flash, network requests or relay writes. The browser session itself and real network remain unqualified.
+
+Preview receipt `la-bloomml-local-sockets-preview-20261203-v1` verified two local asset URLs against the preserved production build. Terminal status failed with `command_background_process_leak`, exit 126. Do not treat the detached server as operational or work around Local Agent cleanup. Operator-local foreground preview is the intended next step, using the preserved script under `$HOME/bloomml-sockets-local-preview-20261203-v1/serve.py`. No credential transmission through the agent. H1 remains partial, H2/H3 not admitted.
