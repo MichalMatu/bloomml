@@ -8,6 +8,11 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import type { SocketConsole } from "@/lib/socket-console"
+import {
+  isLocalDiagnosticOrigin,
+  probeSnapshotLabel,
+  type LocalProbeTarget,
+} from "@/lib/local-network-diagnostic"
 
 export function SocketNetworkCard({
   client,
@@ -30,6 +35,8 @@ export function SocketNetworkCard({
   const [probe, setProbe] = useState<Awaited<
     ReturnType<SocketConsole["shellyStatus"]>
   > | null>(null)
+  const [target, setTarget] = useState<LocalProbeTarget | null>(null)
+  const localOrigin = isLocalDiagnosticOrigin(window.location)
   async function refresh() {
     setWifi(await client.wifiStatus())
     setProbe(await client.shellyStatus())
@@ -49,12 +56,18 @@ export function SocketNetworkCard({
           <AppMutedText>
             Wi-Fi: {wifi?.ready ? "Connected" : (wifi?.state ?? "Not checked")}
           </AppMutedText>
+          {!localOrigin ? (
+            <AppMutedText>
+              Open the operator-local preview on localhost to enter Wi-Fi
+              credentials. Credential input is disabled on this origin.
+            </AppMutedText>
+          ) : null}
           <label>
             Wi-Fi SSID
             <Input
               ref={ssid}
               autoComplete="off"
-              disabled={busy || wifi?.state !== "idle"}
+              disabled={!localOrigin || busy || wifi?.state !== "idle"}
             />
           </label>
           <label>
@@ -63,7 +76,7 @@ export function SocketNetworkCard({
               ref={password}
               type="password"
               autoComplete="off"
-              disabled={busy || wifi?.state !== "idle"}
+              disabled={!localOrigin || busy || wifi?.state !== "idle"}
             />
           </label>
           <AppActionRow>
@@ -75,9 +88,11 @@ export function SocketNetworkCard({
               Check status
             </Button>
             <Button
-              disabled={busy || wifi?.state !== "idle"}
+              disabled={!localOrigin || busy || wifi?.state !== "idle"}
               onClick={() =>
                 void run(async () => {
+                  if (!isLocalDiagnosticOrigin(window.location))
+                    throw new Error("Open the operator-local preview first.")
                   const name = ssid.current?.value ?? ""
                   const key = password.current?.value ?? ""
                   if (password.current) password.current.value = ""
@@ -138,14 +153,21 @@ export function SocketNetworkCard({
             disabled={busy || !wifi?.ready || probe?.state !== "idle"}
             onClick={() =>
               void run(async () => {
-                setProbe(
-                  await client.probeShelly(
-                    ip.current?.value ?? "",
-                    mac.current?.value ?? "",
-                    Number(generation.current?.value),
-                    Number(component.current?.value)
-                  )
+                const selected = {
+                  ip: ip.current?.value ?? "",
+                  mac: mac.current?.value ?? "",
+                  generation: Number(generation.current?.value),
+                  component: Number(component.current?.value),
+                }
+                setTarget(null)
+                const result = await client.probeShelly(
+                  selected.ip,
+                  selected.mac,
+                  selected.generation,
+                  selected.component
                 )
+                setTarget(selected)
+                setProbe(result)
               })
             }
           >
@@ -153,12 +175,15 @@ export function SocketNetworkCard({
           </Button>
           <AppMutedText>
             Last reported snapshot: {probe?.state ?? "Not checked"}.{" "}
-            {probe?.available
-              ? "Reported relay: " +
+            {probe?.available && target
+              ? probeSnapshotLabel(target) +
+                ". Captured relay: " +
                 probe.relay +
                 "; power: " +
                 (probe.power === null ? "unavailable" : probe.power + " W")
-              : "Relay and power unknown."}{" "}
+              : probe?.available
+                ? probeSnapshotLabel(null) + " Relay and power not attributed."
+                : "Relay and power unknown."}{" "}
             Readings can expire or become stale; they are not live physical load
             confirmation. Check status again to refresh availability.
           </AppMutedText>
