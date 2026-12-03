@@ -927,7 +927,8 @@ add_test(NAME native_admin_output_history_tests COMMAND native_admin_output_hist
 add_executable(native_admin_health_tests
   "${PROJECT_ROOT}/test/test_native_admin_health/test_main.cpp")
 target_include_directories(native_admin_health_tests PRIVATE
-  "${PROJECT_ROOT}/src" "${PROJECT_ROOT}/lib/environment_control/src")
+  "${PROJECT_ROOT}/src" "${PROJECT_ROOT}/lib/environment_control/src"
+  "${PROJECT_ROOT}/lib/ipo_profile/src")
 target_compile_features(native_admin_health_tests PRIVATE cxx_std_17)
 target_compile_options(native_admin_health_tests PRIVATE -Wall -Wextra -Wpedantic)
 add_test(NAME native_admin_health_tests COMMAND native_admin_health_tests)
