@@ -4,6 +4,9 @@
 
 **STATUS: H0 PASS / H1 PARTIAL / IPO ACTIVATION CLOSED.**
 
+**Test Lab 2026-12-03:** aktualnie ostatnio zweryfikowany firmware a1552f4 (kod opublikowany 465310e), real outputs disabled, ML Shadow. 72/72 wyniki numeryczne zgodne z NumPy, max delta 2.38418579e-7; 281 inferencji/300 s, mean 356 us, max 1090 us, 0 błędów. SCD41 poprawka rearm: host red/green PASS, sprzęt nominalny PASS (bez wymuszenia awarii). SD prefix import + crosscheck 843/843 PASS. Konsolidacja testów cdb2587: 8/8 CTest + 9/9 Python, Stage13 2/2. [Test Lab — zakres, wyniki i ograniczenia](TEST_LAB.md). Shelly historyczny adres niedostępny, brak niezależnego pomiaru wykonania i pełnego replay. H1 PARTIAL, H2/H3 NOT ADMITTED; jakość sterowania ML niezakwalifikowana. Nie powtarzać zaliczonych testów.
+
+
 CrowPanel: autoryzowany port `/dev/cu.usbserial-130`, fizyczna izolacja odbiorników potwierdzona przez operatora. Firmware `2199a75` fake-locked: sprzętowy PASS w zakresie zasobów, normalnych odczytów i zapisu awaryjnego. Native NVS fault/recovery: **SKIPPED — TOOL BLOCK; operator-owned local follow-up**. Nie jest to PASS. H1 pozostaje otwarty; H2/H3 nie są dopuszczone. [Dowody](checkpoints/2026-11-27-bloomml-hardware-progress.md).
 
 **Aktualizacja sprzętowa 2026-12-03:** firmware `d10d549` fake-locked na CrowPanel, 180 s + 900 s testy stabilności PASS; SD automatycznie odzyskane po włożeniu, 600 s stabilnego zapisu (historyczne liczniki), następnie 300 s po zwykłym restarcie: ścisła bramka SD i świeżości PASS, 34 zapisy, zero błędów. SCD41 odzyskał pomiar po jednorazowej przerwie. Rozszerzony test 1800 s: 175 poprawnych rekordów, 203 zapisy SD, zero błędów; PASS. H1 nadal PARTIAL; szczegóły i kolejny test: [checkpoint](checkpoints/2026-12-03-bloomml-h1-sd-freshness.md).
