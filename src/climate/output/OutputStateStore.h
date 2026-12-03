@@ -33,6 +33,7 @@ struct OutputStateEntry {
   bool has_successful_command = false;
   OutputCommand last_successful_command{};
   std::uint64_t last_successful_ms = 0U;
+  bool last_successful_restored = false;
 
   PhysicalObservation physical{};
 };
@@ -51,6 +52,11 @@ public:
   }
 
   const OutputStateEntry* find(OutputEndpointId endpoint) const noexcept;
+
+  // Owning-task observation only; never retain the pointer across a mutation.
+  const OutputStateEntry* entryAt(std::size_t index) const noexcept {
+    return valid_ && index < configured_count_ ? &entries_[index] : nullptr;
+  }
 
   bool recordDesired(const OutputCommand& command) noexcept;
   bool recordResolved(const OutputCommand& command) noexcept;
