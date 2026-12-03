@@ -1,6 +1,6 @@
 # BloomML — roadmapa rozwoju
 
-**2026-12-03 · M01–M06 CLOSED_SCOPED (software); kolejna decyzja operatora: odroczona kwalifikacja sprzętowa.**
+**2026-12-03 · M01–M06 CLOSED_SCOPED (software); H1 wznowiony, PARTIAL.**
 
 Cel produktu: autonomiczny ESP32-S3 (native ESP-IDF), rzeczywiste czujniki, deterministyczny Rule, RF433 przez OutputSupervisor, wyświetlacz e-ink, telemetria. ML/MPC nadal Shadow/research. Żadnych nowych silników i paneli administracyjnych zamiast istniejącego IPO.
 
@@ -13,7 +13,7 @@ Cel produktu: autonomiczny ESP32-S3 (native ESP-IDF), rzeczywiste czujniki, dete
 | Mac C++/Vitest/fault matrix i real-input CrowPanel ESP-IDF build | **PASS — software** | CTest IPO 3/3; Vitest B5 9/9; safety 3/3; ESP-IDF build PASS |
 | General software audit repairs | **DONE — scoped** | Web 114 Vitest + typecheck/lint/build, panel 135 pytest, host/display PASS; physical gates unchanged. [Checkpoint](checkpoints/2026-11-07-bloomml-general-repository-repair.md) |
 | **H0: podłączony autoryzowany CrowPanel i izolacja wyjść** | **PASS** | Port 130 i izolacja potwierdzone |
-| H1: hardware acceptance z fake-locked outputs | **PARTIAL** | Normalne wejścia, zasoby, fallback PASS; NVS native SKIPPED (tool block), stale/invalid, termika i pozostałe testy sprzętowe DEFERRED; SD bez karty |
+| H1: hardware acceptance z fake-locked outputs | **PARTIAL** | Normalne wejścia, zasoby, fallback PASS; NVS native SKIPPED (tool block), SD i 30-minutowa stabilność PASS; stale/invalid, termika i RF nadal OPEN |
 | H2: supervisor-owned safe quiesce + emergency lock | **NOT STARTED** | Oddzielny gate z fizyczną kwalifikacją i uprawnieniem operatora |
 | H3: authenticated IPO preview/activate/status/rollback API + UI | **NOT STARTED** | Dopiero po H0/H1/H2, bez automatycznego apply z NVS |
 | H4: long-run telemetry, real-data calibration, shadow forecasting | **LATER** | Po bezpiecznej działającej ścieżce operatora |
@@ -26,12 +26,12 @@ M01 audyt, M02 separacja IPO, M03 wymienne wejścia, M04 wymienne wyjścia, M05 
 
 M06 — **CLOSED_SCOPED** ([checkpoint](checkpoints/2026-12-03-bloomml-m06-software-integration.md)): integracja profilu, istniejącego Rule, skonfigurowanego supervisora i obserwatora host/fake; draft offline, Mint i zamknięta aktywacja zachowane. Granice: [NEXT_CHAT.md](NEXT_CHAT.md).
 
-## Kolejny sprint sprzętowy H1 — odroczony
+## Bieżący sprint sprzętowy H1 — PARTIAL
 
 1. H0 zakończone; aktualny autoryzowany port 130, fizyczna izolacja potwierdzona.
 2. Nie powtarzać pozytywnych prób bez regresji. [Aktualne dowody](checkpoints/2026-11-27-bloomml-hardware-progress.md).
 3. Native NVS/recovery pominięty w ChatGPT na decyzję operatora; lokalny follow-up pozostaje OPEN. Bieżący sprint software zamknięty w zweryfikowanym zakresie; dalsze niezależne prace tylko na nowe zlecenie.
-4. Pozostała kwalifikacja H1 odroczona na decyzję operatora: stale/invalid, termika, dłuższa stabilność, potwierdzenie odbiorników i test SD po włożeniu karty (obecnie brak). H1 pozostaje PARTIAL, H2/H3 niedopuszczone.
+4. Pozostała kwalifikacja H1: stale/invalid, termika, potwierdzenie odbiorników; SD i 30-minutowa stabilność PASS. [Plan kontynuacji](checkpoints/2026-12-03-bloomml-night-handoff.md). H1 pozostaje PARTIAL, H2/H3 niedopuszczone.
 5. Historyczna regresja bufora telemetrii `a813a25`, 3/3 host suites PASS; nie powtarzać bez regresji. Najnowsze dowody software w checkpoincie M05.
 
 ## Nienaruszalne warunki akceptacji

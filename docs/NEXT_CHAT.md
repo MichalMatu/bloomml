@@ -1,8 +1,8 @@
-# BloomML — handoff do następnego czatu (2026-11-28)
+# BloomML — handoff do następnego czatu (2026-12-03)
 
 ## Zweryfikowany punkt wznowienia
 
-**Aktualizacja 2026-12-03:** [checkpoint zamknięcia M06](checkpoints/2026-12-03-bloomml-m06-software-integration.md) ma pierwszeństwo przed historycznymi baseline M05 i odzyskania M06. Odczytaj świeży HEAD; M01–M06 CLOSED_SCOPED. Nie powtarzaj zaliczonych testów. Następny etap wymaga decyzji operatora; sprzęt odroczony.
+**Aktualizacja 2026-12-03:** [checkpoint zamknięcia M06](checkpoints/2026-12-03-bloomml-m06-software-integration.md) ma pierwszeństwo przed historycznymi baseline M05 i odzyskania M06. Odczytaj świeży HEAD; M01–M06 CLOSED_SCOPED. Nie powtarzaj zaliczonych testów. H1 wznowiony, PARTIAL. Najnowszy [checkpoint i plan nocny](checkpoints/2026-12-03-bloomml-night-handoff.md) ma pierwszeństwo przed historycznymi wpisami.
 
 - Repozytorium `MichalMatu/bloomml`; jedyna gałąź kodu `main`.
 - Baseline przed synchronizacją handoffu: `199fa0d43909ef41403f8a5b4164130b5662a59a`. Zakwalifikowany kod M05: `2a3555a77308f55831fe85b74b2ae2fc5898d32a`. Różnica dotyczy wyłącznie dokumentów.
@@ -17,7 +17,7 @@
 1. Odczytaj aktualny HEAD `main` i `agent-control:.agent/status/daemon.json`, kolejkę zadań i wyniki. Nie zakładaj SHA handoffu jako aktualnego.
 2. Przeczytaj `AGENTS.md`, `docs/README.md`, `docs/CURRENT_STATUS.md`, `docs/CONFIGURATION_FLOW.md`, `docs/PRODUCT_DIRECTION.md`, `docs/ARCHITECTURE.md`, `docs/PROJECT_ROADMAP.md`, niniejszy dokument i checkpointy M01–M05.
 3. Tryb GitHub Connector + Local Agent/Chat Bridge. Mac binding `815cf40f-8d2a-4e1f-b7cc-c0f4e37b6cb5`; `work_branch=main`, `resources=[]`. Zweryfikuj czystość i właściwy host przed zmianami. Nie powtarzaj zaliczonych prac bez regresji.
-4. M06 zamknięty w zakresie software. Nie rozpoczynaj sprzętu automatycznie; wymagane osobne polecenie operatora.
+4. M06 zamknięty w zakresie software. H1 kontynuuj zgodnie z najnowszym checkpointem; przy nieobecnym operatorze wyłącznie pasywny pomiar, niezależnie odłączone/wyłączone obciążenia i bez aktywacji RF.
 
 ## Historyczny zakres akceptacji M06 — zamknięty (software)
 
@@ -31,11 +31,11 @@ Cel: użytkownik opisuje wyposażenie i cele klimatu, system przetwarza je przez
 
 ## Bieżące H1 — 2026-12-03
 
-[Checkpoint sprzętowy](checkpoints/2026-12-03-bloomml-h1-sd-freshness.md): H1 wznowiony, fake-locked firmware `d10d549`, SD włożona. Zwykły start z kartą i ścisła bramka SD/świeżości PASS. Następne: kontrolowana kwalifikacja stale/invalid, termika, niezależne potwierdzenie RF. Nie powtarzać zamkniętego M06 ani zablokowanego native NVS.
+[Checkpoint sprzętowy](checkpoints/2026-12-03-bloomml-h1-sd-freshness.md): H1 wznowiony, fake-locked firmware `d10d549`, SD włożona. Zwykły start z kartą i ścisła bramka SD/świeżości PASS; rozszerzony 1800 s PASS (175 rekordów, 203 zapisy SD). Następne: kontrolowana kwalifikacja stale/invalid, termika, niezależne potwierdzenie RF. Nie powtarzać zamkniętego M06 ani zablokowanego native NVS.
 
 ## Niezależne, odroczone bramki sprzętowe
 
-H0 historycznie PASS, H1 PARTIAL, H2/H3 NOT ADMITTED. [Checkpoint fizyczny](checkpoints/2026-11-27-bloomml-hardware-progress.md). Ostatni test fizyczny `2199a75` fake-locked. Native NVS/recovery SKIPPED — TOOL BLOCK, operator-owned local follow-up; nie ponawiaj zablokowanej próby. Brak/stale/invalid, termika, długotrwała stabilność, ACK odbiorników i SD (po włożeniu karty) niezaliczone. H2 supervisor-owned quiesce/emergency-lock, H3 uwierzytelniony preview/activate/status/rollback dopiero po osobnej kwalifikacji. H4 real-data calibration i shadow później.
+H0 historycznie PASS, H1 PARTIAL, H2/H3 NOT ADMITTED. [Checkpoint fizyczny](checkpoints/2026-11-27-bloomml-hardware-progress.md). Ostatni test fizyczny `d10d549` fake-locked. Native NVS/recovery SKIPPED — TOOL BLOCK, operator-owned local follow-up; nie ponawiaj zablokowanej próby. Brak/stale/invalid, termika i ACK odbiorników niezaliczone; SD i 30-minutowa stabilność PASS. H2 supervisor-owned quiesce/emergency-lock, H3 uwierzytelniony preview/activate/status/rollback dopiero po osobnej kwalifikacji. H4 real-data calibration i shadow później.
 
 Bez flashowania, operacji sprzętowych ani otwierania `ClosedIpoActivationGate` w M06. Dla osobno autoryzowanego sprzętowego etapu: wyłącznie port `/dev/cu.usbserial-130`, po świeżym potwierdzeniu izolacji; nie używać portu 10, 1120 wymaga osobnej zgody. RF TX nie jest fizycznym ACK. LampSafety niezależny: trip ≥28°C, recovery ≤26°C przez 10 minut. Rule autorytatywny, OutputSupervisor jedyny normalny właściciel wyjść, brak auto-apply NVS, ML/MPC Shadow.
 

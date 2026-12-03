@@ -1,14 +1,14 @@
 # BloomML — aktualny stan
 
-**2026-11-28 · źródło: `MichalMatu/bloomml` / `main`**
+**2026-12-03 · źródło: `MichalMatu/bloomml` / `main`**
 
 **STATUS: H0 PASS / H1 PARTIAL / IPO ACTIVATION CLOSED.**
 
 CrowPanel: autoryzowany port `/dev/cu.usbserial-130`, fizyczna izolacja odbiorników potwierdzona przez operatora. Firmware `2199a75` fake-locked: sprzętowy PASS w zakresie zasobów, normalnych odczytów i zapisu awaryjnego. Native NVS fault/recovery: **SKIPPED — TOOL BLOCK; operator-owned local follow-up**. Nie jest to PASS. H1 pozostaje otwarty; H2/H3 nie są dopuszczone. [Dowody](checkpoints/2026-11-27-bloomml-hardware-progress.md).
 
-**Aktualizacja sprzętowa 2026-12-03:** firmware `d10d549` fake-locked na CrowPanel, 180 s + 900 s testy stabilności PASS; SD automatycznie odzyskane po włożeniu, 600 s stabilnego zapisu (historyczne liczniki), następnie 300 s po zwykłym restarcie: ścisła bramka SD i świeżości PASS, 34 zapisy, zero błędów. SCD41 odzyskał pomiar po jednorazowej przerwie. H1 nadal PARTIAL; szczegóły i kolejny test: [checkpoint](checkpoints/2026-12-03-bloomml-h1-sd-freshness.md).
+**Aktualizacja sprzętowa 2026-12-03:** firmware `d10d549` fake-locked na CrowPanel, 180 s + 900 s testy stabilności PASS; SD automatycznie odzyskane po włożeniu, 600 s stabilnego zapisu (historyczne liczniki), następnie 300 s po zwykłym restarcie: ścisła bramka SD i świeżości PASS, 34 zapisy, zero błędów. SCD41 odzyskał pomiar po jednorazowej przerwie. Rozszerzony test 1800 s: 175 poprawnych rekordów, 203 zapisy SD, zero błędów; PASS. H1 nadal PARTIAL; szczegóły i kolejny test: [checkpoint](checkpoints/2026-12-03-bloomml-h1-sd-freshness.md).
 
-Aktualny sprint software M01–M05: **CLOSED_SCOPED**. M06 — **CLOSED_SCOPED** (software host/fake). [Checkpoint](checkpoints/2026-12-03-bloomml-m06-software-integration.md). Pozostała kwalifikacja sprzętowa odroczona na decyzję operatora; nie ponawiać zakończonych ani zablokowanych prób. [Punkt wznowienia](NEXT_CHAT.md).
+Aktualny sprint software M01–M05: **CLOSED_SCOPED**. M06 — **CLOSED_SCOPED** (software host/fake). [Checkpoint](checkpoints/2026-12-03-bloomml-m06-software-integration.md). Kwalifikacja H1 wznowiona, nieukończona; nie ponawiać zakończonych ani zablokowanych prób. [Punkt wznowienia](NEXT_CHAT.md).
 
 ## Najnowszy sprint software — bez aktywacji IPO
 
@@ -55,10 +55,12 @@ Naprawy `cf1c434` (web typecheck, HTTP diagnostics POST), `196c305` (96 narusze�
 ## Otwarte bramki — odroczone, niezaliczone
 
 1. H1: native NVS/recovery — pominięty w tym trybie, oczekuje na lokalną kwalifikację operatora. Nie uznawać za zaliczony.
-2. H1: brak/stale/invalid wejść, fizyczne LampSafety trip/recovery, dłuższa stabilność oraz potwierdzenie odbiorników. SD: **DEFERRED — brak karty (informacja operatora)**; poprzedni timeout pozostaje obserwacją bez włożonej karty, flash fallback działa. Test SD po włożeniu karty.
+2. H1: brak/stale/invalid wejść, fizyczne LampSafety trip/recovery, dłuższa stabilność oraz potwierdzenie odbiorników. SD i 30-minutowa stabilność PASS; fizyczna utrata czujników, termika i potwierdzenie RF pozostają otwarte.
 3. H2: supervisor-owned quiesce/emergency-lock dopiero po H1.
 4. H3: uwierzytelniony kanał preview/activate/status/rollback dopiero po H2.
 
 **Poza tym sprintem:** badawczy MPC ma historycznie **19/22** niezaliczonych trudnych scenariuszy; nie otrzymuje uprawnień do wyjść. Tematy Clay, ML/TimesFM, optymalizacji Maca i rozbudowy driverów nie są aktualnym punktem wznowienia. Historia: [HISTORY.md](HISTORY.md), [CHANGELOG.md](CHANGELOG.md), [research status](simulator/RESEARCH_STATUS.md).
 
 **Dowody:** [finalny checkpoint](checkpoints/2026-11-07-bloomml-documentation-freeze-handoff.md) · [build + NVS matrix](checkpoints/2026-11-07-bloomml-ipo-v2-hardware-qualification-gate.md) · [transakcja IPO](checkpoints/2026-11-07-bloomml-ipo-v2-activation-transaction.md).
+
+**Najnowszy checkpoint:** [nocny handoff](checkpoints/2026-12-03-bloomml-night-handoff.md). Regresja Python 638 PASS, 7 pominiętych, 9 sprzętowych wyłączonych; naprawy host-only opublikowane w d6533c4. Nie dopuszcza to pracy obciążonych wyjść bez nadzoru.
