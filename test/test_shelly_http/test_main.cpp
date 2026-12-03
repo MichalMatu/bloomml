@@ -1,0 +1,83 @@
+#include "climate/runtime/network/ShellyReadOnlyHttp.h"
+#include <esp_http_client.h>
+
+#include <cassert>
+#include <cstring>
+#include <string>
+
+namespace o = growbox::app::output;
+namespace r = growbox::app::climate_io::runtime;
+namespace {
+esp_http_client_config_t current{};
+std::string body;
+std::string posted;
+unsigned opens = 0, closes = 0;
+int status = 200;
+bool complete = true;
+} // namespace
+esp_http_client_handle_t esp_http_client_init(const esp_http_client_config_t* c) {
+  ++opens;
+  assert(c && std::strcmp(c->url, "http://192.168.10.20/rpc") == 0);
+  assert(c->method == HTTP_METHOD_POST && c->disable_auto_redirect);
+  assert(c->timeout_ms == 1000 && c->max_authorization_retries == -1 && !c->keep_alive_enable);
+  current = *c;
+  return &current;
+}
+esp_err_t esp_http_client_set_header(esp_http_client_handle_t, const char*, const char*) {
+  return ESP_OK;
+}
+esp_err_t esp_http_client_set_post_field(esp_http_client_handle_t, const char* data, int n) {
+  posted.assign(data, static_cast<std::size_t>(n));
+  return ESP_OK;
+}
+esp_err_t esp_http_client_perform(esp_http_client_handle_t) {
+  // Deliver in two chunks, as the real HTTP client may.
+  auto n = body.size() / 2;
+  esp_http_client_event_t e{HTTP_EVENT_ON_DATA, current.user_data, body.data(),
+                            static_cast<int>(n)};
+  if (current.event_handler(&e) != ESP_OK)
+    return ESP_FAIL;
+  e.data = body.data() + n;
+  e.data_len = static_cast<int>(body.size() - n);
+  return current.event_handler(&e);
+}
+int esp_http_client_get_status_code(esp_http_client_handle_t) {
+  return status;
+}
+bool esp_http_client_is_complete_data_received(esp_http_client_handle_t) {
+  return complete;
+}
+esp_err_t esp_http_client_cleanup(esp_http_client_handle_t) {
+  ++closes;
+  return ESP_OK;
+}
+
+int main() {
+  r::ShellyReadOnlyLocation loc{{192, 168, 10, 20}, {{2, 2, 3, 4, 5, 6}, 4, 3, false}};
+  r::ShellyReadOnlyHttp client(loc);
+  o::ShellyRpcRequest req{17, o::ShellyRpcMethod::GetStatus, loc.channel, false};
+  o::ShellyRpcResponse response{};
+  body =
+      R"({"id":17,"src":"shellypstripg4-020203040506","result":{"id":3,"output":true,"apower":2.5}})";
+  assert(client.exchange(req, response) && response.status.output);
+  assert(posted == R"({"id":17,"method":"Switch.GetStatus","params":{"id":3}})");
+  req.target.actuator = true;
+  req.method = o::ShellyRpcMethod::Set;
+  assert(!client.exchange(req, response) && !response.ok && opens == 1);
+  req.method = o::ShellyRpcMethod::GetStatus;
+  req.target.component = 2;
+  assert(!client.exchange(req, response) && opens == 1);
+  req.target.component = 3;
+  status = 302;
+  assert(!client.exchange(req, response) && !response.ok);
+  status = 200;
+  complete = false;
+  assert(!client.exchange(req, response));
+  complete = true;
+  body.assign(o::kShellyRpcMaxBody + 1, 'x');
+  assert(!client.exchange(req, response));
+  loc.ipv4 = {8, 8, 8, 8};
+  r::ShellyReadOnlyHttp public_client(loc);
+  assert(!public_client.exchange(req, response));
+  assert(opens == 4 && closes == opens);
+}

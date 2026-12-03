@@ -824,6 +824,17 @@ if(BLOOMML_CJSON_SOURCE_DIR)
     "${PROJECT_ROOT}/src" "${BLOOMML_CJSON_SOURCE_DIR}")
   target_compile_features(shelly_rpc_codec_tests PRIVATE cxx_std_17)
   add_test(NAME shelly_rpc_codec_tests COMMAND shelly_rpc_codec_tests)
+
+  add_executable(shelly_http_readonly_tests
+    "${PROJECT_ROOT}/test/test_shelly_http/test_main.cpp"
+    "${PROJECT_ROOT}/src/climate/runtime/network/ShellyReadOnlyHttp.cpp"
+    "${PROJECT_ROOT}/src/climate/output/transport/ShellyRpcCodec.cpp"
+    "${BLOOMML_CJSON_SOURCE_DIR}/cJSON.c")
+  target_include_directories(shelly_http_readonly_tests PRIVATE
+    "${PROJECT_ROOT}/test/test_shelly_http"
+    "${PROJECT_ROOT}/src" "${BLOOMML_CJSON_SOURCE_DIR}")
+  target_compile_features(shelly_http_readonly_tests PRIVATE cxx_std_17)
+  add_test(NAME shelly_http_readonly_tests COMMAND shelly_http_readonly_tests)
   add_executable(ipo_json_decode_tests
     "${PROJECT_ROOT}/test/test_ipo_json_decode/test_main.cpp"
     "${PROJECT_ROOT}/src/climate/runtime/profile/IpoProfileJsonDecode.cpp"

@@ -93,3 +93,11 @@ on an owner-authorized poll; the next phase is never dispatched while consuming
 the previous reply. The fake port qualifies cancellation, stale reply,
 deadline, meter rejection and completion ordering. It is not a real HTTP
 worker, and no board composition or physical authority has changed.
+
+The ESP-IDF read-only HTTP exchange is a worker-side primitive, not a
+runtime-integrated worker. It accepts only explicitly bound RFC1918 IPv4
+locations and the two read methods, with no redirects or auth retries.
+The body is bounded to 8192 bytes and parsed by the qualified codec.
+The HTTP API's socket timeout is not a transaction deadline; worker
+lifetime, task scheduling, Wi-Fi provisioning and hard drain semantics
+remain separate gates. No firmware composition or output authority changes.
