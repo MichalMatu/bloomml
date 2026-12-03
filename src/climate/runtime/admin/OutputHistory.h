@@ -3,8 +3,8 @@
 #include "climate/output/OutputStateStore.h"
 #include "climate/output/supervisor/OutputSupervisorResolver.h"
 
-#include <cmath>
 #include "climate/runtime/admin/MeasurementView.h"
+#include <cmath>
 
 namespace growbox::app::climate_io::runtime::admin {
 
