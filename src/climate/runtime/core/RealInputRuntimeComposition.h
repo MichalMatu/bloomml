@@ -1,9 +1,9 @@
 #pragma once
 
-#include "climate/application/ClimateSemanticOutput.h"
 #include "climate/ClimateRuntimeController.h"
-#include "climate/output/LampSafety.h"
+#include "climate/application/ClimateSemanticOutput.h"
 #include "climate/output/ConfiguredOutputPolicies.h"
+#include "climate/output/LampSafety.h"
 #include "climate/output/OutputStateStore.h"
 #include "climate/output/control/OutputAutomationControl.h"
 #include "climate/output/control/OutputMaintenanceControl.h"
@@ -26,6 +26,10 @@
 #include "climate/runtime/core/RuntimeOutputTransport.h"
 #include "climate/runtime/diagnostics/RfDiagnostics.h"
 #include "climate/storage/Stage27TelemetryLogger.h"
+
+#ifdef BLOOMML_LAB_STAGE13
+#include "climate/runtime/diagnostics/Stage13ShadowProvider.h"
+#endif
 
 #include <cstdint>
 
@@ -94,8 +98,8 @@ private:
   rf433::Rf433OutputTransport rf_output_transport_;
 };
 
-output::ConfiguredOutputEquipment::Bindings makeMintOutputAdapters(
-    output::OutputTransport& transport) noexcept;
+output::ConfiguredOutputEquipment::Bindings
+makeMintOutputAdapters(output::OutputTransport& transport) noexcept;
 
 class RuntimePersistenceOwner final {
 public:
@@ -224,7 +228,16 @@ public:
     return lamp_safety_;
   }
 
+#ifdef BLOOMML_LAB_STAGE13
+  const Stage13ShadowProvider& shadowDiagnostics() const noexcept {
+    return shadow_provider_;
+  }
+#endif
+
 private:
+#ifdef BLOOMML_LAB_STAGE13
+  Stage13ShadowProvider shadow_provider_{};
+#endif
   ::growbox::climate::ClimateRuntimeController runtime_controller_;
   stage28d::LampSafetyController lamp_safety_;
 };

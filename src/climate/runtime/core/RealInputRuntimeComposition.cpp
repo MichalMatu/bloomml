@@ -30,7 +30,6 @@ RfDiagnosticsConfig makeRfDiagnosticsConfig() noexcept {
   return config;
 }
 
-
 } // namespace
 
 bool RuntimeNvsOwner::begin() noexcept {
@@ -68,8 +67,8 @@ bool RuntimeIoOwner::beginRf() noexcept {
   return rf_diagnostics_.begin(radio_ready);
 }
 
-output::ConfiguredOutputEquipment::Bindings makeMintOutputAdapters(
-    output::OutputTransport& transport) noexcept {
+output::ConfiguredOutputEquipment::Bindings
+makeMintOutputAdapters(output::OutputTransport& transport) noexcept {
   using ::growbox::ipo::Driver;
   return {{{Driver::Rf433BinarySocket, 1U, rf433::kRemoteSocket1ClimateEndpoint,
             rf433::kRemoteSocket1ClimateEndpoint, &transport},
@@ -87,7 +86,8 @@ RuntimePersistenceOwner::RuntimePersistenceOwner(
 void RuntimePersistenceOwner::initialize(bool persistent_storage_ready) noexcept {
   std::array<output::OutputEndpointId, output::kOutputEndpointCapacity> endpoints{};
   const auto& policy = equipment_.policy();
-  for (std::size_t i = 0; i < policy.count; ++i) endpoints[i] = policy.endpoints[i].endpoint;
+  for (std::size_t i = 0; i < policy.count; ++i)
+    endpoints[i] = policy.endpoints[i].endpoint;
   state_store_ready_ = equipment_.valid() && state_store_.configure(endpoints, policy.count);
   init_result_ = state_store_ready_ && persistent_storage_ready
                      ? persistence_.initialize(state_store_)
@@ -103,9 +103,8 @@ RuntimeOutputOwner::RuntimeOutputOwner(const output::ConfiguredOutputEquipment& 
                                        RfDiagnostics& diagnostics,
                                        const output::OutputPolicyConfig& policy,
                                        output::OutputStateStore& state_store) noexcept
-    : policy_(policy), semantic_output_config_(equipment.semantic()),
-      binary_policies_(equipment), configured_transport_(equipment),
-      supervisor_config_(binary_policies_.config()),
+    : policy_(policy), semantic_output_config_(equipment.semantic()), binary_policies_(equipment),
+      configured_transport_(equipment), supervisor_config_(binary_policies_.config()),
       supervisor_transport_(configured_transport_, execution_status), output_lifecycle_(policy_),
       lifecycle_executor_(policy_, output_lifecycle_, supervisor_transport_, state_store,
                           supervisor_config_),
@@ -118,7 +117,8 @@ RuntimeOutputOwner::RuntimeOutputOwner(const output::ConfiguredOutputEquipment& 
       supervisor_executor_(supervisor_transport_, state_store, supervisor_config_),
       supervisor_sink_(semantic_output_config_, supervisor_resolver_, supervisor_executor_,
                        state_store) {
-  bindings_valid_ = equipment.valid() &&
+  bindings_valid_ =
+      equipment.valid() &&
       output::validateOutputPolicyConfig(policy_) == output::OutputPolicyConfigStatus::Ok &&
       policy_.count == equipment.policy().count;
   for (std::size_t i = 0; bindings_valid_ && i < policy_.count; ++i) {
@@ -131,7 +131,20 @@ RuntimeOutputOwner::RuntimeOutputOwner(const output::ConfiguredOutputEquipment& 
            maintenance_control_.valid() && supervisor_sink_.valid();
 }
 
+#ifdef BLOOMML_LAB_STAGE13
+namespace {
+constexpr ::growbox::climate::ClimateRuntimeConfig labShadowConfig() noexcept {
+  auto config = productionRuntimeConfig();
+  config.mode = ::growbox::climate::ClimatePolicyMode::MlShadow;
+  return config;
+}
+static_assert(!labShadowConfig().allow_unqualified_ml_active);
+} // namespace
+RuntimeControlOwner::RuntimeControlOwner() noexcept
+    : runtime_controller_(&shadow_provider_, labShadowConfig()) {}
+#else
 RuntimeControlOwner::RuntimeControlOwner() noexcept
     : runtime_controller_(nullptr, productionRuntimeConfig()) {}
+#endif
 
 } // namespace growbox::app::climate_io::runtime

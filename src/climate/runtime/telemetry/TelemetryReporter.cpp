@@ -10,6 +10,9 @@
 #include <esp_log.h>
 
 #include <limits>
+#ifdef BLOOMML_LAB_STAGE13
+#include "climate/runtime/diagnostics/Stage13ShadowProvider.h"
+#endif
 
 namespace growbox::app::climate_io::runtime {
 namespace {
@@ -139,6 +142,19 @@ void TelemetryReporter::record(
   snapshot.requested_exhaust_fan = decision.rule.safe.exhaust_fan;
   snapshot.requested_humidifier = decision.rule.safe.humidifier;
   snapshot.ml_evaluated = decision.ml_evaluated;
+#ifdef BLOOMML_LAB_STAGE13
+  if (shadow_provider_) {
+    const auto& m = shadow_provider_->metrics();
+    ESP_LOGI(kTag,
+             "ml_shadow_v=1 model_sha256=%s calls=%llu failures=%llu last_us=%llu "
+             "max_us=%llu mean_us=%llu evaluated=%d authoritative=%d",
+             stage13_fixture::model_sha256, static_cast<unsigned long long>(m.calls),
+             static_cast<unsigned long long>(m.failures),
+             static_cast<unsigned long long>(m.last_us), static_cast<unsigned long long>(m.max_us),
+             static_cast<unsigned long long>(m.calls ? m.total_us / m.calls : 0U),
+             decision.ml_evaluated, decision.authoritative_ml);
+  }
+#endif
   snapshot.ml_arbitration_interventions = decision.ml.arbitration_interventions;
   snapshot.ml_safety_interventions = decision.ml.safety_interventions;
   snapshot.ml_safe_exhaust_fan = decision.ml.safe.exhaust_fan;

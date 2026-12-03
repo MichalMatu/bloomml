@@ -6,21 +6,21 @@
 #include "climate/display/CrowPanelDisplayService.h"
 #include "climate/display/DisplayTelemetryObserver.h"
 #include "climate/display/input/CrowPanelButtonInput.h"
+#include "climate/input/ConfiguredClockSource.h"
 #include "climate/input/ble/BleClimateScanner.h"
 #include "climate/input/i2c/NativeI2cBus.h"
 #include "climate/input/rtc/Ds3231ClockSource.h"
 #include "climate/input/sensors/Scd41InsideSource.h"
 #include "climate/output/OutputBindings.h"
 #include "climate/runtime/RuntimeAdapters.h"
-#include "climate/input/ConfiguredClockSource.h"
 #include "climate/runtime/RuntimeBuildConfig.h"
-#include "climate/runtime/profile/IpoProfileNvsJournal.h"
-#include "climate/runtime/profile/IpoProfileActivationTransaction.h"
 #include "climate/runtime/console/Stage28ServiceConsole.h"
 #include "climate/runtime/core/RealInputRuntimeComposition.h"
 #include "climate/runtime/core/RealInputRuntimeCoordinator.h"
 #include "climate/runtime/diagnostics/Stage28eLog.h"
 #include "climate/runtime/diagnostics/Stage28ePlatformDiagnostics.h"
+#include "climate/runtime/profile/IpoProfileActivationTransaction.h"
+#include "climate/runtime/profile/IpoProfileNvsJournal.h"
 #include "climate/runtime/telemetry/TelemetryReporter.h"
 
 #include <esp_err.h>
@@ -103,12 +103,12 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
     execution_status.transport_available = false;
   }
 
-  static runtime::RuntimeOutputOwner output_owner(equipment, execution_status,
-                                                  rf_diagnostics, persistence_owner.policy(),
+  static runtime::RuntimeOutputOwner output_owner(equipment, execution_status, rf_diagnostics,
+                                                  persistence_owner.policy(),
                                                   persistence_owner.stateStore());
   const bool output_bindings_valid = output_owner.bindingsValid();
-  if (!output_bindings_valid ||
-      persistence_owner.initResult().status == output::OutputPersistenceCoordinatorStatus::InvalidPolicy) {
+  if (!output_bindings_valid || persistence_owner.initResult().status ==
+                                    output::OutputPersistenceCoordinatorStatus::InvalidPolicy) {
     execution_status.transport_available = false;
   }
   if (runtime_config::kRealOutputsEnabled && !execution_status.transport_available) {
@@ -123,7 +123,9 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   // The compiled graph supplies the configured equipment; the closed
   // activation gate still prohibits replacing it from NVS or the UI.
   const auto ipo_admission = ::growbox::ipo::assessCrowPanelReference(ipo_reference);
-  ESP_LOGI(kTag, "ipo_graph board_reference=%d admission=%u can_apply=%d devices=%u inputs=%u outputs=%u links=%u",
+  ESP_LOGI(kTag,
+           "ipo_graph board_reference=%d admission=%u can_apply=%d devices=%u inputs=%u outputs=%u "
+           "links=%u",
            ipo_admission.matches_compiled_board, static_cast<unsigned>(ipo_admission.status),
            ipo_admission.apply_authorized, static_cast<unsigned>(ipo_reference.device_count),
            static_cast<unsigned>(ipo_reference.signal_count),
@@ -139,11 +141,11 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   } else {
     ipo_boot_store.status = runtime::profile::IpoJournalStatus::StorageUnavailable;
   }
-  ESP_LOGI(kTag, "ipo_nvs boot_read_status=%u stored=%d backup=%d generation=%lu applied=0",
-           static_cast<unsigned>(ipo_boot_store.status),
-           ipo_boot_store.stored, ipo_boot_store.selected_backup,
-           static_cast<unsigned long>(ipo_boot_store.stored
-                                          ? ipo_boot_store.profile.generation : 0U));
+  ESP_LOGI(
+      kTag, "ipo_nvs boot_read_status=%u stored=%d backup=%d generation=%lu applied=0",
+      static_cast<unsigned>(ipo_boot_store.status), ipo_boot_store.stored,
+      ipo_boot_store.selected_backup,
+      static_cast<unsigned long>(ipo_boot_store.stored ? ipo_boot_store.profile.generation : 0U));
 
   static runtime::RuntimeScheduleProfileOwner profile_owner;
   // The owner exists in the firmware for truthful active-vs-stored
@@ -176,8 +178,8 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
       {runtime_config::kServiceConsoleEnabled, runtime_config::kFirmwareGitSha,
        &execution_status.output_ready, &storage_logger, &runtime_timing,
        &output_owner.automationControl(), &output_owner.manualControl(),
-       &output_owner.maintenanceControl(), &profile_owner, &ipo_boot_store,
-       &inside, &outside, &ipo_activation},
+       &output_owner.maintenanceControl(), &profile_owner, &ipo_boot_store, &inside, &outside,
+       &ipo_activation},
       ble, scd41, clock, rf_diagnostics);
   const bool service_console_ready = service_console.begin();
 
@@ -231,8 +233,13 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   runtime::TelemetryReporter telemetry_reporter(
       ble, scd41, clock, storage_logger, storage_logger_ready,
       static_cast<std::int32_t>(reset_reason), display_observer);
+#ifdef BLOOMML_LAB_STAGE13
+  telemetry_reporter.setShadowDiagnostics(control_owner.shadowDiagnostics());
+#endif
 
-  ESP_LOGI(kTag, "ipo_schedule_profile generation=%lu valid=%d origin=builtin-mint persisted=0 applied_from_v2=0",
+  ESP_LOGI(kTag,
+           "ipo_schedule_profile generation=%lu valid=%d origin=builtin-mint persisted=0 "
+           "applied_from_v2=0",
            static_cast<unsigned long>(profile_owner.generation()), schedule_profile_valid);
 
   ESP_LOGI(kTag,

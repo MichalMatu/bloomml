@@ -1,6 +1,7 @@
 """Generate host-only C++ fixture from the existing Stage13 model; never train."""
 
 import argparse
+import hashlib
 from pathlib import Path
 
 import numpy as np
@@ -41,6 +42,9 @@ def main():
     predictions = model.predict(features)
     header = "#pragma once\nnamespace stage13_fixture {\n"
     header += f'inline constexpr char contract_hash[] = "{contract.hash_hex[:12]}";\n'
+    digest = hashlib.sha256(base.with_suffix(".npz").read_bytes()).hexdigest()
+    header += f'inline constexpr char model_sha256[] = "{digest}";\n'
+
     for name, value in zip(("w1", "b1", "w2", "b2", "w3", "b3"), model.weights, strict=True):
         header += array(name, value)
     header += array("features", features) + array("expected", predictions) + "}\n"

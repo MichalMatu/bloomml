@@ -17,6 +17,10 @@ class DisplayTelemetryObserver;
 
 namespace growbox::app::climate_io::runtime {
 
+#ifdef BLOOMML_LAB_STAGE13
+class Stage13ShadowProvider;
+#endif
+
 class TelemetryReporter final {
 public:
   TelemetryReporter(native::BleClimateScanner& ble, native::Scd41InsideSource& scd41,
@@ -30,7 +34,16 @@ public:
               const ::growbox::app::output::OutputExecutionTelemetrySnapshot& output_execution =
                   {}) noexcept;
 
+#ifdef BLOOMML_LAB_STAGE13
+  void setShadowDiagnostics(const Stage13ShadowProvider& provider) noexcept {
+    shadow_provider_ = &provider;
+  }
+#endif
+
 private:
+#ifdef BLOOMML_LAB_STAGE13
+  const Stage13ShadowProvider* shadow_provider_{nullptr};
+#endif
   void logRecord(const telemetry::Stage27TelemetrySnapshot& snapshot,
                  const storage::Stage27StorageStatus& storage_status) noexcept;
 

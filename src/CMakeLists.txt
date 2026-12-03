@@ -178,3 +178,15 @@ target_compile_definitions(
     GROWBOX_STAGE28E_LOG_COMPILE_LEVEL=${GROWBOX_STAGE28E_LOG_COMPILE_LEVEL}
     GROWBOX_STAGE28E_BREADCRUMB_RESTART_SELFTEST=${GROWBOX_STAGE28E_BREADCRUMB_RESTART_SELFTEST}
 )
+
+# Explicit opt-in for real-input Lab Shadow only. Default builds remain Rule.
+if(DEFINED ENV{BLOOMML_LAB_STAGE13_DIR} AND NOT "$ENV{BLOOMML_LAB_STAGE13_DIR}" STREQUAL "")
+  if(NOT GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs")
+    message(FATAL_ERROR "Stage13 Lab Shadow requires the real-input runtime")
+  endif()
+  if(NOT EXISTS "$ENV{BLOOMML_LAB_STAGE13_DIR}/Stage13Weights.h")
+    message(FATAL_ERROR "Generate the verified Stage13Weights.h first")
+  endif()
+  target_include_directories(${COMPONENT_LIB} PRIVATE "$ENV{BLOOMML_LAB_STAGE13_DIR}")
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LAB_STAGE13=1)
+endif()
