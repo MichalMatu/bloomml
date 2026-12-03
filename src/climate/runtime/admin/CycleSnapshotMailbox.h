@@ -31,9 +31,10 @@ struct CycleEvidence {
 
 // Project only evidence from this cycle. Failed or diagnostic-only execution
 // cannot be interpreted as confirmed physical output.
-inline CycleEvidence makeCycleEvidence(const ::growbox::climate::ClimateStepObservation& step,
-                                       const ::growbox::climate::ClimateLoopResult& result,
-                                       const ::growbox::climate::ClimateRuntimeDecision& decision) noexcept {
+inline CycleEvidence
+makeCycleEvidence(const ::growbox::climate::ClimateStepObservation& step,
+                  const ::growbox::climate::ClimateLoopResult& result,
+                  const ::growbox::climate::ClimateRuntimeDecision& decision) noexcept {
   CycleEvidence evidence{};
   evidence.process_ran = step.process_ran;
   evidence.result = result;
