@@ -109,3 +109,13 @@ transport design: the existing synchronous OutputTransport::send contract
 must not block the one-second control loop or report a queued RPC as
 completed. Keep the hardware enable gate closed until that contract and
 the real channel inventory have been qualified.
+
+The Shelly RPC transaction slice now models one nonblocking, correlated sequence:
+Shelly.GetDeviceInfo, Switch.GetStatus, Switch.Set, Switch.GetStatus. A bounded
+deadline and a distinct dispatched-write flag preserve uncertainty on lost
+replies. Meter-only bindings, changed device/channel identities, concurrent
+requests and stale replies cannot cause an additional write. This slice is
+tested using typed fake responses; it is not a wire client, a network worker,
+an active adapter, or an independent physical confirmation. A real network
+client must verify component availability, identity and authentication and
+must not bypass the existing safety owner.

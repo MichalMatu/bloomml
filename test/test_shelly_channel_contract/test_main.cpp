@@ -5,7 +5,10 @@
 
 namespace output = growbox::app::output;
 
+void testShellyRpcTransaction();
+
 int main() {
+  testShellyRpcTransaction();
   using output::ShellyAdmission;
   for (auto gen : {3U, 4U}) {
     for (unsigned id = 0U; id < (gen == 3U ? 1U : 4U); ++id) {
