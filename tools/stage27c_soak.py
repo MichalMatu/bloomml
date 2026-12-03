@@ -164,10 +164,18 @@ class SoakSummary:
     sd_fields_seen: bool = False
     sd_unmounted_records: int = 0
     max_sd_mount_errors: int = 0
+    first_sd_mount_errors: int | None = None
+    sd_mount_errors_added: int = 0
+    sd_mount_counter_regressions: int = 0
+    _previous_sd_mount_errors: int | None = field(default=None, repr=False)
     max_sd_write_errors: int = 0
     max_sd_queue_drops: int = 0
     max_sd_records_skipped: int = 0
     last_sd_records_written: int = 0
+    first_sd_records_written: int | None = None
+    sd_records_written_added: int = 0
+    sd_write_counter_regressions: int = 0
+    _previous_sd_records_written: int | None = field(default=None, repr=False)
     _previous_counters: dict[str, int] = field(default_factory=dict, repr=False)
 
     def observe(self, record: dict[str, Any]) -> None:
@@ -233,9 +241,16 @@ class SoakSummary:
             self.sd_fields_seen = True
             if int(record["sd_mounted"]) != 1:
                 self.sd_unmounted_records += 1
-            self.max_sd_mount_errors = max(
-                self.max_sd_mount_errors, int(record.get("sd_mount_errors", 0))
-            )
+            if "sd_mount_errors" in record:
+                mount_errors = int(record["sd_mount_errors"])
+                if self.first_sd_mount_errors is None:
+                    self.first_sd_mount_errors = mount_errors
+                if self._previous_sd_mount_errors is not None:
+                    delta = mount_errors - self._previous_sd_mount_errors
+                    self.sd_mount_errors_added += max(0, delta)
+                    self.sd_mount_counter_regressions += int(delta < 0)
+                self._previous_sd_mount_errors = mount_errors
+                self.max_sd_mount_errors = max(self.max_sd_mount_errors, mount_errors)
             self.max_sd_write_errors = max(
                 self.max_sd_write_errors, int(record.get("sd_write_errors", 0))
             )
@@ -245,6 +260,15 @@ class SoakSummary:
             self.max_sd_records_skipped = max(
                 self.max_sd_records_skipped, int(record.get("sd_records_skipped", 0))
             )
+            if "sd_records_written" in record:
+                written = int(record["sd_records_written"])
+                if self.first_sd_records_written is None:
+                    self.first_sd_records_written = written
+                if self._previous_sd_records_written is not None:
+                    delta = written - self._previous_sd_records_written
+                    self.sd_records_written_added += max(0, delta)
+                    self.sd_write_counter_regressions += int(delta < 0)
+                self._previous_sd_records_written = written
             self.last_sd_records_written = int(record.get("sd_records_written", 0))
         self.records += 1
 

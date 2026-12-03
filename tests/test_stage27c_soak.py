@@ -260,3 +260,33 @@ def test_stage27c_v2_keeps_legacy_nonzero_io_status_rule() -> None:
     assert summary.bad_outputs == 0
     assert summary.nonzero_io_status_records == 1
     assert "nonzero IO status" in summary.violations()
+
+
+def test_sd_window_diagnostics_preserve_lifetime_gate() -> None:
+    summary = SoakSummary(expected_sha="a" * 40)
+    for uptime, errors, written in ((1000, 8, 160), (11000, 8, 226)):
+        record = parse_soak_line(_line_v3(uptime_ms=uptime,
+            storage_sd_mount_errors=errors, storage_records_written=written))
+        assert record is not None
+        summary.observe(record)
+    assert summary.first_sd_mount_errors == 8
+    assert summary.max_sd_mount_errors == 8
+    assert summary.sd_mount_errors_added == 0
+    assert summary.first_sd_records_written == 160
+    assert summary.sd_records_written_added == 66
+    assert "SD mount errors" in summary.violations(require_sd=True)
+
+
+def test_sd_window_diagnostics_do_not_hide_counter_regressions() -> None:
+    summary = SoakSummary()
+    for uptime, errors, written in ((1000, 8, 160), (11000, 9, 161),
+                                    (21000, 0, 0), (31000, 1, 2)):
+        record = parse_soak_line(_line_v3(uptime_ms=uptime,
+            storage_sd_mount_errors=errors, storage_records_written=written))
+        assert record is not None
+        summary.observe(record)
+    assert summary.sd_mount_errors_added == 2
+    assert summary.sd_records_written_added == 3
+    assert summary.sd_mount_counter_regressions == 1
+    assert summary.sd_write_counter_regressions == 1
+    assert summary.max_sd_mount_errors == 9
