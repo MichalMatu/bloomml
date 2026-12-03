@@ -868,3 +868,11 @@ if(BLOOMML_CJSON_SOURCE_DIR)
   add_test(NAME ipo_json_decode_tests COMMAND ipo_json_decode_tests
     "${PROJECT_ROOT}/profiles/crowpanel-ipo.v2.json")
 endif()
+
+# Host-only Shelly binding/readback contract. No network or physical writes.
+add_executable(shelly_channel_contract_tests
+  "${PROJECT_ROOT}/test/test_shelly_channel_contract/test_main.cpp")
+target_include_directories(shelly_channel_contract_tests PRIVATE "${PROJECT_ROOT}/src")
+target_compile_features(shelly_channel_contract_tests PRIVATE cxx_std_17)
+target_compile_options(shelly_channel_contract_tests PRIVATE -Wall -Wextra -Wpedantic)
+add_test(NAME shelly_channel_contract_tests COMMAND shelly_channel_contract_tests)

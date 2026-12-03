@@ -1,0 +1,53 @@
+#include "climate/output/transport/ShellyChannelContract.h"
+
+#include <cassert>
+#include <limits>
+
+namespace output = growbox::app::output;
+
+int main() {
+  using output::ShellyAdmission;
+  for (auto gen : {3U, 4U}) {
+    for (unsigned id = 0U; id < (gen == 3U ? 1U : 4U); ++id) {
+      output::ShellyChannel channel{{0x02U, 2U, 3U, 4U, 5U, 6U},
+                                    static_cast<std::uint8_t>(gen),
+                                    static_cast<std::uint8_t>(id),
+                                    true};
+      output::ShellyBinding binding{1U, channel};
+      output::OutputCommand cmd{};
+      cmd.endpoint = 1U;
+      cmd.state = output::BinaryOutputState::On;
+      assert(output::admitShellyCommand(binding, channel, cmd) == ShellyAdmission::Accepted);
+      auto observed = channel;
+      observed.mac[5] = 9U;
+      assert(output::admitShellyCommand(binding, observed, cmd) ==
+             ShellyAdmission::IdentityMismatch);
+      observed = channel;
+      observed.component = static_cast<std::uint8_t>((id + 1U) % 4U);
+      assert(output::admitShellyCommand(binding, observed, cmd) ==
+             ShellyAdmission::IdentityMismatch);
+      binding.channel.actuator = false;
+      assert(output::admitShellyCommand(binding, channel, cmd) == ShellyAdmission::MeterOnly);
+      binding.channel.actuator = true;
+      cmd.endpoint = 2U;
+      assert(output::admitShellyCommand(binding, channel, cmd) == ShellyAdmission::InvalidCommand);
+      cmd.endpoint = 1U;
+      output::ShellySwitchReadback readback{channel, true, true, true, 12.5F};
+      assert(output::verifyShellyReadback(binding, cmd, readback) == ShellyAdmission::Accepted);
+      readback.available = false;
+      assert(output::verifyShellyReadback(binding, cmd, readback) ==
+             ShellyAdmission::MissingStatus);
+      readback.available = true;
+      readback.output = false;
+      assert(output::verifyShellyReadback(binding, cmd, readback) ==
+             ShellyAdmission::StateMismatch);
+      cmd.state = output::BinaryOutputState::Off;
+      assert(output::verifyShellyReadback(binding, cmd, readback) == ShellyAdmission::Accepted);
+      readback.power_w = std::numeric_limits<float>::quiet_NaN();
+      assert(output::verifyShellyReadback(binding, cmd, readback) ==
+             ShellyAdmission::MissingStatus);
+    }
+  }
+  assert(!output::validShellyChannel({}));
+  return 0;
+}

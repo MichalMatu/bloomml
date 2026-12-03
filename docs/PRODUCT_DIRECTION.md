@@ -100,3 +100,12 @@ a second output owner. Preserve the existing supervisor and safety boundary;
 first qualify the transport with fake RPC responses, then supervised unloaded
 hardware acceptance. No discovery or registration implicitly switches power.
 Reference: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Switch/
+
+The initial Shelly channel contract is host-only. It verifies Gen3/Gen4
+device MAC plus component identity, explicit actuator admission, requested
+state and readback. It neither performs network I/O nor claims physical
+qualification. A real network integration needs a bounded asynchronous
+transport design: the existing synchronous OutputTransport::send contract
+must not block the one-second control loop or report a queued RPC as
+completed. Keep the hardware enable gate closed until that contract and
+the real channel inventory have been qualified.
