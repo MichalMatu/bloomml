@@ -433,13 +433,15 @@ public:
     decision.applied.exhaust_fan = input.capabilities.exhaust_fan ? 0.75F : 0.0F;
     return ClimateRuntimeStatus::Ok;
   }
-  void reconcileExecution(const ClimateExecutionProjection& execution,
-                          const ClimateCapabilities&, ClimateRuntimeDecision& decision) noexcept override {
+  void reconcileExecution(const ClimateExecutionProjection& execution, const ClimateCapabilities&,
+                          ClimateRuntimeDecision& decision) noexcept override {
     ++reconciliations;
     decision.execution = execution;
     decision.applied = execution.executed;
   }
-  void reset() noexcept override { ++resets; }
+  void reset() noexcept override {
+    ++resets;
+  }
   ClimateControllerInput last_input{};
   unsigned steps{0U}, reconciliations{0U}, resets{0U};
 };
@@ -546,8 +548,8 @@ void testMeasurementStatusContract() {
   assert(measurementStatus({21.0F, false, 1U}, 30U) == MeasurementStatus::Invalid);
   assert(measurementStatus({21.0F, true, 31U}, 30U) == MeasurementStatus::Stale);
   assert(measurementStatus({21.0F, true, 30U}, 30U) == MeasurementStatus::Fresh);
-  assert(measurementStatus({21.0F, true, kUnknownMeasurementAgeMs},
-                           kUnknownMeasurementAgeMs) == MeasurementStatus::Unavailable);
+  assert(measurementStatus({21.0F, true, kUnknownMeasurementAgeMs}, kUnknownMeasurementAgeMs) ==
+         MeasurementStatus::Unavailable);
   assert(measurementStatus({std::nanf(""), true, 1U}, 30U) == MeasurementStatus::Invalid);
 }
 
