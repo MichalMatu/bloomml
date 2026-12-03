@@ -409,6 +409,46 @@ void testDoubleActuatorFailureLatchesFault() {
   assert(recovered.io_status == ClimateLoopIoStatus::Ok);
 }
 
+void testOptionalStepObservation() {
+  ClimateRuntimeController runtime{};
+  FakeInputSource source{};
+  FakeActuatorSink sink{};
+  ClimateControlLoop loop(runtime, source, sink);
+  ClimateRuntimeDecision decision{};
+  ClimateStepObservation observed{};
+  ClimateExecutionProjection feedback{};
+  feedback.executed.heater = 0.25F;
+  feedback.known_mask = ClimateExecutionKnownHeater;
+  loop.setPreviousExecutionFeedback(feedback);
+
+  const auto nominal = loop.tick(1000U, decision, ClimateFaultObservation::Disabled, &observed);
+  assert(nominal.input_sampled && observed.process_ran);
+  assert(source.calls == 1U && sink.requests.size() == 1U);
+  assert(near(observed.input.previous.heater, 0.25F));
+  assert(near(observed.input.state.measurements.air_temperature_c.value, 18.0F));
+
+  source.available = false;
+  const auto fallback = loop.tick(2000U, decision, ClimateFaultObservation::Disabled, &observed);
+  assert(!fallback.input_sampled && observed.process_ran);
+  assert(source.calls == 2U && sink.requests.size() == 2U);
+  assert(!observed.input.state.measurements.air_temperature_c.valid);
+  assert(observed.input.state.measurements.air_temperature_c.age_ms == kUnknownMeasurementAgeMs);
+
+  source.available = true;
+  sink.outcomes = {true, true, false, false, true, true};
+  const auto failed = loop.tick(3000U, decision, ClimateFaultObservation::Disabled, &observed);
+  assert(failed.io_status == ClimateLoopIoStatus::ActuatorApplyFailed);
+  assert(observed.process_ran && loop.actuatorFaultLatched());
+  const auto latched = loop.tick(4000U, decision, ClimateFaultObservation::Disabled, &observed);
+  assert(latched.io_status == ClimateLoopIoStatus::ActuatorFaultLatched);
+  assert(!observed.process_ran && source.calls == 3U);
+  assert(!observed.input.state.measurements.air_temperature_c.valid);
+  const auto diagnostic = loop.tick(5000U, decision, ClimateFaultObservation::Enabled, &observed);
+  assert(diagnostic.input_sampled && observed.process_ran && source.calls == 4U);
+  assert(sink.requests.size() == 6U && off(sink.requests.back()));
+  assert(loop.actuatorFaultLatched());
+}
+
 } // namespace
 
 int main() {
@@ -426,5 +466,6 @@ int main() {
   testVpdModeUsesAbsoluteHumidityForDryingBenefit();
   testRejectedCommandAttemptsOffAndRecoversEstimator();
   testDoubleActuatorFailureLatchesFault();
+  testOptionalStepObservation();
   return 0;
 }
