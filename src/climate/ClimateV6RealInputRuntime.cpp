@@ -14,6 +14,7 @@
 #include "climate/output/OutputBindings.h"
 #include "climate/runtime/RuntimeAdapters.h"
 #include "climate/runtime/RuntimeBuildConfig.h"
+#include "climate/runtime/admin/CycleSnapshotMailbox.h"
 #include "climate/runtime/console/Stage28ServiceConsole.h"
 #include "climate/runtime/core/RealInputRuntimeComposition.h"
 #include "climate/runtime/core/RealInputRuntimeCoordinator.h"
@@ -291,6 +292,8 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
     const auto* item = output::findOutputPolicyRole(equipment.policy(), role);
     return equipment.valid() && item ? item->endpoint : output::kInvalidOutputEndpoint;
   };
+  // Same boot identity as existing diagnostics. No second hardware sample or network listener.
+  static runtime::admin::CycleSnapshotMailbox cycle_observer(boot_identity.boot_id);
   runtime::RealInputRuntimeServices services{
       {lamp_temperature, configured_clock, profile_owner},
       application,
@@ -301,7 +304,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
        persistence_owner.persistence(), persistence_owner.stateStore(), output_bindings_valid,
        endpointFor(output::OutputEndpointRole::ScheduledLight),
        endpointFor(output::OutputEndpointRole::ExhaustFan)},
-      {service_console, rf_diagnostics, telemetry_reporter, runtime_timing},
+      {service_console, rf_diagnostics, telemetry_reporter, runtime_timing, &cycle_observer},
   };
   runtime::RealInputRuntimeCoordinator coordinator(services);
 
