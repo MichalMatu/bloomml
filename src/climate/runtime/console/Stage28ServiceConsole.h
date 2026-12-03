@@ -6,6 +6,11 @@
 #include "climate/runtime/console/Stage28ServiceConsoleSystemCommands.h"
 #include "climate/runtime/diagnostics/Stage28eDiagnosticsCore.h"
 
+#ifdef BLOOMML_LAB_SHELLY_READONLY
+#include "climate/runtime/network/RuntimeWifiPrivateIngress.h"
+#include "climate/runtime/network/RuntimeWifiProvisioningTask.h"
+#endif
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -28,7 +33,10 @@ class RfDiagnostics;
 class RuntimeScheduleProfileOwner;
 class RuntimeInsideSource;
 class RuntimeNearbySource;
-namespace profile { struct IpoJournalReadResult; class IpoProfileActivationTransaction; }
+namespace profile {
+struct IpoJournalReadResult;
+class IpoProfileActivationTransaction;
+} // namespace profile
 
 class Stage28ServiceConsole final : public ServiceConsoleTextSink {
 public:
@@ -46,6 +54,9 @@ public:
     const RuntimeInsideSource* inside_source{nullptr};
     const RuntimeNearbySource* nearby_source{nullptr};
     const profile::IpoProfileActivationTransaction* profile_activation{nullptr};
+#ifdef BLOOMML_LAB_SHELLY_READONLY
+    RuntimeWifiProvisioningTask* wifi_provisioning{nullptr};
+#endif
   };
 
   Stage28ServiceConsole(Config config, native::BleClimateScanner& ble,
@@ -75,6 +86,10 @@ private:
   std::size_t length_{0U};
   bool discarding_{false};
   bool ready_{false};
+#ifdef BLOOMML_LAB_SHELLY_READONLY
+  RuntimeWifiProvisioningTask* wifi_provisioning_{};
+  RuntimeWifiPrivateIngress wifi_ingress_{};
+#endif
 };
 
 } // namespace growbox::app::climate_io::runtime

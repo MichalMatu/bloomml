@@ -219,6 +219,7 @@ if("$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")
   endif()
   target_sources(${COMPONENT_LIB} PRIVATE
     "climate/runtime/network/RuntimeWifiStation.cpp"
+    "climate/runtime/network/RuntimeWifiProvisioningTask.cpp"
     "climate/runtime/network/ShellyReadOnlyHttp.cpp"
     "climate/runtime/network/ShellyReadOnlyWorker.cpp"
     "climate/output/transport/ShellyRpcCodec.cpp")

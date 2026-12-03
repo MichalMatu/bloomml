@@ -29,7 +29,11 @@ Stage28ServiceConsole::Stage28ServiceConsole(Config config, native::BleClimateSc
       system_commands_({config.firmware_sha, config.real_outputs_active, config.timing_metrics,
                         config.schedule_profile, config.profile_store, config.inside_source,
                         config.nearby_source, config.profile_activation},
-                       ble, scd41, clock, rf_diagnostics, *this, output_commands_) {}
+                       ble, scd41, clock, rf_diagnostics, *this, output_commands_) {
+#ifdef BLOOMML_LAB_SHELLY_READONLY
+  wifi_provisioning_ = config.wifi_provisioning;
+#endif
+}
 
 bool Stage28ServiceConsole::realOutputsActive() const noexcept {
   return real_outputs_active_ != nullptr && *real_outputs_active_;
@@ -68,12 +72,42 @@ void Stage28ServiceConsole::poll(std::uint64_t now_ms) noexcept {
     return;
   }
 
+#ifdef BLOOMML_LAB_SHELLY_READONLY
+  wifi_ingress_.tick(now_ms);
+  const auto wipeBytes = [](auto& bytes) {
+    auto* data = reinterpret_cast<volatile unsigned char*>(bytes.data());
+    for (std::size_t i = 0; i < bytes.size(); ++i)
+      data[i] = 0U;
+  };
+#endif
   std::array<std::uint8_t, 96U> buffer{};
   const int received = uart_read_bytes(kServiceConsoleUart, buffer.data(), buffer.size(), 0U);
   if (received <= 0) {
     return;
   }
 
+#ifdef BLOOMML_LAB_SHELLY_READONLY
+  if (wifi_ingress_.ownsInput()) {
+    RuntimeWifiConfig config{};
+    for (int index = 0; index < received; ++index) {
+      const auto result = wifi_ingress_.consume(static_cast<char>(buffer[index]), now_ms, config);
+      if (result == PrivateIngressResult::Ready || result == PrivateIngressResult::Rejected) {
+        const bool queued = result == PrivateIngressResult::Ready && wifi_provisioning_ &&
+                            wifi_provisioning_->submit(config);
+        clearRuntimeWifiConfig(config);
+        wipeBytes(buffer);
+        // Drop trailing bytes from this batch and queued UART input.
+        (void)uart_flush_input(kServiceConsoleUart);
+        writeText(queued ? "wifi provisioning queued\r\n" : "wifi provisioning rejected\r\n");
+        printPrompt();
+        return;
+      }
+    }
+    clearRuntimeWifiConfig(config);
+    wipeBytes(buffer);
+    return;
+  }
+#endif
   for (int index = 0; index < received; ++index) {
     const char character = static_cast<char>(buffer[index]);
     if (character == '\r') {
@@ -82,7 +116,9 @@ void Stage28ServiceConsole::poll(std::uint64_t now_ms) noexcept {
     if (character == '\b' || character == 0x7F) {
       if (!discarding_ && length_ > 0U) {
         --length_;
+#ifndef BLOOMML_LAB_SHELLY_READONLY
         writeText("\b \b");
+#endif
       }
       continue;
     }
@@ -96,6 +132,15 @@ void Stage28ServiceConsole::poll(std::uint64_t now_ms) noexcept {
       }
       length_ = 0U;
       discarding_ = false;
+#ifdef BLOOMML_LAB_SHELLY_READONLY
+      wipeBytes(line_);
+      if (wifi_ingress_.ownsInput()) {
+        wipeBytes(buffer);
+        (void)uart_flush_input(kServiceConsoleUart);
+        writeText("wifi private input ready; send one frame followed by LF\r\n");
+        return;
+      }
+#endif
       printPrompt();
       continue;
     }
@@ -109,13 +154,31 @@ void Stage28ServiceConsole::poll(std::uint64_t now_ms) noexcept {
     }
     if (character >= 0x20 && character <= 0x7E) {
       line_[length_++] = character;
+#ifndef BLOOMML_LAB_SHELLY_READONLY
       char echo[2]{character, '\0'};
       writeText(echo);
+#endif
     }
   }
+#ifdef BLOOMML_LAB_SHELLY_READONLY
+  wipeBytes(buffer);
+#endif
 }
 
 void Stage28ServiceConsole::processLine(std::uint64_t now_ms) noexcept {
+#ifdef BLOOMML_LAB_SHELLY_READONLY
+  if (std::strcmp(line_.data(), "wifi status") == 0) {
+    writeFormatted("wifi state=%s ready=%d\r\n",
+                   wifi_provisioning_ ? wifi_provisioning_->status() : "unavailable",
+                   wifi_provisioning_ && wifi_provisioning_->ready());
+    return;
+  }
+  if (std::strcmp(line_.data(), "wifi provision") == 0) {
+    if (!wifi_provisioning_ || realOutputsActive() || !wifi_ingress_.arm(now_ms))
+      writeText("wifi provisioning unavailable\r\n");
+    return;
+  }
+#endif
   const ServiceConsoleCommand command = parseServiceConsoleCommand(line_.data());
   const ServiceConsoleCommandDomain domain = serviceConsoleCommandDomain(command.kind);
   switch (domain) {

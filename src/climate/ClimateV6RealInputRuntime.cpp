@@ -185,12 +185,25 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
            static_cast<unsigned>(output_owner.lifecycle().mode()));
 #endif
 
+#ifdef BLOOMML_LAB_SHELLY_READONLY
+  static_assert(!runtime_config::kRealOutputsEnabled,
+                "Read-only networking cannot enable automatic physical outputs");
+  static runtime::RuntimeWifiProvisioningTask wifi_provisioning;
+  const bool wifi_provisioning_ready =
+      runtime_config::kServiceConsoleEnabled && wifi_provisioning.begin();
+#endif
+
   runtime::Stage28ServiceConsole service_console(
       {runtime_config::kServiceConsoleEnabled, runtime_config::kFirmwareGitSha,
        &execution_status.output_ready, &storage_logger, &runtime_timing,
        &output_owner.automationControl(), &output_owner.manualControl(),
        &output_owner.maintenanceControl(), &profile_owner, &ipo_boot_store, &inside, &outside,
-       &ipo_activation},
+       &ipo_activation
+#ifdef BLOOMML_LAB_SHELLY_READONLY
+       ,
+       wifi_provisioning_ready ? &wifi_provisioning : nullptr
+#endif
+      },
       ble, scd41, clock, rf_diagnostics);
   const bool service_console_ready = service_console.begin();
 

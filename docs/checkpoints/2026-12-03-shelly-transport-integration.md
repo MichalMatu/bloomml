@@ -157,3 +157,13 @@ not guarantee lock-free std::atomic<State>. The mailbox now uses short
 ESP-IDF portMUX critical sections for metadata only (std::mutex on host).
 HTTP exchange and clock callbacks remain outside the guard. Actual
 critical-section timing and BLE/Wi-Fi coexistence require board acceptance.
+
+The opt-in read-only runtime now routes an explicitly armed one-shot Wi-Fi
+frame through the private ingress. Ordinary UART echo is suppressed in the entire
+opt-in build, even if the provisioning owner is unavailable; private batches are wiped and trailing
+input discarded. Only the dedicated provisioning task initializes Wi-Fi;
+the climate tick queues credentials and clears its copy. A static assertion
+prohibits automatic physical outputs in this opt-in runtime. Compile-only
+qualification is not hardware evidence: UART driver buffers, task lifetime,
+SDK credential retention, startup timing, and BLE/SD coexistence still
+need acceptance. Do not send real credentials before that gate.
