@@ -177,3 +177,16 @@ load confirmation. Fake-worker tests and real-component object compilation
 are required. The selected worker allocates its task once on explicit request;
 hardware timing, linked firmware, private input and exact rollback remain
 unqualified. No credentials, real network requests or flash operations here.
+
+Rollback recovery: the full and bounded app reads failed with serial transfer
+corruption. Three verified 128 KiB chunks were recovered, but the fourth
+failed; the exact original SHA was not recovered. The original firmware
+returned to normal telemetry with transport disabled. No flash writes or
+relay writes were attempted. Do not retry hardware reads automatically.
+Continue independent software qualification.
+
+The USB client now serializes entire logical operations, not just individual
+requests, and invalidates a session on ambiguous replies or restart. New
+scripted-stream tests use firmware-shaped records and fragmented replies;
+they are not browser/board acceptance. Physical commands are never
+automatically retransmitted.

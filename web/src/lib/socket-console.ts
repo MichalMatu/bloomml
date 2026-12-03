@@ -187,6 +187,7 @@ export class SocketConsole {
   private waiter: Waiter | null = null
   private pump: Promise<void> | null = null
   private closed = false
+  private operationActive = false
   private port: SerialPortLike
   private identity: DeviceIdentity | null = null
   private sockets: KnownSocket[] = []
@@ -195,14 +196,38 @@ export class SocketConsole {
     this.port = port
   }
 
+  private async exclusive<T>(operation: () => Promise<T>): Promise<T> {
+    if (this.closed || this.operationActive)
+      throw new Error("USB session unavailable or busy.")
+    this.operationActive = true
+    try {
+      return await operation()
+    } catch (error) {
+      // After ambiguous transport/protocol evidence, require a new session.
+      // No automatic retransmission, especially for physical commands.
+      await this.close()
+      throw error
+    } finally {
+      this.operationActive = false
+    }
+  }
+
   async connect() {
+    return this.exclusive(() => this.connectInternal())
+  }
+
+  private async connectInternal() {
     await this.port.open({ baudRate: 115200 })
+    if (this.closed) {
+      await this.port.close()
+      throw new Error("USB connection cancelled.")
+    }
     if (!this.port.readable || !this.port.writable)
       throw new Error("Cannot open USB port.")
     this.reader = this.port.readable.getReader()
     this.writer = this.port.writable.getWriter()
     this.pump = this.readLoop()
-    const snapshot = await this.refresh()
+    const snapshot = await this.refreshInternal()
     const response = await this.request(
       "rf list",
       /repeat=\d+ status=[^\r\n]+\r?\n/
@@ -241,7 +266,12 @@ export class SocketConsole {
         ) {
           this.waiter = null
           clearTimeout(w.timer)
-          w.resolve(clean)
+          w.resolve(
+            clean.slice(
+              0,
+              clean.indexOf("growbox> ", match.index + match[0].length)
+            )
+          )
         }
       }
       this.fail(new Error("USB connection ended."))
@@ -275,6 +305,10 @@ export class SocketConsole {
   }
 
   async refresh() {
+    return this.exclusive(() => this.refreshInternal())
+  }
+
+  private async refreshInternal() {
     const response = await this.request(
       "status",
       /socket_identify active=[^\r\n]+\r?\n/
@@ -291,7 +325,11 @@ export class SocketConsole {
   }
 
   async enterMaintenance() {
-    const { identity, report } = await this.refresh()
+    return this.exclusive(() => this.enterMaintenanceInternal())
+  }
+
+  private async enterMaintenanceInternal() {
+    const { identity, report } = await this.refreshInternal()
     if (
       !identity.automaticLocked ||
       !identity.rfReady ||
@@ -309,11 +347,15 @@ export class SocketConsole {
       )
       accepted(response, "maintenance request=enter ")
     }
-    return this.refresh()
+    return this.refreshInternal()
   }
 
   async set(role: SocketRole, state: SocketState) {
-    const { identity, report } = await this.refresh()
+    return this.exclusive(() => this.setInternal(role, state))
+  }
+
+  private async setInternal(role: SocketRole, state: SocketState) {
+    const { identity, report } = await this.refreshInternal()
     if (
       !canControl(identity, report) ||
       !this.sockets.some((s) => s.role === role) ||
@@ -327,11 +369,15 @@ export class SocketConsole {
     const v = accepted(response, "maintenance_raw ")
     if (v.device !== role || v.state !== state || v.queued_only !== "1")
       throw new Error("Command acknowledgement mismatch.")
-    return this.refresh()
+    return this.refreshInternal()
   }
 
   async identify(role: SocketRole) {
-    const { identity, report } = await this.refresh()
+    return this.exclusive(() => this.identifyInternal(role))
+  }
+
+  private async identifyInternal(role: SocketRole) {
+    const { identity, report } = await this.refreshInternal()
     if (
       !canControl(identity, report) ||
       !this.sockets.some((s) => s.role === role)
@@ -344,7 +390,7 @@ export class SocketConsole {
     const v = accepted(response, "socket_identify_request ")
     if (v.device !== role || v.queued_only !== "1")
       throw new Error("Identification acknowledgement mismatch.")
-    return this.refresh()
+    return this.refreshInternal()
   }
 
   async close() {
