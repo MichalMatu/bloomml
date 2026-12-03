@@ -909,7 +909,8 @@ find_package(Threads REQUIRED)
 add_executable(native_admin_cycle_tests
   "${PROJECT_ROOT}/test/test_native_admin_cycle/test_main.cpp")
 target_include_directories(native_admin_cycle_tests PRIVATE
-  "${PROJECT_ROOT}/src" "${PROJECT_ROOT}/lib/environment_control/src")
+  "${PROJECT_ROOT}/src" "${PROJECT_ROOT}/lib/environment_control/src"
+  "${PROJECT_ROOT}/lib/ipo_profile/src")
 target_compile_features(native_admin_cycle_tests PRIVATE cxx_std_17)
 target_compile_options(native_admin_cycle_tests PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(native_admin_cycle_tests PRIVATE Threads::Threads)
