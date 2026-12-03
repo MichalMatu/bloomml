@@ -26,7 +26,7 @@ endif
 
 .DEFAULT_GOAL := help
 
-.PHONY: test-ipo test-lab
+.PHONY: test-ipo test-lab test-lab-stage13
 .PHONY: help setup setup-dev install-hooks ensure-venv ensure-idf \
         check check-fast check-push fmt lint clang-tidy-host schema schema-check \
         train-quick train-full probe-sim \
@@ -163,9 +163,17 @@ test-host:
 # One host build directory; real decoder is mandatory for full IPO Lab.
 test-lab:
 	@test -n "$(LAB_CJSON_SOURCE_DIR)" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.c" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.h" || { echo 'Set LAB_CJSON_SOURCE_DIR to existing cJSON source (or source ESP-IDF).' >&2; exit 2; }
-	cmake -S test/host -B "$(HOST_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)"
+	cmake -S test/host -B "$(HOST_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_LAB_STAGE13_DIR="" -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)"
 	cmake --build "$(HOST_BUILD_DIR)" --target $(LAB_HOST_TARGETS) --parallel $(HOST_BUILD_JOBS)
 	ctest --test-dir "$(HOST_BUILD_DIR)" --no-tests=error -R '$(LAB_HOST_REGEX)' --output-on-failure
+# Optional real-model lab: generated weights stay outside version control.
+test-lab-stage13:
+	@test -n "$(LAB_CJSON_SOURCE_DIR)" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.c" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.h" || { echo 'Set LAB_CJSON_SOURCE_DIR to existing cJSON source (or source ESP-IDF).' >&2; exit 2; }
+	$(PYTHON) -m tools.ml.generate_stage13_lab_fixture --out "$(HOST_BUILD_DIR)/lab-stage13/Stage13Weights.h"
+	cmake -S test/host -B "$(HOST_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)" -DBLOOMML_LAB_STAGE13_DIR="$(abspath $(HOST_BUILD_DIR)/lab-stage13)"
+	cmake --build "$(HOST_BUILD_DIR)" --target ipo_json_decode_tests --parallel $(HOST_BUILD_JOBS)
+	ctest --test-dir "$(HOST_BUILD_DIR)" --no-tests=error -R '^ipo_json_decode_tests$$' --output-on-failure -V
+
 
 test-ipo:
 	cmake -S test/host -B $(HOST_BUILD_DIR)

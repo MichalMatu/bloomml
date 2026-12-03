@@ -1,5 +1,8 @@
 #include "../lab/IpoScenarioAdapters.h"
 #include "../lab/IpoTrace.h"
+#ifdef BLOOMML_LAB_STAGE13
+#include "../lab/Stage13Inference.h"
+#endif
 #include "climate/ClimateRuntimeController.h"
 #include "climate/application/ClimateApplication.h"
 #include "climate/output/ConfiguredOutputEquipment.h"
@@ -14,8 +17,10 @@
 using namespace bloomml::test_lab;
 
 static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& decoded,
-                                           LabShadowInference* inference, bool thermal = false) {
+                                           climate::ClimateInferenceProvider* inference,
+                                           bool thermal = false, bool real_model = false) {
   assert(!ipo::assessCrowPanelReference(decoded.graph).apply_authorized);
+  assert(!real_model || inference != nullptr);
   RecordingTransport fake;
   output::ConfiguredOutputEquipment::Bindings bindings{};
   for (std::uint16_t i = 1U; i <= 3U; ++i)
@@ -103,6 +108,8 @@ static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& dec
       const auto tick = app.tick(frame.time_ms, decision);
       assert(tick.input_sampled && tick.command_applied);
       assert(!decision.authoritative_ml);
+      if (real_model)
+        assert(decision.ml_evaluated && tick.runtime_status == climate::ClimateRuntimeStatus::Ok);
       assert(safety_decision.effective_lamp_on == expected_lamp[i]);
       const auto snapshot = observe(frame.time_ms);
       const auto observed_lamp = endpoint(snapshot, 2U);
@@ -159,9 +166,11 @@ static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& dec
   setFrame(frames[1]);
   const auto night = app.tick(frames[1].time_ms, decision);
   assert(night.input_sampled && !source.last.targets.co2_enabled);
-  assert(!decision.authoritative_ml && !decision.ml_evaluated);
-  if (inference)
+  assert(!decision.authoritative_ml && decision.ml_evaluated == real_model);
+  if (inference && !real_model)
     assert(night.runtime_status == climate::ClimateRuntimeStatus::MlInferenceFailed);
+  if (real_model)
+    assert(night.runtime_status == climate::ClimateRuntimeStatus::Ok);
   assert(source.last.schedule.light_level == 0.0F);
   const auto night_observer = observe(frames[1].time_ms);
   emitTrace(frames[1], source.last, night, decision, night_observer);
@@ -172,9 +181,11 @@ static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& dec
   setFrame(frames[2]);
   const auto stale = app.tick(frames[2].time_ms, decision);
   assert(stale.input_sampled && !source.last.measurements.air_temperature_c.valid);
-  assert(!decision.authoritative_ml && !decision.ml_evaluated);
-  if (inference)
+  assert(!decision.authoritative_ml && decision.ml_evaluated == real_model);
+  if (inference && !real_model)
     assert(stale.runtime_status == climate::ClimateRuntimeStatus::MlInferenceFailed);
+  if (real_model)
+    assert(stale.runtime_status == climate::ClimateRuntimeStatus::Ok);
   assert(decision.rule.safe.exhaust_fan == 0.0F);
   assert(decision.rule.safe.humidifier == 0.0F);
   const auto stale_observer = observe(frames[2].time_ms);
@@ -197,7 +208,7 @@ static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& dec
   assert(!ipo::assessCrowPanelReference(decoded.graph).apply_authorized);
   assert(!decision.authoritative_ml);
   if (inference)
-    assert(inference->calls == 4U && decision.ml_evaluated);
+    assert(decision.ml_evaluated);
   return fake.trace;
 }
 
@@ -207,9 +218,18 @@ void testProfileVerticalHost(const profile::DurableIpoProfile& decoded) {
   const auto shadow = runProfileVerticalHost(decoded, &inference);
   assert(!rule.empty());
   assert(rule == shadow); // every attempted endpoint/state, including fail-safe
+  assert(inference.calls == 4U);
   const auto thermal_rule = runProfileVerticalHost(decoded, nullptr, true);
   LabShadowInference thermal_inference;
   const auto thermal_shadow = runProfileVerticalHost(decoded, &thermal_inference, true);
   assert(!thermal_rule.empty() && thermal_rule == thermal_shadow);
   assert(thermal_inference.calls == 9U);
+#ifdef BLOOMML_LAB_STAGE13
+  Stage13Inference model;
+  std::cout << "LAB_STAGE13_BEGIN\n";
+  const auto real = runProfileVerticalHost(decoded, &model, false, true);
+  const auto real_thermal = runProfileVerticalHost(decoded, &model, true, true);
+  assert(rule == real && thermal_rule == real_thermal);
+  std::cout << "LAB_STAGE13_IPO_PASS frames=13 command_trace_equal=1\n";
+#endif
 }

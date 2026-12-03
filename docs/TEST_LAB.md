@@ -33,3 +33,6 @@ The existing calibration importer intentionally drops stale samples; the Lab ada
 
 ## TL07 Stage13 host inference
 Use the existing Stage13 Compat weights, not the legacy 128/15 EnvironmentModel. The current 44/6 contract matches its metadata; six added effective-action inputs were migrated with zero weights, not retrained. Generate an untracked C++ fixture from SHA-verified NPZ and validated canonical trace inputs. Compare real portable NumPy vs C++ inference on the 12 canonical vectors and verify real Process Rule/Shadow authority on four virtual ticks. No firmware or real HIL claim; integration with the full configured IPO trace and ESP32 timing/memory remain subsequent gates.
+
+## TL07 configured IPO Stage13 slice
+Optional `make test-lab-stage13` generates verified model weights, enables the existing IPO host fixture and compares real Stage13 Shadow against the same Rule scenarios. Four fault and nine thermal frames; every fake transport attempt must be identical to Rule. Model diagnostics remain separate from fake inference-failure fixtures. The default `make test-lab` disables the optional model binding. No production wiring or hardware proof.

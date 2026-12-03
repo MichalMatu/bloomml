@@ -829,6 +829,14 @@ if(BLOOMML_CJSON_SOURCE_DIR)
     "${PROJECT_ROOT}/src/climate/output/OutputStateStore.cpp"
     "${PROJECT_ROOT}/src/climate/application/ClimateSemanticOutput.cpp"
     "${PROJECT_ROOT}/src/climate/output/policy/OutputPolicyConfig.cpp")
+  set(BLOOMML_LAB_STAGE13_DIR "" CACHE PATH "Optional generated Stage13 host weights")
+  if(BLOOMML_LAB_STAGE13_DIR)
+    if(NOT EXISTS "${BLOOMML_LAB_STAGE13_DIR}/Stage13Weights.h")
+      message(FATAL_ERROR "Generate Stage13Weights.h before enabling Stage13 host tests")
+    endif()
+    target_include_directories(ipo_json_decode_tests PRIVATE "${BLOOMML_LAB_STAGE13_DIR}")
+    target_compile_definitions(ipo_json_decode_tests PRIVATE BLOOMML_LAB_STAGE13=1)
+  endif()
   target_compile_features(ipo_json_decode_tests PRIVATE cxx_std_17)
   add_test(NAME ipo_json_decode_tests COMMAND ipo_json_decode_tests
     "${PROJECT_ROOT}/profiles/crowpanel-ipo.v2.json")
