@@ -73,8 +73,11 @@ bool ClimateControlLoop::isOff(const ClimatePolicyRequest& request) noexcept {
 
 ClimateLoopResult ClimateControlLoop::tick(std::uint64_t monotonic_ms,
                                            ClimateRuntimeDecision& decision,
-                                           ClimateFaultObservation observation) noexcept {
+                                           ClimateFaultObservation observation,
+                                           ClimateStepObservation* step_observation) noexcept {
   ClimateLoopResult result{};
+  if (step_observation != nullptr)
+    *step_observation = {};
 
   if (actuator_fault_latched_) {
     decision = {};
@@ -91,6 +94,8 @@ ClimateLoopResult ClimateControlLoop::tick(std::uint64_t monotonic_ms,
       if (!result.input_sampled)
         input = {};
       input.previous = previousForInput();
+      if (step_observation != nullptr)
+        *step_observation = {true, input};
       result.runtime_status = runtime_.step(input, monotonic_ms, decision);
       runtime_.reconcileExecution({}, input.capabilities, decision);
       decision.authoritative_ml = false;
@@ -106,6 +111,8 @@ ClimateLoopResult ClimateControlLoop::tick(std::uint64_t monotonic_ms,
     input = {};
   }
   input.previous = previousForInput();
+  if (step_observation != nullptr)
+    *step_observation = {true, input};
 
   result.runtime_status = runtime_.step(input, monotonic_ms, decision);
   ClimateExecutionProjection execution{};
