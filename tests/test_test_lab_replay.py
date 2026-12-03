@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from tools.test_lab_replay import prepare_meter_capture, prepare_sd_capture
+from tools.test_lab_replay import crosscheck_sd_console, prepare_meter_capture, prepare_sd_capture
 
 
 def write_rows(path, rows):
@@ -35,6 +35,9 @@ def sample(u, tp):
         "scd": [1, 1, 24.0, 60.0, 700.0, 500],
         "xm": [1, 20.0, 55.0, 1000],
         "out": {"v": 2, "m": 2, "ta": 0, "la": 0, "ae": 1, "sl": 0, "ep": []},
+        "i": [1, 3],
+        "c": [0, 1, 0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        "ml": [1, 0, 0, 0.3, 0.4, 0.2, 0.3],
     }
 
 
@@ -98,3 +101,93 @@ def test_meter_rejects_duplicate_timestamp(tmp_path):
     )
     with pytest.raises(ValueError, match="nonmonotonic"):
         prepare_meter_capture(path)
+
+
+def console_sample(u):
+    return {
+        "soak_v": 3,
+        "firmware_sha": "a" * 40,
+        "uptime_ms": u,
+        "rtc_unix_time_s": 1793736000 + u // 1000,
+        "scd_sample": 1,
+        "scd_available": 1,
+        "scd_t": 24.0,
+        "scd_rh": 60.0,
+        "scd_co2": 700.0,
+        "scd_age_ms": 500,
+        "tp_sample": 1,
+        "tp_t": 24.0,
+        "tp_rh": 60.0,
+        "tp_age_ms": 100,
+        "xiaomi_sample": 1,
+        "xiaomi_t": 20.0,
+        "xiaomi_rh": 55.0,
+        "xiaomi_age_ms": 1000,
+        "supervisor_mode": 2,
+        "transport_active": 0,
+        "lifecycle_active": 0,
+        "automation_requested": 1,
+        "safety_latched": 0,
+        "input_sampled": 1,
+        "io_status": 3,
+        "runtime_status": 0,
+        "runtime_mode": 1,
+        "rule_arb": 0,
+        "rule_safety": 0,
+        "applied_heater": 0.0,
+        "applied_cooler": 0.0,
+        "applied_fan": 0.0,
+        "applied_humidifier": 0.0,
+        "applied_dehumidifier": 0.0,
+        "applied_co2": 0.0,
+        "requested_fan": 0.3,
+        "requested_humidifier": 0.4,
+    }
+
+
+def test_real_schema_diagnostics_are_preserved(tmp_path):
+    p = write_rows(tmp_path / "s.JL", [header(), sample(10000, [1, 24.0, 60.0, 100])])
+    d = prepare_sd_capture(p)["frames"][0]["logged_decisions"]
+    assert d["io_status"] == 3 and d["controller"]["runtime_mode"] == 1
+    assert d["ml"]["ml_evaluated"] and d["ml"]["ml_safe_fan"] == 0.2
+    assert not d["physical_execution_verified"]
+
+
+def test_crosscheck_reports_matches_and_mismatches(tmp_path):
+    p = write_rows(tmp_path / "s.JL", [header(), sample(10000, [1, 24.0, 60.0, 100])])
+    c = console_sample(10000)
+    q = write_rows(tmp_path / "serial.ndjson", [c])
+    result = crosscheck_sd_console(p, q)
+    assert result["passed"] and result["comparisons"] == 34
+    assert not result["physical_qualification"]
+    c["tp_age_ms"] = 101
+    write_rows(q, [c])
+    result = crosscheck_sd_console(p, q)
+    assert not result["passed"] and [m["field"] for m in result["mismatches"]] == ["tp_age_ms"]
+
+
+def test_crosscheck_never_nearest_neighbor(tmp_path):
+    p = write_rows(tmp_path / "s.JL", [header(), sample(10000, [1, 24.0, 60.0, 100])])
+    q = write_rows(tmp_path / "serial.ndjson", [console_sample(10001)])
+    result = crosscheck_sd_console(p, q)
+    assert not result["passed"] and result["unmatched_uptime_ms"] == [10000]
+
+
+def test_crosscheck_rejects_mixed_firmware_or_duplicate_uptime(tmp_path):
+    p = write_rows(tmp_path / "s.JL", [header(), sample(10000, [1, 24.0, 60.0, 100])])
+    c = console_sample(10000)
+    q = write_rows(tmp_path / "serial.ndjson", [c, c])
+    with pytest.raises(ValueError, match="strictly increasing"):
+        crosscheck_sd_console(p, q)
+    c["firmware_sha"] = "b" * 40
+    write_rows(q, [c])
+    with pytest.raises(ValueError, match="firmware mismatch"):
+        crosscheck_sd_console(p, q)
+
+
+def test_invalid_logged_ml_array_rejected(tmp_path):
+    r = sample(10000, [1, 24.0, 60.0, 100])
+    r["ml"] = [1]
+    p = write_rows(tmp_path / "s.JL", [header(), r])
+    with pytest.raises(ValueError, match="invalid ML diagnostic array"):
+        prepare_sd_capture(p)

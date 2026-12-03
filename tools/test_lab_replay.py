@@ -67,6 +67,60 @@ def _decode(raw: bytes) -> dict[str, Any]:
     return row
 
 
+_CONTROLLER_FIELDS = (
+    "runtime_status",
+    "runtime_mode",
+    "rule_arb",
+    "rule_safety",
+    "applied_heater",
+    "applied_cooler",
+    "applied_fan",
+    "applied_humidifier",
+    "applied_dehumidifier",
+    "applied_co2",
+)
+_ML_FIELDS = (
+    "ml_evaluated",
+    "ml_arbitration_interventions",
+    "ml_safety_interventions",
+    "requested_fan",
+    "requested_humidifier",
+    "ml_safe_fan",
+    "ml_safe_humidifier",
+)
+
+
+def _logged_number(value: object) -> float:
+    number = _finite(value)
+    if number is None:
+        raise ValueError("invalid logged numeric value")
+    return number
+
+
+def _logged_decisions(row: dict[str, Any]) -> dict[str, Any]:
+    i, c, ml = row["i"], row["c"], row["ml"]
+    if not isinstance(i, list) or len(i) != 2:
+        raise ValueError("invalid input status array")
+    if not isinstance(c, list) or len(c) != len(_CONTROLLER_FIELDS):
+        raise ValueError("invalid controller array")
+    if not isinstance(ml, list) or len(ml) != len(_ML_FIELDS):
+        raise ValueError("invalid ML diagnostic array")
+    return {
+        "input_sampled": _flag(i[0]),
+        "io_status": _integer(i[1]),
+        "controller": {
+            name: _integer(v) if n < 4 else _logged_number(v)
+            for n, (name, v) in enumerate(zip(_CONTROLLER_FIELDS, c, strict=True))
+        },
+        "ml": {
+            name: (_flag(v) if n == 0 else _integer(v) if n < 3 else _logged_number(v))
+            for n, (name, v) in enumerate(zip(_ML_FIELDS, ml, strict=True))
+        },
+        # Logged applied values are not a physical state observation.
+        "physical_execution_verified": False,
+    }
+
+
 def prepare_sd_capture(path: Path) -> dict[str, Any]:
     """Normalize one copied SD .JL file; reject malformed capture as a unit."""
     raw = path.read_bytes()
@@ -121,6 +175,7 @@ def prepare_sd_capture(path: Path) -> dict[str, Any]:
                     "xiaomi": _sensor(row["xm"]),
                 },
                 "output_observation": asdict(snapshot),
+                "logged_decisions": _logged_decisions(row),
             }
         )
     if session is None or not frames:
@@ -167,16 +222,111 @@ def prepare_meter_capture(path: Path) -> dict[str, Any]:
     }
 
 
+def crosscheck_sd_console(sd_path: Path, serial_path: Path) -> dict[str, Any]:
+    """Compare sparse logger snapshots, not replayed controller computations.
+
+    Caller must supply the matching serial capture; firmware identity, exact
+    uptime and recorded RTC fields are checked. No nearest-neighbor matching,
+    and no inference about synchronization with an external meter.
+    """
+    sd = prepare_sd_capture(sd_path)
+    raw = serial_path.read_bytes()
+    serial_by_time = {}
+    previous = None
+    for line in raw.splitlines():
+        if not line.strip():
+            continue
+        row = _decode(line)
+        if row.get("soak_v") != 3 or row.get("firmware_sha") != sd["session"]["firmware_sha"]:
+            raise ValueError("serial capture schema or firmware mismatch")
+        uptime = _integer(row["uptime_ms"])
+        if previous is not None and uptime <= previous:
+            raise ValueError("serial uptime not strictly increasing")
+        previous = uptime
+        serial_by_time[uptime] = row
+    if not serial_by_time:
+        raise ValueError("empty serial capture")
+    counts: dict[str, int] = {}
+    mismatches = []
+    unmatched = []
+
+    def compare(uptime, key, left, right, tolerance=0.0):
+        counts[key] = counts.get(key, 0) + 1
+        # Both serialized formats round the same logged values. Never coerce
+        # strings to numbers or accept bool as an arbitrary numeric value.
+        if type(left) in (float, int) and type(right) in (float, int):
+            ok = math.isfinite(left) and math.isfinite(right) and abs(left - right) <= tolerance
+        else:
+            ok = type(left) is type(right) and left == right
+        if not ok:
+            mismatches.append({"uptime_ms": uptime, "field": key, "sd": left, "serial": right})
+
+    for f in sd["frames"]:
+        u = f["uptime_ms"]
+        r = serial_by_time.get(u)
+        if r is None:
+            unmatched.append(u)
+            continue
+        compare(u, "rtc_unix_time_s", f["recorded_unix_s"], r["rtc_unix_time_s"])
+        for sensor, key in (("scd41", "scd"), ("tp357", "tp"), ("xiaomi", "xiaomi")):
+            d = f["input"][sensor]
+            compare(u, key + "_sample", int(d["sampled"]), r[key + "_sample"])
+            if sensor == "scd41":
+                compare(u, "scd_available", int(d["available"]), r["scd_available"])
+            if d["sampled"]:
+                compare(u, key + "_t", d["temperature_c"], r[key + "_t"], 0.011)
+                compare(u, key + "_rh", d["humidity_pct"], r[key + "_rh"], 0.011)
+                compare(u, key + "_age_ms", d["age_ms"], r[key + "_age_ms"])
+                if sensor == "scd41":
+                    compare(u, "scd_co2", d["co2_ppm"], r["scd_co2"], 0.51)
+        for k, sk in (
+            ("mode", "supervisor_mode"),
+            ("transport_active", "transport_active"),
+            ("lifecycle_active", "lifecycle_active"),
+            ("automation_requested", "automation_requested"),
+            ("safety_latched", "safety_latched"),
+        ):
+            compare(u, "out." + k, int(f["output_observation"][k]), r[sk])
+        decision = f["logged_decisions"]
+        compare(u, "input_sampled", int(decision["input_sampled"]), r["input_sampled"])
+        compare(u, "io_status", decision["io_status"], r["io_status"])
+        for n, k in enumerate(_CONTROLLER_FIELDS):
+            compare(u, k, decision["controller"][k], r[k], 0.0011 if n >= 4 else 0)
+        # Only these two ML diagnostic fields appear in serial soak v3.
+        for k in ("requested_fan", "requested_humidifier"):
+            compare(u, k, decision["ml"][k], r[k], 0.0011)
+    return {
+        "sd_source_sha256": sd["source_sha256"],
+        "serial_sha256": hashlib.sha256(raw).hexdigest(),
+        "firmware_sha": sd["session"]["firmware_sha"],
+        "sd_session_id": sd["session"]["id"],
+        "sd_frames": len(sd["frames"]),
+        "serial_frames": len(serial_by_time),
+        "exact_uptime_matches": len(sd["frames"]) - len(unmatched),
+        "unmatched_uptime_ms": unmatched,
+        "fields_compared": counts,
+        "comparisons": sum(counts.values()),
+        "mismatches": mismatches,
+        "passed": not unmatched and not mismatches,
+        "complete_runtime_replay": False,
+        "physical_qualification": False,
+        "external_clock_alignment_verified": False,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sd", type=Path, required=True)
     parser.add_argument("--meter", type=Path)
+    parser.add_argument("--serial", type=Path, help="matching offline soak v3 NDJSON")
     args = parser.parse_args()
     result = {"sd": prepare_sd_capture(args.sd)}
     if args.meter:
         result["meter"] = prepare_meter_capture(args.meter)
+    if args.serial:
+        result["crosscheck"] = crosscheck_sd_console(args.sd, args.serial)
     print(json.dumps(result, allow_nan=False, separators=(",", ":")))
-    return 0
+    return 1 if args.serial and not result["crosscheck"]["passed"] else 0
 
 
 if __name__ == "__main__":
