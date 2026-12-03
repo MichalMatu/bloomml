@@ -914,3 +914,12 @@ target_compile_features(native_admin_cycle_tests PRIVATE cxx_std_17)
 target_compile_options(native_admin_cycle_tests PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(native_admin_cycle_tests PRIVATE Threads::Threads)
 add_test(NAME native_admin_cycle_tests COMMAND native_admin_cycle_tests)
+
+add_executable(native_admin_output_history_tests
+  "${PROJECT_ROOT}/test/test_native_admin_output_history/test_main.cpp"
+  "${PROJECT_ROOT}/src/climate/output/OutputStateStore.cpp")
+target_include_directories(native_admin_output_history_tests PRIVATE
+  "${PROJECT_ROOT}/src" "${PROJECT_ROOT}/lib/environment_control/src")
+target_compile_features(native_admin_output_history_tests PRIVATE cxx_std_17)
+target_compile_options(native_admin_output_history_tests PRIVATE -Wall -Wextra -Wpedantic)
+add_test(NAME native_admin_output_history_tests COMMAND native_admin_output_history_tests)
