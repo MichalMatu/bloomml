@@ -1,7 +1,7 @@
 #pragma once
 
-#include "climate/runtime/core/RuntimeCycleState.h"
 #include "climate/output/OutputTypes.h"
+#include "climate/runtime/core/RuntimeCycleState.h"
 
 #include <cstdint>
 
