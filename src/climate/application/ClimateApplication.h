@@ -20,7 +20,8 @@ public:
   ::growbox::climate::ClimateLoopResult
   tick(std::uint64_t monotonic_ms, ::growbox::climate::ClimateRuntimeDecision& decision,
        ::growbox::climate::ClimateFaultObservation observation =
-           ::growbox::climate::ClimateFaultObservation::Disabled) noexcept;
+           ::growbox::climate::ClimateFaultObservation::Disabled,
+       ::growbox::climate::ClimateStepObservation* step_observation = nullptr) noexcept;
 
   void setPreviousExecutionFeedback(
       const ::growbox::climate::ClimateExecutionProjection& feedback) noexcept {
