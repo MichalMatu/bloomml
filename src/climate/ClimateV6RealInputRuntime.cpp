@@ -189,6 +189,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   static_assert(!runtime_config::kRealOutputsEnabled,
                 "Read-only networking cannot enable automatic physical outputs");
   static runtime::RuntimeWifiProvisioningTask wifi_provisioning;
+  static runtime::ShellyReadOnlyProbe<runtime::ShellyReadOnlyWorker> shelly_probe;
   const bool wifi_provisioning_ready =
       runtime_config::kServiceConsoleEnabled && wifi_provisioning.begin();
 #endif
@@ -201,7 +202,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
        &ipo_activation
 #ifdef BLOOMML_LAB_SHELLY_READONLY
        ,
-       wifi_provisioning_ready ? &wifi_provisioning : nullptr
+       wifi_provisioning_ready ? &wifi_provisioning : nullptr, &shelly_probe
 #endif
       },
       ble, scd41, clock, rf_diagnostics);

@@ -9,6 +9,8 @@
 #ifdef BLOOMML_LAB_SHELLY_READONLY
 #include "climate/runtime/network/RuntimeWifiPrivateIngress.h"
 #include "climate/runtime/network/RuntimeWifiProvisioningTask.h"
+#include "climate/runtime/network/ShellyReadOnlyProbe.h"
+#include "climate/runtime/network/ShellyReadOnlyWorker.h"
 #endif
 
 #include <array>
@@ -56,6 +58,7 @@ public:
     const profile::IpoProfileActivationTransaction* profile_activation{nullptr};
 #ifdef BLOOMML_LAB_SHELLY_READONLY
     RuntimeWifiProvisioningTask* wifi_provisioning{nullptr};
+    ShellyReadOnlyProbe<ShellyReadOnlyWorker>* shelly_probe{nullptr};
 #endif
   };
 
@@ -88,6 +91,7 @@ private:
   bool ready_{false};
 #ifdef BLOOMML_LAB_SHELLY_READONLY
   RuntimeWifiProvisioningTask* wifi_provisioning_{};
+  ShellyReadOnlyProbe<ShellyReadOnlyWorker>* shelly_probe_{};
   RuntimeWifiPrivateIngress wifi_ingress_{};
 #endif
 };

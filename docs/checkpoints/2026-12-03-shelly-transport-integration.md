@@ -167,3 +167,13 @@ prohibits automatic physical outputs in this opt-in runtime. Compile-only
 qualification is not hardware evidence: UART driver buffers, task lifetime,
 SDK credential retention, startup timing, and BLE/SD coexistence still
 need acceptance. Do not send real credentials before that gate.
+
+The opt-in runtime now owns one explicitly selected diagnostic Shelly channel
+per boot. The local USB command accepts a strict hex IPv4/MAC, generation and
+component; it cannot scan, switch, retry, or persist the location. The worker
+reads device identity before channel status. A disconnected, expired or
+mismatched result is unavailable; a reported relay state is not physical
+load confirmation. Fake-worker tests and real-component object compilation
+are required. The selected worker allocates its task once on explicit request;
+hardware timing, linked firmware, private input and exact rollback remain
+unqualified. No credentials, real network requests or flash operations here.
