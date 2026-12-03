@@ -14,6 +14,9 @@ enum class ClimateLoopIoStatus : std::uint8_t {
   ActuatorFaultLatched,
 };
 
+// Diagnostic-only observation never clears the actuator fault or issues normal commands.
+enum class ClimateFaultObservation : std::uint8_t { Disabled, Enabled };
+
 struct ClimateLoopResult {
   ClimateLoopIoStatus io_status = ClimateLoopIoStatus::Ok;
   ClimateRuntimeStatus runtime_status = ClimateRuntimeStatus::Ok;
@@ -28,7 +31,9 @@ public:
   ClimateControlLoop(ClimateProcess& runtime, ClimateInputSource& input_source,
                      ClimateActuatorSink& actuator_sink) noexcept;
 
-  ClimateLoopResult tick(std::uint64_t monotonic_ms, ClimateRuntimeDecision& decision) noexcept;
+  ClimateLoopResult
+  tick(std::uint64_t monotonic_ms, ClimateRuntimeDecision& decision,
+       ClimateFaultObservation observation = ClimateFaultObservation::Disabled) noexcept;
 
   // Optional migration seam: known roles from external execution truth override
   // the compatibility previous_applied_ snapshot used for the next controller input.

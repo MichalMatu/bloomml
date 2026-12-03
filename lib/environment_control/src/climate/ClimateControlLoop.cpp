@@ -17,8 +17,7 @@ float boundedPreviousLevel(float value) noexcept {
 
 } // namespace
 
-ClimateControlLoop::ClimateControlLoop(ClimateProcess& runtime,
-                                       ClimateInputSource& input_source,
+ClimateControlLoop::ClimateControlLoop(ClimateProcess& runtime, ClimateInputSource& input_source,
                                        ClimateActuatorSink& actuator_sink) noexcept
     : runtime_(runtime), input_source_(input_source), actuator_sink_(actuator_sink) {}
 
@@ -73,7 +72,8 @@ bool ClimateControlLoop::isOff(const ClimatePolicyRequest& request) noexcept {
 }
 
 ClimateLoopResult ClimateControlLoop::tick(std::uint64_t monotonic_ms,
-                                           ClimateRuntimeDecision& decision) noexcept {
+                                           ClimateRuntimeDecision& decision,
+                                           ClimateFaultObservation observation) noexcept {
   ClimateLoopResult result{};
 
   if (actuator_fault_latched_) {
@@ -82,6 +82,21 @@ ClimateLoopResult ClimateControlLoop::tick(std::uint64_t monotonic_ms,
     result.fail_safe_attempted = true;
     result.fail_safe_applied = actuator_sink_.applyFailSafeOff(monotonic_ms);
     result.command_applied = result.fail_safe_applied;
+    // Keep fail-safe execution first and preserve its result and the latch.
+    // The opt-in Lab can observe the same process using current inputs,
+    // but no normal command is issued and all execution feedback is unknown.
+    if (observation == ClimateFaultObservation::Enabled) {
+      ClimateControllerInput input{};
+      result.input_sampled = input_source_.sample(monotonic_ms, input);
+      if (!result.input_sampled)
+        input = {};
+      input.previous = previousForInput();
+      result.runtime_status = runtime_.step(input, monotonic_ms, decision);
+      runtime_.reconcileExecution({}, input.capabilities, decision);
+      decision.authoritative_ml = false;
+      decision.applied = {};
+      decision.execution = {};
+    }
     return result;
   }
 

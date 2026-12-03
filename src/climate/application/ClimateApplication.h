@@ -18,7 +18,9 @@ public:
                      ::growbox::climate::ClimateActuatorSink& actuator_sink) noexcept;
 
   ::growbox::climate::ClimateLoopResult
-  tick(std::uint64_t monotonic_ms, ::growbox::climate::ClimateRuntimeDecision& decision) noexcept;
+  tick(std::uint64_t monotonic_ms, ::growbox::climate::ClimateRuntimeDecision& decision,
+       ::growbox::climate::ClimateFaultObservation observation =
+           ::growbox::climate::ClimateFaultObservation::Disabled) noexcept;
 
   void setPreviousExecutionFeedback(
       const ::growbox::climate::ClimateExecutionProjection& feedback) noexcept {

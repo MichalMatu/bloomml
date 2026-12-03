@@ -102,6 +102,7 @@ private:
 class FixedShadowInference final : public ClimateInferenceProvider {
 public:
   bool infer(const ClimateFeatureVector&, ClimatePolicyRequest& output) noexcept override {
+    ++calls;
     output.heater = 0.2F;
     output.cooler = 0.8F;
     output.exhaust_fan = 0.7F;
@@ -110,6 +111,7 @@ public:
     output.co2_doser = 0.9F;
     return true;
   }
+  std::size_t calls = 0U;
 };
 
 void testStatefulRuleSequenceUpdatesTrendsAndEffectiveState() {
@@ -248,6 +250,55 @@ void testRejectedCommandResetsRuntimeStateBeforeRecoveryTick() {
   assert(sink.requests.size() == 3U);
 }
 
+void testFaultObservationPreservesContainment() {
+  std::vector<ClimatePolicyRequest> reference;
+  for (const auto observation :
+       {ClimateFaultObservation::Disabled, ClimateFaultObservation::Enabled}) {
+    FixedShadowInference inference{};
+    ClimateRuntimeConfig config{};
+    config.mode = ClimatePolicyMode::MlShadow;
+    ClimateRuntimeController runtime(&inference, config);
+    ScriptedInputSource source(
+        {{true, inputFor(20.0F)}, {true, inputFor(21.0F)}, {false, {}}, {true, inputFor(22.0F)}});
+    ScriptedActuatorSink sink({false, false, false, true, false});
+    ClimateControlLoop loop(runtime, source, sink);
+    ClimateRuntimeDecision decision{};
+    const auto first = loop.tick(100'000U, decision, observation);
+    assert(first.io_status == ClimateLoopIoStatus::ActuatorApplyFailed);
+    assert(loop.actuatorFaultLatched());
+    assert(inference.calls == 1U);
+    for (std::uint64_t now : {101'000ULL, 102'000ULL, 103'000ULL}) {
+      const auto r = loop.tick(now, decision, observation);
+      assert(r.io_status == ClimateLoopIoStatus::ActuatorFaultLatched);
+      assert(r.fail_safe_attempted);
+      assert(r.command_applied == r.fail_safe_applied);
+      assert(loop.actuatorFaultLatched());
+      assert(!decision.authoritative_ml);
+      assert(off(decision.applied));
+      assert(decision.execution.known_mask == ClimateExecutionKnownNone);
+      assert(near(decision.effective_after.heater, 0.0F));
+      assert(off(sink.requests.back()));
+      if (observation == ClimateFaultObservation::Enabled) {
+        assert(decision.mode == ClimatePolicyMode::MlShadow);
+        assert(decision.ml_evaluated);
+        assert(r.input_sampled == (now != 102'000ULL));
+      } else {
+        assert(!decision.ml_evaluated);
+        assert(!r.input_sampled);
+      }
+    }
+    assert(sink.requests.size() == 5U);
+    if (observation == ClimateFaultObservation::Disabled) {
+      reference = sink.requests;
+      assert(inference.calls == 1U && source.calls == 1U);
+    } else {
+      assert(inference.calls == 4U && source.calls == 4U);
+      for (std::size_t i = 0; i < reference.size(); ++i)
+        assert(same(reference[i], sink.requests[i]));
+    }
+  }
+}
+
 } // namespace
 
 int main() {
@@ -256,5 +307,6 @@ int main() {
   testMlShadowRemainsObservationalAcrossSequence();
   testSafetyTransitionsStayAuthoritativeAcrossTicks();
   testRejectedCommandResetsRuntimeStateBeforeRecoveryTick();
+  testFaultObservationPreservesContainment();
   return 0;
 }

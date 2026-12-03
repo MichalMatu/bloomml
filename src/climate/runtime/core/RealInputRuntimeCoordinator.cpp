@@ -65,8 +65,8 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   const std::uint64_t schedule_sequence = cycle_state_.nextOutputIntentSequence();
   const bool schedule_intent_ready =
       rtc_sampled && buildScheduleIntent(now_ms, rtc_snapshot, schedule_sequence,
-                                        services_.inputs.profile.active(),
-                                        services_.outputs.lamp_endpoint, schedule_intent);
+                                         services_.inputs.profile.active(),
+                                         services_.outputs.lamp_endpoint, schedule_intent);
   if (!schedule_intent_ready) {
     schedule_intent = {};
     schedule_intent.metadata.sequence = schedule_sequence;
@@ -81,10 +81,11 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   const float scheduled_light = output::endpointIntentActive(schedule_intent.endpoints[0])
                                     ? schedule_intent.endpoints[0].level
                                     : 0.0F;
-  const stage28d::LampSafetyInput lamp_safety_input{scheduled_light, safety_temperature,
-                                                    services_.outputs.bindings_valid &&
-                                                        output::isValidOutputEndpoint(services_.outputs.exhaust_endpoint),
-                                                    now_ms};
+  const stage28d::LampSafetyInput lamp_safety_input{
+      scheduled_light, safety_temperature,
+      services_.outputs.bindings_valid &&
+          output::isValidOutputEndpoint(services_.outputs.exhaust_endpoint),
+      now_ms};
   lamp_decision = services_.outputs.lamp_safety.evaluate(lamp_safety_input);
 
   stage28d::LampSafetyEnvelopeSnapshot safety_snapshot{};
@@ -149,7 +150,14 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   supervisor_context.safety = safety_snapshot.envelope;
   services_.outputs.supervisor_sink.setCycleContext(supervisor_context);
 
+#ifdef BLOOMML_LAB_STAGE13
+  const auto observation = services_.outputs.execution_status.transport_available
+                               ? ::growbox::climate::ClimateFaultObservation::Disabled
+                               : ::growbox::climate::ClimateFaultObservation::Enabled;
+  loop_result = services_.application.tick(now_ms, decision, observation);
+#else
   loop_result = services_.application.tick(now_ms, decision);
+#endif
   if (services_.outputs.execution_status.transport_available && !loop_result.command_applied &&
       services_.outputs.lifecycle.mode() != output::SupervisorMode::FaultLocked) {
     ESP_LOGE(kTag, "Supervisor output apply failed; requesting lifecycle fault containment");
