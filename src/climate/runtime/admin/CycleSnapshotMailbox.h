@@ -3,6 +3,7 @@
 #include "climate/ClimateControlLoop.h"
 #include "climate/output/OutputTypes.h"
 #include "climate/runtime/admin/MeasurementView.h"
+#include "climate/runtime/admin/OutputHistory.h"
 
 #include <type_traits>
 
@@ -36,6 +37,7 @@ struct CycleEvidence {
   std::uint32_t arbitration_interventions = 0U;
   std::uint32_t safety_interventions = 0U;
   SupervisorEvidence supervisor{};
+  OutputHistory outputs{};
 };
 
 // Project only evidence from this cycle. Failed or diagnostic-only execution
