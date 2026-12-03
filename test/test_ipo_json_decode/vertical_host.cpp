@@ -4,6 +4,7 @@
 #include "climate/application/ClimateApplication.h"
 #include "climate/output/ConfiguredOutputEquipment.h"
 #include "climate/output/ConfiguredOutputPolicies.h"
+#include "climate/output/LampSafety.h"
 #include "climate/output/OutputExecutionTelemetry.h"
 #include "climate/output/supervisor/ClimateOutputSupervisorSink.h"
 #include "climate/runtime/profile/IpoProfileWire.h"
@@ -13,7 +14,7 @@
 using namespace bloomml::test_lab;
 
 static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& decoded,
-                                           LabShadowInference* inference) {
+                                           LabShadowInference* inference, bool thermal = false) {
   assert(!ipo::assessCrowPanelReference(decoded.graph).apply_authorized);
   RecordingTransport fake;
   output::ConfiguredOutputEquipment::Bindings bindings{};
@@ -53,6 +54,8 @@ static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& dec
   auto observe = [&](std::uint64_t time) {
     output::OutputSupervisorCycleInput cycle{};
     cycle.monotonic_ms = time;
+    cycle.mode = context.mode;
+    cycle.safety = context.safety;
     cycle.control = sink.lastControlIntent();
     cycle.schedule = context.schedule;
     output::OutputExecutionTelemetrySnapshot snapshot{};
@@ -74,6 +77,48 @@ static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& dec
     assert(false);
     return output::OutputEndpointExecutionTelemetry{};
   };
+  if (thermal) {
+    namespace safety = io::stage28d;
+    safety::LampSafetyConfig safety_config{};
+    safety_config.temperature_timeout_ms = decoded.schedule.sensor_timeout_ms;
+    safety::LampSafetyController lamp(safety_config);
+    const auto thermal_frames = mintThermalSequence(decoded.schedule.sensor_timeout_ms);
+    const std::array<bool, 9> expected_lamp{true,  false, false, false, false,
+                                            false, false, true,  false};
+    for (std::size_t i = 0; i < thermal_frames.size(); ++i) {
+      const auto& frame = thermal_frames[i];
+      setFrame(frame);
+      // Use the same input selection boundary as the application tick.
+      io::ClimateInputSnapshot input{};
+      assert(source.snapshot(frame.time_ms, input));
+      const safety::LampSafetyInput safety_input{
+          input.schedule.light_level, input.measurements.air_temperature_c,
+          equipment.capabilities().exhaust_fan, frame.time_ms};
+      const auto safety_decision = lamp.evaluate(safety_input);
+      safety::LampSafetyEnvelopeSnapshot envelope{};
+      assert(safety::buildLampSafetyEnvelope(safety_input, safety_decision, frame.time_ms, 2U, 1U,
+                                             envelope));
+      context.safety = envelope.envelope;
+      sink.setCycleContext(context);
+      const auto tick = app.tick(frame.time_ms, decision);
+      assert(tick.input_sampled && tick.command_applied);
+      assert(!decision.authoritative_ml);
+      assert(safety_decision.effective_lamp_on == expected_lamp[i]);
+      const auto snapshot = observe(frame.time_ms);
+      const auto observed_lamp = endpoint(snapshot, 2U);
+      const auto observed_fan = endpoint(snapshot, 1U);
+      assert(observed_lamp.last_command_known);
+      assert((observed_lamp.last_command_state == output::BinaryOutputState::On) ==
+             expected_lamp[i]);
+      if (!expected_lamp[i]) {
+        assert(observed_lamp.safety_active);
+        assert(observed_fan.last_command_known &&
+               observed_fan.last_command_state == output::BinaryOutputState::On);
+      }
+      emitTrace(frame, source.last, tick, decision, snapshot);
+    }
+    return fake.trace;
+  }
   setFrame(frames[0]);
   const auto day = app.tick(frames[0].time_ms, decision);
   assert(day.input_sampled && day.command_applied);
@@ -162,4 +207,9 @@ void testProfileVerticalHost(const profile::DurableIpoProfile& decoded) {
   const auto shadow = runProfileVerticalHost(decoded, &inference);
   assert(!rule.empty());
   assert(rule == shadow); // every attempted endpoint/state, including fail-safe
+  const auto thermal_rule = runProfileVerticalHost(decoded, nullptr, true);
+  LabShadowInference thermal_inference;
+  const auto thermal_shadow = runProfileVerticalHost(decoded, &thermal_inference, true);
+  assert(!thermal_rule.empty() && thermal_rule == thermal_shadow);
+  assert(thermal_inference.calls == 9U);
 }

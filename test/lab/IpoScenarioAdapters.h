@@ -38,6 +38,20 @@ inline std::array<ScenarioFrame, 4> mintFaultSequence(std::uint64_t timeout_ms) 
            {"transport_failure", 600000U, 23U, 24.0, 58.0, 1900.0, timeout_ms + 1U, true}}};
 }
 
+// New cross-layer thermal scenario: continuous recovery is interrupted by
+// stale temperature; virtual timestamps bracket the exact hold boundary.
+inline std::array<ScenarioFrame, 9> mintThermalSequence(std::uint64_t timeout_ms) {
+  return {{{"thermal_nominal", 300000U, 12U, 24.0, 58.0, 900.0, 0U, false},
+           {"thermal_trip", 301000U, 12U, 28.0, 58.0, 900.0, 0U, false},
+           {"thermal_cool", 302000U, 12U, 26.0, 58.0, 900.0, 0U, false},
+           {"thermal_interrupted", 400000U, 12U, 26.0, 58.0, 900.0, timeout_ms + 1U, false},
+           {"thermal_restart", 401000U, 12U, 26.0, 58.0, 900.0, 0U, false},
+           {"thermal_old_deadline", 902000U, 12U, 26.0, 58.0, 900.0, 0U, false},
+           {"thermal_before_hold", 1000999U, 12U, 26.0, 58.0, 900.0, 0U, false},
+           {"thermal_recovered", 1001000U, 12U, 26.0, 58.0, 900.0, 0U, false},
+           {"thermal_retrip", 1002000U, 12U, 28.0, 58.0, 900.0, 0U, false}}};
+}
+
 // Host fixture only: substitute readings and time, preserve selector,
 // schedule projection, Process and the configured supervisor.
 class ProfileSnapshot final : public io::ClimateSnapshotProvider {

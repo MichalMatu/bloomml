@@ -21,3 +21,6 @@ Existing ClimateInferenceProvider is the inference boundary. Do not enable MlAct
 
 ## TL02/TL03 scenario and trace slice
 Host-only adapters live in test/lab/. ScenarioFrame separates raw inputs, virtual time and fake transport faults. Trace v1 emits one NDJSON record per tick, with raw vs selected input, Rule and shadow proposal, execution known mask, requested/resolved/attempted/observed endpoint truth. C++ compares full attempted commands including time, source, reason and transport result; trace validator compares per-cycle Rule/Shadow observable parity. Replay schema and general matrix are subsequent slices; this is four Mint scenarios, not real inference or hardware.
+
+## TL04 thermal matrix slice
+Nine additional virtual thermal frames use the real LampSafety and configured supervisor in Rule and fake ML Shadow. Exact trip and recovery boundaries, stale interruption, old deadline rejection and retrip; no physical claims. The trace is an observer reconstruction: on failed cycles the sink may substitute a fail-safe envelope internally, so context intents are not proof of the final safety envelope. Further trace refinement and independent hardware admission remain open.

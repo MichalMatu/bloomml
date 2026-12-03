@@ -49,7 +49,9 @@ inline void emitTrace(const ScenarioFrame& frame, const io::ClimateInputSnapshot
     std::cout << "{\"endpoint\":" << e.endpoint << ",\"control_active\":" << e.control.active
               << ",\"control_level\":" << e.control.level
               << ",\"schedule_active\":" << e.schedule.active
-              << ",\"schedule_level\":" << e.schedule.level << ",\"resolved\":" << e.resolved
+              << ",\"schedule_level\":" << e.schedule.level
+              << ",\"safety_active\":" << e.safety_active
+              << ",\"safety_override\":" << e.safety_override << ",\"resolved\":" << e.resolved
               << ",\"resolved_state\":" << unsigned(e.resolved_state)
               << ",\"held_by_dwell\":" << e.held_by_dwell
               << ",\"attempted_this_cycle\":" << e.attempted_this_cycle
