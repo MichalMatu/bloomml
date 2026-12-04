@@ -83,7 +83,8 @@ public:
       }
       return;
     } else if (!reply.status.available ||
-               !output::sameShellyChannel(reply.status.channel, targets_.locations[index_].channel) ||
+               !output::sameShellyChannel(reply.status.channel,
+                                          targets_.locations[index_].channel) ||
                (reply.status.has_power && !std::isfinite(reply.status.power_w))) {
       fail(ShellyProbeFailure::InvalidReply, {});
     } else {
