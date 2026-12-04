@@ -63,5 +63,34 @@ void testShellyReadOnlyMailbox() {
     ++out.token;
     return true;
   }));
-  assert(box.poll(now, response) && !response.ok && box.idle());
+  r::ShellyReadOnlyDiagnostic diagnostic{};
+  using Completion = r::ShellyReadOnlyCompletion;
+  using Http = r::ShellyReadOnlyHttpResult;
+  assert(box.poll(now, response, &diagnostic) && !response.ok && box.idle());
+  assert(diagnostic.completion == Completion::InvalidReply);
+  ++req.token;
+  assert(box.submit(req, now, 400));
+  assert(box.workOnceDetailed(clock, [](const auto&, auto&) { return Http::HttpUnauthorized; }));
+  assert(box.poll(now, response, &diagnostic) && !response.ok);
+  assert(diagnostic.completion == Completion::HttpFailure &&
+         diagnostic.http == Http::HttpUnauthorized);
+  ++req.token;
+  assert(box.submit(req, now, 400));
+  assert(box.workOnceDetailed(clock, [&](const auto& request, auto& out) {
+    exchange(request, out);
+    return Http::Ok;
+  }));
+  box.cancel();
+  assert(box.poll(now, response, &diagnostic) && !response.ok);
+  assert(diagnostic.completion == Completion::Cancelled);
+  ++req.token;
+  assert(box.submit(req, now, 400));
+  assert(box.workOnceDetailed(clock, [&](const auto& request, auto& out) {
+    exchange(request, out);
+    return Http::Ok;
+  }));
+  assert(box.poll(400, response, &diagnostic) && !response.ok);
+  assert(diagnostic.completion == Completion::Deadline);
+  assert(!box.poll(now, response, &diagnostic));
+  assert(diagnostic.completion == Completion::Unavailable);
 }
