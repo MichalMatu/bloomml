@@ -1,0 +1,75 @@
+#include "climate/runtime/admin/SocketApi.h"
+
+#include <cassert>
+#include <cstring>
+
+namespace a = growbox::app::climate_io::runtime::admin;
+namespace o = growbox::app::output;
+
+int main() {
+  using Result = a::SocketApiResult;
+  using Physical = o::PhysicalOutputState;
+  a::SocketApi api;
+  std::array<char, a::SocketApi::kResponseBytes> json{};
+  auto handle = [&](std::string_view method, std::string_view body = {}) {
+    return api.handle(method, body, json.data(), json.size());
+  };
+  assert(handle("GET") == Result::Ok && std::strcmp(json.data(), "{\"sockets\":[]}") == 0);
+  assert(api.add(1U, "rf433-1", a::SocketTransport::Rf433));
+  for (unsigned i = 0U; i < 6U; ++i) {
+    const std::string_view ids[]{"shelly-1", "shelly-2", "shelly-3",
+                                 "shelly-4", "shelly-5", "shelly-6"};
+    assert(api.add(static_cast<o::OutputEndpointId>(10U + i), ids[i], a::SocketTransport::Shelly));
+  }
+  assert(!api.add(17U, "shelly-1", a::SocketTransport::Shelly));
+  assert(!api.add(10U, "duplicate", a::SocketTransport::Rf433));
+  assert(api.add(2U, "rf433-2", a::SocketTransport::Rf433));
+  assert(api.add(3U, "rf433-3", a::SocketTransport::Rf433));
+  assert(handle("POST", R"({"id":"shelly-6","action":"set","state":"on"})") == Result::NotReady);
+  assert(api.setReady(15U, true));
+  assert(api.reportRelay(15U, Physical::Off));
+  assert(handle("POST", R"({"id":"shelly-6","action":"rename","name":"Fan"})") == Result::Ok);
+  assert(std::strstr(json.data(), "\"name\":\"Fan\""));
+  assert(handle("POST", R"({"id":"shelly-6","action":"set","state":"on"})") == Result::Accepted);
+  assert(std::strstr(json.data(), "\"operation\":\"pending\""));
+  assert(handle("POST", R"({"id":"shelly-6","action":"set","state":"off"})") == Result::Busy);
+  a::SocketRequest request{};
+  assert(api.take(request) && request.endpoint == 15U && request.state == o::BinaryOutputState::On);
+  a::SocketRequest other{};
+  assert(!api.take(other));
+  other = request;
+  ++other.sequence;
+  assert(!api.complete(other, true, Physical::On));
+  assert(api.complete(request, true, Physical::On));
+  assert(handle("GET") == Result::Ok);
+  assert(std::strstr(json.data(), "\"reported_state\":\"on\""));
+  assert(std::strstr(json.data(), "\"operation\":\"completed\""));
+  assert(handle("POST", R"({"id":"shelly-6","action":"set","state":"off"})") == Result::Accepted);
+  assert(api.take(request));
+  assert(api.complete(request, true, Physical::On)); // mismatched readback is failure
+  assert(handle("GET") == Result::Ok);
+  assert(std::strstr(json.data(), "\"operation\":\"failed\""));
+  assert(!std::strstr(json.data(), "\"reported_state\":\"on\""));
+
+  assert(api.setReady(1U, true));
+  assert(!api.reportRelay(1U, Physical::On));
+  assert(handle("POST", R"({"id":"rf433-1","action":"set","state":"on"})") == Result::Accepted);
+  assert(api.take(request) && request.endpoint == 1U);
+  assert(api.complete(request, true, Physical::Unknown, a::SocketSignal::Sent));
+  assert(handle("GET") == Result::Ok);
+  assert(std::strstr(json.data(), "\"signal\":\"sent\""));
+  assert(handle("POST", R"({"id":"rf433-1","action":"set","state":"off"})") == Result::Accepted);
+  assert(api.take(request));
+  assert(api.complete(request, true, Physical::Unknown, a::SocketSignal::Observed));
+  assert(handle("GET") == Result::Ok);
+  assert(std::strstr(json.data(), "\"signal\":\"observed\""));
+  assert(!std::strstr(json.data(), "\"reported_state\":\"off\""));
+  assert(handle("POST", R"({"id":"rf433-1","action":"set","state":"on","state":"off"})") == Result::Invalid);
+  assert(handle("POST", R"({"id":"rf433-1","action":"rename","name":"a\u0000b"})") == Result::Invalid);
+  assert(handle("POST", R"({"id":"unknown","action":"set","state":"on"})") == Result::Invalid);
+  assert(handle("POST", R"({"id":"rf433-1","action":"rename","name":"a\"b"})") == Result::Ok);
+  assert(std::strstr(json.data(), "\"name\":\"a\\\"b\""));
+  assert(!api.take(request));
+  char small[4]{};
+  assert(api.encode(small, sizeof(small)) == 0U && small[0] == '\0');
+}
