@@ -164,13 +164,15 @@ bool SocketApi::take(SocketRequest& request) noexcept {
 
 bool SocketApi::authorized(const SocketRequest& request) const noexcept {
   return busy_ && taken_ && !pending_revoked_ && request.sequence == pending_.sequence &&
-         request.endpoint == pending_.endpoint && request.state == pending_.state;
+         request.endpoint == pending_.endpoint && request.state == pending_.state &&
+         request.transport == pending_.transport;
 }
 
 bool SocketApi::complete(const SocketRequest& request, bool success, Physical relay,
                          SocketSignal signal) noexcept {
   if (!busy_ || !taken_ || request.sequence != pending_.sequence ||
-      request.endpoint != pending_.endpoint || request.state != pending_.state)
+      request.endpoint != pending_.endpoint || request.state != pending_.state ||
+      request.transport != pending_.transport)
     return false;
   auto* entry = find(request.endpoint);
   const auto expected =
@@ -265,7 +267,8 @@ SocketApiResult SocketApi::handle(std::string_view method, std::string_view body
       return SocketApiResult::NotReady;
     pending_ = {++sequence_, entry->endpoint,
                 std::strcmp(state, "on") == 0 ? output::BinaryOutputState::On
-                                              : output::BinaryOutputState::Off};
+                                              : output::BinaryOutputState::Off,
+                entry->transport};
     busy_ = true;
     taken_ = false;
     pending_revoked_ = false;

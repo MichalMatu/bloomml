@@ -1,0 +1,62 @@
+#pragma once
+
+#include "climate/output/control/OutputMaintenanceControl.h"
+#include "climate/runtime/admin/SocketApi.h"
+
+namespace growbox::app::climate_io::runtime::admin {
+
+// Called on the existing serialized owner immediately before and after its
+// maintenance tick. No extra task, transport, tick or automatic admission.
+class SocketMaintenanceBridge final {
+public:
+  SocketMaintenanceBridge(SocketApi& api, output::OutputMaintenanceControl& owner) noexcept
+      : api_(api), owner_(owner) {}
+
+  void beforeTick(std::uint64_t now) noexcept {
+    if (sequence_ != 0U) {
+      if (!api_.authorized(request_))
+        (void)owner_.cancelRawRequest(sequence_);
+      return;
+    }
+    if (!api_.take(request_))
+      return;
+    if (!api_.authorized(request_) ||
+        !owner_.requestSocketRaw(request_.endpoint, request_.state,
+                                 request_.transport == SocketTransport::Shelly, now)) {
+      (void)api_.complete(request_, false);
+      request_ = {};
+      return;
+    }
+    sequence_ = owner_.report().raw_command.sequence;
+  }
+
+  void afterTick() noexcept {
+    if (sequence_ == 0U)
+      return;
+    const auto report = owner_.report();
+    const bool match = report.raw_command.sequence == sequence_ &&
+                       report.raw_command.endpoint == request_.endpoint &&
+                       report.raw_command.state == request_.state;
+    if (match && report.raw_pending)
+      return;
+    const bool success = match && api_.authorized(request_) && report.has_raw_result &&
+                         report.status == output::OutputMaintenanceStatus::Ready &&
+                         report.mode == output::SupervisorMode::MaintenanceLocked &&
+                         report.raw_transport.status == output::TransportStatus::Completed &&
+                         report.raw_transport.error == output::TransportError::None;
+    const auto signal = success && request_.transport == SocketTransport::Rf433
+                            ? SocketSignal::Sent
+                            : SocketSignal::None;
+    (void)api_.complete(request_, success, report.reported_relay, signal);
+    sequence_ = 0U;
+    request_ = {};
+  }
+
+private:
+  SocketApi& api_;
+  output::OutputMaintenanceControl& owner_;
+  SocketRequest request_{};
+  std::uint64_t sequence_{};
+};
+
+} // namespace growbox::app::climate_io::runtime::admin

@@ -1,5 +1,10 @@
 #include "climate/output/control/OutputMaintenanceControl.h"
 
+#ifdef BLOOMML_TEST_SOCKET_BRIDGE
+#include "climate/runtime/admin/SocketMaintenanceBridge.h"
+#include <cstring>
+#endif
+
 #include <array>
 #include <cassert>
 #include <cstdint>
@@ -29,7 +34,7 @@ public:
     return enabled && (endpoint == 1U || endpoint == 10U);
   }
   bool admitsCommissioning(output::OutputEndpointId endpoint) const noexcept override {
-    return commissioning && endpoint == 10U;
+    return commissioning && (endpoint == 1U || endpoint == 10U);
   }
   bool start(const output::AsyncMaintenanceRequest& request) noexcept override {
     ++starts;
@@ -358,6 +363,57 @@ void testUnassignedRfCommissioning() {
   assert(!failed.maintenance.requestCommissioningRaw(11U, State::Off, 201U));
 }
 
+#ifdef BLOOMML_TEST_SOCKET_BRIDGE
+void testSocketMaintenanceBridge() {
+  namespace admin = growbox::app::climate_io::runtime::admin;
+  using Result = admin::SocketApiResult;
+  using Physical = output::PhysicalOutputState;
+  Fixture f(output::OutputStartupMode::MaintenanceOnly);
+  f.enterMaintenance();
+  f.async_transport.enabled = true;
+  f.async_transport.commissioning = true;
+  f.raw_transport.commissioning_endpoint = 2U;
+  admin::SocketApi api;
+  admin::SocketMaintenanceBridge bridge(api, f.maintenance);
+  std::array<char, admin::SocketApi::kResponseBytes> json{};
+  auto post = [&](std::string_view body) {
+    return api.handle("POST", body, json.data(), json.size());
+  };
+  auto tick = [&](std::uint64_t now) {
+    bridge.beforeTick(now);
+    f.maintenance.tick(now, {});
+    bridge.afterTick();
+    assert(api.handle("GET", {}, json.data(), json.size()) == Result::Ok);
+  };
+  assert(api.add(10U, "shelly", admin::SocketTransport::Shelly));
+  assert(api.add(2U, "rf", admin::SocketTransport::Rf433));
+  assert(api.add(1U, "wrong", admin::SocketTransport::Rf433));
+  assert(api.setReady(10U, true) && api.setReady(2U, true) && api.setReady(1U, true));
+  assert(post(R"({"id":"wrong","action":"set","state":"on"})") == Result::Accepted);
+  tick(190U);
+  assert(f.async_transport.starts == 0U && f.raw_transport.count == 0U);
+  assert(post(R"({"id":"rf","action":"set","state":"on"})") == Result::Accepted);
+  tick(200U);
+  assert(f.raw_transport.count == 1U);
+  assert(std::strstr(json.data(), "\"signal\":\"sent\""));
+  assert(post(R"({"id":"shelly","action":"set","state":"on"})") == Result::Accepted);
+  tick(201U);
+  assert(f.async_transport.starts == 1U);
+  f.async_transport.ready = true;
+  f.async_transport.relay = Physical::On;
+  tick(202U);
+  assert(std::strstr(json.data(), "\"reported_state\":\"on\""));
+  assert(post(R"({"id":"shelly","action":"set","state":"off"})") == Result::Accepted);
+  tick(203U);
+  assert(api.setReady(10U, false) && api.setReady(10U, true));
+  f.async_transport.relay = Physical::Off;
+  tick(204U);
+  assert(f.async_transport.cancels == 1U);
+  assert(f.maintenance.mode() == output::SupervisorMode::FaultLocked);
+  assert(!std::strstr(json.data(), "\"reported_state\":\"off\""));
+}
+#endif
+
 void testExactRawCancellation() {
   using Mode = output::OutputStartupMode;
   using State = output::BinaryOutputState;
@@ -532,6 +588,9 @@ int main() {
   testExactRawCancellation();
   testUnassignedCommissioning();
   testUnassignedRfCommissioning();
+#ifdef BLOOMML_TEST_SOCKET_BRIDGE
+  testSocketMaintenanceBridge();
+#endif
   testRawDeniedOutsideMaintenance();
   testSafeEntryCompletesBeforeMaintenanceAndClearsPhysicalTruth();
   testHardSafetyVetoAndAlignedRawCommand();

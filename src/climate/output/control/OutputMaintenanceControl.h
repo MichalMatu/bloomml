@@ -78,6 +78,9 @@ public:
   // explicitly admitted transport; never fall back or modify role state.
   bool requestCommissioningRaw(OutputEndpointId endpoint, BinaryOutputState state,
                                std::uint64_t monotonic_ms) noexcept;
+  // Native socket requests pin the expected transport, including role-bound sockets.
+  bool requestSocketRaw(OutputEndpointId endpoint, BinaryOutputState state, bool async,
+                        std::uint64_t monotonic_ms) noexcept;
   OutputMaintenanceReport tick(std::uint64_t monotonic_ms, const SafetyEnvelope& safety) noexcept;
   OutputMaintenanceReport report() const noexcept;
 
@@ -109,6 +112,7 @@ private:
   AsyncMaintenanceRequest async_request_{};
   bool async_active_{false};
   bool commissioning_{false};
+  bool socket_bound_{false};
   bool commissioning_async_{false};
   bool valid_{false};
   bool enter_pending_{false};

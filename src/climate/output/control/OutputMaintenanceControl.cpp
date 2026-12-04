@@ -237,18 +237,30 @@ bool OutputMaintenanceControl::requestIdentifyEndpoint(OutputEndpointId endpoint
 bool OutputMaintenanceControl::requestCommissioningRaw(OutputEndpointId endpoint,
                                                        BinaryOutputState state,
                                                        std::uint64_t monotonic_ms) noexcept {
+  if (findOutputPolicyEndpoint(policy_, endpoint) || state_store_.find(endpoint))
+    return false;
+  return requestSocketRaw(endpoint, state, async_transport_ && async_transport_->handles(endpoint),
+                          monotonic_ms);
+}
+
+bool OutputMaintenanceControl::requestSocketRaw(OutputEndpointId endpoint, BinaryOutputState state,
+                                                bool async, std::uint64_t monotonic_ms) noexcept {
   if (!valid_ || transitionActive() || !lifecycle_.maintenanceOnly() ||
       lifecycle_.mode() != SupervisorMode::MaintenanceLocked || !binaryStateValid(state) ||
-      !isValidOutputEndpoint(endpoint) || findOutputPolicyEndpoint(policy_, endpoint) ||
-      state_store_.find(endpoint))
+      !isValidOutputEndpoint(endpoint))
+    return false;
+  const bool assigned = findOutputPolicyEndpoint(policy_, endpoint) != nullptr;
+  if (assigned != (state_store_.find(endpoint) != nullptr))
     return false;
   const bool async_owned = async_transport_ && async_transport_->handles(endpoint);
   const bool raw_admitted = raw_transport_.admitsCommissioning(endpoint);
-  if (async_owned ? (raw_admitted || !async_transport_->admitsCommissioning(endpoint))
-                  : !raw_admitted)
+  if (async_owned != async ||
+      (async_owned ? (raw_admitted || !async_transport_->admitsCommissioning(endpoint))
+                   : !raw_admitted))
     return false;
   queueRaw(endpoint, state, monotonic_ms);
-  commissioning_ = true;
+  commissioning_ = !assigned;
+  socket_bound_ = true;
   commissioning_async_ = async_owned;
   return true;
 }
@@ -264,6 +276,7 @@ bool OutputMaintenanceControl::cancelRawRequest(std::uint64_t sequence) noexcept
 void OutputMaintenanceControl::queueRaw(OutputEndpointId endpoint, BinaryOutputState state,
                                         std::uint64_t monotonic_ms) noexcept {
   commissioning_ = false;
+  socket_bound_ = false;
   commissioning_async_ = false;
   raw_command_ = {};
   raw_command_.endpoint = endpoint;
@@ -362,7 +375,7 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
   }
 
   if (raw_pending_) {
-    if (commissioning_) {
+    if (socket_bound_) {
       const auto endpoint = raw_command_.endpoint;
       const bool async_owned = async_transport_ && async_transport_->handles(endpoint);
       const bool raw_admitted = raw_transport_.admitsCommissioning(endpoint);
@@ -388,7 +401,8 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
       const auto expected_relay = raw_command_.state == BinaryOutputState::On
                                       ? PhysicalOutputState::On
                                       : PhysicalOutputState::Off;
-      if ((completion.reported_relay != PhysicalOutputState::Unknown &&
+      if ((socket_bound_ && commissioning_async_ && completion.reported_relay != expected_relay) ||
+          (completion.reported_relay != PhysicalOutputState::Unknown &&
            completion.reported_relay != expected_relay) ||
           !sameAsyncRequest(async_request_, completion.request) ||
           completion.result.status != TransportStatus::Completed ||
@@ -441,12 +455,12 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
       async_active_ = true;
       return makeReport();
     }
-    if (commissioning_ && commissioning_async_) {
+    if (socket_bound_ && commissioning_async_) {
       failClosed();
       return makeReport();
     }
     const auto tx = raw_transport_.send(raw_command_);
-    if (commissioning_ &&
+    if (socket_bound_ &&
         (tx.status != TransportStatus::Completed || tx.error != TransportError::None)) {
       has_raw_result_ = true;
       last_raw_transport_ = tx;

@@ -883,3 +883,14 @@ readback from RF. A failed commissioning transmission fault-locks. Native
 RF admission checks the existing registry and diagnostic readiness only;
 currently the registry has three known entries, not a discovery mechanism.
 Tests and native build pending. No hardware commands or flashing.
+
+RF and Shelly commissioning passed 12 host suites, five architecture gates
+and locked ESP32 compilation at 8a95c4f (70% app partition free; receipt
+la-bloomml-rf-commissioning-check-20261204-v2). Add a portable serialized
+SocketMaintenanceBridge, pin the API transport through owner admission,
+including already role-bound endpoints, and correlate the exact raw
+sequence with completion. Shelly requires matching relay readback; RF
+reports sent only. Owner readiness/cancellation is checked before each
+poll; no extra tick/task or hardware wiring. Integration regression pending.
+Native HTTP owner marshaling, credential bootstrap and physical target
+inventory remain open. No real outputs admitted.

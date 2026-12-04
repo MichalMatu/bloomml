@@ -816,6 +816,12 @@ if(BLOOMML_CJSON_SOURCE_DIR)
   endif()
   enable_language(C)
 
+  target_sources(output_maintenance_control_tests PRIVATE
+    "${PROJECT_ROOT}/src/climate/runtime/admin/SocketApi.cpp"
+    "${BLOOMML_CJSON_SOURCE_DIR}/cJSON.c")
+  target_include_directories(output_maintenance_control_tests PRIVATE "${BLOOMML_CJSON_SOURCE_DIR}")
+  target_compile_definitions(output_maintenance_control_tests PRIVATE BLOOMML_TEST_SOCKET_BRIDGE=1)
+
   add_executable(native_socket_api_tests
     "${PROJECT_ROOT}/test/test_native_socket_api/test_main.cpp"
     "${PROJECT_ROOT}/src/climate/runtime/admin/SocketApi.cpp"

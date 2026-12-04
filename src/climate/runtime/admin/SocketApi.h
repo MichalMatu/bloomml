@@ -18,6 +18,7 @@ struct SocketRequest {
   std::uint64_t sequence = 0U;
   output::OutputEndpointId endpoint = output::kInvalidOutputEndpoint;
   output::BinaryOutputState state = output::BinaryOutputState::Off;
+  SocketTransport transport = SocketTransport::Shelly;
 };
 
 // Single serialized commissioning-owner state, not the HTTP task's state.
