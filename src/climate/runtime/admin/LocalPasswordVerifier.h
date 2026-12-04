@@ -22,6 +22,14 @@ struct LocalPasswordRecord {
   std::array<std::uint8_t, 32U> digest{};
 };
 
+using PasswordSaltEntropy = bool (*)(std::array<std::uint8_t, 16U>&) noexcept;
+
+// One-time, volatile enrollment by the dedicated local commissioning owner.
+// Caller supplies qualified entropy and clears its password input. Never
+// replace an enrolled record or run this in the control loop.
+bool enrollLocalPassword(LocalPasswordRecord& record, std::string_view password,
+                         PasswordSaltEntropy entropy) noexcept;
+
 // Run only in the dedicated, rate-limited login owner, never the control
 // loop. Input storage remains caller-owned and must be cleared there.
 // False includes unenrolled, malformed, incorrect and SDK failure.

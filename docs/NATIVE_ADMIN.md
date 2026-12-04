@@ -1085,3 +1085,12 @@ meter-only channels, and default to unnamed/not ready. Bind the native
 admin to that same owner before any server start; the coordinator no longer
 passes an independent Shelly pointer. No live instance or real target
 configuration yet. Host/compile qualification pending.
+
+Shared native inventory binding qualified at 7c43396 (3 host suites,
+format, architecture and isolated compile, clean receipt
+la-bloomml-shared-native-inventory-check-20261204-v2). Add volatile
+one-time password record enrollment using the existing PBKDF2 primitive,
+explicit qualified salt entropy, no default password or replacement of
+an existing record. The local commissioning owner must clear the input;
+no live credential ingestion, persistence, listener or flash. Native
+crypto regression and isolated compile pending.
