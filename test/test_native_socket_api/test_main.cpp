@@ -1,4 +1,5 @@
 #include "climate/runtime/admin/SocketApi.h"
+#include "climate/runtime/admin/SocketHttpMailbox.h"
 
 #include <cassert>
 #include <cstring>
@@ -99,6 +100,39 @@ int main() {
   assert(api.complete(request, true, Physical::On));
   assert(handle("GET") == Result::Ok);
   assert(!std::strstr(json.data(), "\"reported_state\":\"on\""));
+  a::SocketHttpMailbox mailbox;
+  Result result = Result::Invalid;
+  constexpr auto set = R"({"id":"rf433-1","action":"set","state":"off"})";
+  assert(mailbox.submit(true, set, 1U, 100U, 200U));
+  assert(!mailbox.submit(false, {}, 1U, 100U, 200U));
+  assert(mailbox.cancelQueued());
+  assert(!mailbox.service(api, 1U, 101U) && !api.take(request));
+  assert(mailbox.submit(true, set, 1U, 100U, 200U));
+  assert(mailbox.service(api, 2U, 101U));
+  assert(mailbox.collect(2U, 102U, json.data(), json.size(), result) ==
+         a::SocketHttpResult::Rejected);
+  assert(!api.take(request));
+  assert(mailbox.submit(true, set, 2U, 100U, 200U));
+  assert(mailbox.service(api, 2U, 200U));
+  assert(mailbox.collect(2U, 200U, json.data(), json.size(), result) ==
+         a::SocketHttpResult::Rejected);
+  assert(!api.take(request));
+  assert(mailbox.submit(true, set, 2U, 201U, 300U));
+  assert(mailbox.service(api, 2U, 202U));
+  assert(!mailbox.cancelQueued());
+  assert(mailbox.collect(2U, 203U, json.data(), json.size(), result) ==
+         a::SocketHttpResult::Ready);
+  assert(result == Result::Accepted && api.take(request));
+  assert(api.complete(request, true, Physical::Unknown, a::SocketSignal::Sent));
+  assert(mailbox.submit(false, {}, 2U, 204U, 300U));
+  assert(mailbox.service(api, 2U, 205U));
+  assert(mailbox.collect(3U, 206U, json.data(), json.size(), result) ==
+         a::SocketHttpResult::Rejected);
+  assert(mailbox.submit(false, {}, 3U, 207U, 300U));
+  assert(mailbox.service(api, 3U, 208U));
+  assert(mailbox.collect(3U, 209U, json.data(), json.size(), result) ==
+         a::SocketHttpResult::Ready);
+  assert(result == Result::Ok);
   char small[4]{};
   assert(api.encode(small, sizeof(small)) == 0U && small[0] == '\0');
 }

@@ -903,3 +903,14 @@ readiness when leaving maintenance, including fault-lock; revocation stays
 latched for the exact taken request. Native caller must refresh before each
 owner poll; no live evidence producer or listener is wired yet. Regression
 pending. No physical commands.
+
+Readiness projection qualified at 3e9287a (12 host suites, format and
+architecture; la-bloomml-socket-readiness-projection-check-20261204-v2).
+Introduce a portable single-flight HTTP-to-owner mailbox with a fixed
+512 B request and 16 KiB response, no second mutable socket inventory.
+Epoch and deadline are checked before owner mutation and response collection;
+queued cancellation does not execute the command. Once owner handling starts,
+a lost response cannot undo a reservation. The native integration must revoke
+socket readiness on session/service loss before bridge polling, drain a
+running mailbox, and never retry a write automatically. No listener or
+runtime instance yet. Mailbox host regression pending.
