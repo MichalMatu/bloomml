@@ -33,8 +33,8 @@ struct FakeWorker {
       response = {};
     } else {
       *diagnostic = {r::ShellyReadOnlyCompletion::Completed};
-      response = {last.token, last.method, true, last.target,
-                  {last.target, true, false, true, 0.0F}};
+      response = {
+          last.token, last.method, true, last.target, {last.target, true, false, true, 0.0F}};
     }
     return true;
   }
@@ -53,8 +53,8 @@ r::ShellyReadOnlyTargets targets() {
   r::ShellyReadOnlyTargets result{};
   result.count = 6U;
   for (std::size_t i = 0; i < 4U; ++i)
-    result.locations[i] = {{192, 168, 1, 20}, {{2, 1, 2, 3, 4, 5}, 4,
-                                               static_cast<std::uint8_t>(i), false}};
+    result.locations[i] = {{192, 168, 1, 20},
+                           {{2, 1, 2, 3, 4, 5}, 4, static_cast<std::uint8_t>(i), false}};
   result.locations[4] = {{192, 168, 1, 21}, {{2, 1, 2, 3, 4, 6}, 3, 0, false}};
   result.locations[5] = {{192, 168, 1, 22}, {{2, 1, 2, 3, 4, 7}, 3, 0, false}};
   return result;
