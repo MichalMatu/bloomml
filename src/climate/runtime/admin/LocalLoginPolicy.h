@@ -39,8 +39,7 @@ public:
   // The caller must additionally compare the current secret token in
   // constant time. This is not an authentication decision.
   bool sessionWindow(std::uint64_t now_ms, std::uint64_t admission) noexcept {
-    return observe(now_ms, admission) && session_until_ms_ != 0U &&
-           now_ms < session_until_ms_;
+    return observe(now_ms, admission) && session_until_ms_ != 0U && now_ms < session_until_ms_;
   }
 
   void revoke() noexcept {
