@@ -33,8 +33,15 @@ public:
   template <typename ReadEpoch, typename Ready>
   void serviceBeforeTick(SocketHttpMailbox& http, std::uint64_t now, const ReadEpoch& read_epoch,
                          const Ready& ready) noexcept {
+    serviceBeforeTick(http, now, read_epoch, ready, [] {});
+  }
+
+  template <typename ReadEpoch, typename Ready, typename Project>
+  void serviceBeforeTick(SocketHttpMailbox& http, std::uint64_t now, const ReadEpoch& read_epoch,
+                         const Ready& ready, const Project& project) noexcept {
     const auto epoch = read_epoch();
     refreshReadiness(epoch, ready);
+    project();
     (void)http.service(api_, epoch, now);
     refreshReadiness(read_epoch(), ready);
     beforeTick(now);

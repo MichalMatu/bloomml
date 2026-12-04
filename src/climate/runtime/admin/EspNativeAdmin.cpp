@@ -1,5 +1,7 @@
 #include "climate/runtime/admin/EspNativeAdmin.h"
 
+#include "climate/runtime/network/ShellyReadOnlyWorker.h"
+
 #include <esp_timer.h>
 #include <new>
 
@@ -40,16 +42,40 @@ std::uint64_t EspNativeAdmin::liveEpoch() const noexcept {
   return server_.admission() == service ? epoch : 0U;
 }
 
-void EspNativeAdmin::beforeMaintenanceTick(std::uint64_t now, EndpointReady ready) noexcept {
-  const auto evidence = [ready](auto endpoint, auto transport) {
-    return ready != nullptr && ready(endpoint, transport);
-  };
-  bridge_.serviceBeforeTick(http_, now, [this] { return liveEpoch(); }, evidence);
+output::PhysicalOutputState
+EspNativeAdmin::shellyRelay(ShellyCommissioningOwner* shelly,
+                            output::OutputEndpointId endpoint) const noexcept {
+  output::ShellySwitchReadback status{};
+  const auto now = static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U;
+  if (!shelly || !shelly->readProbe(endpoint, now, wifi_.readiness(), status))
+    return output::PhysicalOutputState::Unknown;
+  return status.output ? output::PhysicalOutputState::On : output::PhysicalOutputState::Off;
 }
 
-void EspNativeAdmin::afterMaintenanceTick(EndpointReady ready) noexcept {
-  const auto evidence = [ready](auto endpoint, auto transport) {
-    return ready != nullptr && ready(endpoint, transport);
+bool EspNativeAdmin::endpointReady(EndpointReady ready, ShellyCommissioningOwner* shelly,
+                                    output::OutputEndpointId endpoint,
+                                    SocketTransport transport) const noexcept {
+  return ready && ready(endpoint, transport) &&
+         (transport == SocketTransport::Rf433 ||
+          shellyRelay(shelly, endpoint) != output::PhysicalOutputState::Unknown);
+}
+
+void EspNativeAdmin::beforeMaintenanceTick(std::uint64_t now, EndpointReady ready,
+                                           ShellyCommissioningOwner* shelly) noexcept {
+  if (shelly)
+    shelly->tickProbe(now, wifi_.readiness());
+  const auto evidence = [this, ready, shelly](auto endpoint, auto transport) {
+    return endpointReady(ready, shelly, endpoint, transport);
+  };
+  bridge_.serviceBeforeTick(http_, now, [this] { return liveEpoch(); }, evidence, [&] {
+    inventory_.projectShellyRelays([&](auto endpoint) { return shellyRelay(shelly, endpoint); });
+  });
+}
+
+void EspNativeAdmin::afterMaintenanceTick(EndpointReady ready,
+                                          ShellyCommissioningOwner* shelly) noexcept {
+  const auto evidence = [this, ready, shelly](auto endpoint, auto transport) {
+    return endpointReady(ready, shelly, endpoint, transport);
   };
   bridge_.serviceAfterTick([this] { return liveEpoch(); }, evidence);
 }

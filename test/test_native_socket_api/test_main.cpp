@@ -28,11 +28,16 @@ int main() {
   assert(api.add(3U, "rf433-3", a::SocketTransport::Rf433));
   assert(handle("POST", R"({"id":"shelly-6","action":"set","state":"on"})") == Result::NotReady);
   assert(api.setReady(15U, true));
-  assert(api.reportRelay(15U, Physical::Off));
+  api.projectShellyRelays([](auto) { return Physical::Off; });
+  assert(handle("GET") == Result::Ok);
+  assert(std::strstr(json.data(), "\"reported_state\":\"off\""));
   assert(handle("POST", R"({"id":"shelly-6","action":"rename","name":"Fan"})") == Result::Ok);
   assert(std::strstr(json.data(), "\"name\":\"Fan\""));
   assert(handle("POST", R"({"id":"shelly-6","action":"set","state":"on"})") == Result::Accepted);
   assert(std::strstr(json.data(), "\"operation\":\"pending\""));
+  api.projectShellyRelays([](auto) { return Physical::Off; });
+  assert(handle("GET") == Result::Ok);
+  assert(!std::strstr(json.data(), "\"reported_state\":\"off\""));
   assert(handle("POST", R"({"id":"shelly-6","action":"set","state":"off"})") == Result::Busy);
   a::SocketRequest request{};
   assert(api.take(request) && request.endpoint == 15U && request.state == o::BinaryOutputState::On);

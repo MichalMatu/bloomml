@@ -34,6 +34,7 @@ class Stage27TelemetryLogger;
 namespace runtime {
 class RfDiagnostics;
 class RuntimeWifiProvisioningTask;
+class ShellyCommissioningOwner;
 namespace profile {
 class IpoProfileActivationTransaction;
 }
@@ -83,6 +84,7 @@ struct RealInputRuntimeSupportServices final {
   const profile::IpoProfileActivationTransaction* profile_readback{nullptr};
   const RuntimeWifiProvisioningTask* wifi{nullptr};
   admin::EspNativeAdmin* native_admin{nullptr};
+  ShellyCommissioningOwner* shelly_commissioning{nullptr};
   bool (*socket_ready)(output::OutputEndpointId, admin::SocketTransport) noexcept = nullptr;
 };
 

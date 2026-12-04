@@ -3,6 +3,10 @@
 #include "climate/runtime/admin/EspAdminHandler.h"
 #include "climate/runtime/admin/SocketMaintenanceBridge.h"
 
+namespace growbox::app::climate_io::runtime {
+class ShellyCommissioningOwner;
+} // namespace growbox::app::climate_io::runtime
+
 namespace growbox::app::climate_io::runtime::admin {
 
 // Firmware-lifetime composition; immutable credential and asset storage
@@ -32,11 +36,16 @@ public:
   SocketApi& inventory() noexcept {
     return inventory_;
   }
-  void beforeMaintenanceTick(std::uint64_t now, EndpointReady ready) noexcept;
-  void afterMaintenanceTick(EndpointReady ready) noexcept;
+  void beforeMaintenanceTick(std::uint64_t now, EndpointReady ready,
+                             ShellyCommissioningOwner* shelly) noexcept;
+  void afterMaintenanceTick(EndpointReady ready, ShellyCommissioningOwner* shelly) noexcept;
 
 private:
   std::uint64_t liveEpoch() const noexcept;
+  output::PhysicalOutputState shellyRelay(ShellyCommissioningOwner* shelly,
+                                         output::OutputEndpointId endpoint) const noexcept;
+  bool endpointReady(EndpointReady ready, ShellyCommissioningOwner* shelly,
+                     output::OutputEndpointId endpoint, SocketTransport transport) const noexcept;
 
   const RuntimeWifiProvisioningTask& wifi_;
   ServerOwner server_owner_{};

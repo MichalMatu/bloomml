@@ -42,6 +42,14 @@ public:
     }
   }
   bool reportRelay(output::OutputEndpointId endpoint, output::PhysicalOutputState state) noexcept;
+  template <typename Read> void projectShellyRelays(const Read& read) noexcept {
+    for (std::size_t i = 0U; i < count_; ++i) {
+      auto& entry = entries_[i];
+      if (entry.transport == SocketTransport::Shelly && entry.ready &&
+          !(busy_ && pending_.endpoint == entry.endpoint))
+        (void)reportRelay(entry.endpoint, read(entry.endpoint));
+    }
+  }
 
   // POST reserves one request only. The existing maintenance owner must take
   // it, independently admit it, and report actual completion. Until then the
