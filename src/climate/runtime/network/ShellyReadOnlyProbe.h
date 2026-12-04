@@ -99,7 +99,7 @@ public:
     if (!connected || now < last_tick_ || now >= deadline_) {
       worker_->cancel();
       fail(!connected ? ShellyProbeFailure::Disconnected
-                      : (now < started_ ? ShellyProbeFailure::ClockRegression
+                      : (now < last_tick_ ? ShellyProbeFailure::ClockRegression
                                         : ShellyProbeFailure::Deadline));
       return;
     }
