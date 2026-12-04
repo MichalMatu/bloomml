@@ -235,13 +235,12 @@ bool OutputMaintenanceControl::requestIdentifyEndpoint(OutputEndpointId endpoint
 }
 
 bool OutputMaintenanceControl::requestCommissioningRaw(OutputEndpointId endpoint,
-                                                        BinaryOutputState state,
-                                                        std::uint64_t monotonic_ms) noexcept {
+                                                       BinaryOutputState state,
+                                                       std::uint64_t monotonic_ms) noexcept {
   if (!valid_ || transitionActive() || !lifecycle_.maintenanceOnly() ||
-      lifecycle_.mode() != SupervisorMode::MaintenanceLocked ||
-      !binaryStateValid(state) || !isValidOutputEndpoint(endpoint) ||
-      findOutputPolicyEndpoint(policy_, endpoint) || state_store_.find(endpoint) ||
-      !async_transport_ || !async_transport_->handles(endpoint) ||
+      lifecycle_.mode() != SupervisorMode::MaintenanceLocked || !binaryStateValid(state) ||
+      !isValidOutputEndpoint(endpoint) || findOutputPolicyEndpoint(policy_, endpoint) ||
+      state_store_.find(endpoint) || !async_transport_ || !async_transport_->handles(endpoint) ||
       !async_transport_->admitsCommissioning(endpoint))
     return false;
   queueRaw(endpoint, state, monotonic_ms);
@@ -357,10 +356,9 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
   }
 
   if (raw_pending_) {
-    if (commissioning_ &&
-        (!lifecycle_.maintenanceOnly() || !async_transport_ ||
-         !async_transport_->handles(raw_command_.endpoint) ||
-         !async_transport_->admitsCommissioning(raw_command_.endpoint))) {
+    if (commissioning_ && (!lifecycle_.maintenanceOnly() || !async_transport_ ||
+                           !async_transport_->handles(raw_command_.endpoint) ||
+                           !async_transport_->admitsCommissioning(raw_command_.endpoint))) {
       failClosed();
       return makeReport();
     }
