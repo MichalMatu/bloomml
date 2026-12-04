@@ -6,7 +6,15 @@
 
 namespace growbox::app::climate_io::runtime::admin {
 
-enum class ProtectedRoute : std::uint8_t { Reject, Login, Logout, Status, Asset, SocketsRead, SocketsCommand };
+enum class ProtectedRoute : std::uint8_t {
+  Reject,
+  Login,
+  Logout,
+  Status,
+  Asset,
+  SocketsRead,
+  SocketsCommand
+};
 
 // Offline request classification. The native adapter must supply raw targets,
 // its actual TLS state, and an exact match against the embedded asset table.
