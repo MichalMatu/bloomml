@@ -54,8 +54,8 @@ public:
       return;
     }
     for (const char* p = value; *p != '\0'; ++p) {
-      if (!((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '_' ||
-            *p == '-' || *p == '.')) {
+      if (!((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '_' || *p == '-' ||
+            *p == '.')) {
         reject();
         return;
       }
@@ -84,8 +84,8 @@ public:
       return;
     }
     char text[24]{};
-    const int length = std::snprintf(text, sizeof(text), "%llu",
-                                     static_cast<unsigned long long>(value));
+    const int length =
+        std::snprintf(text, sizeof(text), "%llu", static_cast<unsigned long long>(value));
     if (length <= 0 || static_cast<std::size_t>(length) >= sizeof(text)) {
       reject();
       return;
@@ -95,8 +95,8 @@ public:
 
   void bootId(std::uint64_t value) noexcept {
     char text[17]{};
-    const int length = std::snprintf(text, sizeof(text), "%016llx",
-                                     static_cast<unsigned long long>(value));
+    const int length =
+        std::snprintf(text, sizeof(text), "%016llx", static_cast<unsigned long long>(value));
     if (value == 0U || length != 16) {
       reject();
       return;
