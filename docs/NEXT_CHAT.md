@@ -23,7 +23,8 @@ compile at f30194b. EspHttpsServer compiled at 74a21c6; concrete HTTP handler an
 cookie qualified at 290a7d2; browser login/logout passed seven tests at
 f81246c (201862-byte package). Immutable firmware assets added next;
 linked assets qualified at 29ea951 (8/8 Python, all eight payloads in image,
-65% partition free). EspNativeAdmin composition added; compile pending.
+65% partition free). EspNativeAdmin compiled at 620504d. Optional
+coordinator hooks and explicit link probe added; qualification pending.
 
 Next: integrate the composition with existing runtime owners without
 creating a second maintenance tick; explicit target evidence, volatile

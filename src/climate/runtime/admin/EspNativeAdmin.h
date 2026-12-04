@@ -19,6 +19,9 @@ public:
   EspNativeAdmin(const EspNativeAdmin&) = delete;
   EspNativeAdmin& operator=(const EspNativeAdmin&) = delete;
 
+  using EnabledReader = bool (*)() noexcept;
+  void serviceServerOnce(EnabledReader enabled) noexcept;
+
   // Dedicated server lifecycle owner only. Live enable predicate includes
   // commissioning/trust admission; rechecked after blocking SDK operations.
   template <typename Enabled> void serviceServer(const Enabled& enabled) noexcept {

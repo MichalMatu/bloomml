@@ -999,3 +999,13 @@ and live service enable predicate. No instantiation or activation yet;
 compile check pending. Linked TLS/handler footprint and live RAM, stack,
 latency remain unqualified. Existing runtime tick wiring, verified target
 inventory and volatile operator bootstrap remain required.
+
+EspNativeAdmin composition compiled at 620504d (format, architecture,
+locked ESP32 compile and object verified; receipt
+la-bloomml-native-admin-composition-check-20261204-v1). Connect optional
+native admin services immediately around the existing maintenance tick;
+default null pointers keep existing behavior, including normal profiles.
+The existing coordinator remains the sole tick owner. Retain a non-invoked
+link probe in the HTTPS compile profile to expose SDK link errors rather
+than claim that unreferenced objects measure actual flash use. No native
+instance, task or credentials are installed. Linked qualification pending.

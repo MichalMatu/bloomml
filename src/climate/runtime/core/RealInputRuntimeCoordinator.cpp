@@ -15,6 +15,9 @@
 #include "climate/output/persistence/OutputPersistenceCoordinator.h"
 #include "climate/output/supervisor/ClimateOutputSupervisorSink.h"
 #include "climate/runtime/admin/CycleSnapshotMailbox.h"
+#ifdef BLOOMML_LAB_NATIVE_HTTPS_COMPILE
+#include "climate/runtime/admin/EspNativeAdmin.h"
+#endif
 #include "climate/runtime/console/Stage28ServiceConsole.h"
 #include "climate/runtime/core/RuntimeOutputTransport.h"
 #include "climate/runtime/diagnostics/RfDiagnostics.h"
@@ -133,8 +136,18 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   if (!services_.outputs.runtime_lifecycle.transitionActive()) {
     const auto automation_report = services_.outputs.automation_control.tick(
         now_ms, schedule_intent, safety_snapshot.envelope);
+#ifdef BLOOMML_LAB_NATIVE_HTTPS_COMPILE
+    if (services_.support.native_admin != nullptr) {
+      services_.support.native_admin->beforeMaintenanceTick(now_ms, services_.support.socket_ready);
+    }
+#endif
     const auto maintenance_report =
         services_.outputs.maintenance_control.tick(now_ms, safety_snapshot.envelope);
+#ifdef BLOOMML_LAB_NATIVE_HTTPS_COMPILE
+    if (services_.support.native_admin != nullptr) {
+      services_.support.native_admin->afterMaintenanceTick(services_.support.socket_ready);
+    }
+#endif
     if (automation_report.status == output::OutputAutomationControlStatus::Invalid ||
         maintenance_report.status == output::OutputMaintenanceStatus::Invalid) {
       control_services_valid = false;

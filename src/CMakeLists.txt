@@ -259,6 +259,8 @@ if("$ENV{BLOOMML_LAB_NATIVE_HTTPS_COMPILE}" STREQUAL "1")
     "climate/runtime/admin/EspHttpsServer.cpp"
     "climate/runtime/admin/EspAdminHandler.cpp"
     "climate/runtime/admin/EspNativeAdmin.cpp")
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LAB_NATIVE_HTTPS_COMPILE=1)
+  target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,-u,bloomml_native_admin_link_probe")
   # Explicit compile-only asset qualification; no listener or runtime instance.
   if(DEFINED ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP} AND NOT "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}" STREQUAL "")
     if(NOT IS_ABSOLUTE "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}" OR NOT EXISTS "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}")

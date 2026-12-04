@@ -45,6 +45,8 @@ struct RuntimeExecutionStatus;
 struct RuntimeTimingMetrics;
 namespace admin {
 class CycleSnapshotMailbox;
+class EspNativeAdmin;
+enum class SocketTransport : std::uint8_t;
 }
 
 struct RealInputRuntimeInputServices final {
@@ -80,6 +82,8 @@ struct RealInputRuntimeSupportServices final {
   const storage::Stage27TelemetryLogger* storage_logger{nullptr};
   const profile::IpoProfileActivationTransaction* profile_readback{nullptr};
   const RuntimeWifiProvisioningTask* wifi{nullptr};
+  admin::EspNativeAdmin* native_admin{nullptr};
+  bool (*socket_ready)(output::OutputEndpointId, admin::SocketTransport) noexcept = nullptr;
 };
 
 struct RealInputRuntimeServices final {

@@ -1,6 +1,7 @@
 #include "climate/runtime/admin/EspNativeAdmin.h"
 
 #include <esp_timer.h>
+#include <new>
 
 namespace growbox::app::climate_io::runtime::admin {
 
@@ -14,6 +15,23 @@ EspNativeAdmin::EspNativeAdmin(const RuntimeWifiProvisioningTask& wifi,
       handler_(server_owner_.healthGate(), wifi, crypto_, sessions_, http_, status, origin, assets,
                asset_count),
       server_(server_owner_.healthGate(), wifi, identity, handler_) {}
+
+void EspNativeAdmin::serviceServerOnce(EnabledReader enabled) noexcept {
+  serviceServer([enabled] { return enabled != nullptr && enabled(); });
+}
+
+// Link-only probe: never called by the firmware. Retain the actual constructor
+// and server service path so unresolved SDK symbols cannot hide behind GC.
+extern "C" void bloomml_native_admin_link_probe(
+    void* storage, const RuntimeWifiProvisioningTask& wifi, const LocalPasswordRecord& password,
+    LocalSessionCrypto::EntropySource entropy, HttpsIdentity identity, std::string_view origin,
+    const CycleSnapshotMailbox& status, output::OutputMaintenanceControl& maintenance,
+    const NativeAdminAsset* assets, std::size_t count,
+    EspNativeAdmin::EnabledReader enabled) noexcept {
+  auto* admin = new (storage)
+      EspNativeAdmin(wifi, password, entropy, identity, origin, status, maintenance, assets, count);
+  admin->serviceServerOnce(enabled);
+}
 
 std::uint64_t EspNativeAdmin::liveEpoch() const noexcept {
   const auto service = server_.admission();
