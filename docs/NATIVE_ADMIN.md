@@ -764,3 +764,16 @@ are discarded only after drain. An in-flight operation cannot be
 undone. The maintenance port is not instantiated or started; no
 device changes. Test the mock HTTP/mailbox and compile the native
 port before wiring it to the existing maintenance owner.
+
+The shared maintenance network path passed host tests at 55e4bdf and
+the isolated ESP32-S3 build at f09ce1b (70% nominal app partition free).
+No native port instance, real RPC, flash or relay operation was performed.
+The socket API now owns a bounded physical inventory (32 sockets, independent
+of climate role count), name edits in RAM and one pending typed request.
+POST set returns accepted/pending, not a claim of execution. A completion
+from the maintenance owner must match the request and actual transport
+evidence. RF completion remains signal-only; Shelly must report the
+requested relay state. No runtime owner or native handler is attached yet.
+The API uses existing cJSON outside the control hot path and a provisional
+16 KiB response buffer. Names are limited to 64 bytes and are not
+persisted; actual device inventory and owner wiring remain the next step.
