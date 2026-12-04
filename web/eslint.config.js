@@ -32,7 +32,7 @@ const featureSurfaceRestrictedSyntax = [
 ]
 
 export default defineConfig([
-  globalIgnores(["dist"]),
+  globalIgnores(["dist", "dist-native-admin"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [
