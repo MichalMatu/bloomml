@@ -29,7 +29,9 @@ struct ShellyReadOnlyDiagnostic {
 // clock callback, allocation or blocking operation runs inside the guard.
 class ShellyReadOnlyMailbox final {
 public:
-  explicit ShellyReadOnlyMailbox(ShellyReadOnlyLocation location) noexcept : location_(location) {}
+  explicit ShellyReadOnlyMailbox(ShellyReadOnlyLocation location) noexcept
+      : ShellyReadOnlyMailbox(ShellyReadOnlyTargets::single(location)) {}
+  explicit ShellyReadOnlyMailbox(ShellyReadOnlyTargets targets) noexcept : targets_(targets) {}
 
   bool idle() const noexcept {
     Guard guard(lock_);
@@ -38,8 +40,7 @@ public:
 
   bool submit(const output::ShellyRpcRequest& request, std::uint64_t now_ms,
               std::uint64_t deadline_ms) noexcept {
-    if (!validShellyReadOnlyLocation(location_) ||
-        !output::sameShellyChannel(location_.channel, request.target) || request.token == 0U ||
+    if (!targets_.find(request.target) || request.token == 0U ||
         request.token > output::kShellyRpcMaxToken || now_ms >= deadline_ms ||
         (request.method != output::ShellyRpcMethod::GetDeviceInfo &&
          request.method != output::ShellyRpcMethod::GetStatus))
@@ -157,7 +158,7 @@ private:
   using Guard = std::lock_guard<Lock>;
   mutable Lock lock_;
 #endif
-  const ShellyReadOnlyLocation location_;
+  const ShellyReadOnlyTargets targets_;
   State state_{State::Idle};
   output::ShellyRpcRequest request_{};
   output::ShellyRpcResponse response_{};
