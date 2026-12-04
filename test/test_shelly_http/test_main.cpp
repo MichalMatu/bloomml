@@ -14,6 +14,7 @@ std::string posted;
 unsigned opens = 0, closes = 0;
 int status = 200;
 bool complete = true;
+bool init_ok = true, setup_ok = true, perform_ok = true, cleanup_ok = true;
 } // namespace
 esp_http_client_handle_t esp_http_client_init(const esp_http_client_config_t* c) {
   ++opens;
@@ -21,16 +22,18 @@ esp_http_client_handle_t esp_http_client_init(const esp_http_client_config_t* c)
   assert(c->method == HTTP_METHOD_POST && c->disable_auto_redirect);
   assert(c->timeout_ms == 1000 && c->max_authorization_retries == -1 && !c->keep_alive_enable);
   current = *c;
-  return &current;
+  return init_ok ? &current : nullptr;
 }
 esp_err_t esp_http_client_set_header(esp_http_client_handle_t, const char*, const char*) {
-  return ESP_OK;
+  return setup_ok ? ESP_OK : ESP_FAIL;
 }
 esp_err_t esp_http_client_set_post_field(esp_http_client_handle_t, const char* data, int n) {
   posted.assign(data, static_cast<std::size_t>(n));
   return ESP_OK;
 }
 esp_err_t esp_http_client_perform(esp_http_client_handle_t) {
+  if (!perform_ok)
+    return ESP_FAIL;
   // Deliver in two chunks, as the real HTTP client may.
   auto n = body.size() / 2;
   esp_http_client_event_t e{HTTP_EVENT_ON_DATA, current.user_data, body.data(),
@@ -49,7 +52,7 @@ bool esp_http_client_is_complete_data_received(esp_http_client_handle_t) {
 }
 esp_err_t esp_http_client_cleanup(esp_http_client_handle_t) {
   ++closes;
-  return ESP_OK;
+  return cleanup_ok ? ESP_OK : ESP_FAIL;
 }
 
 int main() {
@@ -80,4 +83,41 @@ int main() {
   r::ShellyReadOnlyHttp public_client(loc);
   assert(!public_client.exchange(req, response));
   assert(opens == 4 && closes == opens);
+
+  using Result = r::ShellyReadOnlyHttpResult;
+  const auto valid_body =
+      R"({"id":17,"src":"shellypstripg4-020203040506","result":{"id":3,"output":true,"apower":2.5}})";
+  body = valid_body;
+  auto diagnose = [&] { return client.exchangeDetailed(req, response); };
+  assert(diagnose() == Result::Ok && response.ok);
+  init_ok = false;
+  assert(diagnose() == Result::ClientInitFailed && !response.ok);
+  init_ok = true;
+  setup_ok = false;
+  assert(diagnose() == Result::RequestSetupFailed && !response.ok);
+  setup_ok = true;
+  perform_ok = false;
+  assert(diagnose() == Result::TransportFailed && !response.ok);
+  perform_ok = true;
+  status = 401;
+  assert(diagnose() == Result::HttpUnauthorized && !response.ok);
+  status = 403;
+  assert(diagnose() == Result::HttpUnauthorized && !response.ok);
+  status = 302;
+  assert(diagnose() == Result::HttpRejected && !response.ok);
+  status = 200;
+  complete = false;
+  assert(diagnose() == Result::IncompleteBody && !response.ok);
+  complete = true;
+  body.assign(o::kShellyRpcMaxBody + 1U, 'x');
+  assert(diagnose() == Result::BodyOverflow && !response.ok);
+  body = "{}";
+  assert(diagnose() == Result::InvalidRpcReply && !response.ok);
+  body = valid_body;
+  cleanup_ok = false;
+  assert(diagnose() == Result::CleanupFailed && !response.ok);
+  cleanup_ok = true;
+  req.method = o::ShellyRpcMethod::Set;
+  assert(diagnose() == Result::InvalidRequest && !response.ok);
+  assert(opens == closes + 1U);
 }
