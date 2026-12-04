@@ -13,14 +13,29 @@ EspNativeAdmin::EspNativeAdmin(const RuntimeWifiProvisioningTask& wifi,
                                LocalSessionCrypto::EntropySource entropy, HttpsIdentity identity,
                                std::string_view origin, const CycleSnapshotMailbox& status,
                                output::OutputMaintenanceControl& maintenance,
-                               const NativeAdminAsset* assets, std::size_t asset_count) noexcept
-    : wifi_(wifi), crypto_(password, entropy), bridge_(inventory_, maintenance),
+                               const NativeAdminAsset* assets, std::size_t asset_count,
+                               EnabledReader enabled) noexcept
+    : wifi_(wifi), enabled_(enabled), server_owner_(enabled), crypto_(password, entropy),
+      bridge_(inventory_, maintenance),
       handler_(server_owner_.healthGate(), wifi, crypto_, sessions_, http_, status, origin, assets,
                asset_count),
       server_(server_owner_.healthGate(), wifi, identity, handler_) {}
 
-void EspNativeAdmin::serviceServerOnce(EnabledReader enabled) noexcept {
-  serviceServer([enabled] { return enabled != nullptr && enabled(); });
+bool EspNativeAdmin::beginServer() noexcept {
+  if (server_task_ || !shelly_ || !enabled_)
+    return false;
+  return xTaskCreate(serverEntry, "native_admin", 8192U, this, tskIDLE_PRIORITY + 1U,
+                     &server_task_) == pdPASS;
+}
+
+void EspNativeAdmin::serverEntry(void* context) noexcept {
+  auto& self = *static_cast<EspNativeAdmin*>(context);
+  for (;;) {
+    self.server_owner_.service([&self] { return self.enabled_ && self.enabled_(); },
+                               [&self] { return self.wifi_.readiness(); }, self.server_);
+    const auto ticks = pdMS_TO_TICKS(250U);
+    vTaskDelay(ticks ? ticks : 1U);
+  }
 }
 
 // Link-only probe: never called by the firmware. Retain the actual constructor
@@ -32,8 +47,9 @@ extern "C" void bloomml_native_admin_link_probe(
     const NativeAdminAsset* assets, std::size_t count,
     EspNativeAdmin::EnabledReader enabled) noexcept {
   auto* admin = new (storage)
-      EspNativeAdmin(wifi, password, entropy, identity, origin, status, maintenance, assets, count);
-  admin->serviceServerOnce(enabled);
+      EspNativeAdmin(wifi, password, entropy, identity, origin, status, maintenance, assets, count,
+                     enabled);
+  (void)admin->beginServer();
 }
 
 std::uint64_t EspNativeAdmin::liveEpoch() const noexcept {
@@ -62,7 +78,7 @@ bool EspNativeAdmin::endpointReady(EndpointReady ready, ShellyCommissioningOwner
 }
 
 bool EspNativeAdmin::bindShelly(ShellyCommissioningOwner& shelly) noexcept {
-  if (shelly_ || !shelly.transport() || !populateShellySockets(inventory_, shelly.config()))
+  if (server_task_ || shelly_ || !shelly.transport() || !populateShellySockets(inventory_, shelly.config()))
     return false;
   shelly_ = &shelly;
   return true;

@@ -11,6 +11,9 @@ enum class ServerStartResult : std::uint8_t { Started, Absent, Uncertain };
 // definitely left no listener. No backend or listener is constructed here.
 class ServerOwner final {
 public:
+  explicit ServerOwner(HealthRequestGate::EnabledReader enabled = nullptr) noexcept
+      : gate_(enabled) {}
+
   template <typename EnabledReader, typename ReadinessReader, typename Backend>
   void service(const EnabledReader& enabled, const ReadinessReader& read,
                Backend& backend) noexcept {

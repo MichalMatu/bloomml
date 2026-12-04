@@ -1094,3 +1094,14 @@ explicit qualified salt entropy, no default password or replacement of
 an existing record. The local commissioning owner must clear the input;
 no live credential ingestion, persistence, listener or flash. Native
 crypto regression and isolated compile pending.
+
+Volatile password enrollment qualified at 64d5f62: format/architecture
+passed v2; host mbedcrypto vector and isolated ESP32 build passed v3
+(receipt la-bloomml-volatile-password-enrollment-check-20261204-v3).
+Add explicit dedicated server lifecycle task (8 KiB provisional stack,
+250 ms poll), only launchable after binding a Shelly owner and providing
+immutable live trust reader. The same reader rejects HTTP/session/owner
+admission immediately on trust loss rather than waiting for task polling.
+Trust loss must remain latched until observed; no automatic recovery or
+trust producer yet. No runtime instance, real credentials or flash.
+Focused host and isolated compile qualification pending.

@@ -14,23 +14,19 @@ namespace growbox::app::climate_io::runtime::admin {
 class EspNativeAdmin final {
 public:
   using EndpointReady = bool (*)(output::OutputEndpointId, SocketTransport) noexcept;
+  using EnabledReader = HealthRequestGate::EnabledReader;
 
   EspNativeAdmin(const RuntimeWifiProvisioningTask& wifi, const LocalPasswordRecord& password,
                  LocalSessionCrypto::EntropySource entropy, HttpsIdentity identity,
                  std::string_view origin, const CycleSnapshotMailbox& status,
                  output::OutputMaintenanceControl& maintenance, const NativeAdminAsset* assets,
-                 std::size_t asset_count) noexcept;
+                 std::size_t asset_count, EnabledReader enabled) noexcept;
   EspNativeAdmin(const EspNativeAdmin&) = delete;
   EspNativeAdmin& operator=(const EspNativeAdmin&) = delete;
 
-  using EnabledReader = bool (*)() noexcept;
-  void serviceServerOnce(EnabledReader enabled) noexcept;
-
-  // Dedicated server lifecycle owner only. Live enable predicate includes
-  // commissioning/trust admission; rechecked after blocking SDK operations.
-  template <typename Enabled> void serviceServer(const Enabled& enabled) noexcept {
-    server_owner_.service(enabled, [this] { return wifi_.readiness(); }, server_);
-  }
+  // Explicit boot-time launch after binding and credential/trust enrollment.
+  // Never run potentially blocking server lifecycle work in the climate tick.
+  bool beginServer() noexcept;
 
   // Existing serialized maintenance owner only. Never call tick here.
   SocketApi& inventory() noexcept {
@@ -42,6 +38,7 @@ public:
   void afterMaintenanceTick(EndpointReady ready) noexcept;
 
 private:
+  static void serverEntry(void* context) noexcept;
   std::uint64_t liveEpoch() const noexcept;
   output::PhysicalOutputState shellyRelay(ShellyCommissioningOwner* shelly,
                                           output::OutputEndpointId endpoint) const noexcept;
@@ -49,7 +46,8 @@ private:
                      output::OutputEndpointId endpoint, SocketTransport transport) const noexcept;
 
   const RuntimeWifiProvisioningTask& wifi_;
-  ServerOwner server_owner_{};
+  const EnabledReader enabled_;
+  ServerOwner server_owner_;
   LocalSessionCrypto crypto_;
   SessionAdmissionMailbox sessions_{};
   SocketHttpMailbox http_{};
@@ -58,6 +56,7 @@ private:
   EspAdminHandler handler_;
   EspHttpsServer server_;
   ShellyCommissioningOwner* shelly_{nullptr};
+  TaskHandle_t server_task_{};
 };
 
 } // namespace growbox::app::climate_io::runtime::admin

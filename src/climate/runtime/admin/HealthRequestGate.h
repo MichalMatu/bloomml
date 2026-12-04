@@ -16,6 +16,11 @@ namespace growbox::app::climate_io::runtime::admin {
 // even on the same station. This is not authentication or proof of TLS.
 class HealthRequestGate final {
 public:
+  using EnabledReader = bool (*)() noexcept;
+  // Optional immutable, nonblocking live trust reader. Revocation must
+  // remain latched until the lifecycle owner observes it.
+  explicit HealthRequestGate(EnabledReader enabled = nullptr) noexcept : enabled_(enabled) {}
+
   void publish(const ServerLifecycle& lifecycle) noexcept {
     Guard guard(lock_);
     grant_ = {lifecycle.admittedService(), lifecycle.admittedStationGeneration()};
@@ -29,12 +34,12 @@ public:
   template <typename ReadinessReader>
   std::uint64_t admission(const ReadinessReader& read_readiness) const noexcept {
     const auto before = snapshot();
-    if (before.service == 0U)
+    if (before.service == 0U || (enabled_ && !enabled_()))
       return 0U;
     const WifiReadiness station = read_readiness();
     const auto after = snapshot();
     if (!station.ready || station.generation != before.station || after.service != before.service ||
-        after.station != before.station)
+        after.station != before.station || (enabled_ && !enabled_()))
       return 0U;
     return before.service;
   }
@@ -79,6 +84,7 @@ private:
     return grant_;
   }
 
+  const EnabledReader enabled_;
   Grant grant_{};
 };
 

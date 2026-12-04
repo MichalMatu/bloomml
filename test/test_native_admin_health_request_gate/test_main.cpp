@@ -6,6 +6,10 @@ using namespace growbox::app::climate_io::runtime;
 using namespace growbox::app::climate_io::runtime::admin;
 
 namespace {
+bool trusted = true;
+bool readTrust() noexcept {
+  return trusted;
+}
 void check(bool value) {
   if (!value)
     std::abort();
@@ -15,7 +19,7 @@ void check(bool value) {
 int main() {
   WifiReadinessState wifi;
   ServerLifecycle server;
-  HealthRequestGate gate;
+  HealthRequestGate gate(readTrust);
   const auto read = [&] { return wifi.read(); };
   const auto health = [&] { return gate.classify(read, "GET", "/healthz"); };
   check(health() == HealthRoute::Reject);
@@ -29,6 +33,16 @@ int main() {
   check(health() == HealthRoute::Liveness);
   const auto first = gate.admission(read);
   check(first != 0U);
+  trusted = false;
+  check(gate.admission(read) == 0U);
+  trusted = true;
+  check(gate.admission([&] {
+    trusted = false;
+    return wifi.read();
+  }) == 0U);
+  // This fixture resets trust only to exercise the existing lifecycle.
+  // Production trust loss must remain latched until observed by the owner.
+  trusted = true;
   check(gate.classify(read, "GET", "/api/v1/status") == HealthRoute::Reject);
   wifi.observe(false);
   check(health() == HealthRoute::Reject);

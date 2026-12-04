@@ -34,7 +34,8 @@ revocation passed at 208b908; evidence-gated transport qualified at
 sweep at fa2c0ce (3 host suites and locked ESP32 build). Separate
 compile-only isolated commissioning boot profile qualified at 8d5d9de.
 Shared native inventory binding qualified at 7c43396 (3 host suites,
-isolated build). Volatile password enrollment added, qualification pending.
+isolated build). Volatile password enrollment qualified at 64d5f62.
+Dedicated server task and live trust reader added, qualification pending.
 
 Next: integrate the composition with existing runtime owners without
 creating a second maintenance tick; explicit target evidence, volatile
