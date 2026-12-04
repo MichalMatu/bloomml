@@ -1170,3 +1170,12 @@ path, not another parallel server or transport. Proposed lab sequence:
    permission, enter maintenance using the existing owner and qualify
    one explicit switching command and readback. No ML/IPO activation.
 No new physical authority granted. Installed 594a703 unchanged.
+
+Private USB material v1 structural decoder added. It accepts a bounded
+explicit binary frame (private IPv4 origin, exact Shelly inventory,
+PBKDF2 verifier, DER certificate/key views); no raw password, clock
+authority, or switching permission in that frame. Synthetic regression
+covers truncation, bounds, invalid targets, zero verifier and trailing
+data. Caller owns and wipes the frame. TLS identity/SAN and key validation,
+one-shot USB receive, and operator UTC confirmation remain separate.
+No actual ingress, credentials, listener or flash. Host test pending.
