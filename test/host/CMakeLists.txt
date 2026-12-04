@@ -933,3 +933,11 @@ target_include_directories(native_admin_health_tests PRIVATE
 target_compile_features(native_admin_health_tests PRIVATE cxx_std_17)
 target_compile_options(native_admin_health_tests PRIVATE -Wall -Wextra -Wpedantic)
 add_test(NAME native_admin_health_tests COMMAND native_admin_health_tests)
+
+add_executable(native_admin_json_writer_tests
+  "${PROJECT_ROOT}/test/test_native_admin_json_writer/test_main.cpp")
+target_include_directories(native_admin_json_writer_tests PRIVATE
+  "${PROJECT_ROOT}/src" "${PROJECT_ROOT}/lib/environment_control/src")
+target_compile_features(native_admin_json_writer_tests PRIVATE cxx_std_17)
+target_compile_options(native_admin_json_writer_tests PRIVATE -Wall -Wextra -Wpedantic)
+add_test(NAME native_admin_json_writer_tests COMMAND native_admin_json_writer_tests)
