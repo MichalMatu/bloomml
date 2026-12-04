@@ -27,6 +27,8 @@ int main() {
   check(server.complete(start, true));
   gate.publish(server);
   check(health() == HealthRoute::Liveness);
+  const auto first = gate.admission(read);
+  check(first != 0U);
   check(gate.classify(read, "GET", "/api/v1/status") == HealthRoute::Reject);
   wifi.observe(false);
   check(health() == HealthRoute::Reject);
@@ -40,6 +42,31 @@ int main() {
   check(start.action == ServerAction::Start && server.complete(start, true));
   gate.publish(server);
   check(health() == HealthRoute::Liveness);
+  const auto second = gate.admission(read);
+  check(second > first);
+  const auto station = wifi.read().generation;
+  server.observe(false, true, station);
+  gate.publish(server);
+  check(gate.admission(read) == 0U);
+  stop = server.nextOperation();
+  check(stop.action == ServerAction::Stop && server.complete(stop, true));
+  server.observe(true, true, station);
+  start = server.nextOperation();
+  check(start.action == ServerAction::Start && server.complete(start, true));
+  gate.publish(server);
+  check(gate.admission(read) > second);
+  check(gate.admission([&] {
+    server.observe(false, true, station);
+    gate.publish(server);
+    stop = server.nextOperation();
+    check(stop.action == ServerAction::Stop && server.complete(stop, true));
+    server.observe(true, true, station);
+    start = server.nextOperation();
+    check(start.action == ServerAction::Start && server.complete(start, true));
+    gate.publish(server);
+    return wifi.read();
+  }) == 0U);
+  check(gate.admission(read) != 0U);
   check(gate.classify(
             [&] {
               gate.revoke();

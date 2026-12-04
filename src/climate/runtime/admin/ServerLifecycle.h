@@ -90,6 +90,10 @@ public:
            running_admission_ == admission_;
   }
 
+  std::uint64_t admittedService() const noexcept {
+    return admitted() ? admission_ : 0U;
+  }
+
   std::uint32_t admittedStationGeneration() const noexcept {
     return admitted() ? station_generation_ : 0U;
   }

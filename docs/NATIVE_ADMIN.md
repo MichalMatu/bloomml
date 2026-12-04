@@ -934,3 +934,12 @@ tick, rechecking live admission after HTTP handling and after the tick.
 Native callers still need the unique live HTTPS service generation and
 fresh monotonic clock, plus endpoint readiness. No listener or physical
 outputs wired. New host regression pending.
+
+Session grant and owner cycle qualified at 40194a2: two targeted host
+suites, format and five architecture gates (receipt
+la-bloomml-session-grant-owner-cycle-check-20261204-v2). Reuse the server
+lifecycle's existing admission counter for HTTPS session observations. Its
+published station/service pair is coherent and rechecked around live station
+readiness. Same-station restart invalidates old service epochs. This gate
+is not TLS authentication. No listener or physical changes; targeted host
+and locked compile qualification pending.

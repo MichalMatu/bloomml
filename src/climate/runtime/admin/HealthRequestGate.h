@@ -3,40 +3,83 @@
 #include "climate/runtime/admin/ServerLifecycle.h"
 #include "climate/runtime/network/WifiReadinessState.h"
 
-#include <atomic>
+#ifdef ESP_PLATFORM
+#include <freertos/FreeRTOS.h>
+#else
+#include <mutex>
+#endif
 
 namespace growbox::app::climate_io::runtime::admin {
 
-// Published only by the server lifecycle owner. HTTP workers must also
-// consult current station readiness, not a cached admission alone.
-// This gate is for the constant public health response, NOT authentication.
+// Published only by the server lifecycle owner. Readers check live station
+// readiness. The service identity changes on every admitted server restart,
+// even on the same station. This is not authentication or proof of TLS.
 class HealthRequestGate final {
 public:
   void publish(const ServerLifecycle& lifecycle) noexcept {
-    generation_.store(lifecycle.admittedStationGeneration(), std::memory_order_release);
+    Guard guard(lock_);
+    grant_ = {lifecycle.admittedService(), lifecycle.admittedStationGeneration()};
   }
 
   void revoke() noexcept {
-    generation_.store(0U, std::memory_order_release);
+    Guard guard(lock_);
+    grant_ = {};
+  }
+
+  template <typename ReadinessReader>
+  std::uint64_t admission(const ReadinessReader& read_readiness) const noexcept {
+    const auto before = snapshot();
+    if (before.service == 0U)
+      return 0U;
+    const WifiReadiness station = read_readiness();
+    const auto after = snapshot();
+    if (!station.ready || station.generation != before.station ||
+        after.service != before.service || after.station != before.station)
+      return 0U;
+    return before.service;
   }
 
   template <typename ReadinessReader>
   HealthRoute classify(const ReadinessReader& read_readiness, std::string_view method,
                        std::string_view target) const noexcept {
-    if (classifyHealthRoute(true, method, target) != HealthRoute::Liveness)
-      return HealthRoute::Reject;
-    const auto admitted = generation_.load(std::memory_order_acquire);
-    if (admitted == 0U)
-      return HealthRoute::Reject;
-    const WifiReadiness station = read_readiness();
-    const auto current = generation_.load(std::memory_order_acquire);
-    return station.ready && station.generation == admitted && current == admitted
-               ? HealthRoute::Liveness
-               : HealthRoute::Reject;
+    return classifyHealthRoute(admission(read_readiness) != 0U, method, target);
   }
 
 private:
-  std::atomic<std::uint32_t> generation_{0U};
+  struct Grant {
+    std::uint64_t service{};
+    std::uint32_t station{};
+  };
+
+#ifdef ESP_PLATFORM
+  using Lock = portMUX_TYPE;
+  class Guard final {
+  public:
+    explicit Guard(Lock& lock) noexcept : lock_(lock) {
+      portENTER_CRITICAL(&lock_);
+    }
+    ~Guard() {
+      portEXIT_CRITICAL(&lock_);
+    }
+    Guard(const Guard&) = delete;
+    Guard& operator=(const Guard&) = delete;
+
+  private:
+    Lock& lock_;
+  };
+  mutable Lock lock_ = portMUX_INITIALIZER_UNLOCKED;
+#else
+  using Lock = std::mutex;
+  using Guard = std::lock_guard<Lock>;
+  mutable Lock lock_;
+#endif
+
+  Grant snapshot() const noexcept {
+    Guard guard(lock_);
+    return grant_;
+  }
+
+  Grant grant_{};
 };
 
 } // namespace growbox::app::climate_io::runtime::admin
