@@ -28,9 +28,8 @@ public:
 
   std::uint64_t read(std::uint64_t service, std::uint64_t now_ms) const noexcept {
     Guard guard(lock_);
-    return service != 0U && grant_.service == service && now_ms < grant_.expires_ms
-               ? grant_.epoch
-               : 0U;
+    return service != 0U && grant_.service == service && now_ms < grant_.expires_ms ? grant_.epoch
+                                                                                    : 0U;
   }
 
 private:
