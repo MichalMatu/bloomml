@@ -740,3 +740,16 @@ needs a measured service cadence: the existing 1-second control tick
 and 5-second transaction budget cannot be assumed sufficient for eight
 separate poll phases. Native write dispatch and timing must be qualified
 before any operator test; do not activate automatic outputs.
+
+The shared six-channel Shelly maintenance adapter passed its focused
+host suite, formatting and architecture at 36c42c3. The native panel
+now opens a single socket identification view. Its proposed same-origin
+contract is GET /api/v1/sockets -> {sockets:[...]}, POST to the same
+route with {id,action:"set",state:"on"|"off"} or
+{id,action:"rename",name}. Successful responses return the current
+inventory (not optimistic state); failed/uncertain operations clear the
+view until an explicit refresh. IDs are physical identities, not roles.
+Each entry carries id, name, transport, switch_ready, reported_state,
+last_command and signal (RF only). The view does not invent discovered
+devices or run automatic requests. Backend serving and real switching
+are still unimplemented; do not treat the view as native acceptance.
