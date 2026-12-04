@@ -3,11 +3,11 @@ import { decodeSockets, socketEvidence } from "./native-sockets"
 
 const shelly = {
   id: "shelly-channel-1", name: "", transport: "shelly",
-  switch_ready: true, reported_state: "off", last_command: null, signal: null,
+  switch_ready: true, reported_state: "off", last_command: null, signal: null, operation: "idle",
 }
 const rf = {
   id: "rf-channel-1", name: "Fan", transport: "rf433",
-  switch_ready: true, reported_state: null, last_command: "on", signal: "sent",
+  switch_ready: true, reported_state: null, last_command: "on", signal: "sent", operation: "completed",
 }
 
 describe("native socket inventory", () => {
