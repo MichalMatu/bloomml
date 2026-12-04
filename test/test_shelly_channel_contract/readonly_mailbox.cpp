@@ -126,8 +126,8 @@ void testShellyReadOnlyMailbox() {
 
   r::ShellyReadOnlyMailbox shared(targets);
   for (std::size_t i = 0; i < targets.count; ++i) {
-    o::ShellyRpcRequest read{i + 1U, o::ShellyRpcMethod::GetStatus,
-                            targets.locations[i].channel, false};
+    o::ShellyRpcRequest read{i + 1U, o::ShellyRpcMethod::GetStatus, targets.locations[i].channel,
+                             false};
     assert(shared.submit(read, now, 400));
     assert(!shared.submit(read, now, 400));
     assert(shared.workOnce(clock, exchange));
