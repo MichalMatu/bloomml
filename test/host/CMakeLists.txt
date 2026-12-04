@@ -816,6 +816,15 @@ if(BLOOMML_CJSON_SOURCE_DIR)
   endif()
   enable_language(C)
 
+  add_executable(native_socket_api_tests
+    "${PROJECT_ROOT}/test/test_native_socket_api/test_main.cpp"
+    "${PROJECT_ROOT}/src/climate/runtime/admin/SocketApi.cpp"
+    "${BLOOMML_CJSON_SOURCE_DIR}/cJSON.c")
+  target_include_directories(native_socket_api_tests PRIVATE
+    "${PROJECT_ROOT}/src" "${BLOOMML_CJSON_SOURCE_DIR}")
+  target_compile_features(native_socket_api_tests PRIVATE cxx_std_17)
+  add_test(NAME native_socket_api_tests COMMAND native_socket_api_tests)
+
   add_executable(shelly_rpc_codec_tests
     "${PROJECT_ROOT}/test/test_shelly_rpc_codec/test_main.cpp"
     "${PROJECT_ROOT}/src/climate/output/transport/ShellyRpcCodec.cpp"
