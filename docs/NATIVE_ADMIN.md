@@ -943,3 +943,15 @@ published station/service pair is coherent and rechecked around live station
 readiness. Same-station restart invalidates old service epochs. This gate
 is not TLS authentication. No listener or physical changes; targeted host
 and locked compile qualification pending.
+
+Unique server admission qualified at f30194b: 3 host suites, format,
+five architecture gates and locked ESP32 compilation (70% free; receipt
+la-bloomml-native-server-admission-check-20261204-v2). Add compile-only
+EspHttpsServer transport using secure mode only, bounded SDK resources,
+existing start/stop owner and exact route classifier. Wildcard SDK dispatch
+is not route authorization: unsupported raw targets are rejected. The
+serialized request handler still needs concrete authentication, same-origin
+body handling, asset/status serving and socket mailbox integration before
+any live instance. No credential provisioning, server activation or flash.
+Native compile and SDK symbol qualification pending; unreferenced code may
+be discarded by linker. No active TLS memory/latency claim.
