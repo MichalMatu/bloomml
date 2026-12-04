@@ -18,21 +18,36 @@ public:
   virtual void cancel() noexcept = 0;
 };
 
-// One explicitly configured actuator channel. No discovery, routing by IP,
-// automatic authority or actual network driver is provided by this adapter.
+// One shared transaction and RPC port for up to six explicitly bound Shelly
+// channels. No automatic authority, discovery or network I/O here.
 class ShellyMaintenanceAdapter final : public AsyncMaintenanceTransport {
 public:
+  static constexpr std::size_t kCapacity = 6U;
+  using Bindings = std::array<ShellyBinding, kCapacity>;
+
   ShellyMaintenanceAdapter(ShellyBinding binding, ShellyRpcPort& port) noexcept
-      : binding_(binding), port_(port) {}
+      : ShellyMaintenanceAdapter(Bindings{binding}, 1U, port) {}
+
+  ShellyMaintenanceAdapter(Bindings bindings, std::size_t count, ShellyRpcPort& port) noexcept
+      : bindings_(bindings), count_(count), port_(port), valid_(validBindings()) {}
+
+  bool valid() const noexcept {
+    return valid_;
+  }
 
   bool handles(OutputEndpointId endpoint) const noexcept override {
     // Ownership is immutable, even when the channel is invalid or offline.
-    return binding_.endpoint == endpoint;
+    for (std::size_t i = 0U; i < count_ && i < bindings_.size(); ++i)
+      if (bindings_[i].endpoint == endpoint)
+        return true;
+    return false;
   }
 
   bool start(const AsyncMaintenanceRequest& request) noexcept override {
-    if (active_ || !port_.idle() || request.deadline_ms <= request.command.due_ms ||
-        !rpc_.start(binding_, request.command, request.command.due_ms))
+    const auto* binding = find(request.command.endpoint);
+    if (!valid_ || !binding || active_ || !port_.idle() ||
+        request.deadline_ms <= request.command.due_ms ||
+        !rpc_.start(*binding, request.command, request.command.due_ms))
       return false;
     request_ = request;
     active_ = true;
@@ -84,6 +99,33 @@ public:
   }
 
 private:
+  bool validBindings() const noexcept {
+    if (count_ == 0U || count_ > bindings_.size())
+      return false;
+    for (std::size_t i = 0U; i < count_; ++i) {
+      const auto& a = bindings_[i];
+      if (!isValidOutputEndpoint(a.endpoint) || !validShellyChannel(a.channel) ||
+          (a.channel.generation == 3U && a.channel.component != 0U))
+        return false;
+      for (std::size_t j = 0U; j < i; ++j) {
+        const auto& b = bindings_[j];
+        if (a.endpoint == b.endpoint || sameShellyChannel(a.channel, b.channel) ||
+            (a.channel.mac == b.channel.mac && a.channel.generation != b.channel.generation))
+          return false;
+      }
+    }
+    return true;
+  }
+
+  const ShellyBinding* find(OutputEndpointId endpoint) const noexcept {
+    if (!valid_)
+      return nullptr;
+    for (std::size_t i = 0U; i < count_; ++i)
+      if (bindings_[i].endpoint == endpoint)
+        return &bindings_[i];
+    return nullptr;
+  }
+
   bool finish(bool ok, AsyncMaintenanceCompletion& completion) noexcept {
     if (!ok) {
       port_.cancel();
@@ -97,8 +139,10 @@ private:
     return true;
   }
 
-  const ShellyBinding binding_;
+  const Bindings bindings_;
+  const std::size_t count_;
   ShellyRpcPort& port_;
+  const bool valid_;
   ShellyRpcTransaction rpc_{};
   AsyncMaintenanceRequest request_{};
   bool active_{false};
