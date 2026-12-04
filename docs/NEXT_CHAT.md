@@ -14,9 +14,10 @@ No live HTTPS listener, deployed assets, working Shelly readback, or
 profile activation. Local Agent terminal receipt
 la-bloomml-native-https-compile-gate-20261204-v1 completed exit 0.
 
-Next: select local trust/bootstrap UX (recommended browser-trusted
-device identity with unique local login, or lab mTLS); qualify protected
-native route, wire decoding and asset embedding on the selected path.
+Next: operator selected HTTPS with browser-trusted device identity and
+one unique local password, no client certificates or account system.
+Implement the minimal bounded authentication and trust bootstrap;
+qualify protected native route, wire decoding and asset embedding.
 Native tests require explicit target inventory and an operator-present
 locked hardware window. Do not send secrets into tasks or receipts,
 flash an unapproved image, restore the temporary USB UI, repeat
