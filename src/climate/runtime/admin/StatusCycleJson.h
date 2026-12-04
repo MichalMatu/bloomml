@@ -122,26 +122,35 @@ inline void writeExecution(StatusJsonWriter& w,
   }
   w.raw("{");
   w.key("heater");
-  execution.known(climate::ClimateExecutionKnownHeater) ? w.level(execution.executed.heater) : w.null();
+  execution.known(climate::ClimateExecutionKnownHeater) ? w.level(execution.executed.heater)
+                                                        : w.null();
   w.raw(",");
   w.key("cooler");
-  execution.known(climate::ClimateExecutionKnownCooler) ? w.level(execution.executed.cooler) : w.null();
+  execution.known(climate::ClimateExecutionKnownCooler) ? w.level(execution.executed.cooler)
+                                                        : w.null();
   w.raw(",");
   w.key("exhaust_fan");
-  execution.known(climate::ClimateExecutionKnownExhaustFan) ? w.level(execution.executed.exhaust_fan) : w.null();
+  execution.known(climate::ClimateExecutionKnownExhaustFan)
+      ? w.level(execution.executed.exhaust_fan)
+      : w.null();
   w.raw(",");
   w.key("humidifier");
-  execution.known(climate::ClimateExecutionKnownHumidifier) ? w.level(execution.executed.humidifier) : w.null();
+  execution.known(climate::ClimateExecutionKnownHumidifier) ? w.level(execution.executed.humidifier)
+                                                            : w.null();
   w.raw(",");
   w.key("dehumidifier");
-  execution.known(climate::ClimateExecutionKnownDehumidifier) ? w.level(execution.executed.dehumidifier) : w.null();
+  execution.known(climate::ClimateExecutionKnownDehumidifier)
+      ? w.level(execution.executed.dehumidifier)
+      : w.null();
   w.raw(",");
   w.key("co2_doser");
-  execution.known(climate::ClimateExecutionKnownCo2Doser) ? w.level(execution.executed.co2_doser) : w.null();
+  execution.known(climate::ClimateExecutionKnownCo2Doser) ? w.level(execution.executed.co2_doser)
+                                                          : w.null();
   w.raw("}");
 }
 
-inline void writeCapabilities(StatusJsonWriter& w, const climate::ClimateCapabilities& caps) noexcept {
+inline void writeCapabilities(StatusJsonWriter& w,
+                              const climate::ClimateCapabilities& caps) noexcept {
   w.raw("{");
   w.key("heater");
   w.boolean(caps.heater);
@@ -202,7 +211,8 @@ inline void writeMeasurements(StatusJsonWriter& w, const climate::ClimateMeasure
   w.raw("}");
 }
 
-inline void writeControlInput(StatusJsonWriter& w, const climate::ClimateControllerInput& input) noexcept {
+inline void writeControlInput(StatusJsonWriter& w,
+                              const climate::ClimateControllerInput& input) noexcept {
   if (input.sensor_timeout_ms == 0U) {
     w.reject();
     return;
