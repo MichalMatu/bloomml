@@ -139,7 +139,7 @@ void EspNativeAdmin::beforeMaintenanceTick(std::uint64_t now, EndpointReady read
       [&] {
         inventory_.projectReadOnlyShellyRelays([&](auto endpoint) {
           return liveEpoch() != 0U ? shellyRelay(shelly, endpoint)
-                                  : output::PhysicalOutputState::Unknown;
+                                   : output::PhysicalOutputState::Unknown;
         });
       });
   if (inventory_.takeRefresh() && shelly && bridge_.probeIdle() && liveEpoch() != 0U)
