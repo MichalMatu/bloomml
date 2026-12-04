@@ -40,9 +40,11 @@ int main() {
   check(start.action == ServerAction::Start && server.complete(start, true));
   gate.publish(server);
   check(health() == HealthRoute::Liveness);
-  check(gate.classify([&] {
-          gate.revoke();
-          return wifi.read();
-        }, "GET", "/healthz") == HealthRoute::Reject);
+  check(gate.classify(
+            [&] {
+              gate.revoke();
+              return wifi.read();
+            },
+            "GET", "/healthz") == HealthRoute::Reject);
   check(health() == HealthRoute::Reject);
 }
