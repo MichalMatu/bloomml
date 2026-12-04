@@ -1,8 +1,20 @@
 # BloomML — aktualny stan
 
-**2026-12-03 · źródło: `MichalMatu/bloomml` / `main`**
+**2026-12-04 · źródło: `MichalMatu/bloomml` / `main`**
 
 **STATUS: H0 PASS / H1 PARTIAL / IPO ACTIVATION CLOSED.**
+
+**2026-12-04 — native admin software checkpoint:** A0 cleanup complete;
+A1 snapshot software PASS; A2 HTTPS compile-only build PASS at aa76afc
+(70% app partition nominal free); A4 Shelly diagnostics software PASS;
+A3 offline Chrome desktop/mobile and deterministic packaged assets
+PASS (199804 B). The installed firmware remains 594a703, outputs locked.
+No native service or assets deployed, no verified Shelly readback.
+Trust/bootstrap choice, protected serving, wire freeze, native resource
+measurements and hardware qualification remain open. See
+[NATIVE_ADMIN.md](NATIVE_ADMIN.md) and [NEXT_CHAT.md](NEXT_CHAT.md).
+This update supersedes earlier installed-firmware and temporary browser
+panel statements below.
 
 **Test Lab 2026-12-03:** aktualnie ostatnio zweryfikowany firmware a1552f4 (kod opublikowany 465310e), real outputs disabled, ML Shadow. 72/72 wyniki numeryczne zgodne z NumPy, max delta 2.38418579e-7; 281 inferencji/300 s, mean 356 us, max 1090 us, 0 błędów. SCD41 poprawka rearm: host red/green PASS, sprzęt nominalny PASS (bez wymuszenia awarii). SD prefix import + crosscheck 843/843 PASS. Konsolidacja testów cdb2587: 8/8 CTest + 9/9 Python, Stage13 2/2. [Test Lab — zakres, wyniki i ograniczenia](TEST_LAB.md). Shelly historyczny adres niedostępny, brak niezależnego pomiaru wykonania i pełnego replay. H1 PARTIAL, H2/H3 NOT ADMITTED; jakość sterowania ML niezakwalifikowana. Nie powtarzać zaliczonych testów.
 
