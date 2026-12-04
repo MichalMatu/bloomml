@@ -701,3 +701,29 @@ Production persistence requires a separately reviewed storage/trust
 design and explicit operator approval before irreversible provisioning.
 Continue software work on protected request boundaries and native
 compile checks without any physical operation or listener activation.
+
+### MVP priority — socket identification (2026-12-04)
+
+Operator direction: stop expanding authentication architecture. Retain
+one local HTTPS login and the existing qualified safety boundaries.
+The immediate product task is a single sockets view for identifying
+physical devices: ON, OFF, optional identify sequence, operator name,
+and mapping to a climate role only after identification. Include the
+two Shelly Gen3 units, Gen4 channels and configured 433 MHz sockets;
+the physical inventory must not be limited to climate-role capacity.
+Do not invent discovered devices or addresses.
+
+Shelly: reuse the existing RPC codec, maintenance adapter, and status
+readback; show device-reported relay state (not independent proof of
+load). RF433: transmission completion means signal sent; an optional
+receiver may observe the matching RF signal, not the socket state.
+No receiver is required for basic manual switching. User-observed
+identification is separate from protocol evidence. No automatic
+actuation, no role apply, no raw network/RF forwarding.
+
+First extend the existing maintenance owner to accept configured endpoint
+IDs rather than require a climate-role choice; retain its existing
+safety and lifecycle checks. This is a base for physical identification,
+not proof of a working native socket panel. The separate pre-assignment
+inventory and native Shelly write transport remain open. No real
+switching or firmware installation in this software-only change.
