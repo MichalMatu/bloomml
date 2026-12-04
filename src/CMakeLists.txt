@@ -20,6 +20,14 @@ if("$ENV{BLOOMML_LAB_NATIVE_HTTP_COMPILE}" STREQUAL "1")
   list(APPEND BLOOMML_SHELLY_REQUIRES esp_http_server)
 endif()
 
+# Separate compile-only TLS profile; no server or credential owner is instantiated.
+if("$ENV{BLOOMML_LAB_NATIVE_HTTPS_COMPILE}" STREQUAL "1")
+  if(NOT "$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")
+    message(FATAL_ERROR "Native HTTPS requires locked network profile")
+  endif()
+  list(APPEND BLOOMML_SHELLY_REQUIRES esp_https_server)
+endif()
+
 idf_component_register(
   SRCS
     "main.cpp"
@@ -236,4 +244,12 @@ endif()
 
 if("$ENV{BLOOMML_LAB_NATIVE_HTTP_COMPILE}" STREQUAL "1")
   target_sources(${COMPONENT_LIB} PRIVATE "climate/runtime/admin/EspHealthServer.cpp")
+endif()
+
+if("$ENV{BLOOMML_LAB_NATIVE_HTTPS_COMPILE}" STREQUAL "1")
+  if(NOT CONFIG_ESP_HTTPS_SERVER_ENABLE OR NOT CONFIG_MBEDTLS_TLS_SERVER
+      OR NOT CONFIG_MBEDTLS_HAVE_TIME OR NOT CONFIG_MBEDTLS_HAVE_TIME_DATE
+      OR CONFIG_ESP_TLS_SERVER_MIN_AUTH_MODE_OPTIONAL)
+    message(FATAL_ERROR "Native HTTPS requires server TLS and mandatory certificate validity checks")
+  endif()
 endif()
