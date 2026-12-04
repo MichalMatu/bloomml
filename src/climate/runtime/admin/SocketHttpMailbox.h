@@ -15,8 +15,8 @@ enum class SocketHttpResult : std::uint8_t { Pending, Ready, Rejected };
 // No blocking, allocation or transport call in the mailbox itself.
 class SocketHttpMailbox final {
 public:
-  bool submit(bool post, std::string_view body, std::uint64_t admission,
-              std::uint64_t now, std::uint64_t deadline) noexcept {
+  bool submit(bool post, std::string_view body, std::uint64_t admission, std::uint64_t now,
+              std::uint64_t deadline) noexcept {
     if (admission == 0U || now >= deadline || body.size() > body_.size() ||
         (post ? body.empty() : !body.empty()) ||
         state_.load(std::memory_order_acquire) != State::Idle)
@@ -39,8 +39,8 @@ public:
     response_[0] = '\0';
     accepted_ = admission != 0U && admission == admission_ && now < deadline_;
     if (accepted_)
-      result_ = api.handle(post_ ? "POST" : "GET", {body_.data(), body_size_},
-                           response_.data(), response_.size());
+      result_ = api.handle(post_ ? "POST" : "GET", {body_.data(), body_size_}, response_.data(),
+                           response_.size());
     body_.fill('\0');
     state_.store(State::Done, std::memory_order_release);
     return true;
@@ -56,8 +56,8 @@ public:
     if (state_.load(std::memory_order_acquire) != State::Done)
       return SocketHttpResult::Pending;
     const auto length = std::char_traits<char>::length(response_.data());
-    const bool ready = accepted_ && admission != 0U && admission == admission_ &&
-                       now < deadline_ && length < capacity;
+    const bool ready = accepted_ && admission != 0U && admission == admission_ && now < deadline_ &&
+                       length < capacity;
     if (ready) {
       std::copy_n(response_.data(), length + 1U, response);
       result = result_;
