@@ -371,9 +371,30 @@ void testEntryFailureFaultLocks() {
   assert(f.raw_transport.count == 0U);
 }
 
+void testPhysicalEndpointIdentification() {
+  using State = output::BinaryOutputState;
+  Fixture f(output::OutputStartupMode::MaintenanceOnly);
+  assert(!f.maintenance.requestRawEndpoint(1U, State::On, 1U));
+  f.enterMaintenance();
+  assert(!f.maintenance.requestRawEndpoint(99U, State::On, 200U));
+  assert(!f.maintenance.requestIdentifyEndpoint(99U, 200U));
+  assert(f.maintenance.requestRawEndpoint(3U, State::On, 200U));
+  assert(f.maintenance.tick(200U, {}).has_raw_result);
+  assert(f.raw_transport.last.endpoint == 3U);
+  assert(f.raw_transport.last.state == State::On);
+  assert(f.maintenance.report().physical == output::PhysicalOutputState::Unknown);
+  assert(f.maintenance.requestRawEndpoint(3U, State::Off, 201U));
+  assert(f.maintenance.tick(201U, {}).has_raw_result);
+  assert(f.raw_transport.last.state == State::Off);
+  assert(f.maintenance.requestIdentifyEndpoint(1U, 202U));
+  assert(!f.maintenance.requestRawEndpoint(3U, State::On, 202U));
+  assert(f.maintenance.tick(202U, {}).identify_active);
+}
+
 } // namespace
 
 int main() {
+  testPhysicalEndpointIdentification();
   testIsolatedServiceBootNeverArmsOrSendsAutomaticCommands();
   testIdentificationSequence();
   testAsyncMaintenanceBoundary();
