@@ -252,5 +252,7 @@ if("$ENV{BLOOMML_LAB_NATIVE_HTTPS_COMPILE}" STREQUAL "1")
       OR CONFIG_ESP_TLS_SERVER_MIN_AUTH_MODE_OPTIONAL)
     message(FATAL_ERROR "Native HTTPS requires server TLS and mandatory certificate validity checks")
   endif()
-  target_sources(${COMPONENT_LIB} PRIVATE "climate/runtime/admin/LocalPasswordVerifier.cpp")
+  target_sources(${COMPONENT_LIB} PRIVATE
+    "climate/runtime/admin/LocalPasswordVerifier.cpp"
+    "climate/runtime/admin/LocalSessionCrypto.cpp")
 endif()
