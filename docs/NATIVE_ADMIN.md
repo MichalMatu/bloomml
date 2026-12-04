@@ -611,3 +611,18 @@ explicit operator-present hardware integration, not another offline
 UI prototype. Recommended product direction is browser-trusted device
 identity with unique local login; mTLS remains a lab alternative.
 Neither is approved or implemented as a live service yet.
+
+### Operator decision — HTTPS with local password (2026-12-04)
+
+The operator selected HTTPS over mTLS and emphasized simplicity and
+low resource usage. Product direction: browser-trusted device identity,
+one unique local administrator password, no client certificates, cloud,
+account system or multi-user roles. Keep the existing mTLS compile-only
+profile as historical lab evidence, not the selected login design.
+Use a minimal bounded authentication owner, protected credential storage,
+rate-limited verification, and fail-closed admission. Certificate trust
+bootstrap and the exact authentication/session mechanism still require
+qualification; never bypass browser certificate warnings or use plain HTTP
+for credentials. TLS memory and latency must be measured, not inferred
+from the compile-only image. No hardware installation or output authority
+is granted by this design selection.
