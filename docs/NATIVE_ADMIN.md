@@ -651,3 +651,15 @@ verification behavior, active TLS cost, or native KDF latency. No flash.
 Next qualify the exact verifier against an independent synthetic
 PBKDF2 vector using the SDK's portable crypto library on the host;
 do not generate or store real credentials in the repository.
+
+Host verifier behavior passed at 22a9f71 (receipt
+la-bloomml-local-password-host-vector-check-20261204-v2) against a
+public synthetic vector using the SDK portable mbedcrypto library.
+The first host link exposed missing C linkage for mbedtls_ct_memcmp;
+the corrected source passed host linking, assertions, formatting and
+architecture. The earlier ESP32 compile did not prove this link path
+because the verifier was unreferenced. The same vector is retained in
+the optional host CMake test (explicit host include/archive paths).
+Requalification of the retained test is pending. Native KDF latency,
+credential storage, session token owner, protected HTTPS serving and
+hardware admission remain open.
