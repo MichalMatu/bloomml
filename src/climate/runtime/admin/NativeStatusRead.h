@@ -26,7 +26,7 @@ StatusReadResponse readNativeStatus(const CycleSnapshotMailbox& mailbox, const C
   const auto status = mailbox.read(before, max_age_ms, snapshot);
   if (status != SnapshotReadStatus::Fresh)
     return {status == SnapshotReadStatus::Stale ? StatusReadResult::Stale
-                                               : StatusReadResult::Unavailable,
+                                                : StatusReadResult::Unavailable,
             0U};
 
   const auto size = encodeNativeStatus(snapshot, buffer, capacity);
