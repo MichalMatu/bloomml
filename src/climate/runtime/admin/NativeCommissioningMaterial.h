@@ -2,6 +2,7 @@
 
 #include "climate/output/policy/OutputPolicyConfig.h"
 #include "climate/runtime/admin/EspNativeAdmin.h"
+#include "climate/runtime/admin/NativeAdminOrigin.h"
 #include "climate/runtime/network/ShellyCommissioningConfig.h"
 
 #include <algorithm>
@@ -25,9 +26,10 @@ struct NativeCommissioningMaterial {
   bool (*clock_reference)(const CycleSnapshot&, std::uint64_t&) noexcept = nullptr;
 
   bool validFor(const output::OutputPolicyConfig& policy) const noexcept {
+    std::array<std::uint8_t, 4U> origin_ip{};
     if (!shelly.valid() || !password || password->version != LocalPasswordRecord::kVersion ||
         !entropy || !identity.certificate || !identity.certificate_size || !identity.private_key ||
-        !identity.private_key_size || !matchingAdminOrigin(origin, origin) || !assets ||
+        !identity.private_key_size || !parseNativeAdminOrigin(origin, origin_ip) || !assets ||
         asset_count == 0U || asset_count > 32U || !enabled || !endpoint_ready || !clock_reference ||
         std::all_of(password->salt.begin(), password->salt.end(), [](auto b) { return b == 0U; }) ||
         std::all_of(password->digest.begin(), password->digest.end(),

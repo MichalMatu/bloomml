@@ -1196,3 +1196,14 @@ be presented with switch_ready=false. Explicit authenticated GET may
 start a read-only probe in idle isolated BootLocked without entering
 maintenance. The existing switch gate is unchanged; no implicit writes,
 new provider, live USB, or flash. Targeted host/ESP compile pending.
+
+Read-only BootLocked probe separation qualified at e0883c6 (format,
+architecture, 2 targeted host suites, isolated compile; receipt
+la-bloomml-native-readonly-boot-check-20261204-v2). Add canonical private
+IPv4 HTTPS origin parsing and pre-listener SDK validation of DER leaf
+certificate validity interval, exact IP SAN, and matching private key.
+Only the dedicated server task invokes crypto after Wi-Fi/time admission.
+Browser trust installation and matching actual station IP remain separate
+requirements. No TLS identity supplied, live USB, or hardware changes.
+Host origin regression and SDK compile pending; certificate behavior
+requires synthetic SDK/native evidence before activation.

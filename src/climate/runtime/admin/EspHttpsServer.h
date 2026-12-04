@@ -31,8 +31,9 @@ public:
 class EspHttpsServer final {
 public:
   EspHttpsServer(const HealthRequestGate& gate, const RuntimeWifiProvisioningTask& wifi,
-                 HttpsIdentity identity, HttpsRequestHandler& handler) noexcept
-      : gate_(gate), wifi_(wifi), identity_(identity), handler_(handler) {}
+                 HttpsIdentity identity, std::string_view origin,
+                 HttpsRequestHandler& handler) noexcept
+      : gate_(gate), wifi_(wifi), identity_(identity), origin_(origin), handler_(handler) {}
   EspHttpsServer(const EspHttpsServer&) = delete;
   EspHttpsServer& operator=(const EspHttpsServer&) = delete;
 
@@ -49,6 +50,7 @@ private:
   const HealthRequestGate& gate_;
   const RuntimeWifiProvisioningTask& wifi_;
   const HttpsIdentity identity_;
+  const std::string_view origin_;
   HttpsRequestHandler& handler_;
   httpd_handle_t handle_ = nullptr;
 };

@@ -21,7 +21,7 @@ EspNativeAdmin::EspNativeAdmin(const RuntimeWifiProvisioningTask& wifi,
       crypto_(password, entropy), bridge_(inventory_, maintenance),
       handler_(server_owner_.healthGate(), wifi, crypto_, sessions_, http_, status, origin, assets,
                asset_count),
-      server_(server_owner_.healthGate(), wifi, identity, handler_) {}
+      server_(server_owner_.healthGate(), wifi, identity, origin, handler_) {}
 
 bool EspNativeAdmin::beginServer() noexcept {
   if (server_task_ || !shelly_ || !enabled_)
