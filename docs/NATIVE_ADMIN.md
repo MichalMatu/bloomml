@@ -382,3 +382,29 @@ If time or identity is unqualified, remain closed; do not disable
 certificate checks to get a connection. Measure the actual memory costs
 in a separate compile profile and then on locked hardware. The compiled
 plain health adapter remains uninstantiated, and no new listener starts.
+
+### Certificate verification preflight — 2026-12-04
+
+Receipt la-bloomml-native-mtls-verification-preflight-20261204-v1,
+done with exit 0 at d021bc0. The installed ESP-TLS server calls
+set_ca_cert for a non-null client CA; that function configures
+MBEDTLS_SSL_VERIFY_REQUIRED. Optional client auth is disabled in the
+existing sdkconfig. The SDK permits partially parsed CA chains, so
+the future identity owner must independently validate the complete
+enrollment material. Existing CONFIG_MBEDTLS_HAVE_TIME_DATE is off:
+certificate expiry and not-before checks are not effective there.
+No settimeofday, clock_settime or SNTP initialization was found
+under src/lib in the scoped search. The DS3231 source already supplies
+validated UTC samples to its owning application; that is not proof of
+an initialized or trustworthy TLS wall clock.
+
+A separate compile-only profile enables certificate date verification
+and the HTTPS server component, rejects optional client verification,
+and requires the locked network profile and a separate build directory.
+Effective sdkconfig and configuration qualification are pending. It
+does not instantiate a server, install a certificate or set the clock.
+The existing RTC owner must remain the only hardware sampling owner.
+Clock qualification must use explicit operator-confirmed trust and
+freshness, reject rollback/loss of validity, and never rely on arbitrary
+network time or bypass certificate validity. Actual trust bootstrap and
+native timing/memory remain open.
