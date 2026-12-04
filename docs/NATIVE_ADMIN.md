@@ -301,3 +301,49 @@ wire-contract checks. No change to physical-output or commissioning gates.
 Next: finish read-boundary qualification and review authenticated TLS trust
 bootstrap, then qualify actual server footprint and runtime latency with
 outputs locked. Do not equate compile-only evidence with native acceptance.
+
+## A2 protected access design — candidate, 2026-12-04
+
+Status read boundary host qualification passed at 6f36664
+(receipt la-bloomml-native-status-read-check-20261204-v1);
+formatting-only correction b02b4e0. No listener or credentials.
+
+The product is a browser-based local administration application, not an
+Internet service. Keep the public health experiment isolated from the
+protected HTTPS listener. The latter must not downgrade to HTTP, serve
+a login form over HTTP, or expose status if TLS/authentication fails.
+
+Trust bootstrap requires an operator-present ceremony. Compare two
+supported deployment options before implementing credential persistence:
+(a) browser client certificates (mutual TLS, potentially simple for one
+operator but requires certificate import/renewal on each client);
+(b) unique operator password over validated HTTPS with a bounded session
+owner (easier everyday browser use, additional password/session lifecycle).
+Use the SDK TLS stack rather than a new cryptographic implementation.
+A device-specific server identity must be verified by the browser against
+an explicitly trusted certificate/issuer and matching DNS name or IP SAN.
+Do not rely on ignoring certificate warnings, TOFU from the network alone,
+a fleet-wide private key, or a hard-coded password.
+
+Offline development may use generated disposable test identities, never
+the real operator's private credentials. Real identity issuance, trust
+installation, persistence, erasure and recovery require a separate
+commissioning review. No secrets in source, tasks, receipts, logs, or
+crash dumps. Keep private-key material alive for exactly the required
+SDK lifetime. No production NVS changes in this stage.
+
+A protected read must require authenticated transport, valid operator
+identity, current station/server admission, exact route/method, bounded
+request and fresh snapshot. Failure returns no detailed evidence. No
+wildcard routing, redirects, cross-origin API access, or mutation.
+The status reader is independent of authentication and cannot establish
+identity on its own. Authentication and lifecycle callbacks must not
+touch the control tick. Any future state-changing route needs a separate
+authorization, CSRF/replay, and physical safety review.
+
+Next offline preflight: inspect the installed ESP-IDF HTTPS component,
+TLS client-auth options, certificate/context lifetime and start/stop
+failure behavior; verify compile-time resource configuration. Then choose
+the minimal design compatible with browser use and measure actual linked
+and native resource overhead. No activation of either listener and no
+change to hardware authority in this preflight.
