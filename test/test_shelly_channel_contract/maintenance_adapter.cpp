@@ -164,7 +164,7 @@ void testShellyMaintenanceAdapter() {
     config.endpoints[i] = bindings[i].endpoint;
     config.targets.locations[i].channel = bindings[i].channel;
     config.targets.locations[i].ipv4 = {192U, 168U, 1U,
-                                       static_cast<std::uint8_t>(i < 4U ? 10U : 10U + i)};
+                                        static_cast<std::uint8_t>(i < 4U ? 10U : 10U + i)};
   }
   assert(config.valid());
   const auto mapped = config.bindings();
