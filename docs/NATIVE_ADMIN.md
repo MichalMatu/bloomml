@@ -675,3 +675,29 @@ constant-time token comparison and zeroization to the existing SDK
 primitives. It requires a separately qualified entropy source and
 immutable enrolled record; neither is installed. No listener or
 physical authority. Host composition and native compilation pending.
+
+### Local authentication platform boundary — 2026-12-04
+
+Host SDK-backed session composition passed at 05e2821 (receipt
+la-bloomml-local-session-crypto-check-20261204-v1, 1/1 plus formatting
+and architecture). The test uses synthetic entropy, not device RNG.
+Platform preflight la-bloomml-local-auth-platform-preflight-20261204-v1
+confirmed ESP-IDF 5.5.4 esp_fill_random requires an active Wi-Fi/Bluetooth
+entropy source (or another separately qualified source). IP-ready alone
+is not an entropy proof; the protected service owner must establish and
+maintain the source's native lifecycle and fail closed on loss.
+
+The effective compile profile has NVS encryption, flash encryption and
+secure boot disabled, and crash capture disabled. The partition layout
+has no dedicated NVS key partition. This is build evidence, not an eFuse
+or installed-device inspection. Do not write real credentials or TLS
+private keys into unencrypted NVS, SD, source or task receipts. No eFuse,
+partition, bootloader or device security changes are admitted.
+
+Continue with an isolated, volatile lab authentication design only:
+operator-present trusted certificate/credential bootstrap remains
+unimplemented; no durable login across reboot, no production claim.
+Production persistence requires a separately reviewed storage/trust
+design and explicit operator approval before irreversible provisioning.
+Continue software work on protected request boundaries and native
+compile checks without any physical operation or listener activation.
