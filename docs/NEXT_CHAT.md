@@ -39,12 +39,25 @@ Dedicated server task and live trust reader qualified at 0ae2ac4.
 Clock evidence connected to native admission and qualified at 002df8d.
 Isolated runtime composition accepts explicit local material; default null,
 no live provider, qualified compile/link at 145f559 (64% flash free,
-104113 bytes linker DIRAM remaining). SDK wall clock synchronization and
-current RTC revocation correction added; full image qualification pending.
+104113 bytes linker DIRAM remaining). SDK wall-clock synchronization and the full embedded image qualified at
+568d2d9 (3 host suites, format, five architecture gates, 8/8 assets,
+201862 bytes assets, 60% app partition free). DIRAM linker remainder
+104105 bytes is not runtime heap. Receipt
+la-bloomml-native-full-image-clock-check-20261204-v2.
 
-Next: integrate the composition with existing runtime owners without
-creating a second maintenance tick; explicit target evidence, volatile
-operator-present credential bootstrap and linked TLS/resource qualification. No real listener, runtime socket wiring, or flash yet. Do not
+Next: implement the private operator-present local commissioning ingress
+that supplies NativeCommissioningMaterial before starting the isolated
+runtime. Default app_main currently supplies null; no runtime listener,
+worker or socket controls can start without this provider. Keep a single
+existing maintenance owner. Reuse the private USB path for volatile
+credentials; no browser warning bypass, real secrets in GitHub/agent
+tasks or permanent credential storage. Explicitly validate TLS identity,
+origin and allowlisted target mapping, and establish the independent UTC
+reference. Do not treat the compile-qualified image as flash-ready.
+First native session must be read-only; any flash or physical switching
+requires a separately authorized operator-present window. On native
+hardware measure runtime heap/stack, login and TLS timing before any
+socket write. No real listener or flash yet. Do not
 invent target identities or claim RF physical feedback. Installed firmware
 594a703 unchanged; H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED,
 ML Shadow. No real output commands, secret exposure, or repeated rollback

@@ -1141,3 +1141,32 @@ admission. Current invalid RTC sample revokes before maintenance; reader
 monotonic capture is inside the trust guard. No RTC hardware write, live
 provider, listener, or flash. Compile/test and full embedded-image size
 qualification pending; actual TLS/KDF/heap/stack timing remains untested.
+
+Full native commissioning image qualified at 568d2d9 (receipt
+la-bloomml-native-full-image-clock-check-20261204-v2): 3/3 focused host
+suites, five architecture gates, format, clean tree, ESP32-S3 build and
+size, all 8 assets verified byte-for-byte in the final image (201862
+bytes). Image 0x19d370, 60% nominal app partition remaining; 104105
+bytes linker DIRAM remaining. No actual runtime heap/stack measurements.
+The dedicated profile requires certificate time validity and disables
+crash capture. The actual entrypoint still passes null commissioning
+material: the build contains the runtime wiring but does not start
+an admin server or shared Shelly worker on hardware.
+
+Next vertical slice is the operator-owned private local provisioning
+path, not another parallel server or transport. Proposed lab sequence:
+1. Prepare a bounded volatile local material ingress over physical USB
+   before runtime entry, with exact TLS identity/origin validation and
+   explicit endpoint allowlist. Keep normal boot unaffected, no secret
+   echo/logs/dumps, no persistent credentials or default password.
+2. Use a unique browser-trusted device identity and local password;
+   credentials/trust installation remain strictly on the operator's
+   machine and device, never in the repository or task receipts.
+3. Review private ingress with synthetic material, then obtain explicit
+   approval for flash and an attended, outputs-locked native session.
+   Read-only Shelly identity and status first; no Set, RF TX, or
+   automatic maintenance entry. Measure heap/stack and TLS/KDF timing.
+4. Only after separate confirmation of an unloaded socket and operator
+   permission, enter maintenance using the existing owner and qualify
+   one explicit switching command and readback. No ML/IPO activation.
+No new physical authority granted. Installed 594a703 unchanged.
