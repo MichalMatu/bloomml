@@ -31,8 +31,7 @@ public:
     if (state_.ready == ready && state_.ipv4 == ip)
       return;
     const auto next = state_.generation + 1U;
-    state_ = next == kExhausted ? WifiReadiness{false, next, {}}
-                                 : WifiReadiness{ready, next, ip};
+    state_ = next == kExhausted ? WifiReadiness{false, next, {}} : WifiReadiness{ready, next, ip};
   }
 
   WifiReadiness read() const noexcept {
