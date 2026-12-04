@@ -144,6 +144,10 @@ bool SocketApi::setReady(output::OutputEndpointId endpoint, bool ready) noexcept
   return true;
 }
 
+void SocketApi::revokeAll() noexcept {
+  refreshReadiness([](auto, auto) { return false; });
+}
+
 bool SocketApi::reportRelay(output::OutputEndpointId endpoint, Physical state) noexcept {
   auto* entry = find(endpoint);
   if (!entry || entry->transport != SocketTransport::Shelly || !validState(state) ||

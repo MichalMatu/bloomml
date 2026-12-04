@@ -894,3 +894,12 @@ reports sent only. Owner readiness/cancellation is checked before each
 poll; no extra tick/task or hardware wiring. Integration regression pending.
 Native HTTP owner marshaling, credential bootstrap and physical target
 inventory remain open. No real outputs admitted.
+
+The portable socket maintenance bridge passed 12 host suites, formatting
+and five architecture gates at 3dc3251 (la-bloomml-socket-maintenance-bridge-check-20261204-v1).
+Project readiness using explicit current service admission and per-endpoint
+evidence plus the existing owner's transport binding. Clear every socket's
+readiness when leaving maintenance, including fault-lock; revocation stays
+latched for the exact taken request. Native caller must refresh before each
+owner poll; no live evidence producer or listener is wired yet. Regression
+pending. No physical commands.

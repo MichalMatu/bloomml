@@ -243,10 +243,11 @@ bool OutputMaintenanceControl::requestCommissioningRaw(OutputEndpointId endpoint
                           monotonic_ms);
 }
 
-bool OutputMaintenanceControl::requestSocketRaw(OutputEndpointId endpoint, BinaryOutputState state,
-                                                bool async, std::uint64_t monotonic_ms) noexcept {
-  if (!valid_ || transitionActive() || !lifecycle_.maintenanceOnly() ||
-      lifecycle_.mode() != SupervisorMode::MaintenanceLocked || !binaryStateValid(state) ||
+bool OutputMaintenanceControl::socketTransportReady(OutputEndpointId endpoint,
+                                                     bool async) const noexcept {
+  if (!valid_ || !lifecycle_.maintenanceOnly() ||
+      lifecycle_.mode() != SupervisorMode::MaintenanceLocked ||
+      automation_control_.transitionActive() || lifecycle_executor_.active() ||
       !isValidOutputEndpoint(endpoint))
     return false;
   const bool assigned = findOutputPolicyEndpoint(policy_, endpoint) != nullptr;
@@ -254,14 +255,19 @@ bool OutputMaintenanceControl::requestSocketRaw(OutputEndpointId endpoint, Binar
     return false;
   const bool async_owned = async_transport_ && async_transport_->handles(endpoint);
   const bool raw_admitted = raw_transport_.admitsCommissioning(endpoint);
-  if (async_owned != async ||
-      (async_owned ? (raw_admitted || !async_transport_->admitsCommissioning(endpoint))
-                   : !raw_admitted))
+  return async_owned == async &&
+         (async_owned ? (!raw_admitted && async_transport_->admitsCommissioning(endpoint))
+                      : raw_admitted);
+}
+
+bool OutputMaintenanceControl::requestSocketRaw(OutputEndpointId endpoint, BinaryOutputState state,
+                                                bool async, std::uint64_t monotonic_ms) noexcept {
+  if (transitionActive() || !binaryStateValid(state) || !socketTransportReady(endpoint, async))
     return false;
   queueRaw(endpoint, state, monotonic_ms);
-  commissioning_ = !assigned;
+  commissioning_ = findOutputPolicyEndpoint(policy_, endpoint) == nullptr;
   socket_bound_ = true;
-  commissioning_async_ = async_owned;
+  commissioning_async_ = async;
   return true;
 }
 

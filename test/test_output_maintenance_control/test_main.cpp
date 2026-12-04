@@ -411,6 +411,45 @@ void testSocketMaintenanceBridge() {
   assert(f.async_transport.cancels == 1U);
   assert(f.maintenance.mode() == output::SupervisorMode::FaultLocked);
   assert(!std::strstr(json.data(), "\"reported_state\":\"off\""));
+  assert(!std::strstr(json.data(), "\"switch_ready\":true"));
+  assert(post(R"({"id":"rf","action":"set","state":"off"})") == Result::NotReady);
+}
+
+void testSocketReadinessProjection() {
+  namespace admin = growbox::app::climate_io::runtime::admin;
+  using Result = admin::SocketApiResult;
+  Fixture f(output::OutputStartupMode::MaintenanceOnly);
+  f.enterMaintenance();
+  f.async_transport.enabled = true;
+  f.async_transport.commissioning = true;
+  admin::SocketApi api;
+  admin::SocketMaintenanceBridge bridge(api, f.maintenance);
+  assert(api.add(10U, "shelly", admin::SocketTransport::Shelly));
+  assert(api.add(1U, "wrong", admin::SocketTransport::Rf433));
+  std::array<char, admin::SocketApi::kResponseBytes> json{};
+  const auto ready = [](auto, auto) { return true; };
+  const auto not_ready = [](auto, auto) { return false; };
+  auto post = [&](std::string_view id) {
+    return api.handle("POST", id, json.data(), json.size());
+  };
+  constexpr auto set = R"({"id":"shelly","action":"set","state":"on"})";
+  bridge.refreshReadiness(false, ready);
+  assert(post(set) == Result::NotReady);
+  bridge.refreshReadiness(true, not_ready);
+  assert(post(set) == Result::NotReady);
+  bridge.refreshReadiness(true, ready);
+  assert(post(R"({"id":"wrong","action":"set","state":"on"})") == Result::NotReady);
+  assert(post(set) == Result::Accepted);
+  bridge.beforeTick(100U);
+  f.maintenance.tick(100U, {});
+  bridge.afterTick();
+  bridge.refreshReadiness(false, ready);
+  bridge.refreshReadiness(true, ready);
+  bridge.beforeTick(101U);
+  f.maintenance.tick(101U, {});
+  bridge.afterTick();
+  assert(f.async_transport.cancels == 1U && f.async_transport.polls == 0U);
+  assert(post(set) == Result::NotReady);
 }
 #endif
 
@@ -590,6 +629,7 @@ int main() {
   testUnassignedRfCommissioning();
 #ifdef BLOOMML_TEST_SOCKET_BRIDGE
   testSocketMaintenanceBridge();
+  testSocketReadinessProjection();
 #endif
   testRawDeniedOutsideMaintenance();
   testSafeEntryCompletesBeforeMaintenanceAndClearsPhysicalTruth();

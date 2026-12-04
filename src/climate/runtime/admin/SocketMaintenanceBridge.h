@@ -12,7 +12,19 @@ public:
   SocketMaintenanceBridge(SocketApi& api, output::OutputMaintenanceControl& owner) noexcept
       : api_(api), owner_(owner) {}
 
+  // The caller supplies live service admission and endpoint evidence; a
+  // configured transport binding alone is not device readiness.
+  template <typename Ready> void refreshReadiness(bool admitted, const Ready& ready) noexcept {
+    api_.refreshReadiness([&](auto endpoint, auto transport) {
+      return admitted && (sequence_ != 0U || !owner_.transitionActive()) &&
+             owner_.socketTransportReady(endpoint, transport == SocketTransport::Shelly) &&
+             ready(endpoint, transport);
+    });
+  }
+
   void beforeTick(std::uint64_t now) noexcept {
+    if (owner_.mode() != output::SupervisorMode::MaintenanceLocked)
+      api_.revokeAll();
     if (sequence_ != 0U) {
       if (!api_.authorized(request_))
         (void)owner_.cancelRawRequest(sequence_);
@@ -31,6 +43,8 @@ public:
   }
 
   void afterTick() noexcept {
+    if (owner_.mode() != output::SupervisorMode::MaintenanceLocked)
+      api_.revokeAll();
     if (sequence_ == 0U)
       return;
     const auto report = owner_.report();

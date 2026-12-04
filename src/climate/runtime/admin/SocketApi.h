@@ -34,6 +34,13 @@ public:
   bool add(output::OutputEndpointId endpoint, std::string_view id, SocketTransport transport,
            std::string_view name = {}) noexcept;
   bool setReady(output::OutputEndpointId endpoint, bool ready) noexcept;
+  void revokeAll() noexcept;
+  template <typename Ready> void refreshReadiness(const Ready& ready) noexcept {
+    for (std::size_t i = 0U; i < count_; ++i) {
+      const auto& entry = entries_[i];
+      (void)setReady(entry.endpoint, ready(entry.endpoint, entry.transport));
+    }
+  }
   bool reportRelay(output::OutputEndpointId endpoint, output::PhysicalOutputState state) noexcept;
 
   // POST reserves one request only. The existing maintenance owner must take

@@ -79,6 +79,7 @@ public:
   bool requestCommissioningRaw(OutputEndpointId endpoint, BinaryOutputState state,
                                std::uint64_t monotonic_ms) noexcept;
   // Native socket requests pin the expected transport, including role-bound sockets.
+  bool socketTransportReady(OutputEndpointId endpoint, bool async) const noexcept;
   bool requestSocketRaw(OutputEndpointId endpoint, BinaryOutputState state, bool async,
                         std::uint64_t monotonic_ms) noexcept;
   OutputMaintenanceReport tick(std::uint64_t monotonic_ms, const SafetyEnvelope& safety) noexcept;
