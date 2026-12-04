@@ -24,7 +24,9 @@ cookie qualified at 290a7d2; browser login/logout passed seven tests at
 f81246c (201862-byte package). Immutable firmware assets added next;
 linked assets qualified at 29ea951 (8/8 Python, all eight payloads in image,
 65% partition free). EspNativeAdmin compiled at 620504d. Optional
-coordinator hooks and explicit link probe added; qualification pending.
+coordinator hooks and explicit link probe qualified at 20510fd (61% app
+partition free). Shared Shelly commissioning configuration and optional
+async owner injection added next; qualification pending.
 
 Next: integrate the composition with existing runtime owners without
 creating a second maintenance tick; explicit target evidence, volatile

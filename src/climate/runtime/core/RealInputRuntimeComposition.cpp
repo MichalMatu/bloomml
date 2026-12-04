@@ -115,7 +115,8 @@ RuntimeOutputOwner::RuntimeOutputOwner(const output::ConfiguredOutputEquipment& 
                                        RuntimeExecutionStatus& execution_status,
                                        RfDiagnostics& diagnostics,
                                        const output::OutputPolicyConfig& policy,
-                                       output::OutputStateStore& state_store) noexcept
+                                       output::OutputStateStore& state_store,
+                                       output::AsyncMaintenanceTransport* async_transport) noexcept
     : policy_(policy), semantic_output_config_(equipment.semantic()), binary_policies_(equipment),
       configured_transport_(equipment), supervisor_config_(binary_policies_.config()),
       supervisor_transport_(configured_transport_, execution_status),
@@ -126,7 +127,8 @@ RuntimeOutputOwner::RuntimeOutputOwner(const output::ConfiguredOutputEquipment& 
       automation_control_(output_lifecycle_, lifecycle_executor_),
       manual_control_(policy_, output_lifecycle_), maintenance_rf_transport_(diagnostics),
       maintenance_control_(policy_, output_lifecycle_, automation_control_, lifecycle_executor_,
-                           state_store, supervisor_config_, maintenance_rf_transport_),
+                           state_store, supervisor_config_, maintenance_rf_transport_,
+                           async_transport),
       supervisor_resolver_(supervisor_config_),
       supervisor_executor_(supervisor_transport_, state_store, supervisor_config_),
       supervisor_sink_(semantic_output_config_, supervisor_resolver_, supervisor_executor_,

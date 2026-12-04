@@ -147,7 +147,8 @@ public:
   RuntimeOutputOwner(const output::ConfiguredOutputEquipment& equipment,
                      RuntimeExecutionStatus& execution_status, RfDiagnostics& diagnostics,
                      const output::OutputPolicyConfig& policy,
-                     output::OutputStateStore& state_store) noexcept;
+                     output::OutputStateStore& state_store,
+                     output::AsyncMaintenanceTransport* async_transport = nullptr) noexcept;
 
   RuntimeOutputOwner(const RuntimeOutputOwner&) = delete;
   RuntimeOutputOwner& operator=(const RuntimeOutputOwner&) = delete;

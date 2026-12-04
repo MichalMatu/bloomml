@@ -1009,3 +1009,14 @@ The existing coordinator remains the sole tick owner. Retain a non-invoked
 link probe in the HTTPS compile profile to expose SDK link errors rather
 than claim that unreferenced objects measure actual flash use. No native
 instance, task or credentials are installed. Linked qualification pending.
+
+Runtime hooks and linked native HTTPS passed at 20510fd: app size
+0x1904b0 (61% free), link map includes TLS start/stop, native admin probe
+and embedded assets, clean receipt la-bloomml-native-admin-runtime-link-check-20261204-v2.
+This is not native execution or RAM/latency evidence. Add a single explicit
+Shelly commissioning configuration (endpoint and channel/location), derive
+both worker and adapter bindings from it, and accept the optional async
+transport in RuntimeOutputOwner's existing maintenance control. Defaults
+remain unchanged. No target identities invented, no task or listener
+started, no flash. Test/compile qualification pending. Explicit live
+evidence and isolated maintenance boot admission are still required.

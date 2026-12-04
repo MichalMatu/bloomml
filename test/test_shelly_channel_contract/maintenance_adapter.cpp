@@ -1,4 +1,5 @@
 #include "climate/output/transport/ShellyMaintenanceAdapter.h"
+#include "climate/runtime/network/ShellyCommissioningConfig.h"
 
 #include <cassert>
 
@@ -156,6 +157,30 @@ void testShellyMaintenanceAdapter() {
     }
     bindings[i] = {static_cast<o::OutputEndpointId>(i + 10U), channel};
   }
+  namespace r = growbox::app::climate_io::runtime;
+  r::ShellyCommissioningConfig config{};
+  config.targets.count = bindings.size();
+  for (std::size_t i = 0U; i < bindings.size(); ++i) {
+    config.endpoints[i] = bindings[i].endpoint;
+    config.targets.locations[i].channel = bindings[i].channel;
+    config.targets.locations[i].ipv4 = {192U, 168U, 1U,
+                                       static_cast<std::uint8_t>(i < 4U ? 10U : 10U + i)};
+  }
+  assert(config.valid());
+  const auto mapped = config.bindings();
+  for (std::size_t i = 0U; i < mapped.size(); ++i) {
+    assert(mapped[i].endpoint == bindings[i].endpoint);
+    assert(o::sameShellyChannel(mapped[i].channel, bindings[i].channel));
+    assert(mapped[i].channel.actuator == bindings[i].channel.actuator);
+  }
+  auto duplicate_config = config;
+  duplicate_config.endpoints[1] = duplicate_config.endpoints[0];
+  assert(!duplicate_config.valid());
+  assert(duplicate_config.bindings()[0].endpoint == o::kInvalidOutputEndpoint);
+  duplicate_config = config;
+  duplicate_config.targets.locations[1].ipv4[3]++;
+  assert(!duplicate_config.valid());
+
   FakePort shared;
   o::ShellyMaintenanceAdapter multi(bindings, bindings.size(), shared);
   assert(multi.valid() && !multi.handles(1U));

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "climate/output/transport/ShellyMaintenanceAdapter.h"
+#include "climate/runtime/network/ShellyCommissioningConfig.h"
 #include "climate/runtime/network/ShellyReadOnlyMailbox.h"
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -71,6 +71,30 @@ public:
 private:
   ShellyReadOnlyWorker worker_;
   bool begun_ = false;
+};
+
+// Firmware-lifetime composition of one explicit worker and adapter.
+// No automatic start, device discovery, or output admission.
+class ShellyCommissioningOwner final {
+public:
+  explicit ShellyCommissioningOwner(const ShellyCommissioningConfig& config) noexcept
+      : port_(config.targets), adapter_(config.bindings(), config.targets.count, port_),
+        valid_(config.valid() && adapter_.valid()) {}
+  ShellyCommissioningOwner(const ShellyCommissioningOwner&) = delete;
+  ShellyCommissioningOwner& operator=(const ShellyCommissioningOwner&) = delete;
+
+  bool begin() noexcept {
+    return valid_ && port_.begin();
+  }
+
+  output::AsyncMaintenanceTransport* transport() noexcept {
+    return valid_ ? &adapter_ : nullptr;
+  }
+
+private:
+  ShellyMaintenanceRpcPort port_;
+  output::ShellyMaintenanceAdapter adapter_;
+  const bool valid_;
 };
 
 } // namespace growbox::app::climate_io::runtime
