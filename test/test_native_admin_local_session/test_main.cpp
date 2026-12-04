@@ -25,7 +25,9 @@ struct FakeBackend {
   bool equal(const LocalSessionToken& a, const LocalSessionToken& b) noexcept {
     return a == b;
   }
-  void clear(LocalSessionToken& token) noexcept { token.fill(0U); }
+  void clear(LocalSessionToken& token) noexcept {
+    token.fill(0U);
+  }
 };
 
 int main() {
