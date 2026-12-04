@@ -74,3 +74,12 @@ export function AppCanvasFrame({ children }: { children: ReactNode }) {
     </div>
   )
 }
+
+/** Shared page navigation, using the same width and spacing as AppPage. */
+export function AppNavigation({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <nav aria-label={label} className="mx-auto w-full max-w-3xl px-6 pt-4">
+      <AppActionRow>{children}</AppActionRow>
+    </nav>
+  )
+}
