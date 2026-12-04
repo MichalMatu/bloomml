@@ -11,13 +11,10 @@ import {
   CardContent,
 } from "@/components/ui/card"
 import { IpoSetupPage } from "@/pages/ipo-setup-page"
+import { projectNativeStatus } from "@/domain/native-status-view"
 
-const sections = [
-  { title: "Czujniki", fields: ["Temperatura", "Wilgotność", "CO₂"] },
-  { title: "Proces", fields: ["Tryb", "Decyzja", "Stan zabezpieczeń"] },
-  { title: "Wyjścia", fields: ["Żądanie", "Wykonanie", "Odczyt fizyczny"] },
-  { title: "Urządzenie", fields: ["Wi-Fi", "SD", "Aktywny profil"] },
-] as const
+// No admitted device source exists in the offline preview.
+const sections = projectNativeStatus(null)
 
 export function NativeAdminPreview() {
   const [page, setPage] = useState<"status" | "ipo">("status")
@@ -46,10 +43,10 @@ export function NativeAdminPreview() {
               </CardHeader>
               <CardContent>
                 <dl>
-                  {section.fields.map((field) => (
-                    <AppStyled layout="flexItemsCenterJustifyBetweenGap3" key={field}>
-                      <dt>{field}</dt>
-                      <dd><AppMutedText>Niedostępne</AppMutedText></dd>
+                  {section.rows.map((field) => (
+                    <AppStyled layout="flexItemsCenterJustifyBetweenGap3" key={field.label}>
+                      <dt>{field.label}</dt>
+                      <dd><AppMutedText>{field.value}</AppMutedText></dd>
                     </AppStyled>
                   ))}
                 </dl>
