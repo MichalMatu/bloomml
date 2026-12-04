@@ -1050,3 +1050,10 @@ if(BLOOMML_HOST_MBEDTLS_INCLUDE OR BLOOMML_HOST_MBEDCRYPTO_LIBRARY)
   target_link_libraries(native_admin_local_password_tests PRIVATE "${BLOOMML_HOST_MBEDCRYPTO_LIBRARY}")
   add_test(NAME native_admin_local_password_tests COMMAND native_admin_local_password_tests)
 endif()
+
+add_executable(native_admin_local_session_tests
+  "${PROJECT_ROOT}/test/test_native_admin_local_session/test_main.cpp")
+target_include_directories(native_admin_local_session_tests PRIVATE "${PROJECT_ROOT}/src")
+target_compile_features(native_admin_local_session_tests PRIVATE cxx_std_17)
+target_compile_options(native_admin_local_session_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+add_test(NAME native_admin_local_session_tests COMMAND native_admin_local_session_tests)
