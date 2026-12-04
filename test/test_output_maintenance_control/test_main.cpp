@@ -429,9 +429,7 @@ void testSocketReadinessProjection() {
   std::array<char, admin::SocketApi::kResponseBytes> json{};
   const auto ready = [](auto, auto) { return true; };
   const auto not_ready = [](auto, auto) { return false; };
-  auto post = [&](std::string_view id) {
-    return api.handle("POST", id, json.data(), json.size());
-  };
+  auto post = [&](std::string_view id) { return api.handle("POST", id, json.data(), json.size()); };
   constexpr auto set = R"({"id":"shelly","action":"set","state":"on"})";
   bridge.refreshReadiness(false, ready);
   assert(post(set) == Result::NotReady);

@@ -244,7 +244,7 @@ bool OutputMaintenanceControl::requestCommissioningRaw(OutputEndpointId endpoint
 }
 
 bool OutputMaintenanceControl::socketTransportReady(OutputEndpointId endpoint,
-                                                     bool async) const noexcept {
+                                                    bool async) const noexcept {
   if (!valid_ || !lifecycle_.maintenanceOnly() ||
       lifecycle_.mode() != SupervisorMode::MaintenanceLocked ||
       automation_control_.transitionActive() || lifecycle_executor_.active() ||
