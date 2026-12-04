@@ -15,6 +15,11 @@
 #include "climate/runtime/RuntimeAdapters.h"
 #include "climate/runtime/RuntimeBuildConfig.h"
 #include "climate/runtime/admin/CycleSnapshotMailbox.h"
+#ifdef BLOOMML_LAB_NATIVE_COMMISSIONING
+#include "climate/runtime/admin/NativeCommissioningMaterial.h"
+#include "climate/runtime/network/ShellyReadOnlyWorker.h"
+#include <optional>
+#endif
 #include "climate/runtime/console/Stage28ServiceConsole.h"
 #include "climate/runtime/core/RealInputRuntimeComposition.h"
 #include "climate/runtime/core/RealInputRuntimeCoordinator.h"
@@ -41,7 +46,12 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
 
 } // namespace
 
+#ifdef BLOOMML_LAB_NATIVE_COMMISSIONING
+[[noreturn]] void runClimateV6RealInputRuntime(
+    const runtime::admin::NativeCommissioningMaterial* commissioning) noexcept {
+#else
 [[noreturn]] void runClimateV6RealInputRuntime() noexcept {
+#endif
   static runtime::RuntimeNvsOwner nvs_owner;
   const bool nvs_ready = nvs_owner.begin();
   if (!nvs_ready) {
@@ -104,9 +114,20 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
     execution_status.transport_available = false;
   }
 
+  output::AsyncMaintenanceTransport* commissioning_transport = nullptr;
+#ifdef BLOOMML_LAB_NATIVE_COMMISSIONING
+  static std::optional<runtime::ShellyCommissioningOwner> shelly_owner;
+  if (commissioning && nvs_ready && persistence_owner.stateStoreReady() &&
+      commissioning->validFor(persistence_owner.policy())) {
+    shelly_owner.emplace(commissioning->shelly);
+    if (shelly_owner->begin())
+      commissioning_transport = shelly_owner->transport();
+  }
+#endif
   static runtime::RuntimeOutputOwner output_owner(equipment, execution_status, rf_diagnostics,
                                                   persistence_owner.policy(),
-                                                  persistence_owner.stateStore());
+                                                  persistence_owner.stateStore(),
+                                                  commissioning_transport);
   const bool output_bindings_valid = output_owner.bindingsValid();
   if (!output_bindings_valid || persistence_owner.initResult().status ==
                                     output::OutputPersistenceCoordinatorStatus::InvalidPolicy) {
@@ -294,6 +315,22 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   };
   // Same boot identity as existing diagnostics. No second hardware sample or network listener.
   static runtime::admin::CycleSnapshotMailbox cycle_observer(boot_identity.boot_id);
+#ifdef BLOOMML_LAB_NATIVE_COMMISSIONING
+  static std::optional<runtime::admin::EspNativeAdmin> native_admin;
+  runtime::admin::EspNativeAdmin* native_admin_ready = nullptr;
+  bool clock_confirmed = false;
+  if (commissioning_transport && commissioning && wifi_provisioning_ready && output_owner.valid() &&
+      output_bindings_valid && schedule_profile_valid && ipo_admission.matches_compiled_board &&
+      persistence_owner.initResult().status !=
+          output::OutputPersistenceCoordinatorStatus::InvalidPolicy) {
+    native_admin.emplace(wifi_provisioning, *commissioning->password, commissioning->entropy,
+                         commissioning->identity, commissioning->origin, cycle_observer,
+                         output_owner.maintenanceControl(), commissioning->assets,
+                         commissioning->asset_count, commissioning->enabled);
+    if (native_admin->bindShelly(*shelly_owner) && native_admin->beginServer())
+      native_admin_ready = &*native_admin;
+  }
+#endif
   runtime::RealInputRuntimeServices services{
       {lamp_temperature, configured_clock, profile_owner},
       application,
@@ -310,6 +347,10 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
        wifi_provisioning_ready ? &wifi_provisioning : nullptr
 #else
        nullptr
+#endif
+#ifdef BLOOMML_LAB_NATIVE_COMMISSIONING
+       ,
+       native_admin_ready, native_admin_ready ? commissioning->endpoint_ready : nullptr
 #endif
       },
   };
@@ -336,6 +377,16 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
       }
     }
     coordinator.tick(loop_started_us);
+#ifdef BLOOMML_LAB_NATIVE_COMMISSIONING
+    if (native_admin_ready && !clock_confirmed) {
+      runtime::admin::CycleSnapshot sample{};
+      const auto now = static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U;
+      std::uint64_t reference{};
+      if (cycle_observer.read(now, 3000U, sample) == runtime::admin::SnapshotReadStatus::Fresh &&
+          commissioning->clock_reference(sample, reference))
+        clock_confirmed = native_admin_ready->confirmClock(sample, now, reference);
+    }
+#endif
     if (display_service != nullptr) {
       display_service->tick(loop_started_us / 1000U);
     }

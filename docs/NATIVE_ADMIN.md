@@ -1115,3 +1115,18 @@ provisional: 3 s sample freshness, 30 min confirmation, 2 s skew. The
 operator reference must match the current exact snapshot; no network
 confirmation, system wall-clock synchronization or actual credential
 bootstrap is implemented. No listener or flash. Targeted tests pending.
+
+Native RTC admission qualified at 002df8d: 3 host suites, format,
+architecture and isolated ESP32 compile (receipt
+la-bloomml-native-clock-admission-check-20261204-v2). Wire the actual
+isolated runtime entry to a nullable explicit NativeCommissioningMaterial
+from a future local operator ingress. The default app_main passes null;
+no Shelly or HTTPS owner begins. If supplied, use one static optional
+Shelly owner, inject its transport into the existing OutputMaintenanceControl,
+and bind the same owner to the native admin and coordinator. Reject overlap
+with climate-role endpoints. No automatic maintenance entry or RF, no
+stored/default credentials, no live provisioning provider. Explicit local
+clock reference callback is nonblocking and tied to the exact cycle sample.
+Identity validation, SDK clock synchronization, actual local ingress and
+RAM/native latency qualification are still required before activation.
+Isolated runtime link/build and memory audit pending.
