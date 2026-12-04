@@ -52,10 +52,11 @@ void testShellyRpcTransaction() {
   step(Method::GetDeviceInfo, 301U);
   step(Method::GetStatus, 302U);
   assert(rpc.takeRequest(303U, req) && req.method == Method::Set);
-  rpc.tick(5300U);
+  const auto expiry = 300U + o::ShellyRpcTransaction::kTimeoutMs;
+  rpc.tick(expiry);
   assert(rpc.phase() == Phase::TimedOut && rpc.writeDispatched());
-  assert(!rpc.accept({req.token, req.method, true, binding.channel, {}}, 5301U));
-  assert(!rpc.takeRequest(5302U, req));
+  assert(!rpc.accept({req.token, req.method, true, binding.channel, {}}, expiry + 1U));
+  assert(!rpc.takeRequest(expiry + 2U, req));
 
   // A failed post-write readback is not a successful command.
   assert(rpc.start(binding, cmd, 6000U));

@@ -40,7 +40,9 @@ enum class ShellyRpcPhase : std::uint8_t {
 
 class ShellyRpcTransaction final {
 public:
-  static constexpr std::uint64_t kTimeoutMs = 5000U;
+  // Four request/reply pairs, each on a distinct owner poll. Allow the
+  // nominal 1-second control cadence plus bounded scheduling headroom.
+  static constexpr std::uint64_t kTimeoutMs = 12000U;
   ShellyRpcPhase phase() const noexcept {
     return phase_;
   }

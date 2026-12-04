@@ -376,8 +376,8 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
     if (async_transport_ && async_transport_->handles(raw_command_.endpoint)) {
       // Only the isolated maintenance lifecycle may use this initial async
       // boundary. A failed reservation never falls through to synchronous RF.
-      constexpr std::uint64_t timeout_ms = 5000U;
-      if (!lifecycle_.maintenanceOnly() ||
+      const auto timeout_ms = async_transport_->transactionBudgetMs();
+      if (!lifecycle_.maintenanceOnly() || timeout_ms == 0U ||
           monotonic_ms > std::numeric_limits<std::uint64_t>::max() - timeout_ms) {
         failClosed();
         return makeReport();

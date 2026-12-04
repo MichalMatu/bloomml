@@ -43,6 +43,10 @@ public:
     return false;
   }
 
+  std::uint64_t transactionBudgetMs() const noexcept override {
+    return ShellyRpcTransaction::kTimeoutMs;
+  }
+
   bool start(const AsyncMaintenanceRequest& request) noexcept override {
     const auto* binding = find(request.command.endpoint);
     if (!valid_ || !binding || active_ || !port_.idle() ||

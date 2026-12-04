@@ -33,6 +33,9 @@ class AsyncMaintenanceTransport {
 public:
   virtual ~AsyncMaintenanceTransport() = default;
   virtual bool handles(OutputEndpointId endpoint) const noexcept = 0;
+  virtual std::uint64_t transactionBudgetMs() const noexcept {
+    return 5000U;
+  }
   virtual bool start(const AsyncMaintenanceRequest& request) noexcept = 0;
   virtual bool poll(const AsyncMaintenanceRequest& request, std::uint64_t now_ms,
                     AsyncMaintenanceCompletion& completion) noexcept = 0;

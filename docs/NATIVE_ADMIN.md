@@ -813,3 +813,20 @@ Two integration constraints remain:
 
 No changes to native runtime wiring, physical authority or authentication
 admission in this checkpoint.
+
+### Shelly transaction timing — scoped software correction
+
+Receipt la-bloomml-shelly-cadence-characterization-20261204-v1 passed
+at 3b50d90. The 5 s budget can expire after Set at a 1 s poll cadence.
+Use a transport-specific provisional 12 s overall budget for the four
+separate dispatch/receive pairs (8 polls, nominal 1 s plus jitter); other
+async transports retain the default 5 s. Preserve the current safety and
+lifecycle check on every owner poll, no automatic retries and no change
+to the climate cadence. A simulated 1.1 s poll interval regression covers
+one successful transaction, while the old explicit 5 s deadline remains
+a failing transaction characterization. This is not a measured native
+latency guarantee. Before enabling the native write port, implement a
+separate short queue-dispatch authorization lease (distinct from reply
+and overall deadlines), check it at worker dispatch, and qualify delayed
+worker/cancellation/drain behavior. The longer total budget alone does not
+admit live maintenance; no hardware action or listener wiring.

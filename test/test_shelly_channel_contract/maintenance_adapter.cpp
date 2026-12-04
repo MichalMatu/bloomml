@@ -14,7 +14,7 @@ public:
     if (busy)
       return false;
     last = request;
-    assert(deadline == 5100U);
+    assert(deadline == expected_deadline);
     ++dispatches;
     if (request.method == o::ShellyRpcMethod::Set)
       ++writes;
@@ -37,6 +37,7 @@ public:
     busy = false;
     ready = false;
   }
+  std::uint64_t expected_deadline = 5100U;
   o::ShellyRpcRequest last{};
   bool busy{}, ready{}, reported_on{}, wrong_token{};
   unsigned dispatches{}, writes{}, cancels{};
@@ -117,6 +118,23 @@ void testShellyMaintenanceAdapter() {
   assert(slow.writes == 1U && paced.writeMayHaveBeenDispatched());
   assert(paced.poll(req, 5100U, result));
   assert(result.result.status == o::TransportStatus::Failed && slow.dispatches == 3U);
+
+  // The actual owner first polls after reservation. Keep separate safety-
+  // authorized polls and tolerate nominal cycle jitter without retrying Set.
+  FakePort nominal;
+  o::ShellyMaintenanceAdapter timed(binding, nominal);
+  auto paced_req = req;
+  paced_req.deadline_ms = req.command.due_ms + timed.transactionBudgetMs();
+  nominal.expected_deadline = paced_req.deadline_ms;
+  assert(timed.start(paced_req));
+  for (std::uint64_t step = 1U; step <= 8U; ++step) {
+    nominal.ready = true;
+    nominal.reported_on = true;
+    const bool done = timed.poll(paced_req, 100U + step * 1100U, result);
+    assert(done == (step == 8U));
+  }
+  assert(result.result.status == o::TransportStatus::Completed);
+  assert(nominal.writes == 1U && nominal.dispatches == 4U);
 
   binding.channel.actuator = false;
   o::ShellyMaintenanceAdapter meter(binding, expired);
