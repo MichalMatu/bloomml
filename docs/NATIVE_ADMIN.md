@@ -408,3 +408,21 @@ Clock qualification must use explicit operator-confirmed trust and
 freshness, reject rollback/loss of validity, and never rely on arbitrary
 network time or bypass certificate validity. Actual trust bootstrap and
 native timing/memory remain open.
+
+### Clock evidence boundary
+
+The isolated HTTPS profile configured successfully at ad9fb0a
+(receipt la-bloomml-native-https-profile-check-20261204-v1), including
+mandatory date verification, disabled optional client authentication and
+disabled crash capture. ClockTrust's host policy test passed at f02efe2
+(receipt la-bloomml-native-clock-trust-check-20261204-v1); the exact
+formatting-only correction was applied at fb5d4de.
+
+The existing configured RTC sample is copied into the internal cycle
+snapshot, without another I2C transaction, clock write, or public wire
+field. Invalid samples replace prior evidence. Snapshot age is measured
+from cycle start, conservatively. This is observation, not security
+clock authorization. A future trust consumer must process validity
+loss and generation gaps fail closed (or use an explicitly qualified
+loss latch), and independently validate the operator-confirmed reference.
+No TLS listener, SDK wall-clock setting or clock trust activation exists.
