@@ -148,7 +148,7 @@ int main() {
   loc.channel.actuator = true;
   expected_url = "http://192.168.10.20/rpc";
   r::ShellyReadOnlyHttp maintenance(r::ShellyReadOnlyTargets::single(loc),
-                                   r::ShellyRpcAccess::Maintenance);
+                                    r::ShellyRpcAccess::Maintenance);
   req.target = loc.channel;
   req.method = o::ShellyRpcMethod::Set;
   req.on = true;
@@ -160,6 +160,6 @@ int main() {
   req.target.actuator = true;
   loc.channel.actuator = false;
   r::ShellyReadOnlyHttp meter(r::ShellyReadOnlyTargets::single(loc),
-                             r::ShellyRpcAccess::Maintenance);
+                              r::ShellyRpcAccess::Maintenance);
   assert(!meter.exchange(req, response));
 }
