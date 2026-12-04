@@ -34,7 +34,7 @@ public:
     ++polls;
     if (!ready)
       return false;
-    completion = {last, result};
+    completion = {last, result, relay};
     if (stale)
       ++completion.request.command.sequence;
     return true;
@@ -45,6 +45,7 @@ public:
   bool enabled{}, ready{}, stale{}, accept_start{true};
   unsigned starts{}, polls{}, cancels{};
   output::AsyncMaintenanceRequest last{};
+  output::PhysicalOutputState relay = output::PhysicalOutputState::Unknown;
   output::TxResult result{output::TransportStatus::Completed, output::TransportError::None};
 };
 
@@ -211,8 +212,11 @@ void testAsyncMaintenanceBoundary() {
   r = f.maintenance.tick(201U, {});
   assert(r.raw_pending && f.async_transport.polls == 1U && r.identify_completed == 0U);
   f.async_transport.ready = true;
+  f.async_transport.relay = output::PhysicalOutputState::On;
   r = f.maintenance.tick(300U, {});
   assert(!r.raw_pending && r.identify_completed == 1U && r.has_raw_result);
+  assert(r.reported_relay == output::PhysicalOutputState::On);
+  assert(r.physical == output::PhysicalOutputState::Unknown);
   assert(f.state.find(1U)->last_successful_ms == 300U);
   assert(f.state.find(1U)->physical.state == output::PhysicalOutputState::Unknown);
   f.maintenance.tick(2299U, {});
@@ -224,7 +228,7 @@ void testAsyncMaintenanceBoundary() {
   assert(r.status == Status::FaultLocked && !r.raw_pending && !r.identify_active);
   assert(f.async_transport.cancels == 1U && f.raw_transport.count == 0U);
 
-  for (unsigned fault = 0; fault < 4U; ++fault) {
+  for (unsigned fault = 0; fault < 5U; ++fault) {
     Fixture g(Mode::MaintenanceOnly);
     g.async_transport.enabled = true;
     g.enterMaintenance();
@@ -242,10 +246,15 @@ void testAsyncMaintenanceBoundary() {
       g.async_transport.result = {output::TransportStatus::Failed,
                                   output::TransportError::IoFailure};
     }
+    if (fault == 4U) {
+      g.async_transport.ready = true;
+      g.async_transport.relay = output::PhysicalOutputState::Off;
+    }
     r = g.maintenance.tick(fault == 2U ? 5200U : 201U, safety);
     assert(r.status == Status::FaultLocked && !r.raw_pending);
     assert(g.async_transport.cancels == 1U && g.raw_transport.count == 0U);
-    assert(g.async_transport.polls == (fault == 3U ? 1U : 0U));
+    assert(g.async_transport.polls == (fault >= 3U ? 1U : 0U));
+    assert(r.reported_relay == output::PhysicalOutputState::Unknown);
     assert(!g.state.find(1U)->has_successful_command);
     assert(!g.maintenance.requestRaw(Role::ExhaustFan, State::On, 6000U));
   }

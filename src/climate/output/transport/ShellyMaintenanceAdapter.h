@@ -140,6 +140,12 @@ private:
     completion = {request_,
                   {ok ? TransportStatus::Completed : TransportStatus::Failed,
                    ok ? TransportError::None : TransportError::IoFailure}};
+    if (ok) {
+      // Completed requires a matching post-write GetStatus response.
+      completion.reported_relay = request_.command.state == BinaryOutputState::On
+                                      ? PhysicalOutputState::On
+                                      : PhysicalOutputState::Off;
+    }
     return true;
   }
 

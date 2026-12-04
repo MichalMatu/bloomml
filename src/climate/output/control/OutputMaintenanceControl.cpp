@@ -115,6 +115,7 @@ void OutputMaintenanceControl::cancelAsync() noexcept {
     async_active_ = false;
     has_raw_result_ = true;
     last_raw_transport_ = {TransportStatus::Failed, TransportError::IoFailure};
+    last_reported_relay_ = PhysicalOutputState::Unknown;
   }
 }
 
@@ -228,6 +229,7 @@ bool OutputMaintenanceControl::requestIdentifyEndpoint(OutputEndpointId endpoint
     return false;
   has_raw_result_ = false;
   last_raw_transport_ = {};
+  last_reported_relay_ = PhysicalOutputState::Unknown;
   last_terminal_status_ = OutputMaintenanceStatus::Ready;
   return true;
 }
@@ -244,6 +246,7 @@ void OutputMaintenanceControl::queueRaw(OutputEndpointId endpoint, BinaryOutputS
   raw_pending_ = true;
   has_raw_result_ = false;
   last_raw_transport_ = {};
+  last_reported_relay_ = PhysicalOutputState::Unknown;
   last_terminal_status_ = OutputMaintenanceStatus::RawPending;
 }
 
@@ -342,14 +345,20 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
       AsyncMaintenanceCompletion completion{};
       if (!async_transport_->poll(async_request_, monotonic_ms, completion))
         return makeReport();
-      if (!sameAsyncRequest(async_request_, completion.request) ||
+      const auto expected_relay = raw_command_.state == BinaryOutputState::On
+                                      ? PhysicalOutputState::On
+                                      : PhysicalOutputState::Off;
+      if ((completion.reported_relay != PhysicalOutputState::Unknown &&
+           completion.reported_relay != expected_relay) ||
+          !sameAsyncRequest(async_request_, completion.request) ||
           completion.result.status != TransportStatus::Completed ||
           completion.result.error != TransportError::None) {
         failClosed();
         return makeReport();
       }
       async_active_ = false;
-      finishRaw(monotonic_ms, completion.result);
+      if (finishRaw(monotonic_ms, completion.result))
+        last_reported_relay_ = completion.reported_relay;
       return makeReport();
     }
     if (lifecycle_.mode() != SupervisorMode::MaintenanceLocked ||
@@ -364,6 +373,7 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
       raw_pending_ = false;
       has_raw_result_ = false;
       last_raw_transport_ = {};
+      last_reported_relay_ = PhysicalOutputState::Unknown;
       last_terminal_status_ = OutputMaintenanceStatus::SafetyVeto;
       return makeReport();
     }
@@ -426,6 +436,7 @@ OutputMaintenanceReport OutputMaintenanceControl::makeReport() const noexcept {
   value.raw_command = raw_command_;
   value.raw_transport = last_raw_transport_;
   value.physical = PhysicalOutputState::Unknown;
+  value.reported_relay = last_reported_relay_;
   value.identify_active = identification_.active();
   value.identify_endpoint = identification_.endpoint();
   value.identify_completed = identification_.completed();

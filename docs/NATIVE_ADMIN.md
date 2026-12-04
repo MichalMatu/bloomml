@@ -843,3 +843,12 @@ with no retry. Read diagnostics retain their existing deadline. This is
 not a guarantee about an already dispatched HTTP operation or the physical
 relay. Native scheduling/latency and maintenance admission remain open;
 no live worker wiring or hardware action. New lease tests are pending.
+
+The dispatch-lease regression and locked ESP32 compilation passed at
+ a3dd1c6 (la-bloomml-shelly-write-dispatch-lease-check-20261204-v1):
+9 selected host suites, five architecture gates, 70% app partition free.
+Native timing remains unqualified. The maintenance completion/report now
+carries device-reported relay evidence separately from independent physical
+observation; a mismatched report fails closed. This enables future socket
+API correlation without inventing relay or load state. Tests pending.
+No runtime wiring or hardware action.

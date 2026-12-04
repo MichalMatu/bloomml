@@ -34,6 +34,7 @@ struct OutputMaintenanceReport {
   OutputCommand raw_command{};
   TxResult raw_transport{};
   PhysicalOutputState physical = PhysicalOutputState::Unknown;
+  PhysicalOutputState reported_relay = PhysicalOutputState::Unknown;
   bool identify_active = false;
   OutputEndpointId identify_endpoint{};
   unsigned identify_completed = 0U;
@@ -109,6 +110,7 @@ private:
   OutputCommand raw_command_{};
   bool has_raw_result_{false};
   TxResult last_raw_transport_{};
+  PhysicalOutputState last_reported_relay_ = PhysicalOutputState::Unknown;
   OutputMaintenanceStatus last_terminal_status_{OutputMaintenanceStatus::Ready};
   std::uint64_t sequence_{0U};
 };

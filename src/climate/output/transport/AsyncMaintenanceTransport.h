@@ -13,6 +13,8 @@ struct AsyncMaintenanceRequest {
 struct AsyncMaintenanceCompletion {
   AsyncMaintenanceRequest request{};
   TxResult result{};
+  // Device-reported relay readback, not independent physical observation.
+  PhysicalOutputState reported_relay = PhysicalOutputState::Unknown;
 };
 
 inline bool sameAsyncRequest(const AsyncMaintenanceRequest& a,

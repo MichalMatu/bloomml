@@ -79,6 +79,7 @@ void testShellyMaintenanceAdapter() {
   assert(adapter.poll(req, 109U, result));
   assert(o::sameAsyncRequest(req, result.request) &&
          result.result.status == o::TransportStatus::Completed);
+  assert(result.reported_relay == o::PhysicalOutputState::On);
   assert(!adapter.poll(req, 110U, result) && port.writes == 1U);
 
   FakePort cancelled;
@@ -98,6 +99,7 @@ void testShellyMaintenanceAdapter() {
   stale.wrong_token = true;
   assert(third.poll(req, 102U, result) && result.result.status == o::TransportStatus::Failed);
   assert(stale.writes == 0U && stale.cancels == 1U);
+  assert(result.reported_relay == o::PhysicalOutputState::Unknown);
 
   FakePort expired;
   o::ShellyMaintenanceAdapter fourth(binding, expired);
