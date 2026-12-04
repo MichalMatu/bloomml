@@ -1,5 +1,5 @@
-#include "climate/runtime/admin/NativePrivateIngress.h"
 #include "climate/runtime/admin/NativeAdminOrigin.h"
+#include "climate/runtime/admin/NativePrivateIngress.h"
 
 #include <cstdlib>
 #include <string>
@@ -19,10 +19,9 @@ int main() {
   check(ip == std::array<std::uint8_t, 4U>{192U, 168U, 1U, 20U});
   check(parseNativeAdminOrigin("https://10.0.0.1", ip));
   check(parseNativeAdminOrigin("https://172.31.0.1", ip));
-  for (auto invalid : {"http://192.168.1.20", "https://192.168.1.020",
-                       "https://192.168.1.20/", "https://192.168.1.20:443",
-                       "https://192.168.1.20@192.168.1.21", "https://192.168.1",
-                       "https://192.168.1.256", "https://192.168.1.0",
+  for (auto invalid : {"http://192.168.1.20", "https://192.168.1.020", "https://192.168.1.20/",
+                       "https://192.168.1.20:443", "https://192.168.1.20@192.168.1.21",
+                       "https://192.168.1", "https://192.168.1.256", "https://192.168.1.0",
                        "https://192.168.1.255", "https://172.32.0.1", "https://8.8.8.8"}) {
     check(!parseNativeAdminOrigin(invalid, ip));
     check(ip == std::array<std::uint8_t, 4U>{});

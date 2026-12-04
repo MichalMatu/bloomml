@@ -19,16 +19,16 @@ int radioEntropy(void*, unsigned char* output, std::size_t size) noexcept {
 // wall time admission. Browser trust installation is separately operator-owned.
 bool validServerIdentity(HttpsIdentity identity, std::string_view origin) noexcept {
   std::array<std::uint8_t, 4U> ip{};
-  if (!parseNativeAdminOrigin(origin, ip) || !identity.certificate ||
-      !identity.certificate_size || identity.certificate_size > 4096U || !identity.private_key ||
-      !identity.private_key_size || identity.private_key_size > 2048U)
+  if (!parseNativeAdminOrigin(origin, ip) || !identity.certificate || !identity.certificate_size ||
+      identity.certificate_size > 4096U || !identity.private_key || !identity.private_key_size ||
+      identity.private_key_size > 2048U)
     return false;
   mbedtls_x509_crt certificate;
   mbedtls_pk_context key;
   mbedtls_x509_crt_init(&certificate);
   mbedtls_pk_init(&key);
   bool valid = mbedtls_x509_crt_parse_der(&certificate, identity.certificate,
-                                         identity.certificate_size) == 0 &&
+                                          identity.certificate_size) == 0 &&
                !mbedtls_x509_time_is_past(&certificate.valid_to) &&
                !mbedtls_x509_time_is_future(&certificate.valid_from);
   bool matching_ip = false;

@@ -18,8 +18,7 @@ inline bool parseNativeAdminOrigin(std::string_view origin,
   std::array<std::uint8_t, 4U> candidate{};
   for (std::size_t i = 0U; i < candidate.size(); ++i) {
     const auto dot = origin.find('.');
-    if ((i != 3U && dot == std::string_view::npos) ||
-        (i == 3U && dot != std::string_view::npos))
+    if ((i != 3U && dot == std::string_view::npos) || (i == 3U && dot != std::string_view::npos))
       return false;
     const auto part = origin.substr(0U, dot);
     if (part.empty() || part.size() > 3U || (part.size() > 1U && part[0] == '0'))
