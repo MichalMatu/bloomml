@@ -524,3 +524,13 @@ are candidate packaged sizes, not linked firmware or RAM measurements.
 Browser qualification must use the existing preview on loopback only,
 with no device endpoints, and verify offline labels, draft preservation
 across navigation and absence of external requests.
+
+The isolated Chrome smoke passed at f9c1ace (receipt
+la-bloomml-native-admin-browser-smoke-20261204-v2) at 1440x900 and
+390x844, including draft preservation and no device/external requests.
+Playwright's bundled Chromium was missing; installed Chrome used a
+fresh headless context. A benign favicon 404 is removed in the entry.
+The presentation projection now has a typed evidence subset and
+synthetic tests; it is not a full wire decoder or admission boundary.
+The preview still supplies null only. Live transport and schema freeze
+are open; no demo measurement is presented as actual hardware evidence.
