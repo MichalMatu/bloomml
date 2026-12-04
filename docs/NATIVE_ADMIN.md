@@ -426,3 +426,26 @@ clock authorization. A future trust consumer must process validity
 loss and generation gaps fail closed (or use an explicitly qualified
 loss latch), and independently validate the operator-confirmed reference.
 No TLS listener, SDK wall-clock setting or clock trust activation exists.
+
+### A1/A2 checkpoint and A4 offline diagnostic work
+
+RTC evidence capture passed host tests, formatting and architecture at
+4cdb622 (receipt la-bloomml-native-rtc-evidence-check-20261204-v1);
+host snapshot/mailbox 968/1040 bytes. The offline clock consumer passed
+gap, invalid intermediate sample, staleness and boot-change tests at
+a23d475 (receipt la-bloomml-native-clock-evidence-continuity-check-20261204-v1).
+No system clock change or listener is enabled. Operator trust bootstrap,
+actual TLS resource/clock qualification and protected route remain open.
+Do not spend the hardware-independent sprint on additional speculative
+authentication layers; proceed with A4 read-only transport diagnostics.
+
+The earlier native Shelly probe failed without a reason. The HTTP
+adapter now has a redacted detailed outcome in addition to its compatible
+boolean interface. It distinguishes request rejection/setup, client init,
+transport failure, HTTP rejection/authorization, oversized/incomplete
+body, cleanup and invalid RPC reply. This classification is at the HTTP
+layer only and is not yet surfaced through the worker/console. No address,
+response body or credential is included in diagnostic results; no
+additional request, scan, retry, write or hardware access is authorized.
+Host fake-client qualification is pending. Actual device identity, Wi-Fi
+coexistence and all six channel readbacks remain separate native gates.
