@@ -109,11 +109,10 @@ const NativeCommissioningMaterial* receiveNativeBootMaterial() noexcept {
   material.shelly = decoded->shelly;
   material.password = &decoded->password;
   material.entropy = entropy;
-  material.identity = {
-      reinterpret_cast<const std::uint8_t*>(decoded->certificate.data()),
-      decoded->certificate.size(),
-      reinterpret_cast<const std::uint8_t*>(decoded->private_key.data()),
-      decoded->private_key.size()};
+  material.identity = {reinterpret_cast<const std::uint8_t*>(decoded->certificate.data()),
+                       decoded->certificate.size(),
+                       reinterpret_cast<const std::uint8_t*>(decoded->private_key.data()),
+                       decoded->private_key.size()};
   material.origin = {origin.data(), static_cast<std::size_t>(length)};
   material.assets = assets;
   material.asset_count = asset_count;
