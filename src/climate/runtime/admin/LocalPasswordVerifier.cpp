@@ -7,8 +7,7 @@
 
 namespace growbox::app::climate_io::runtime::admin {
 
-bool verifyLocalPassword(const LocalPasswordRecord& record,
-                         std::string_view password) noexcept {
+bool verifyLocalPassword(const LocalPasswordRecord& record, std::string_view password) noexcept {
   if (record.version != LocalPasswordRecord::kVersion ||
       password.size() < LocalPasswordRecord::kMinPasswordBytes ||
       password.size() > LocalPasswordRecord::kMaxPasswordBytes ||
@@ -21,9 +20,8 @@ bool verifyLocalPassword(const LocalPasswordRecord& record,
       MBEDTLS_MD_SHA256, reinterpret_cast<const unsigned char*>(password.data()), password.size(),
       record.salt.data(), record.salt.size(), LocalPasswordRecord::kIterations,
       static_cast<std::uint32_t>(candidate.size()), candidate.data());
-  const bool matches = status == 0 &&
-                       mbedtls_ct_memcmp(candidate.data(), record.digest.data(), candidate.size()) ==
-                           0;
+  const bool matches = status == 0 && mbedtls_ct_memcmp(candidate.data(), record.digest.data(),
+                                                        candidate.size()) == 0;
   mbedtls_platform_zeroize(candidate.data(), candidate.size());
   return matches;
 }
