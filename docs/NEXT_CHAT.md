@@ -54,9 +54,24 @@ certificate behavior remains untested. Live station IPv4 binding added;
 qualified at b56aa91 (3 host suites, isolated compile).
 Asset-equipped isolated boot provider qualified at 98efb76 (full linked
 image and 8/8 assets; 60% app partition free; linker DIRAM 97377 bytes).
-Local operator sender added; synthetic regression pending.
-Next: qualify sender, synthetic SDK TLS behavior, then operator approval
-for an attended read-only acceptance window. Real credentials never enter
+Local operator sender qualified at 073a575 (8 Python tests and Ruff,
+receipt la-bloomml-native-bootstrap-sender-check-20261204-v1).
+Production certificate validator extracted and executed against host mbedTLS
+at the same SHA: six synthetic cases PASS (valid identity, wrong IP SAN,
+wrong private key, expired certificate, truncated DER, invalid origin).
+Receipt la-bloomml-native-sdk-identity-runtime-check-20261204-v1.
+SOFTWARE QUALIFIED / HARDWARE HOLD. Await explicit operator approval and
+presence for the isolated read-only acceptance window. Before flashing,
+confirm exact test ESP32-S3, exclusive correct USB port, physical loads
+disconnected or otherwise secured, and available local identity/inventory.
+Use an operator-selected private IPv4 (DHCP reservation if necessary),
+trusted certificate and local hidden password; do not collect secrets
+via chat or agent logs. No flash until these conditions are met.
+Acceptance: boot provisioning, private Wi-Fi setup, HTTPS/login/status,
+read-only Shelly identity and relay evidence, denial of Set, heap/stack
+and latency measurements. Do not enter maintenance or activate ML/IPO.
+Host fixtures do not prove ESP32 TLS, serial transport, or actual hardware
+behavior. No automatic retries or new software scope without evidence. Real credentials never enter
 GitHub or task receipts. Ordinary app_main remains null outside the explicit
 asset-equipped commissioning profile. No switching authority in first build.
 Do not treat the compile-qualified image as flash-ready.

@@ -1244,3 +1244,23 @@ no file export or logging of payload. Synthetic test uses mock serial only.
 Python runtime may retain immutable intermediate secret copies until exit;
 run only as a short local process, not in agent/task logs. Local trust and
 actual UART/TLS qualification still pending. No firmware upload.
+
+Read-only commissioning software checkpoint (073a575):
+- Local sender: 8/8 synthetic Python tests, Ruff, clean tree.
+  Receipt la-bloomml-native-bootstrap-sender-check-20261204-v1.
+- Production validator function executed with host mbedTLS: 6/6 PASS.
+  Correct SAN/key accepted; wrong SAN/key, expired certificate, truncated
+  DER and invalid origin rejected. Host random adapter only, no live
+  listener or device. Receipt
+  la-bloomml-native-sdk-identity-runtime-check-20261204-v1.
+- Full linked image at 98efb76 qualified before sender-only change.
+  8/8 assets, 60% app partition remaining, linker DIRAM 97377 B.
+Decision: stop autonomous software expansion. Await operator-present
+read-only hardware acceptance and explicit flash approval. Confirm target
+and USB port, physical loads secured, actual station/Shelly inventory,
+operator-local trusted identity and credential entry before proceeding.
+Read-only acceptance must verify boot ingress, Wi-Fi, native TLS/login,
+relay readbacks, rejected Set, runtime memory/stack and control timing.
+No maintenance entry, switching, RF TX, or ML/IPO activation. The existing
+installed firmware 594a703 has not been changed. Hardware acceptance,
+runtime resource margin and actual browser TLS remain unqualified.
