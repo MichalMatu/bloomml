@@ -556,3 +556,38 @@ the provisional 262144-byte cap (manifest excluded). This is not a
 linked image or RAM measurement. A loopback-only browser smoke of the
 actual compressed payloads is the next offline gate. It must not be
 interpreted as a production listener or TLS admission test.
+
+The packaged browser smoke passed at 65858c7 (receipt
+la-bloomml-native-admin-packed-browser-check-20261204-v1): desktop
+1440x900 and mobile 390x844, actual gzip HTML/JS/CSS and WOFF2
+served from a loopback-only manifest fixture, draft preserved,
+no external/device requests, no page errors or HTTP failures.
+A3 offline preview and packaging are qualified. Do not equate this
+with native serving or a complete status/configuration integration.
+
+### Next integration boundary — consolidate before hardware
+
+The remaining useful software gate is the actual ESP-IDF HTTPS
+compile-only profile build (previously configured, not built).
+Use the existing dedicated locked profile; do not activate listeners,
+embed credentials, flash, or re-run already passed unrelated tests.
+No further speculative presentation/diagnostic layers are needed
+before selecting the commissioning path.
+
+Operator-present integration is still necessary:
+1. Agree on the local browser trust/bootstrap UX (mTLS lab candidate
+   versus browser-trusted device identity and unique local login).
+   No default passwords, certificate-warning bypass or plaintext secrets.
+2. Specify the explicit read-only Shelly target inventory and confirm
+   the isolated, outputs-locked hardware test window. Do not copy
+   Wi-Fi credentials or real private keys into GitHub tasks or receipts.
+3. Implement and qualify the protected native owner/route, complete
+   wire validation and asset embedding on the selected trust path;
+   only then approve an exact locked firmware image for installation.
+4. Measure native heap/stack/cycle latency, BLE/SD coexistence and real
+   Shelly readings, then qualify browser status and configuration.
+   Profile activation and physical output admission remain separate.
+
+Existing gates and build-only guards remain in force. A1 software
+status, A2 lifecycle/clock and A4 read-only diagnostics are not
+evidence of a working protected service or physical output readiness.
