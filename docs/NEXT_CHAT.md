@@ -52,17 +52,14 @@ Canonical HTTPS private IPv4 origin and pre-listener TLS identity checks added;
 origin regression and SDK compile qualified at 7189455. Actual TLS
 certificate behavior remains untested. Live station IPv4 binding added;
 qualified at b56aa91 (3 host suites, isolated compile).
-Asset-equipped isolated boot provider added with operator UTC reference
-and read-only endpoint callback; full linked compile pending.
-Next: implement the private operator-present local commissioning ingress
-that supplies NativeCommissioningMaterial before starting the isolated
-runtime. Default app_main currently supplies null; no runtime listener,
-worker or socket controls can start without this provider. Keep a single
-existing maintenance owner. Reuse the private USB path for volatile
-credentials; no browser warning bypass, real secrets in GitHub/agent
-tasks or permanent credential storage. Explicitly validate TLS identity,
-origin and allowlisted target mapping, and establish the independent UTC
-reference. Do not treat the compile-qualified image as flash-ready.
+Asset-equipped isolated boot provider qualified at 98efb76 (full linked
+image and 8/8 assets; 60% app partition free; linker DIRAM 97377 bytes).
+Local operator sender added; synthetic regression pending.
+Next: qualify sender, synthetic SDK TLS behavior, then operator approval
+for an attended read-only acceptance window. Real credentials never enter
+GitHub or task receipts. Ordinary app_main remains null outside the explicit
+asset-equipped commissioning profile. No switching authority in first build.
+Do not treat the compile-qualified image as flash-ready.
 First native session must be read-only; any flash or physical switching
 requires a separately authorized operator-present window. On native
 hardware measure runtime heap/stack, login and TLS timing before any

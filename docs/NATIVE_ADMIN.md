@@ -1233,3 +1233,14 @@ ordinary firmware and compile profile without assets stay unchanged.
 No physical port access, firmware upload, live identities, or trust changes.
 Host reference regression and full linked compile pending. Host-side private
 sender and synthetic TLS behavior qualification remain necessary.
+
+Full asset-equipped boot provider qualified at 98efb76 (host, format,
+architecture, linked boot owner, 8/8 assets, 60% app partition remaining;
+97377 bytes linker DIRAM remaining; receipt
+la-bloomml-native-boot-bootstrap-check-20261204-v2). Add local operator
+CLI tools/native_bootstrap.py, with validated inventory, DER IP SAN/key/date
+checks, hidden password and PBKDF2 verifier, explicit port and boot marker,
+no file export or logging of payload. Synthetic test uses mock serial only.
+Python runtime may retain immutable intermediate secret copies until exit;
+run only as a short local process, not in agent/task logs. Local trust and
+actual UART/TLS qualification still pending. No firmware upload.
