@@ -91,8 +91,7 @@ public:
 
 private:
   void observe(std::uint64_t now, WifiReadiness wifi) noexcept {
-    if (!wifi.ready || wifi.generation == 0U || wifi.generation != station_ ||
-        now < last_tick_) {
+    if (!wifi.ready || wifi.generation == 0U || wifi.generation != station_ || now < last_tick_) {
       revoke();
       if (wifi.ready)
         station_ = wifi.generation;
