@@ -47,7 +47,7 @@ namespace admin {
 class CycleSnapshotMailbox;
 class EspNativeAdmin;
 enum class SocketTransport : std::uint8_t;
-}
+} // namespace admin
 
 struct RealInputRuntimeInputServices final {
   LampSafetyTemperatureSource& lamp_temperature;
