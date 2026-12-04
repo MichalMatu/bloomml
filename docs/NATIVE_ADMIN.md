@@ -276,3 +276,28 @@ those checks are resolved.
 
 A2 implementation must not block completion of A1 resource and
 wire-contract checks. No change to physical-output or commissioning gates.
+
+## A1/A2 follow-up evidence — 2026-12-04
+
+- Portable server lifecycle, coherent station readiness/generation, health
+  request admission and fake server owner integration passed focused tests.
+  Wi-Fi changes compiled in the locked network profile at c4490ef.
+- The uninstantiated ESP-IDF 5.5.4 health adapter compiled at 1ba0389
+  (receipt la-bloomml-native-http-compile-check-20261204-v1), including
+  architecture 5/5. Its object was compiled but is not instantiated; linked
+  binary size 0x136920 does not establish the running server overhead.
+  SDK stop waits for thread termination and has no hard deadline; do not
+  run it on the control tick. Only a constant health response is designed.
+- Actual generated status fixtures validated against the draft schema:
+  3017 bytes representative, 5573 bytes fully populated synthetic stress
+  case (a40974a, receipt la-bloomml-native-status-full-wire-check-20261204-v1).
+  Both exact capacity and overflow cases passed. The formatting-only diff
+  was applied at e1bce19. The 8192-byte test buffer is a candidate upper
+  budget, not proof of mathematical maximum or available device memory.
+- A separate offline snapshot-read boundary checks freshness before and
+  after encoding and clears unsuccessful responses. Host qualification
+  pending. No new HTTP route or access to sensitive status is enabled.
+
+Next: finish read-boundary qualification and review authenticated TLS trust
+bootstrap, then qualify actual server footprint and runtime latency with
+outputs locked. Do not equate compile-only evidence with native acceptance.
