@@ -43,6 +43,11 @@ public:
     return false;
   }
 
+  bool admitsCommissioning(OutputEndpointId endpoint) const noexcept override {
+    const auto* binding = find(endpoint);
+    return binding && binding->channel.actuator;
+  }
+
   std::uint64_t transactionBudgetMs() const noexcept override {
     return ShellyRpcTransaction::kTimeoutMs;
   }

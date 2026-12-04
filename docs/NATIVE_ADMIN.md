@@ -862,3 +862,14 @@ new write is admitted. Future serialized integration must recheck before
 each owner poll and drain any outstanding network work before reuse.
 This is a portable seam only, not a native route or physical activation.
 Inventory/role capacity remains a separate unresolved integration gate.
+
+Exact revocation passed ten host suites and five architecture gates at
+65c884f (la-bloomml-exact-revocation-check-20261204-v1). Add isolated
+commissioning raw admission to the same maintenance owner, independent of
+role capacity. Only an unassigned endpoint with explicit async actuator
+binding, in MaintenanceOnly/MaintenanceLocked, can enter this path. No
+synchronous fallback, no role state mutation, no automatic rearm. Keep
+single-flight request/result, existing safety checks and fault locking.
+This only covers async commissioning (Shelly); RF unassigned binding and
+serialized SocketApi integration remain open. No native route/wiring or
+hardware admission. Regression pending.

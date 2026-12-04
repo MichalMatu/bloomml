@@ -60,6 +60,7 @@ void testShellyMaintenanceAdapter() {
   o::ShellyMaintenanceAdapter adapter(binding, port);
   o::AsyncMaintenanceCompletion result{};
   assert(adapter.handles(1U) && !adapter.handles(2U));
+  assert(adapter.admitsCommissioning(1U) && !adapter.admitsCommissioning(2U));
   assert(adapter.start(req) && port.dispatches == 0U);
   assert(!adapter.start(req));
   assert(!adapter.poll(req, 101U, result) && port.last.method == Method::GetDeviceInfo);
@@ -141,6 +142,7 @@ void testShellyMaintenanceAdapter() {
   binding.channel.actuator = false;
   o::ShellyMaintenanceAdapter meter(binding, expired);
   assert(meter.handles(1U) && !meter.start(req));
+  assert(!meter.admitsCommissioning(1U));
 
   // One transaction/port across four strip channels and two Gen3 plugs.
   o::ShellyMaintenanceAdapter::Bindings bindings{};

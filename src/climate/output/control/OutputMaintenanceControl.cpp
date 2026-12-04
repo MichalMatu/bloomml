@@ -234,6 +234,21 @@ bool OutputMaintenanceControl::requestIdentifyEndpoint(OutputEndpointId endpoint
   return true;
 }
 
+bool OutputMaintenanceControl::requestCommissioningRaw(OutputEndpointId endpoint,
+                                                        BinaryOutputState state,
+                                                        std::uint64_t monotonic_ms) noexcept {
+  if (!valid_ || transitionActive() || !lifecycle_.maintenanceOnly() ||
+      lifecycle_.mode() != SupervisorMode::MaintenanceLocked ||
+      !binaryStateValid(state) || !isValidOutputEndpoint(endpoint) ||
+      findOutputPolicyEndpoint(policy_, endpoint) || state_store_.find(endpoint) ||
+      !async_transport_ || !async_transport_->handles(endpoint) ||
+      !async_transport_->admitsCommissioning(endpoint))
+    return false;
+  queueRaw(endpoint, state, monotonic_ms);
+  commissioning_ = true;
+  return true;
+}
+
 bool OutputMaintenanceControl::cancelRawRequest(std::uint64_t sequence) noexcept {
   if (!raw_pending_ || identification_.active() || sequence == 0U ||
       sequence != raw_command_.sequence)
@@ -244,6 +259,7 @@ bool OutputMaintenanceControl::cancelRawRequest(std::uint64_t sequence) noexcept
 
 void OutputMaintenanceControl::queueRaw(OutputEndpointId endpoint, BinaryOutputState state,
                                         std::uint64_t monotonic_ms) noexcept {
+  commissioning_ = false;
   raw_command_ = {};
   raw_command_.endpoint = endpoint;
   raw_command_.state = state;
@@ -341,6 +357,13 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
   }
 
   if (raw_pending_) {
+    if (commissioning_ &&
+        (!lifecycle_.maintenanceOnly() || !async_transport_ ||
+         !async_transport_->handles(raw_command_.endpoint) ||
+         !async_transport_->admitsCommissioning(raw_command_.endpoint))) {
+      failClosed();
+      return makeReport();
+    }
     if (async_active_) {
       if (lifecycle_.mode() != SupervisorMode::MaintenanceLocked ||
           lifecycle_.generation() != async_request_.lifecycle_generation ||
@@ -386,8 +409,9 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
       return makeReport();
     }
     raw_command_.due_ms = monotonic_ms;
-    if (!state_store_.recordDesired(raw_command_) || !state_store_.recordResolved(raw_command_) ||
-        !clearPhysicalUncertainty(raw_command_.endpoint)) {
+    if (!commissioning_ &&
+        (!state_store_.recordDesired(raw_command_) || !state_store_.recordResolved(raw_command_) ||
+         !clearPhysicalUncertainty(raw_command_.endpoint))) {
       failClosed();
       return makeReport();
     }
@@ -408,13 +432,17 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
       async_active_ = true;
       return makeReport();
     }
+    if (commissioning_) {
+      failClosed();
+      return makeReport();
+    }
     finishRaw(monotonic_ms, raw_transport_.send(raw_command_));
   }
   return makeReport();
 }
 
 bool OutputMaintenanceControl::finishRaw(std::uint64_t now, TxResult tx) noexcept {
-  if (!state_store_.recordAttempt(raw_command_, now, tx)) {
+  if (!commissioning_ && !state_store_.recordAttempt(raw_command_, now, tx)) {
     failClosed();
     return false;
   }
@@ -422,7 +450,8 @@ bool OutputMaintenanceControl::finishRaw(std::uint64_t now, TxResult tx) noexcep
   last_raw_transport_ = tx;
   raw_pending_ = false;
   if (tx.status == TransportStatus::Completed) {
-    synchronizeBinary(raw_command_, now);
+    if (!commissioning_)
+      synchronizeBinary(raw_command_, now);
     identification_.finishStep(now);
     last_terminal_status_ = OutputMaintenanceStatus::Ready;
   } else {

@@ -22,7 +22,10 @@ public:
 class FakeAsync final : public output::AsyncMaintenanceTransport {
 public:
   bool handles(output::OutputEndpointId endpoint) const noexcept override {
-    return enabled && endpoint == 1U;
+    return enabled && (endpoint == 1U || endpoint == 10U);
+  }
+  bool admitsCommissioning(output::OutputEndpointId endpoint) const noexcept override {
+    return commissioning && endpoint == 10U;
   }
   bool start(const output::AsyncMaintenanceRequest& request) noexcept override {
     ++starts;
@@ -42,7 +45,7 @@ public:
   void cancel(const output::AsyncMaintenanceRequest&) noexcept override {
     ++cancels;
   }
-  bool enabled{}, ready{}, stale{}, accept_start{true};
+  bool enabled{}, ready{}, stale{}, accept_start{true}, commissioning{};
   unsigned starts{}, polls{}, cancels{};
   output::AsyncMaintenanceRequest last{};
   output::PhysicalOutputState relay = output::PhysicalOutputState::Unknown;
@@ -260,6 +263,53 @@ void testAsyncMaintenanceBoundary() {
   }
 }
 
+void testUnassignedCommissioning() {
+  using Mode = output::OutputStartupMode;
+  using State = output::BinaryOutputState;
+  using Status = output::OutputMaintenanceStatus;
+  Fixture f(Mode::MaintenanceOnly);
+  f.async_transport.enabled = true;
+  f.async_transport.commissioning = true;
+  assert(!f.maintenance.requestCommissioningRaw(10U, State::On, 1U));
+  f.enterMaintenance();
+  assert(!f.maintenance.requestRawEndpoint(10U, State::On, 200U));
+  assert(!f.maintenance.requestCommissioningRaw(1U, State::On, 200U));
+  assert(!f.maintenance.requestCommissioningRaw(11U, State::On, 200U));
+  assert(f.maintenance.requestCommissioningRaw(10U, State::On, 200U));
+  assert(f.maintenance.tick(200U, {}).raw_pending);
+  assert(!f.maintenance.requestCommissioningRaw(10U, State::Off, 201U));
+  f.async_transport.ready = true;
+  f.async_transport.relay = output::PhysicalOutputState::On;
+  const auto r = f.maintenance.tick(201U, {});
+  assert(r.status == Status::Ready && r.has_raw_result && !r.raw_pending);
+  assert(r.raw_command.endpoint == 10U && r.reported_relay == output::PhysicalOutputState::On);
+  assert(r.physical == output::PhysicalOutputState::Unknown);
+  assert(f.state.find(10U) == nullptr && !f.state.find(1U)->has_successful_command);
+  assert(f.raw_transport.count == 0U && f.async_transport.starts == 1U);
+  assert(!f.maintenance.requestExit());
+
+  Fixture normal;
+  normal.bootstrapAutomatic();
+  normal.enterMaintenance();
+  normal.async_transport.enabled = true;
+  normal.async_transport.commissioning = true;
+  assert(!normal.maintenance.requestCommissioningRaw(10U, State::On, 200U));
+
+  for (bool reserved : {false, true}) {
+    Fixture g(Mode::MaintenanceOnly);
+    g.async_transport.enabled = true;
+    g.async_transport.commissioning = true;
+    g.enterMaintenance();
+    assert(g.maintenance.requestCommissioningRaw(10U, State::On, 200U));
+    if (reserved)
+      g.maintenance.tick(200U, {});
+    g.async_transport.commissioning = false;
+    assert(g.maintenance.tick(201U, {}).status == Status::FaultLocked);
+    assert(g.async_transport.cancels == (reserved ? 1U : 0U));
+    assert(g.async_transport.polls == 0U && g.raw_transport.count == 0U);
+  }
+}
+
 void testExactRawCancellation() {
   using Mode = output::OutputStartupMode;
   using State = output::BinaryOutputState;
@@ -432,6 +482,7 @@ int main() {
   testIdentificationSequence();
   testAsyncMaintenanceBoundary();
   testExactRawCancellation();
+  testUnassignedCommissioning();
   testRawDeniedOutsideMaintenance();
   testSafeEntryCompletesBeforeMaintenanceAndClearsPhysicalTruth();
   testHardSafetyVetoAndAlignedRawCommand();

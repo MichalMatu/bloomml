@@ -35,6 +35,10 @@ class AsyncMaintenanceTransport {
 public:
   virtual ~AsyncMaintenanceTransport() = default;
   virtual bool handles(OutputEndpointId endpoint) const noexcept = 0;
+  // Explicit immutable transport binding; does not by itself grant authority.
+  virtual bool admitsCommissioning(OutputEndpointId) const noexcept {
+    return false;
+  }
   virtual std::uint64_t transactionBudgetMs() const noexcept {
     return 5000U;
   }
