@@ -1016,3 +1016,10 @@ target_compile_features(native_admin_clock_evidence_tests PRIVATE cxx_std_17)
 target_compile_options(native_admin_clock_evidence_tests PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(native_admin_clock_evidence_tests PRIVATE Threads::Threads)
 add_test(NAME native_admin_clock_evidence_tests COMMAND native_admin_clock_evidence_tests)
+
+add_executable(shelly_diagnostic_pass_tests
+  "${PROJECT_ROOT}/test/test_shelly_diagnostic_pass/test_main.cpp")
+target_include_directories(shelly_diagnostic_pass_tests PRIVATE "${PROJECT_ROOT}/src")
+target_compile_features(shelly_diagnostic_pass_tests PRIVATE cxx_std_17)
+target_compile_options(shelly_diagnostic_pass_tests PRIVATE -Wall -Wextra -Wpedantic)
+add_test(NAME shelly_diagnostic_pass_tests COMMAND shelly_diagnostic_pass_tests)
