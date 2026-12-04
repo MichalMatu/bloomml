@@ -101,7 +101,7 @@ public:
 
   // Serialized maintenance owner only; never start while a command is reserved.
   bool startProbe(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi,
-                   bool maintenance_idle) noexcept {
+                  bool maintenance_idle) noexcept {
     return valid_ && maintenance_idle && !adapter_.active() && probe_.start(endpoint, now, wifi);
   }
 
@@ -110,7 +110,7 @@ public:
   }
 
   bool readProbe(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi,
-                  output::ShellySwitchReadback& status) const noexcept {
+                 output::ShellySwitchReadback& status) const noexcept {
     return probe_.read(endpoint, now, wifi, status);
   }
 
