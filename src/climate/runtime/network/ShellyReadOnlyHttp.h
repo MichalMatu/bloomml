@@ -19,6 +19,21 @@ inline bool validShellyReadOnlyLocation(const ShellyReadOnlyLocation& location) 
   return private_ip && ip[3] != 0U && ip[3] != 255U && output::validShellyChannel(location.channel);
 }
 
+// Redacted transport outcome; never includes address, body or credentials.
+enum class ShellyReadOnlyHttpResult : std::uint8_t {
+  Ok,
+  InvalidRequest,
+  ClientInitFailed,
+  RequestSetupFailed,
+  TransportFailed,
+  HttpUnauthorized,
+  HttpRejected,
+  BodyOverflow,
+  IncompleteBody,
+  CleanupFailed,
+  InvalidRpcReply
+};
+
 // One explicit, private network location. Called only from a network worker;
 // never call this blocking exchange from the climate or safety tick.
 // The ESP-IDF socket timeout is not a whole-transaction deadline.
@@ -29,7 +44,11 @@ public:
   ShellyReadOnlyHttp& operator=(const ShellyReadOnlyHttp&) = delete;
 
   bool exchange(const output::ShellyRpcRequest& request,
-                output::ShellyRpcResponse& response) noexcept;
+                output::ShellyRpcResponse& response) noexcept {
+    return exchangeDetailed(request, response) == ShellyReadOnlyHttpResult::Ok;
+  }
+  ShellyReadOnlyHttpResult exchangeDetailed(const output::ShellyRpcRequest& request,
+                                           output::ShellyRpcResponse& response) noexcept;
 
 private:
   const ShellyReadOnlyLocation location_;
