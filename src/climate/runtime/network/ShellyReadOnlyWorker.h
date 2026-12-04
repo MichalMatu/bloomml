@@ -1,6 +1,6 @@
 #pragma once
 
-#include "climate/runtime/network/ShellyCommissioningConfig.h"
+#include "climate/runtime/network/ShellyCommissioningProbe.h"
 #include "climate/runtime/network/ShellyReadOnlyMailbox.h"
 #include "climate/runtime/network/ShellyRpcTokenSequencer.h"
 #include <freertos/FreeRTOS.h>
@@ -91,12 +91,31 @@ class ShellyCommissioningOwner final {
 public:
   explicit ShellyCommissioningOwner(const ShellyCommissioningConfig& config) noexcept
       : port_(config.targets), adapter_(config.bindings(), config.targets.count, port_),
-        valid_(config.valid() && adapter_.valid()) {}
+        probe_(config, port_), valid_(config.valid() && adapter_.valid()) {}
   ShellyCommissioningOwner(const ShellyCommissioningOwner&) = delete;
   ShellyCommissioningOwner& operator=(const ShellyCommissioningOwner&) = delete;
 
   bool begin() noexcept {
     return valid_ && port_.begin();
+  }
+
+  // Serialized maintenance owner only; never start while a command is reserved.
+  bool startProbe(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi,
+                   bool maintenance_idle) noexcept {
+    return valid_ && maintenance_idle && !adapter_.active() && probe_.start(endpoint, now, wifi);
+  }
+
+  void tickProbe(std::uint64_t now, WifiReadiness wifi) noexcept {
+    probe_.tick(now, wifi);
+  }
+
+  bool readProbe(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi,
+                  output::ShellySwitchReadback& status) const noexcept {
+    return probe_.read(endpoint, now, wifi, status);
+  }
+
+  void revokeProbe() noexcept {
+    probe_.revoke();
   }
 
   output::AsyncMaintenanceTransport* transport() noexcept {
@@ -106,6 +125,7 @@ public:
 private:
   ShellyMaintenanceRpcPort port_;
   output::ShellyMaintenanceAdapter adapter_;
+  ShellyCommissioningProbe probe_;
   const bool valid_;
 };
 

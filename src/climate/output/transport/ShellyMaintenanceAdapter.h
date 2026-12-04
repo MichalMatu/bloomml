@@ -103,6 +103,10 @@ public:
     }
   }
 
+  bool active() const noexcept {
+    return active_;
+  }
+
   bool writeMayHaveBeenDispatched() const noexcept {
     return rpc_.writeDispatched();
   }

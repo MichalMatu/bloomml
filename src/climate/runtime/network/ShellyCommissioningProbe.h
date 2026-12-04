@@ -1,0 +1,120 @@
+#pragma once
+
+#include "climate/runtime/network/ShellyCommissioningConfig.h"
+#include "climate/runtime/network/WifiReadinessState.h"
+
+namespace growbox::app::climate_io::runtime {
+
+// Explicit read-only probe on the same serialized port as maintenance.
+// The caller must not run this alongside a maintenance transaction.
+class ShellyCommissioningProbe final {
+public:
+  static constexpr std::uint64_t kProbeMs = 10000U;
+  static constexpr std::uint64_t kEvidenceMs = 30000U;
+
+  ShellyCommissioningProbe(const ShellyCommissioningConfig& config,
+                           output::ShellyRpcPort& port) noexcept
+      : config_(config), port_(port) {}
+
+  bool start(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi) noexcept {
+    const auto index = find(endpoint);
+    if (active_ || !port_.idle() || index == config_.targets.count || !wifi.ready ||
+        wifi.generation == 0U || now > std::numeric_limits<std::uint64_t>::max() - kProbeMs ||
+        token_ > output::kShellyRpcMaxToken - 2U)
+      return false;
+    index_ = index;
+    evidence_[index_] = {};
+    station_ = wifi.generation;
+    started_ = now;
+    deadline_ = now + kProbeMs;
+    method_ = output::ShellyRpcMethod::GetDeviceInfo;
+    active_ = submit();
+    return active_;
+  }
+
+  void tick(std::uint64_t now, WifiReadiness wifi) noexcept {
+    if (!active_)
+      return;
+    if (!wifi.ready || wifi.generation != station_ || now < started_ || now >= deadline_) {
+      port_.cancel();
+      active_ = false;
+      return;
+    }
+    output::ShellyRpcResponse response{};
+    if (!port_.receive(response))
+      return;
+    const auto& channel = config_.targets.locations[index_].channel;
+    if (!response.ok || response.token != token_ || response.method != method_ ||
+        !output::sameShellyChannel(response.observed, channel)) {
+      active_ = false;
+      return;
+    }
+    if (method_ == output::ShellyRpcMethod::GetDeviceInfo) {
+      method_ = output::ShellyRpcMethod::GetStatus;
+      active_ = submit();
+      return;
+    }
+    if (response.status.available && output::sameShellyChannel(response.status.channel, channel) &&
+        (!response.status.has_power || std::isfinite(response.status.power_w)))
+      evidence_[index_] = {station_, started_, response.status};
+    active_ = false;
+  }
+
+  bool active() const noexcept {
+    return active_;
+  }
+
+  bool read(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi,
+            output::ShellySwitchReadback& status) const noexcept {
+    status = {};
+    const auto index = find(endpoint);
+    if (index == config_.targets.count || active_ || !wifi.ready || wifi.generation == 0U)
+      return false;
+    const auto& item = evidence_[index];
+    if (item.station != wifi.generation || !item.status.available || now < item.observed_ms ||
+        now - item.observed_ms >= kEvidenceMs)
+      return false;
+    status = item.status;
+    return true;
+  }
+
+  void revoke() noexcept {
+    if (active_)
+      port_.cancel();
+    active_ = false;
+    evidence_ = {};
+  }
+
+private:
+  struct Evidence {
+    std::uint32_t station{};
+    std::uint64_t observed_ms{};
+    output::ShellySwitchReadback status{};
+  };
+
+  std::size_t find(output::OutputEndpointId endpoint) const noexcept {
+    if (config_.valid())
+      for (std::size_t i = 0U; i < config_.targets.count; ++i)
+        if (config_.endpoints[i] == endpoint)
+          return i;
+    return config_.targets.count;
+  }
+
+  bool submit() noexcept {
+    return port_.dispatch({++token_, method_, config_.targets.locations[index_].channel, false},
+                          deadline_);
+  }
+
+  const ShellyCommissioningConfig config_;
+  output::ShellyRpcPort& port_;
+  std::array<Evidence, ShellyReadOnlyTargets::kCapacity> evidence_{};
+  std::size_t index_{};
+  std::uint64_t token_{};
+  std::uint64_t started_{};
+  std::uint64_t deadline_{};
+  std::uint32_t station_{};
+  output::ShellyRpcMethod method_{};
+  bool active_{};
+};
+
+} // namespace growbox::app::climate_io::runtime

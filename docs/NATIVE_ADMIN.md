@@ -1031,3 +1031,13 @@ have independent logical counters. Add bounded token translation at the
 existing maintenance port, preserve logical response correlation, consume
 cancelled IDs and reject stale/mismatched replies. No second worker or
 live diagnostic integration yet. Focused test and compile pending.
+
+Shared RPC token translation passed at ac54f75: targeted Shelly host suite,
+format, architecture and locked compile (receipt
+la-bloomml-shared-rpc-sequencer-check-20261204-v2). Add explicit read-only
+identity/status probe using the same serialized maintenance RPC port,
+with per-channel evidence, live station generation and conservative
+30-second evidence lifetime. Only the existing owner may start it when
+maintenance is idle; no periodic retry, automatic switching, new task or
+live integration. Probe results are reported relay state, not independent
+physical feedback. Provisional expiry and native scheduling need testing.

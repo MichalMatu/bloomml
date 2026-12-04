@@ -1,5 +1,5 @@
 #include "climate/output/transport/ShellyMaintenanceAdapter.h"
-#include "climate/runtime/network/ShellyCommissioningConfig.h"
+#include "climate/runtime/network/ShellyCommissioningProbe.h"
 #include "climate/runtime/network/ShellyRpcTokenSequencer.h"
 
 #include <cassert>
@@ -210,6 +210,30 @@ void testShellyMaintenanceAdapter() {
   duplicate_config = config;
   duplicate_config.targets.locations[1].ipv4[3]++;
   assert(!duplicate_config.valid());
+
+  FakePort probe_port;
+  probe_port.expected_deadline = 10100U;
+  r::ShellyCommissioningProbe probe(config, probe_port);
+  const r::WifiReadiness wifi{true, 1U};
+  o::ShellySwitchReadback observed{};
+  assert(!probe.read(config.endpoints[0], 100U, wifi, observed));
+  assert(probe.start(config.endpoints[0], 100U, wifi));
+  assert(!probe.start(config.endpoints[1], 100U, wifi));
+  probe_port.ready = true;
+  probe.tick(101U, wifi);
+  assert(probe.active() && probe_port.last.method == Method::GetStatus);
+  probe_port.ready = true;
+  probe.tick(102U, wifi);
+  assert(!probe.active() && probe_port.writes == 0U);
+  assert(probe.read(config.endpoints[0], 102U, wifi, observed) && observed.available);
+  assert(!probe.read(config.endpoints[1], 102U, wifi, observed));
+  assert(!probe.read(config.endpoints[0], 102U, {true, 2U}, observed));
+  assert(!probe.read(config.endpoints[0], 30100U, wifi, observed));
+  probe_port.expected_deadline = 10300U;
+  assert(probe.start(config.endpoints[0], 300U, wifi));
+  probe.tick(301U, {false, 1U});
+  assert(!probe.active() && probe_port.writes == 0U);
+  assert(!probe.read(config.endpoints[0], 302U, wifi, observed));
 
   FakePort shared;
   o::ShellyMaintenanceAdapter multi(bindings, bindings.size(), shared);
