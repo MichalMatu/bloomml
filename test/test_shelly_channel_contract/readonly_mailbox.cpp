@@ -93,4 +93,51 @@ void testShellyReadOnlyMailbox() {
   assert(diagnostic.completion == Completion::Deadline);
   assert(!box.poll(now, response, &diagnostic));
   assert(diagnostic.completion == Completion::Unavailable);
+
+  r::ShellyReadOnlyTargets targets{};
+  targets.count = 6U;
+  for (std::size_t i = 0; i < 4U; ++i) {
+    targets.locations[i] = location;
+    targets.locations[i].channel.component = static_cast<std::uint8_t>(i);
+  }
+  for (std::size_t i = 4U; i < 6U; ++i) {
+    targets.locations[i] = location;
+    targets.locations[i].ipv4[3] = static_cast<std::uint8_t>(i + 30U);
+    targets.locations[i].channel.mac[5] = static_cast<std::uint8_t>(i + 10U);
+    targets.locations[i].channel.generation = 3U;
+    targets.locations[i].channel.component = 0U;
+  }
+  assert(targets.valid());
+  auto invalid = targets;
+  invalid.locations[1] = invalid.locations[0];
+  assert(!invalid.valid());
+  invalid = targets;
+  invalid.locations[4].ipv4 = invalid.locations[0].ipv4;
+  assert(!invalid.valid());
+  invalid = targets;
+  invalid.locations[1].ipv4[3]++;
+  assert(!invalid.valid());
+  invalid = targets;
+  invalid.locations[4].channel.component = 1U;
+  assert(!invalid.valid());
+  invalid = targets;
+  invalid.count = 7U;
+  assert(!invalid.valid());
+
+  r::ShellyReadOnlyMailbox shared(targets);
+  for (std::size_t i = 0; i < targets.count; ++i) {
+    o::ShellyRpcRequest read{i + 1U, o::ShellyRpcMethod::GetStatus,
+                            targets.locations[i].channel, false};
+    assert(shared.submit(read, now, 400));
+    assert(!shared.submit(read, now, 400));
+    assert(shared.workOnce(clock, exchange));
+    assert(shared.poll(now, response, &diagnostic) && response.ok);
+    assert(o::sameShellyChannel(response.observed, read.target));
+  }
+  o::ShellyRpcRequest unknown{7U, o::ShellyRpcMethod::GetStatus, location.channel, false};
+  unknown.target.mac[5] = 99U;
+  assert(!shared.submit(unknown, now, 400));
+  r::ShellyReadOnlyMailbox rejected(invalid);
+  unknown.target = targets.locations[0].channel;
+  assert(!rejected.submit(unknown, now, 400));
 }
