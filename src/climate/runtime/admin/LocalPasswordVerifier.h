@@ -25,7 +25,6 @@ struct LocalPasswordRecord {
 // Run only in the dedicated, rate-limited login owner, never the control
 // loop. Input storage remains caller-owned and must be cleared there.
 // False includes unenrolled, malformed, incorrect and SDK failure.
-bool verifyLocalPassword(const LocalPasswordRecord& record,
-                         std::string_view password) noexcept;
+bool verifyLocalPassword(const LocalPasswordRecord& record, std::string_view password) noexcept;
 
 } // namespace growbox::app::climate_io::runtime::admin
