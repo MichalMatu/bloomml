@@ -86,7 +86,8 @@ public:
       diagnostic_ = {!connected ? ShellyProbeFailure::Disconnected
                                 : (now < completed_ ? ShellyProbeFailure::ClockRegression
                                                     : ShellyProbeFailure::Stale),
-                     state_, {}};
+                     state_,
+                     {}};
       state_ = ShellyProbeState::Expired;
       status_ = {};
     }
@@ -100,7 +101,7 @@ public:
       worker_->cancel();
       fail(!connected ? ShellyProbeFailure::Disconnected
                       : (now < last_tick_ ? ShellyProbeFailure::ClockRegression
-                                        : ShellyProbeFailure::Deadline));
+                                          : ShellyProbeFailure::Deadline));
       return;
     }
     last_tick_ = now;
