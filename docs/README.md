@@ -1,6 +1,6 @@
 # BloomML — documentation map
 
-**Resume point (2026-12-03): M01–M06 CLOSED_SCOPED (software host/fake). H0 historical PASS, H1 PARTIAL, IPO activation CLOSED.** Start with [NEXT_CHAT.md](NEXT_CHAT.md) and [M06 evidence](checkpoints/2026-12-03-bloomml-m06-software-integration.md). Hardware work remains deferred; native NVS qualification is operator-owned and was skipped.
+**Resume point (2026-12-05): M01–M06 CLOSED_SCOPED; native admin HTTPS/Shelly software qualified, hardware HOLD. H0 historical PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED.** Start with [NEXT_CHAT.md](NEXT_CHAT.md), [NATIVE_ADMIN.md](NATIVE_ADMIN.md) and [TEST_LAB.md](TEST_LAB.md). Native NVS qualification remains operator-owned and skipped.
 
 Current product docs are authoritative; dated checkpoints preserve implementation evidence. The latest [repository repair checkpoint](checkpoints/2026-11-07-bloomml-general-repository-repair.md) records exact-source web/panel gates and the physical gate still blocked. Historical plans do not reopen closed work.
 
@@ -14,7 +14,7 @@ For normal product work read, in order:
 4. `PRODUCT_DIRECTION.md` — what the operator product is and which panels are only research/developer tools.
 5. `ARCHITECTURE.md` — ownership and runtime boundaries.
 6. `PROJECT_ROADMAP.md` — current order of work.
-7. The subsystem document for the change. For the current display stage that is `DISPLAY_UI_PORT.md`.
+7. The subsystem document for the change. Current commissioning uses `NATIVE_ADMIN.md`; verification uses `TEST_LAB.md`.
 
 `PROJECT_LAYOUT.md` is the repository map. `IO_MAP.md` is the compact I/O/runtime map.
 
@@ -27,14 +27,16 @@ For normal product work read, in order:
 | `PRODUCT_DIRECTION.md` | canonical product UX/contract direction and ML qualification gates |
 | `AUDIT_STATUS.md` | scoped audit results, evidence limits and open full-audit gates |
 | `checkpoints/2026-11-07-bloomml-general-repository-repair.md` | new source audit, repairs, test evidence and next-chat boundary |
-| `NEXT_CHAT.md` | exact resume procedure: M06 software integration; deferred hardware gates |
+| `NEXT_CHAT.md` | single current resume procedure; read-only native acceptance hold |
 | `checkpoints/2026-11-07-bloomml-documentation-freeze-handoff.md` | final consolidated checkpoint and restart dependency |
 | `checkpoints/2026-11-07-bloomml-ipo-v2-hardware-qualification-gate.md` | new CrowPanel build and NVS adapter fault-matrix evidence; authorized device absent |
 | `checkpoints/2026-11-07-bloomml-ipo-v2-activation-transaction.md` | qualified host-only transaction owner, explicit closed hardware gate and remaining device gates |
 | `checkpoints/2026-11-07-bloomml-ipo-quality-gate-b5.md` | prior B5 change record, now host-qualified at the later transaction checkpoint |
 | `ARCHITECTURE.md` | stable ownership/safety architecture |
 | `PROJECT_ROADMAP.md` | ordered product priorities |
-| `DISPLAY_UI_PORT.md` | live plan/contract for Clay/menu/button/simulator work |
+| `NATIVE_ADMIN.md` | native HTTPS, authentication, read-only Shelly and commissioning boundaries |
+| `TEST_LAB.md` | scoped lab entrypoints, replay, ML and hardware evidence |
+| `DISPLAY_UI_PORT.md` | Clay/menu/button/simulator contract |
 | `PROJECT_LAYOUT.md` | repository structure and where new code belongs |
 | `IO_MAP.md` | compact production I/O and truth boundaries |
 | `SANDBOX_EXECUTION_FLOW.md` | repository-only execution workflow |

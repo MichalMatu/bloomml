@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -229,7 +230,13 @@ def crosscheck_sd_console(sd_path: Path, serial_path: Path) -> dict[str, Any]:
     uptime and recorded RTC fields are checked. No nearest-neighbor matching,
     and no inference about synchronization with an external meter.
     """
-    sd = prepare_sd_capture(sd_path)
+    return _crosscheck_sd_console(prepare_sd_capture(sd_path), serial_path)
+
+
+def _crosscheck_sd_console(sd: dict[str, Any], serial_path: Path) -> dict[str, Any]:
+    firmware = sd["session"]["firmware_sha"]
+    if not isinstance(firmware, str) or re.fullmatch(r"[0-9a-f]{40}", firmware) is None:
+        raise ValueError("unproven SD firmware identity")
     raw = serial_path.read_bytes()
     serial_by_time = {}
     previous = None
@@ -237,7 +244,7 @@ def crosscheck_sd_console(sd_path: Path, serial_path: Path) -> dict[str, Any]:
         if not line.strip():
             continue
         row = _decode(line)
-        if row.get("soak_v") != 3 or row.get("firmware_sha") != sd["session"]["firmware_sha"]:
+        if row.get("soak_v") != 3 or row.get("firmware_sha") != firmware:
             raise ValueError("serial capture schema or firmware mismatch")
         uptime = _integer(row["uptime_ms"])
         if previous is not None and uptime <= previous:
@@ -311,6 +318,7 @@ def crosscheck_sd_console(sd_path: Path, serial_path: Path) -> dict[str, Any]:
         "complete_runtime_replay": False,
         "physical_qualification": False,
         "external_clock_alignment_verified": False,
+        "same_boot_verified": False,
     }
 
 
@@ -324,7 +332,7 @@ def main() -> int:
     if args.meter:
         result["meter"] = prepare_meter_capture(args.meter)
     if args.serial:
-        result["crosscheck"] = crosscheck_sd_console(args.sd, args.serial)
+        result["crosscheck"] = _crosscheck_sd_console(result["sd"], args.serial)
     print(json.dumps(result, allow_nan=False, separators=(",", ":")))
     return 1 if args.serial and not result["crosscheck"]["passed"] else 0
 

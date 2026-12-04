@@ -37,6 +37,14 @@ Use `docs/README.md` for documentation navigation and `CURRENT_STATUS.md` for ac
 │       ├── output/
 │       ├── rf433/
 │       ├── runtime/
+│       │   ├── admin/          # HTTPS/session/API, bounded owner mailboxes, provisioning
+│       │   ├── console/        # explicit local diagnostics/maintenance requests
+│       │   ├── core/           # runtime composition, lifetime and tick orchestration
+│       │   ├── diagnostics/    # diagnostics only
+│       │   ├── network/        # Wi-Fi and Shelly transport/evidence
+│       │   ├── profile/        # profile decode, journal/activation orchestration
+│       │   ├── schedule/       # schedule adapters
+│       │   └── telemetry/      # reporting/log projection
 │       ├── storage/
 │       └── telemetry/
 ├── test/                       # portable/host C++ tests
@@ -65,6 +73,31 @@ Use `docs/README.md` for documentation navigation and `CURRENT_STATUS.md` for ac
 - `display/*`: observer-only e-ink presentation, async transaction/service and native SSD1680 ownership.
 
 Do not move climate policy into transport, direct configured-output writes into runtime/console code, or control ownership into display/UI code.
+
+## Native administration boundary
+
+- EspNativeAdmin composes server, session, API, mailbox and bridge; construction
+  does not start work or grant physical authority.
+- SocketHttpMailbox transfers bounded requests to the existing maintenance
+  owner; SocketMaintenanceBridge calls before/after its single existing tick.
+- OutputMaintenanceControl owns maintenance lifecycle, request state and raw
+  dispatch. serviceRaw separates dispatch/polling from cycle orchestration;
+  socketBindingMatches is the one transport-admission predicate reused at
+  request and dispatch. No second owner, task, queue or allocation.
+- Network/Shelly code supplies identity/relay evidence and transport results,
+  never climate policy. Readback is not independent physical feedback.
+- Native panel assets are immutable firmware resources; browser IPO remains
+  draft-only. Normal boot has no native commissioning authority.
+
+## Test placement
+
+- test/host/CMakeLists.txt registers C++ host targets; test/test_* holds
+  subsystem fixtures, test/lab/ virtual HIL/scenario and real-model fixtures,
+  and test/lab/esp32/ the separate benchmark application.
+- tests/ holds Python fixtures, tools/ offline replay and local sender;
+  web/ has browser unit/type/lint/build checks.
+- Test Lab uses an explicit isolated build cache and named CTest sets. See
+  TEST_LAB.md for variants. No hardware activity is inferred from host PASS.
 
 ## Configuration boundary
 

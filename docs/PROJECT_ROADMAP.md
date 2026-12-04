@@ -1,6 +1,6 @@
 # BloomML — roadmapa rozwoju
 
-**2026-12-03 · M01–M06 CLOSED_SCOPED (software); H1 wznowiony, PARTIAL.**
+**2026-12-05 · M01–M06 CLOSED_SCOPED (software); native admin software qualified, hardware HOLD; H1 PARTIAL.**
 
 Cel produktu: autonomiczny ESP32-S3 (native ESP-IDF), rzeczywiste czujniki, deterministyczny Rule, RF433 przez OutputSupervisor, wyświetlacz e-ink, telemetria. ML/MPC nadal Shadow/research. Żadnych nowych silników i paneli administracyjnych zamiast istniejącego IPO.
 
@@ -25,6 +25,15 @@ Cel produktu: autonomiczny ESP32-S3 (native ESP-IDF), rzeczywiste czujniki, dete
 M01 audyt, M02 separacja IPO, M03 wymienne wejścia, M04 wymienne wyjścia, M05 wieloparametrowy Rule — **CLOSED_SCOPED**. [Dowody M05](checkpoints/2026-11-28-bloomml-m05-multiparameter-rule.md).
 
 M06 — **CLOSED_SCOPED** ([checkpoint](checkpoints/2026-12-03-bloomml-m06-software-integration.md)): integracja profilu, istniejącego Rule, skonfigurowanego supervisora i obserwatora host/fake; draft offline, Mint i zamknięta aktywacja zachowane. Granice: [NEXT_CHAT.md](NEXT_CHAT.md).
+
+## Next native read-only acceptance (separate from H2/H3)
+
+The approved ESP32-hosted admin replaces the temporary Web Serial UI. Do not
+expand scope before native evidence: explicit operator-present flash approval,
+exact board/port and secure loads, private local bootstrap, Wi-Fi, browser-trusted
+HTTPS/login/status, read-only Shelly identity and relay evidence, denied Set,
+heap/stack and control-cycle timing. No switching, maintenance entry or IPO/ML
+activation. See [NATIVE_ADMIN.md](NATIVE_ADMIN.md) and [NEXT_CHAT.md](NEXT_CHAT.md).
 
 ## Bieżący sprint sprzętowy H1 — PARTIAL
 

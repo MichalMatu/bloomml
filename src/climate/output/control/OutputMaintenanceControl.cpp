@@ -253,6 +253,11 @@ bool OutputMaintenanceControl::socketTransportReady(OutputEndpointId endpoint,
   const bool assigned = findOutputPolicyEndpoint(policy_, endpoint) != nullptr;
   if (assigned != (state_store_.find(endpoint) != nullptr))
     return false;
+  return socketBindingMatches(endpoint, async);
+}
+
+bool OutputMaintenanceControl::socketBindingMatches(OutputEndpointId endpoint,
+                                                    bool async) const noexcept {
   const bool async_owned = async_transport_ && async_transport_->handles(endpoint);
   const bool raw_admitted = raw_transport_.admitsCommissioning(endpoint);
   return async_owned == async &&
@@ -381,101 +386,102 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
   }
 
   if (raw_pending_) {
-    if (socket_bound_) {
-      const auto endpoint = raw_command_.endpoint;
-      const bool async_owned = async_transport_ && async_transport_->handles(endpoint);
-      const bool raw_admitted = raw_transport_.admitsCommissioning(endpoint);
-      if (!lifecycle_.maintenanceOnly() || async_owned != commissioning_async_ ||
-          (async_owned ? (raw_admitted || !async_transport_->admitsCommissioning(endpoint))
-                       : !raw_admitted)) {
-        failClosed();
-        return makeReport();
-      }
-    }
-    if (async_active_) {
-      if (lifecycle_.mode() != SupervisorMode::MaintenanceLocked ||
-          lifecycle_.generation() != async_request_.lifecycle_generation ||
-          automation_control_.transitionActive() || lifecycle_executor_.active() ||
-          monotonic_ms >= async_request_.deadline_ms ||
-          safetyVetoes(findSafety(safety, raw_command_.endpoint), raw_command_.state)) {
-        failClosed();
-        return makeReport();
-      }
-      AsyncMaintenanceCompletion completion{};
-      if (!async_transport_->poll(async_request_, monotonic_ms, completion))
-        return makeReport();
-      const auto expected_relay = raw_command_.state == BinaryOutputState::On
-                                      ? PhysicalOutputState::On
-                                      : PhysicalOutputState::Off;
-      if ((socket_bound_ && commissioning_async_ && completion.reported_relay != expected_relay) ||
-          (completion.reported_relay != PhysicalOutputState::Unknown &&
-           completion.reported_relay != expected_relay) ||
-          !sameAsyncRequest(async_request_, completion.request) ||
-          completion.result.status != TransportStatus::Completed ||
-          completion.result.error != TransportError::None) {
-        failClosed();
-        return makeReport();
-      }
-      async_active_ = false;
-      if (finishRaw(monotonic_ms, completion.result))
-        last_reported_relay_ = completion.reported_relay;
-      return makeReport();
-    }
-    if (lifecycle_.mode() != SupervisorMode::MaintenanceLocked ||
-        automation_control_.transitionActive() || lifecycle_executor_.active()) {
-      identification_.abort();
-      raw_pending_ = false;
-      last_terminal_status_ = OutputMaintenanceStatus::ModeDenied;
-      return makeReport();
-    }
-    if (safetyVetoes(findSafety(safety, raw_command_.endpoint), raw_command_.state)) {
-      identification_.abort();
-      raw_pending_ = false;
-      has_raw_result_ = false;
-      last_raw_transport_ = {};
-      last_reported_relay_ = PhysicalOutputState::Unknown;
-      last_terminal_status_ = OutputMaintenanceStatus::SafetyVeto;
-      return makeReport();
-    }
-    raw_command_.due_ms = monotonic_ms;
-    if (!commissioning_ &&
-        (!state_store_.recordDesired(raw_command_) || !state_store_.recordResolved(raw_command_) ||
-         !clearPhysicalUncertainty(raw_command_.endpoint))) {
-      failClosed();
-      return makeReport();
-    }
-    if (async_transport_ && async_transport_->handles(raw_command_.endpoint)) {
-      // Only the isolated maintenance lifecycle may use this initial async
-      // boundary. A failed reservation never falls through to synchronous RF.
-      const auto timeout_ms = async_transport_->transactionBudgetMs();
-      if (!lifecycle_.maintenanceOnly() || timeout_ms == 0U ||
-          monotonic_ms > std::numeric_limits<std::uint64_t>::max() - timeout_ms) {
-        failClosed();
-        return makeReport();
-      }
-      async_request_ = {raw_command_, lifecycle_.generation(), monotonic_ms + timeout_ms};
-      if (!async_transport_->start(async_request_)) {
-        failClosed();
-        return makeReport();
-      }
-      async_active_ = true;
-      return makeReport();
-    }
-    if (socket_bound_ && commissioning_async_) {
-      failClosed();
-      return makeReport();
-    }
-    const auto tx = raw_transport_.send(raw_command_);
-    if (socket_bound_ &&
-        (tx.status != TransportStatus::Completed || tx.error != TransportError::None)) {
-      has_raw_result_ = true;
-      last_raw_transport_ = tx;
-      failClosed();
-      return makeReport();
-    }
-    finishRaw(monotonic_ms, tx);
+    serviceRaw(monotonic_ms, safety);
   }
   return makeReport();
+}
+
+void OutputMaintenanceControl::serviceRaw(std::uint64_t monotonic_ms,
+                                          const SafetyEnvelope& safety) noexcept {
+  if (socket_bound_) {
+    if (!lifecycle_.maintenanceOnly() ||
+        !socketBindingMatches(raw_command_.endpoint, commissioning_async_)) {
+      failClosed();
+      return;
+    }
+  }
+  if (async_active_) {
+    if (lifecycle_.mode() != SupervisorMode::MaintenanceLocked ||
+        lifecycle_.generation() != async_request_.lifecycle_generation ||
+        automation_control_.transitionActive() || lifecycle_executor_.active() ||
+        monotonic_ms >= async_request_.deadline_ms ||
+        safetyVetoes(findSafety(safety, raw_command_.endpoint), raw_command_.state)) {
+      failClosed();
+      return;
+    }
+    AsyncMaintenanceCompletion completion{};
+    if (!async_transport_->poll(async_request_, monotonic_ms, completion))
+      return;
+    const auto expected_relay = raw_command_.state == BinaryOutputState::On
+                                    ? PhysicalOutputState::On
+                                    : PhysicalOutputState::Off;
+    if ((socket_bound_ && commissioning_async_ && completion.reported_relay != expected_relay) ||
+        (completion.reported_relay != PhysicalOutputState::Unknown &&
+         completion.reported_relay != expected_relay) ||
+        !sameAsyncRequest(async_request_, completion.request) ||
+        completion.result.status != TransportStatus::Completed ||
+        completion.result.error != TransportError::None) {
+      failClosed();
+      return;
+    }
+    async_active_ = false;
+    if (finishRaw(monotonic_ms, completion.result))
+      last_reported_relay_ = completion.reported_relay;
+    return;
+  }
+  if (lifecycle_.mode() != SupervisorMode::MaintenanceLocked ||
+      automation_control_.transitionActive() || lifecycle_executor_.active()) {
+    identification_.abort();
+    raw_pending_ = false;
+    last_terminal_status_ = OutputMaintenanceStatus::ModeDenied;
+    return;
+  }
+  if (safetyVetoes(findSafety(safety, raw_command_.endpoint), raw_command_.state)) {
+    identification_.abort();
+    raw_pending_ = false;
+    has_raw_result_ = false;
+    last_raw_transport_ = {};
+    last_reported_relay_ = PhysicalOutputState::Unknown;
+    last_terminal_status_ = OutputMaintenanceStatus::SafetyVeto;
+    return;
+  }
+  raw_command_.due_ms = monotonic_ms;
+  if (!commissioning_ &&
+      (!state_store_.recordDesired(raw_command_) || !state_store_.recordResolved(raw_command_) ||
+       !clearPhysicalUncertainty(raw_command_.endpoint))) {
+    failClosed();
+    return;
+  }
+  if (async_transport_ && async_transport_->handles(raw_command_.endpoint)) {
+    // Only the isolated maintenance lifecycle may use this initial async
+    // boundary. A failed reservation never falls through to synchronous RF.
+    const auto timeout_ms = async_transport_->transactionBudgetMs();
+    if (!lifecycle_.maintenanceOnly() || timeout_ms == 0U ||
+        monotonic_ms > std::numeric_limits<std::uint64_t>::max() - timeout_ms) {
+      failClosed();
+      return;
+    }
+    async_request_ = {raw_command_, lifecycle_.generation(), monotonic_ms + timeout_ms};
+    if (!async_transport_->start(async_request_)) {
+      failClosed();
+      return;
+    }
+    async_active_ = true;
+    return;
+  }
+  if (socket_bound_ && commissioning_async_) {
+    failClosed();
+    return;
+  }
+  const auto tx = raw_transport_.send(raw_command_);
+  if (socket_bound_ &&
+      (tx.status != TransportStatus::Completed || tx.error != TransportError::None)) {
+    has_raw_result_ = true;
+    last_raw_transport_ = tx;
+    failClosed();
+    return;
+  }
+  finishRaw(monotonic_ms, tx);
 }
 
 bool OutputMaintenanceControl::finishRaw(std::uint64_t now, TxResult tx) noexcept {

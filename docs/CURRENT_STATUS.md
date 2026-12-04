@@ -4,24 +4,25 @@
 
 **STATUS: H0 PASS / H1 PARTIAL / IPO ACTIVATION CLOSED.**
 
-**2026-12-04 — native admin software checkpoint:** A0 cleanup complete;
-A1 snapshot software PASS; A2 HTTPS compile-only build PASS at aa76afc
-(70% app partition nominal free); A4 Shelly diagnostics software PASS;
-A3 offline Chrome desktop/mobile and deterministic packaged assets
-PASS (199804 B). The installed firmware remains 594a703, outputs locked.
-No native service or assets deployed, no verified Shelly readback.
-Trust/bootstrap choice, protected serving, wire freeze, native resource
-measurements and hardware qualification remain open. See
-[NATIVE_ADMIN.md](NATIVE_ADMIN.md) and [NEXT_CHAT.md](NEXT_CHAT.md).
-This update supersedes earlier installed-firmware and temporary browser
-panel statements below.
+**2026-12-04 — native admin software qualification closed; hardware HOLD.**
+The isolated asset-equipped boot provider at 98efb76 linked all eight web assets
+(201862 bytes), with 60% nominal app partition remaining and 97377 bytes linker
+DIRAM remaining (not free runtime heap). The local sender and synthetic SDK
+certificate validation at 073a575 passed 8 and 6 cases respectively. Installed
+firmware remains 594a703, outputs and RF locked. No live HTTPS listener, browser
+TLS, Shelly readback or runtime resource qualification is established.
+Operator-present read-only acceptance is next, only after explicit flash
+approval, fresh port/target and independent load isolation, and local identity,
+inventory and credentials. See NATIVE_ADMIN.md and NEXT_CHAT.md. The former
+temporary Web Serial panel is retired. No H2/H3 admission, maintenance entry,
+switching, IPO apply or ML Active.
 
-**Test Lab 2026-12-03:** aktualnie ostatnio zweryfikowany firmware a1552f4 (kod opublikowany 465310e), real outputs disabled, ML Shadow. 72/72 wyniki numeryczne zgodne z NumPy, max delta 2.38418579e-7; 281 inferencji/300 s, mean 356 us, max 1090 us, 0 błędów. SCD41 poprawka rearm: host red/green PASS, sprzęt nominalny PASS (bez wymuszenia awarii). SD prefix import + crosscheck 843/843 PASS. Konsolidacja testów cdb2587: 8/8 CTest + 9/9 Python, Stage13 2/2. [Test Lab — zakres, wyniki i ograniczenia](TEST_LAB.md). Shelly historyczny adres niedostępny, brak niezależnego pomiaru wykonania i pełnego replay. H1 PARTIAL, H2/H3 NOT ADMITTED; jakość sterowania ML niezakwalifikowana. Nie powtarzać zaliczonych testów.
+**Historical Test Lab evidence 2026-12-03 (not installed now):** firmware a1552f4 (kod opublikowany 465310e), real outputs disabled, ML Shadow. 72/72 wyniki numeryczne zgodne z NumPy, max delta 2.38418579e-7; 281 inferencji/300 s, mean 356 us, max 1090 us, 0 błędów. SCD41 poprawka rearm: host red/green PASS, sprzęt nominalny PASS (bez wymuszenia awarii). SD prefix import + crosscheck 843/843 PASS. Konsolidacja testów cdb2587: 8/8 CTest + 9/9 Python, Stage13 2/2. [Test Lab — zakres, wyniki i ograniczenia](TEST_LAB.md). Shelly historyczny adres niedostępny, brak niezależnego pomiaru wykonania i pełnego replay. H1 PARTIAL, H2/H3 NOT ADMITTED; jakość sterowania ML niezakwalifikowana. Nie powtarzać zaliczonych testów.
 
 
-CrowPanel: autoryzowany port `/dev/cu.usbserial-130`, fizyczna izolacja odbiorników potwierdzona przez operatora. Firmware `2199a75` fake-locked: sprzętowy PASS w zakresie zasobów, normalnych odczytów i zapisu awaryjnego. Native NVS fault/recovery: **SKIPPED — TOOL BLOCK; operator-owned local follow-up**. Nie jest to PASS. H1 pozostaje otwarty; H2/H3 nie są dopuszczone. [Dowody](checkpoints/2026-11-27-bloomml-hardware-progress.md).
+CrowPanel: autoryzowany port `/dev/cu.usbserial-130`, fizyczna izolacja odbiorników potwierdzona przez operatora. Historical firmware `2199a75` fake-locked: sprzętowy PASS w zakresie zasobów, normalnych odczytów i zapisu awaryjnego. Native NVS fault/recovery: **SKIPPED — TOOL BLOCK; operator-owned local follow-up**. Nie jest to PASS. H1 pozostaje otwarty; H2/H3 nie są dopuszczone. [Dowody](checkpoints/2026-11-27-bloomml-hardware-progress.md).
 
-**Aktualizacja sprzętowa 2026-12-03:** firmware `d10d549` fake-locked na CrowPanel, 180 s + 900 s testy stabilności PASS; SD automatycznie odzyskane po włożeniu, 600 s stabilnego zapisu (historyczne liczniki), następnie 300 s po zwykłym restarcie: ścisła bramka SD i świeżości PASS, 34 zapisy, zero błędów. SCD41 odzyskał pomiar po jednorazowej przerwie. Rozszerzony test 1800 s: 175 poprawnych rekordów, 203 zapisy SD, zero błędów; PASS. H1 nadal PARTIAL; szczegóły i kolejny test: [checkpoint](checkpoints/2026-12-03-bloomml-h1-sd-freshness.md).
+**Historical hardware evidence 2026-12-03:** firmware `d10d549` fake-locked na CrowPanel, 180 s + 900 s testy stabilności PASS; SD automatycznie odzyskane po włożeniu, 600 s stabilnego zapisu (historyczne liczniki), następnie 300 s po zwykłym restarcie: ścisła bramka SD i świeżości PASS, 34 zapisy, zero błędów. SCD41 odzyskał pomiar po jednorazowej przerwie. Rozszerzony test 1800 s: 175 poprawnych rekordów, 203 zapisy SD, zero błędów; PASS. H1 nadal PARTIAL; szczegóły i kolejny test: [checkpoint](checkpoints/2026-12-03-bloomml-h1-sd-freshness.md).
 
 Aktualny sprint software M01–M05: **CLOSED_SCOPED**. M06 — **CLOSED_SCOPED** (software host/fake). [Checkpoint](checkpoints/2026-12-03-bloomml-m06-software-integration.md). Kwalifikacja H1 wznowiona, nieukończona; nie ponawiać zakończonych ani zablokowanych prób. [Punkt wznowienia](NEXT_CHAT.md).
 

@@ -159,6 +159,7 @@ def test_crosscheck_reports_matches_and_mismatches(tmp_path):
     q = write_rows(tmp_path / "serial.ndjson", [c])
     result = crosscheck_sd_console(p, q)
     assert result["passed"] and result["comparisons"] == 34
+    assert not result["same_boot_verified"]
     assert not result["physical_qualification"]
     c["tp_age_ms"] = 101
     write_rows(q, [c])
@@ -191,3 +192,19 @@ def test_invalid_logged_ml_array_rejected(tmp_path):
     p = write_rows(tmp_path / "s.JL", [header(), r])
     with pytest.raises(ValueError, match="invalid ML diagnostic array"):
         prepare_sd_capture(p)
+
+
+@pytest.mark.parametrize("identity", [None, "", "unknown", "a" * 7, "z" * 40])
+def test_crosscheck_rejects_unproven_firmware_identity(tmp_path, identity):
+    h = header()
+    c = console_sample(10000)
+    if identity is None:
+        del h["fw"]
+        del c["firmware_sha"]
+    else:
+        h["fw"] = identity
+        c["firmware_sha"] = identity
+    p = write_rows(tmp_path / "s.JL", [h, sample(10000, [1, 24.0, 60.0, 100])])
+    q = write_rows(tmp_path / "serial.ndjson", [c])
+    with pytest.raises(ValueError, match="firmware identity"):
+        crosscheck_sd_console(p, q)

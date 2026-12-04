@@ -4,7 +4,7 @@ Native ESP-IDF controller for an ESP32-S3 growbox with deterministic climate con
 
 ## Current state
 
-The CrowPanel 2.9-inch SSD1680 display path has an integrated software baseline. Physical SCD41-with-sensor-present and manual button/visual qualification remain open.
+The native admin HTTPS/Shelly commissioning path is software-qualified and hardware-held. The installed read-only firmware remains 594a703; the new isolated asset-equipped image has not been flashed. See docs/NATIVE_ADMIN.md and docs/NEXT_CHAT.md before hardware work. CrowPanel display integration is software-qualified; manual button/visual qualification and physical sensor-fault qualification remain open.
 
 Clay display Phases 1-6 are integrated, including dirty-region partial transfer, native button input and a read-only four-page chooser; outstanding physical qualification is not a software integration failure. The C++20 Clay 0.14 renderer writes into the single SSD1680 backend-owned framebuffer behind the existing asynchronous display transaction.
 
@@ -20,7 +20,9 @@ Read first:
 - `docs/CURRENT_STATUS.md` — active baseline and next work;
 - `docs/ARCHITECTURE.md` — runtime ownership/safety boundaries;
 - `docs/PROJECT_ROADMAP.md` — ordered product work;
-- `docs/DISPLAY_UI_PORT.md` — current display/Clay port contract.
+- `docs/NATIVE_ADMIN.md` — current native admin and isolated commissioning contract.
+- `docs/TEST_LAB.md` — software, replay and hardware evidence boundaries.
+- `docs/DISPLAY_UI_PORT.md` — display/Clay port contract.
 
 ## Core architecture
 
@@ -60,7 +62,7 @@ That target builds the actual CrowPanel N8R8 + Stage27 NimBLE + Stage27C + `clim
 
 Target: ESP32-S3 CrowPanel 2.9-inch e-paper, N8R8 profile.
 
-Authorized growbox serial device in current `AGENTS.md`: `/dev/cu.usbserial-120` (verify fresh Local Agent host state before any operation).
+Authorized growbox serial device in current `AGENTS.md`: `/dev/cu.usbserial-130` (verify fresh Local Agent host state before any operation).
 Never use `/dev/cu.usbserial-10`; do not use `/dev/cu.usbserial-1120` without explicit authorization.
 
 Hardware references:

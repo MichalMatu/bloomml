@@ -9,13 +9,18 @@ IDF_BUILD_DIR ?= build/idf
 IDF_GATE_BUILD_DIR ?= build/idf-gate
 HOST_BUILD_DIR ?= build/host-tests
 HOST_BUILD_JOBS ?= 4
+LAB_BUILD_DIR ?= build/host-lab
+LAB_MBEDTLS_INCLUDE ?=
+LAB_MBEDCRYPTO_LIBRARY ?=
 LAB_CJSON_SOURCE_DIR ?= $(if $(IDF_PATH),$(IDF_PATH)/components/json/cJSON)
 LAB_HOST_TARGETS := climate_virtual_hil_tests climate_deterministic_fake_runtime_tests climate_fault_soak_tests climate_runtime_parity_tests stage28d_lamp_safety_tests ipo_activation_tests ipo_json_decode_tests scd41_recovery_tests
 LAB_STAGE13_TARGETS := ipo_json_decode_tests stage13_inference_tests
+LAB_NATIVE_TARGETS := output_maintenance_control_tests native_socket_api_tests shelly_rpc_codec_tests shelly_http_readonly_tests shelly_channel_contract_tests shelly_diagnostic_pass_tests wifi_readiness_state_tests native_admin_cycle_tests native_admin_output_history_tests native_admin_health_tests native_admin_json_writer_tests native_admin_cycle_json_tests native_admin_status_json_tests native_admin_server_lifecycle_tests native_admin_health_request_gate_tests native_admin_server_owner_tests native_admin_status_read_tests native_admin_clock_trust_tests native_admin_clock_evidence_tests native_admin_local_login_tests native_admin_local_password_tests native_admin_local_session_tests native_admin_protected_routes_tests native_private_material_tests
 empty :=
 space := $(empty) $(empty)
 LAB_HOST_REGEX := ^($(subst $(space),|,$(strip $(LAB_HOST_TARGETS))))$$
 LAB_STAGE13_REGEX := ^($(subst $(space),|,$(strip $(LAB_STAGE13_TARGETS))))$$
+LAB_NATIVE_REGEX := ^($(subst $(space),|,$(strip $(LAB_NATIVE_TARGETS))))$$
 N8_BUILD_DIR ?= build/idf-n8
 N32R16V_BUILD_DIR ?= build/idf-n32r16v
 CROWPANEL_BUILD_DIR ?= build/idf-stage27c-crowpanel
@@ -30,7 +35,7 @@ endif
 
 .DEFAULT_GOAL := help
 
-.PHONY: test-ipo test-lab test-lab-stage13
+.PHONY: test-ipo test-lab test-lab-stage13 test-lab-native-admin
 .PHONY: help setup setup-dev install-hooks ensure-venv ensure-idf \
         check check-fast check-push fmt lint clang-tidy-host schema schema-check \
         train-quick train-full probe-sim \
@@ -56,6 +61,7 @@ help: ## Lista komend make (domyślny cel)
 	@printf '    make test           — pytest + testy host C++\n'
 	@printf '    make test-lab       — host Test Lab + parser/replay regression (bez sprzętu)\n'
 	@printf '    make test-lab-stage13 — testy prawdziwego modelu Stage13 na hoście\n'
+	@printf '    make test-lab-native-admin — native HTTPS/Shelly host + Python (bez sprzętu)\n'
 	@printf '    make test-panel     — testy panelu (API + E2E)\n'
 	@printf '    make test-layout    — regresja układu UI panelu\n'
 	@printf '    make test-visual    — screenshot diff panelu (wymaga setup-dev)\n'
@@ -165,22 +171,38 @@ test-host:
 	ctest --test-dir $(HOST_BUILD_DIR) --output-on-failure
 	bash scripts/test_display_host.sh
 
-# One host build directory; real decoder is mandatory for full IPO Lab.
+# Check the actual CTest inventory, including subprocess failure, before executing it.
+LAB_VERIFY_REGISTRATION = $(PYTHON) -c 'import json,subprocess,sys; p=subprocess.run(["ctest","--test-dir",sys.argv[1],"-R",sys.argv[2],"--show-only=json-v1"],check=True,capture_output=True,text=True); actual=[t["name"] for t in json.loads(p.stdout)["tests"]]; expected=sys.argv[3:]; sys.exit(0 if sorted(actual)==sorted(expected) else "Test Lab registration mismatch: "+repr(actual))' "$(LAB_BUILD_DIR)"
+
+# Lab variants share a dedicated cache, never the ordinary host-test cache.
+# Real cJSON is mandatory; optional bindings are explicitly reset by each variant.
 test-lab:
 	@test -n "$(LAB_CJSON_SOURCE_DIR)" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.c" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.h" || { echo 'Set LAB_CJSON_SOURCE_DIR to existing cJSON source (or source ESP-IDF).' >&2; exit 2; }
-	cmake -S test/host -B "$(HOST_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_LAB_STAGE13_DIR="" -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)"
-	cmake --build "$(HOST_BUILD_DIR)" --target $(LAB_HOST_TARGETS) --parallel $(HOST_BUILD_JOBS)
-	ctest --test-dir "$(HOST_BUILD_DIR)" -R '$(LAB_HOST_REGEX)' --show-only=json-v1 | $(PYTHON) -c 'import json,sys; actual=[t["name"] for t in json.load(sys.stdin)["tests"]]; expected=sys.argv[1:]; sys.exit(0 if sorted(actual)==sorted(expected) else "Test Lab registration mismatch: "+repr(actual))' $(LAB_HOST_TARGETS)
-	ctest --test-dir "$(HOST_BUILD_DIR)" --no-tests=error -R '$(LAB_HOST_REGEX)' --output-on-failure
+	cmake -S test/host -B "$(LAB_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_HOST_MBEDTLS_INCLUDE="" -DBLOOMML_HOST_MBEDCRYPTO_LIBRARY="" -DBLOOMML_LAB_STAGE13_DIR="" -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)"
+	cmake --build "$(LAB_BUILD_DIR)" --target $(LAB_HOST_TARGETS) --parallel $(HOST_BUILD_JOBS)
+	$(LAB_VERIFY_REGISTRATION) '$(LAB_HOST_REGEX)' $(LAB_HOST_TARGETS)
+	ctest --test-dir "$(LAB_BUILD_DIR)" --no-tests=error -R '$(LAB_HOST_REGEX)' --output-on-failure
 	$(PYTHON) -m pytest tests/test_test_lab_replay.py -q
 # Optional real-model lab: generated weights stay outside version control.
 test-lab-stage13:
 	@test -n "$(LAB_CJSON_SOURCE_DIR)" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.c" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.h" || { echo 'Set LAB_CJSON_SOURCE_DIR to existing cJSON source (or source ESP-IDF).' >&2; exit 2; }
-	$(PYTHON) -m tools.ml.generate_stage13_lab_fixture --out "$(HOST_BUILD_DIR)/lab-stage13/Stage13Weights.h"
-	cmake -S test/host -B "$(HOST_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)" -DBLOOMML_LAB_STAGE13_DIR="$(abspath $(HOST_BUILD_DIR)/lab-stage13)"
-	cmake --build "$(HOST_BUILD_DIR)" --target $(LAB_STAGE13_TARGETS) --parallel $(HOST_BUILD_JOBS)
-	ctest --test-dir "$(HOST_BUILD_DIR)" -R '$(LAB_STAGE13_REGEX)' --show-only=json-v1 | $(PYTHON) -c 'import json,sys; actual=[t["name"] for t in json.load(sys.stdin)["tests"]]; expected=sys.argv[1:]; sys.exit(0 if sorted(actual)==sorted(expected) else "Stage13 registration mismatch: "+repr(actual))' $(LAB_STAGE13_TARGETS)
-	ctest --test-dir "$(HOST_BUILD_DIR)" --no-tests=error -R '$(LAB_STAGE13_REGEX)' --output-on-failure -V
+	$(PYTHON) -m tools.ml.generate_stage13_lab_fixture --out "$(LAB_BUILD_DIR)/lab-stage13/Stage13Weights.h"
+	cmake -S test/host -B "$(LAB_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_HOST_MBEDTLS_INCLUDE="" -DBLOOMML_HOST_MBEDCRYPTO_LIBRARY="" -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)" -DBLOOMML_LAB_STAGE13_DIR="$(abspath $(LAB_BUILD_DIR)/lab-stage13)"
+	cmake --build "$(LAB_BUILD_DIR)" --target $(LAB_STAGE13_TARGETS) --parallel $(HOST_BUILD_JOBS)
+	$(LAB_VERIFY_REGISTRATION) '$(LAB_STAGE13_REGEX)' $(LAB_STAGE13_TARGETS)
+	ctest --test-dir "$(LAB_BUILD_DIR)" --no-tests=error -R '$(LAB_STAGE13_REGEX)' --output-on-failure -V
+
+
+# Native admin portable boundary, with explicit real cJSON and host crypto dependencies.
+# No SDK listener, hardware access, credentials, or firmware upload.
+test-lab-native-admin:
+	@test -n "$(LAB_CJSON_SOURCE_DIR)" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.c" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.h" || { echo 'Set LAB_CJSON_SOURCE_DIR to existing cJSON source (or source ESP-IDF).' >&2; exit 2; }
+	@test -f "$(LAB_MBEDTLS_INCLUDE)/mbedtls/pkcs5.h" && test -f "$(LAB_MBEDCRYPTO_LIBRARY)" || { echo 'Set LAB_MBEDTLS_INCLUDE and LAB_MBEDCRYPTO_LIBRARY to existing host mbedTLS artifacts.' >&2; exit 2; }
+	cmake -S test/host -B "$(LAB_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_LAB_STAGE13_DIR="" -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)" -DBLOOMML_HOST_MBEDTLS_INCLUDE="$(LAB_MBEDTLS_INCLUDE)" -DBLOOMML_HOST_MBEDCRYPTO_LIBRARY="$(LAB_MBEDCRYPTO_LIBRARY)"
+	cmake --build "$(LAB_BUILD_DIR)" --target $(LAB_NATIVE_TARGETS) --parallel $(HOST_BUILD_JOBS)
+	$(LAB_VERIFY_REGISTRATION) '$(LAB_NATIVE_REGEX)' $(LAB_NATIVE_TARGETS)
+	ctest --test-dir "$(LAB_BUILD_DIR)" --no-tests=error -R '$(LAB_NATIVE_REGEX)' --output-on-failure
+	$(PYTHON) -m pytest tests/test_native_admin_assets.py tests/test_native_bootstrap.py tests/test_native_status_schema.py -q
 
 
 # New IPO v2 narrow gate: transaction and production NVS adapter (mocked NVS API).

@@ -1,6 +1,11 @@
 # BloomML Test Lab — integration plan and scope
 
-Baseline: c94141c. Test-only first slice; no physical admission.
+Current entrypoints: make test-lab (virtual HIL, fault/safety, IPO, sensor
+recovery and replay), make test-lab-stage13 (optional real-model parity),
+make test-lab-native-admin (native HTTPS/Shelly host boundary). They are
+software-only. TL06 remains scoped, TL07 inference-only CLOSED_SCOPED,
+H1 PARTIAL, H2/H3 NOT ADMITTED. Native hardware acceptance is HOLD.
+Historical initial baseline: c94141c.
 
 ## TL01 inventory
 - Virtual HIL (host): scripted input, virtual timestamps, shadow provider, role sink.
@@ -12,7 +17,7 @@ Baseline: c94141c. Test-only first slice; no physical admission.
 - Research v4/v5 simulator and MPC are separate from production climate-v6.
 
 ## TL02/TL03 initial slice
-Reuse the M06 vertical fixture; record every attempted endpoint/state and compare Rule vs ML Shadow with valid, failed and nonfinite inference and recovery. No second Process or physical transport. make test-lab groups existing host gates in one reusable HOST_BUILD_DIR; cJSON from an existing ESP-IDF checkout is mandatory. Individual impacted tests remain the fast path. No downloads or firmware build.
+Reuse the M06 vertical fixture; record every attempted endpoint/state and compare Rule vs ML Shadow with valid, failed and nonfinite inference and recovery. No second Process or physical transport. make test-lab groups existing host gates in one reusable LAB_BUILD_DIR (separate from ordinary host tests); cJSON from an existing ESP-IDF checkout is mandatory. Individual impacted tests remain the fast path. No downloads or firmware build.
 
 ## Next slices
 TL02: extract scenario frames and virtual time from existing fixtures, with validity/age, schedule, device identities, deterministic seeds. TL03: structured per-tick trace of inputs, Rule, ML proposal/status, requested/resolved/attempted/observed outputs, virtual time; no fabricated physical ACK. TL04: matrix of novel cross-layer failure transitions, expected invariants, replay IDs. TL05: host-only H2 lifecycle lock/quiesce and H3 transaction denial/rollback; physical admission remains blocked by H1. TL06: timestamped SD/Shelly replay with provenance and aggregate power only. TL07: same fixtures on an explicitly isolated ESP32-S3 target; compare actual model/encoder versions, numerical tolerance, inference latency, heap/stack, watchdog and Rule invariance. Separate model/mock evidence. HIL is not Virtual HIL: hardware and real inference need exact firmware/model SHA and fresh independent isolation.
@@ -38,7 +43,7 @@ Use the existing Stage13 Compat weights, not the legacy 128/15 EnvironmentModel.
 Optional `make test-lab-stage13` generates verified model weights, enables the existing IPO host fixture and compares real Stage13 Shadow against the same Rule scenarios. Four fault and nine thermal frames; every fake transport attempt must be identical to Rule. Model diagnostics remain separate from fake inference-failure fixtures. The default `make test-lab` disables the optional model binding. No production wiring or hardware proof.
 
 ## TL07 isolated ESP32-S3 benchmark
-Separate ESP-IDF project under test/lab/esp32; no production component, output supervisor, RF, GPIO, BLE, sensor or NVS application binding. Reuse the same Stage13 provider and generated verified fixture. Run 1200 inference calls, 12 canonical vectors repeated, compare against NumPy tolerance 2e-5, report latency percentiles in microseconds, internal heap/PSRAM and stack high-water mark. These are isolated application metrics, not loaded production runtime performance. Generate weights with the existing Python fixture generator; export BLOOMML_LAB_STAGE13_DIR as the absolute generated-header directory (available during ESP-IDF component discovery). Configure IDF_TARGET=esp32s3 and build with a separate build directory and sdkconfig. PSRAM readings are meaningful only when PSRAM is enabled; this isolated build does not qualify production memory usage. Build only under current authorization. Never flash or open serial until the operator explicitly approves the target and independent output isolation is freshly confirmed. Hardware results remain NOT RUN.
+Separate ESP-IDF project under test/lab/esp32; no production component, output supervisor, RF, GPIO, BLE, sensor or NVS application binding. Reuse the same Stage13 provider and generated verified fixture. Run 1200 inference calls, 12 canonical vectors repeated, compare against NumPy tolerance 2e-5, report latency percentiles in microseconds, internal heap/PSRAM and stack high-water mark. These are isolated application metrics, not loaded production runtime performance. Generate weights with the existing Python fixture generator; export BLOOMML_LAB_STAGE13_DIR as the absolute generated-header directory (available during ESP-IDF component discovery). Configure IDF_TARGET=esp32s3 and build with a separate build directory and sdkconfig. PSRAM readings are meaningful only when PSRAM is enabled; this isolated build does not qualify production memory usage. Build only under current authorization. Never flash or open serial until the operator explicitly approves the target and independent output isolation is freshly confirmed. The standalone benchmark described in this section has no recorded hardware result; the distinct real-input CrowPanel results below do not qualify it.
 
 ## TL07 real-input CrowPanel Shadow candidate
 The operator confirms the connected ESP32-S3 is the designated test board with SCD41, RTC, RF433 and safe test sockets. Use the existing real-input CrowPanel firmware composition, not the standalone benchmark image. Share the portable Stage13 provider with host and isolated lab; only an explicit generated-header environment opt-in binds it in real-input firmware. Default Rule config unchanged; Shadow remains non-authoritative. The runtime control owner owns inference and constant-space timing metrics; existing telemetry reporter emits model SHA, calls/failures and latency without changing SD schema. First build retains real outputs and thermal test disabled; existing sensors, clock, SD and display remain enabled as configured. No device write in build task. Before flashing verify correct port, a recoverable baseline image, exact candidate hash and configuration. Native NVS fault/recovery and IPO activation remain out of scope.
@@ -56,7 +61,7 @@ The host regression compiles the actual Scd41InsideSource against scripted drive
 The opt-in CrowPanel Shadow owner runs the same 12-vector NumPy parity helper as the host test once at construction (72 comparisons, tolerance 2e-5). It is separately reported in serial telemetry and not counted as live inference. SCD41 recovery-attempt counter is reported in the Lab without a storage schema change. Combine this diagnostic with the already red/green-qualified SCD41 rearm fix in one incremental firmware build; no physical output enable, no device access in the build. ESP32 canonical parity and real SCD41 recovery remain unqualified until observed on device; a clean nominal soak alone does not demonstrate recovery under an actual fault.
 
 ## TL07 native result — CLOSED_SCOPED (inference only)
-Source published on main 465310e230a5c6c68069beda14487657329447c7; exact deployed local candidate a1552f425cecaa941532d1251d8b2b4ca387038a, app SHA256 20742efd1a8ccaa9a702d549bc86f767201417900d0d62e84a7ab28e15f8429f. Exact changed blobs and tree verified before app-only flash. Model SHA256 f8e0cda505821806d7ff3d4d01d0da5c319682608c09d25381bb4e5a442431c4. Receipt la-bloomml-testlab-tl07-native-parity-scd41-hardware-20261203-v1 DONE, exit 0. Canonical 12 vectors / 72 outputs: max absolute delta 2.38418579e-7 vs tolerance 2e-5 (host 1.56462e-7). Strict 300 s nominal soak: 281 live calls, 0 failures, mean 356 us, max 1090 us, 29 telemetry records, 26 post-startup, 33 SD writes, no reset, disconnect, output violation or sensor/SD error. Minimum internal heap 197656 B, PSRAM 8352244 B, stack watermark 7840 B. Maximum age SCD41 4050 ms, TP357 2589 ms, Xiaomi 3981 ms. Actual SCD41 recovery attempts 0: nominal validation only, host regression covers simulated faults, no physical fault was injected. Live ML remains non-authoritative; real outputs disabled. Numerical agreement is not a measure of model quality or evidence of real control performance. No percentile qualification or actual independent receiver ACK. Current app includes SCD41 rearm fix. Do not reflash or repeat passed tests without a targeted regression.
+Source published on main 465310e230a5c6c68069beda14487657329447c7; exact deployed local candidate a1552f425cecaa941532d1251d8b2b4ca387038a, app SHA256 20742efd1a8ccaa9a702d549bc86f767201417900d0d62e84a7ab28e15f8429f. Exact changed blobs and tree verified before app-only flash. Model SHA256 f8e0cda505821806d7ff3d4d01d0da5c319682608c09d25381bb4e5a442431c4. Receipt la-bloomml-testlab-tl07-native-parity-scd41-hardware-20261203-v1 DONE, exit 0. Canonical 12 vectors / 72 outputs: max absolute delta 2.38418579e-7 vs tolerance 2e-5 (host 1.56462e-7). Strict 300 s nominal soak: 281 live calls, 0 failures, mean 356 us, max 1090 us, 29 telemetry records, 26 post-startup, 33 SD writes, no reset, disconnect, output violation or sensor/SD error. Minimum internal heap 197656 B, PSRAM 8352244 B, stack watermark 7840 B. Maximum age SCD41 4050 ms, TP357 2589 ms, Xiaomi 3981 ms. Actual SCD41 recovery attempts 0: nominal validation only, host regression covers simulated faults, no physical fault was injected. Live ML remains non-authoritative; real outputs disabled. Numerical agreement is not a measure of model quality or evidence of real control performance. No percentile qualification or actual independent receiver ACK. The tested historical app includes the SCD41 rearm fix; installed firmware is now 594a703 per NEXT_CHAT.md. Do not reflash or repeat passed tests without a targeted regression.
 
 Remaining: TL06 copied SD and independent aggregate Shelly data with provenance (no invented synchronization or per-endpoint ACK); full real replay and ML decision quality; physical H1 fault/thermal/receiver qualification; operator-owned native NVS follow-up. H2/H3 NOT ADMITTED. Preserve all prior evidence and keep ClosedIpoActivationGate closed.
 
@@ -66,7 +71,35 @@ Receipt la-bloomml-testlab-tl06-sd-prefix-replay-20261203-v1 DONE: read-only CRC
 The reusable offline command is python -m tools.test_lab_replay --sd copied.JL --serial matching-soak.ndjson. It preserves logged input/controller/ML arrays without inventing features, and compares exact matching sample times, firmware, recorded RTC, measurements, selected logged controller and supervisor fields, including requested fan/humidifier. Actual device prefix recheck: 843 comparisons (50 additional requested-level comparisons), zero mismatches. Missing matching samples or differing fields fail the command. No external clock alignment or per-endpoint ACK. Shelly GET unavailable at historical address. TL06 SD import and snapshot consistency are scoped PASS; full controller replay, meter correlation and ML decision quality remain open.
 
 ## Reproducible Test Lab commands
-Run make test-lab PYTHON=.venv/bin/python LAB_CJSON_SOURCE_DIR=/existing/cJSON (or set IDF_PATH) for eight focused host CTest targets plus nine Python replay/crosscheck tests. The selected CTest names must exactly match the build target list; missing registrations fail instead of silently passing a smaller subset. make test-lab-stage13 with the same variables enables verified generated weights and runs the configured IPO test and direct Stage13 numerical parity test. Default make test-lab clears optional model binding. Both commands are software-only, no flash, physical outputs, model training or downloads. Preserve separate scoped hardware receipts; passing the entrypoints does not qualify H1/H2/H3 or ML control quality.
+
+Use an existing toolchain; no downloads. Set LAB_CJSON_SOURCE_DIR to the existing
+ESP-IDF cJSON directory (or source IDF_PATH). Run the variants sequentially,
+not as concurrent goals against one cache. LAB_BUILD_DIR defaults to
+build/host-lab and is separate from ordinary HOST_BUILD_DIR. Each variant
+explicitly selects/clears optional Stage13 and host crypto settings.
+
+- make test-lab PYTHON=.venv/bin/python: eight named host suites plus Python
+  replay/crosscheck (14 cases after firmware identity regression).
+- make test-lab-stage13 with the same variables: two real-model suites, with
+  generated verified weights and no model training.
+- make test-lab-native-admin with the same variables and explicit
+  LAB_MBEDTLS_INCLUDE and LAB_MBEDCRYPTO_LIBRARY: 24 named C++ host suites
+  including real mbedcrypto password tests, plus native asset/bootstrap/status
+  Python tests. Missing cJSON or crypto inputs fail closed, not skip. No
+  ESP32 listener, hardware, real credentials or physical switching.
+
+Each gate verifies exact CTest registration using a checked subprocess and
+then executes the selected tests with --no-tests=error. A normal host gate
+does not silently inherit Lab options. This is not a full firmware or
+browser qualification; use the affected locked firmware compile separately.
+
+Crosscheck requires an exact 40-character lower-case hexadecimal source
+identity; absent, unknown or abbreviated identities are rejected. Equal
+firmware SHA and uptime do not prove the same boot: same_boot_verified is
+false, even on a passing comparison. CLI normalizes the SD file once and
+uses that same snapshot for comparison. No external meter alignment, model
+quality, full replay or physical qualification is inferred.
+
 
 ## Test Lab scoped closeout — software entrypoints and offline diagnostics
 Consolidated software gate cdb2587bee957d3a5a43e612fb422fc952d0d1a5; receipt la-bloomml-testlab-consolidated-gate-20261203-v2: 8/8 host targets, 9/9 Python tests, 2/2 optional Stage13 targets PASS. Optional target removal verified. No hardware repeat.

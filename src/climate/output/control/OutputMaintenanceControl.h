@@ -102,6 +102,8 @@ private:
   OutputMaintenanceReport makeReport() const noexcept;
   void failClosed() noexcept;
   void cancelAsync() noexcept;
+  void serviceRaw(std::uint64_t monotonic_ms, const SafetyEnvelope& safety) noexcept;
+  bool socketBindingMatches(OutputEndpointId endpoint, bool async) const noexcept;
   bool finishRaw(std::uint64_t now, TxResult result) noexcept;
   void queueRaw(OutputEndpointId endpoint, BinaryOutputState state, std::uint64_t now) noexcept;
 

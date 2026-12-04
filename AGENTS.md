@@ -24,7 +24,7 @@ For a fresh task read, in order:
 5. `docs/PRODUCT_DIRECTION.md` (operator product, schema boundaries)
 6. `docs/ARCHITECTURE.md`
 7. `docs/PROJECT_ROADMAP.md`
-8. the specific subsystem document for the change; current display work uses `docs/DISPLAY_UI_PORT.md`
+8. the specific subsystem document for the change: `docs/NATIVE_ADMIN.md` for commissioning, `docs/TEST_LAB.md` for verification, `docs/DISPLAY_UI_PORT.md` for display.
 
 Then fetch fresh `main` and `agent-control:.agent/status/daemon.json` before any write or Local Agent task.
 
@@ -36,7 +36,7 @@ Research documents such as `DATA_CONTRACT.md`, `CONFIG_MATRIX.*` and `docs/simul
 
 ## Work mode
 
-Use direct GitHub for bounded source/config/documentation changes when the exact diff and CI can verify the result.
+Use direct GitHub for bounded source/config/documentation changes when the exact diff and manual exact-source gates can verify the result. Do not execute GitHub Actions in this work mode.
 
 Use ChatGPT Sandbox for repository-only execution when matching source/dependency packs exist. Canonical details are in `docs/SANDBOX_EXECUTION_FLOW.md`.
 
