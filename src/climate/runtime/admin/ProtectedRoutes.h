@@ -26,8 +26,8 @@ constexpr ProtectedRoute classifyProtectedRoute(bool admitted_tls, std::string_v
     return ProtectedRoute::Reject;
   if (target == "/api/v1/status")
     return ProtectedRoute::Status;
-  if (known_asset && (target == "/" || target == "/native-admin.html" ||
-                      target.substr(0U, 8U) == "/assets/"))
+  if (known_asset &&
+      (target == "/" || target == "/native-admin.html" || target.substr(0U, 8U) == "/assets/"))
     return ProtectedRoute::Asset;
   return ProtectedRoute::Reject;
 }
