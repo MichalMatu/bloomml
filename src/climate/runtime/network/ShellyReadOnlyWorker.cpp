@@ -1,5 +1,7 @@
 #include "climate/runtime/network/ShellyReadOnlyWorker.h"
 
+#include "climate/runtime/network/ShellyDiagnosticPass.h"
+
 #include <esp_timer.h>
 
 namespace growbox::app::climate_io::runtime {
@@ -37,5 +39,8 @@ void ShellyReadOnlyWorker::entry(void* context) noexcept {
     });
   }
 }
+
+// Compile the actual worker specialization without creating a runtime instance.
+template class ShellyDiagnosticPass<ShellyReadOnlyWorker>;
 
 } // namespace growbox::app::climate_io::runtime
