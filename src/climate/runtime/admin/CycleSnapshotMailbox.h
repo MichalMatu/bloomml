@@ -1,6 +1,7 @@
 #pragma once
 
 #include "climate/ClimateControlLoop.h"
+#include "climate/application/ClimateInputContracts.h"
 #include "climate/output/OutputTypes.h"
 #include "climate/runtime/admin/HealthEvidence.h"
 #include "climate/runtime/admin/MeasurementView.h"
@@ -40,6 +41,8 @@ struct CycleEvidence {
   SupervisorEvidence supervisor{};
   OutputHistory outputs{};
   HealthEvidence health{};
+  // Internal schedule-clock evidence only; not serialized or operator trust.
+  ClimateWallClockSnapshot rtc{};
 };
 
 // Project only evidence from this cycle. Failed or diagnostic-only execution
