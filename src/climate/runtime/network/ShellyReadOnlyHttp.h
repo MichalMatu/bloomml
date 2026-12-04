@@ -48,7 +48,7 @@ public:
     return exchangeDetailed(request, response) == ShellyReadOnlyHttpResult::Ok;
   }
   ShellyReadOnlyHttpResult exchangeDetailed(const output::ShellyRpcRequest& request,
-                                           output::ShellyRpcResponse& response) noexcept;
+                                            output::ShellyRpcResponse& response) noexcept;
 
 private:
   const ShellyReadOnlyLocation location_;
