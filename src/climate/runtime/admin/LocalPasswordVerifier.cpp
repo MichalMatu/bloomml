@@ -51,9 +51,9 @@ bool verifyLocalPassword(const LocalPasswordRecord& record, std::string_view pas
     return false;
 
   std::array<std::uint8_t, 32U> candidate{};
-  const bool matches = derive(record, password, candidate) &&
-                       mbedtls_ct_memcmp(candidate.data(), record.digest.data(),
-                                         candidate.size()) == 0;
+  const bool matches =
+      derive(record, password, candidate) &&
+      mbedtls_ct_memcmp(candidate.data(), record.digest.data(), candidate.size()) == 0;
   mbedtls_platform_zeroize(candidate.data(), candidate.size());
   return matches;
 }
