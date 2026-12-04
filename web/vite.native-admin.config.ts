@@ -6,6 +6,8 @@ import { defineConfig } from "vite"
 // Isolated offline preview. No service endpoint or firmware deployment.
 export default defineConfig({
   base: "./",
+  // The research SPA public directory contains multi-megabyte 3D textures.
+  publicDir: false,
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
