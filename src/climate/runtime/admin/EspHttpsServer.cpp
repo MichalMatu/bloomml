@@ -57,7 +57,7 @@ esp_err_t EspHttpsServer::dispatch(httpd_req_t* request) noexcept {
     return ESP_FAIL;
   const std::string_view method = request->method == HTTP_GET    ? "GET"
                                   : request->method == HTTP_POST ? "POST"
-                                                                  : "";
+                                                                 : "";
   const std::string_view target = request->uri;
   const auto route = classifyProtectedRoute(true, method, target, self.handler_.knownAsset(target),
                                             request->content_len);
