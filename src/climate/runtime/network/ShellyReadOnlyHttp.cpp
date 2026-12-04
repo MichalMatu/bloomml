@@ -38,10 +38,9 @@ ShellyReadOnlyHttp::exchangeDetailed(const output::ShellyRpcRequest& request,
                                      output::ShellyRpcResponse& response) noexcept {
   using Result = ShellyReadOnlyHttpResult;
   response = {};
-  // Hard read-only boundary, independent of any upstream actuator flag.
+  // Read-only by default; maintenance requires an explicitly writable binding.
   const auto* location = targets_.find(request.target);
-  if (!location || (request.method != output::ShellyRpcMethod::GetDeviceInfo &&
-                    request.method != output::ShellyRpcMethod::GetStatus))
+  if (!location || !allowedShellyRpc(targets_, access_, request))
     return Result::InvalidRequest;
 
   char payload[256]{};
