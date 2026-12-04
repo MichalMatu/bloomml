@@ -47,9 +47,7 @@ public:
       for (auto& result : results_) {
         if (result.state == ShellyProbeState::Completed &&
             now - result.observed_ms >= kDeadlineMs) {
-          result.state = ShellyProbeState::Expired;
-          result.status = {};
-          result.diagnostic = {ShellyProbeFailure::Stale, ShellyProbeState::Completed, {}};
+          expire(result, ShellyProbeFailure::Stale);
         }
       }
     }
@@ -104,12 +102,34 @@ public:
     return active_;
   }
 
-  const ChannelResult* result(std::size_t index) const noexcept {
-    return index < targets_.count && index < results_.size() ? &results_[index] : nullptr;
+  // Single-owner read; never expose a pointer to live storage. The caller
+  // supplies the current clock and Wi-Fi generation, not a cached admission.
+  bool readResult(std::size_t index, std::uint64_t now, WifiReadiness wifi,
+                  ChannelResult& result) const noexcept {
+    result = {};
+    if (index >= targets_.count || index >= results_.size())
+      return false;
+    result = results_[index];
+    if (result.state != ShellyProbeState::Completed)
+      return true;
+    if (now < last_tick_ || now < result.observed_ms) {
+      expire(result, ShellyProbeFailure::ClockRegression);
+    } else if (!wifi.ready || wifi.generation != station_generation_) {
+      expire(result, ShellyProbeFailure::Disconnected);
+    } else if (now - result.observed_ms >= kDeadlineMs) {
+      expire(result, ShellyProbeFailure::Stale);
+    }
+    return true;
   }
 
 private:
   static constexpr std::uint64_t kDeadlineMs = 10000U;
+
+  static void expire(ChannelResult& result, ShellyProbeFailure reason) noexcept {
+    result.state = ShellyProbeState::Expired;
+    result.status = {};
+    result.diagnostic = {reason, ShellyProbeState::Completed, {}};
+  }
 
   output::ShellyRpcMethod expectedMethod() const noexcept {
     return results_[index_].state == ShellyProbeState::Identity
@@ -151,9 +171,7 @@ private:
     }
     for (auto& result : results_) {
       if (result.state == ShellyProbeState::Completed) {
-        result.state = ShellyProbeState::Expired;
-        result.status = {};
-        result.diagnostic = {reason, ShellyProbeState::Completed, {}};
+        expire(result, reason);
       }
     }
   }
