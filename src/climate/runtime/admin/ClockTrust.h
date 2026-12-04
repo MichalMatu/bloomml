@@ -37,8 +37,7 @@ public:
   }
 
   bool observe(const ClimateWallClockSnapshot& rtc, std::uint64_t captured_ms) noexcept {
-    if (!trusted(captured_ms) || !validSample(rtc, captured_ms) ||
-        rtc.unix_time_s < last_utc_s_ ||
+    if (!trusted(captured_ms) || !validSample(rtc, captured_ms) || rtc.unix_time_s < last_utc_s_ ||
         (captured_ms == last_ms_ && rtc.unix_time_s != last_utc_s_)) {
       revoke();
       return false;
