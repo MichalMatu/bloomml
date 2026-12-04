@@ -1,5 +1,6 @@
 #include "climate/runtime/admin/SocketApi.h"
 #include "climate/runtime/admin/SocketHttpMailbox.h"
+#include "climate/runtime/admin/ShellySocketInventory.h"
 
 #include <cassert>
 #include <cstring>
@@ -10,6 +11,31 @@ namespace o = growbox::app::output;
 int main() {
   using Result = a::SocketApiResult;
   using Physical = o::PhysicalOutputState;
+  {
+    namespace r = growbox::app::climate_io::runtime;
+    r::ShellyCommissioningConfig config{};
+    a::SocketApi inventory;
+    std::array<char, a::SocketApi::kResponseBytes> snapshot{};
+    assert(!a::populateShellySockets(inventory, config) && inventory.empty());
+    config.targets.count = 2U;
+    config.targets.locations[0].ipv4 = {192U, 168U, 1U, 10U};
+    config.targets.locations[0].channel.mac = {2U, 2U, 3U, 4U, 5U, 6U};
+    config.targets.locations[0].channel.generation = 4U;
+    config.targets.locations[0].channel.component = 0U;
+    config.targets.locations[0].channel.actuator = true;
+    config.targets.locations[1] = config.targets.locations[0];
+    config.targets.locations[1].channel.component = 1U;
+    config.targets.locations[1].channel.actuator = false;
+    config.endpoints[0] = 100U;
+    config.endpoints[1] = 101U;
+    assert(config.valid() && a::populateShellySockets(inventory, config));
+    assert(!a::populateShellySockets(inventory, config));
+    assert(inventory.encode(snapshot.data(), snapshot.size()));
+    assert(std::strstr(snapshot.data(), "\"id\":\"shelly-100\""));
+    assert(!std::strstr(snapshot.data(), "shelly-101"));
+    assert(std::strstr(snapshot.data(), "\"switch_ready\":false"));
+    assert(!std::strstr(snapshot.data(), "192.168"));
+  }
   a::SocketApi api;
   std::array<char, a::SocketApi::kResponseBytes> json{};
   auto handle = [&](std::string_view method, std::string_view body = {}) {

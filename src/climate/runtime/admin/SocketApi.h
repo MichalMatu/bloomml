@@ -33,6 +33,9 @@ public:
 
   bool add(output::OutputEndpointId endpoint, std::string_view id, SocketTransport transport,
            std::string_view name = {}) noexcept;
+  bool empty() const noexcept {
+    return count_ == 0U;
+  }
   bool setReady(output::OutputEndpointId endpoint, bool ready) noexcept;
   void revokeAll() noexcept;
   template <typename Ready> void refreshReadiness(const Ready& ready) noexcept {

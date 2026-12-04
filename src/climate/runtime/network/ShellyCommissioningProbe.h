@@ -81,6 +81,10 @@ public:
     finishChannel(now, wifi);
   }
 
+  const ShellyCommissioningConfig& config() const noexcept {
+    return config_;
+  }
+
   bool active() const noexcept {
     return active_;
   }

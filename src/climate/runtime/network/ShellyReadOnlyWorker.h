@@ -123,6 +123,10 @@ public:
     probe_.revoke();
   }
 
+  const ShellyCommissioningConfig& config() const noexcept {
+    return probe_.config();
+  }
+
   output::AsyncMaintenanceTransport* transport() noexcept {
     return valid_ ? &transport_ : nullptr;
   }

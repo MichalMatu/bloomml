@@ -32,7 +32,8 @@ Shared read-only commissioning probe qualified at 39ae7e8; idle evidence
 revocation passed at 208b908; evidence-gated transport qualified at
 18373fd; native relay projection at c0cff8a; explicit read-only refresh
 sweep at fa2c0ce (3 host suites and locked ESP32 build). Separate
-compile-only isolated commissioning boot profile added, qualification pending.
+compile-only isolated commissioning boot profile qualified at 8d5d9de.
+Shared native inventory binding added, qualification pending.
 
 Next: integrate the composition with existing runtime owners without
 creating a second maintenance tick; explicit target evidence, volatile

@@ -1074,3 +1074,14 @@ profiles retain previous startup mode; RF and normal physical outputs are
 forbidden in this profile. No listener, worker instance, secrets or flash.
 Profile qualification pending. Next: compose a single boot owner with
 explicit inventory, volatile credential input and trust evidence.
+
+Isolated commissioning profile qualified at 8d5d9de: clean ESP32
+compile, dedicated build, unsafe RF configuration rejected, architecture
+and format gates passed (receipt
+la-bloomml-isolated-commissioning-profile-check-20261204-v1). Add boot-time
+Shelly inventory population directly from the shared transport owner's
+immutable configuration. IDs use the explicit endpoint mapping, exclude
+meter-only channels, and default to unnamed/not ready. Bind the native
+admin to that same owner before any server start; the coordinator no longer
+passes an independent Shelly pointer. No live instance or real target
+configuration yet. Host/compile qualification pending.

@@ -36,9 +36,10 @@ public:
   SocketApi& inventory() noexcept {
     return inventory_;
   }
-  void beforeMaintenanceTick(std::uint64_t now, EndpointReady ready,
-                             ShellyCommissioningOwner* shelly) noexcept;
-  void afterMaintenanceTick(EndpointReady ready, ShellyCommissioningOwner* shelly) noexcept;
+  // Boot-time binding before the server owner is started.
+  bool bindShelly(ShellyCommissioningOwner& shelly) noexcept;
+  void beforeMaintenanceTick(std::uint64_t now, EndpointReady ready) noexcept;
+  void afterMaintenanceTick(EndpointReady ready) noexcept;
 
 private:
   std::uint64_t liveEpoch() const noexcept;
@@ -56,6 +57,7 @@ private:
   SocketMaintenanceBridge bridge_;
   EspAdminHandler handler_;
   EspHttpsServer server_;
+  ShellyCommissioningOwner* shelly_{nullptr};
 };
 
 } // namespace growbox::app::climate_io::runtime::admin

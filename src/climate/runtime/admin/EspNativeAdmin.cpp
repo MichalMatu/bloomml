@@ -1,5 +1,6 @@
 #include "climate/runtime/admin/EspNativeAdmin.h"
 
+#include "climate/runtime/admin/ShellySocketInventory.h"
 #include "climate/runtime/network/ShellyReadOnlyWorker.h"
 
 #include <esp_timer.h>
@@ -60,8 +61,15 @@ bool EspNativeAdmin::endpointReady(EndpointReady ready, ShellyCommissioningOwner
           shellyRelay(shelly, endpoint) != output::PhysicalOutputState::Unknown);
 }
 
-void EspNativeAdmin::beforeMaintenanceTick(std::uint64_t now, EndpointReady ready,
-                                           ShellyCommissioningOwner* shelly) noexcept {
+bool EspNativeAdmin::bindShelly(ShellyCommissioningOwner& shelly) noexcept {
+  if (shelly_ || !shelly.transport() || !populateShellySockets(inventory_, shelly.config()))
+    return false;
+  shelly_ = &shelly;
+  return true;
+}
+
+void EspNativeAdmin::beforeMaintenanceTick(std::uint64_t now, EndpointReady ready) noexcept {
+  auto* const shelly = shelly_;
   if (shelly)
     shelly->tickProbe(now, wifi_.readiness());
   const auto evidence = [this, ready, shelly](auto endpoint, auto transport) {
@@ -77,8 +85,8 @@ void EspNativeAdmin::beforeMaintenanceTick(std::uint64_t now, EndpointReady read
     (void)shelly->startProbePass(now, wifi_.readiness());
 }
 
-void EspNativeAdmin::afterMaintenanceTick(EndpointReady ready,
-                                          ShellyCommissioningOwner* shelly) noexcept {
+void EspNativeAdmin::afterMaintenanceTick(EndpointReady ready) noexcept {
+  auto* const shelly = shelly_;
   const auto evidence = [this, ready, shelly](auto endpoint, auto transport) {
     return endpointReady(ready, shelly, endpoint, transport);
   };
