@@ -10,6 +10,7 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card"
+import { NativeSocketsPage } from "@/pages/native-sockets-page"
 import { IpoSetupPage } from "@/pages/ipo-setup-page"
 import { projectNativeStatus } from "@/domain/native-status-view"
 
@@ -17,13 +18,17 @@ import { projectNativeStatus } from "@/domain/native-status-view"
 const sections = projectNativeStatus(null)
 
 export function NativeAdminPreview() {
-  const [page, setPage] = useState<"status" | "ipo">("status")
+  const [page, setPage] = useState<"status" | "sockets" | "ipo">("sockets")
   return (
     <>
       <AppNavigation label="Panel lokalny">
         <Button type="button" variant={page === "status" ? "default" : "outline"}
           aria-pressed={page === "status"} onClick={() => setPage("status")}>
           Status
+        </Button>
+        <Button type="button" variant={page === "sockets" ? "default" : "outline"}
+          aria-pressed={page === "sockets"} onClick={() => setPage("sockets")}>
+          Sockets
         </Button>
         <Button type="button" variant={page === "ipo" ? "default" : "outline"}
           aria-pressed={page === "ipo"} onClick={() => setPage("ipo")}>
@@ -54,6 +59,9 @@ export function NativeAdminPreview() {
             </Card>
           ))}
         </AppPage>
+      </div>
+      <div hidden={page !== "sockets"}>
+        <NativeSocketsPage />
       </div>
       <div hidden={page !== "ipo"}>
         <IpoSetupPage showResearchLinks={false} />
