@@ -46,8 +46,7 @@ struct ShellyReadOnlyTargets {
         const auto& b = locations[j];
         const bool same_mac = a.channel.mac == b.channel.mac;
         const bool same_ip = a.ipv4 == b.ipv4;
-        if (same_mac != same_ip ||
-            (same_mac && a.channel.generation != b.channel.generation) ||
+        if (same_mac != same_ip || (same_mac && a.channel.generation != b.channel.generation) ||
             output::sameShellyChannel(a.channel, b.channel))
           return false;
       }
