@@ -15,7 +15,9 @@ main, all clean:
 - 144eb25: bounded SocketHttpMailbox, one selected host suite.
 All selected architecture/format gates passed after formatting corrections.
 See NATIVE_ADMIN.md for receipt IDs and limits. Session epoch rotation and
-bridge revocation added next; exact qualification pending.
+bridge revocation passed two targeted host suites at 7c726fa. The next
+slice publishes session admission metadata and composes HTTP/owner polling;
+qualification pending.
 
 Next: native HTTPS adapter and serialized epoch publication/owner service
 integration; explicit target evidence and operator-present credential

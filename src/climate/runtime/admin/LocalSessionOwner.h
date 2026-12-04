@@ -1,6 +1,7 @@
 #pragma once
 
 #include "climate/runtime/admin/LocalLoginPolicy.h"
+#include "climate/runtime/admin/SessionAdmissionMailbox.h"
 
 #include <algorithm>
 #include <array>
@@ -76,6 +77,12 @@ public:
   // Every successful login changes the epoch, even on the same connection.
   std::uint64_t sessionEpoch(LoginObservation observation) noexcept {
     return refresh(observation) ? epoch_ : 0U;
+  }
+
+  SessionAdmission sessionAdmission(LoginObservation observation) noexcept {
+    if (!refresh(observation))
+      return {};
+    return {epoch_, observation.admission, policy_.sessionDeadline()};
   }
 
   void revoke() noexcept {

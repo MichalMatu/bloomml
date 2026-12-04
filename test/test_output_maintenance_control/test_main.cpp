@@ -415,6 +415,42 @@ void testSocketMaintenanceBridge() {
   assert(post(R"({"id":"rf","action":"set","state":"off"})") == Result::NotReady);
 }
 
+void testSocketHttpOwnerCycle() {
+  namespace admin = growbox::app::climate_io::runtime::admin;
+  Fixture f(output::OutputStartupMode::MaintenanceOnly);
+  f.enterMaintenance();
+  f.async_transport.enabled = true;
+  f.async_transport.commissioning = true;
+  admin::SocketApi api;
+  admin::SocketHttpMailbox http;
+  admin::SocketMaintenanceBridge bridge(api, f.maintenance);
+  assert(api.add(10U, "shelly", admin::SocketTransport::Shelly));
+  const auto ready = [](auto, auto) { return true; };
+  constexpr auto set = R"({"id":"shelly","action":"set","state":"on"})";
+  assert(http.submit(true, set, 1U, 100U, 200U));
+  unsigned reads = 0U;
+  const auto replacement = [&]() { return ++reads == 1U ? 1U : 2U; };
+  bridge.serviceBeforeTick(http, 101U, replacement, ready);
+  f.maintenance.tick(101U, {});
+  bridge.serviceAfterTick(replacement, ready);
+  assert(f.async_transport.starts == 0U);
+  std::array<char, admin::SocketApi::kResponseBytes> json{};
+  admin::SocketApiResult result{};
+  assert(http.collect(2U, 102U, json.data(), json.size(), result) ==
+         admin::SocketHttpResult::Rejected);
+  assert(http.submit(true, set, 2U, 103U, 200U));
+  const auto current = [] { return 2U; };
+  bridge.serviceBeforeTick(http, 104U, current, ready);
+  f.maintenance.tick(104U, {});
+  bridge.serviceAfterTick(current, ready);
+  assert(f.async_transport.starts == 1U);
+  const auto closed = [] { return 0U; };
+  bridge.serviceBeforeTick(http, 105U, closed, ready);
+  f.maintenance.tick(105U, {});
+  bridge.serviceAfterTick(closed, ready);
+  assert(f.async_transport.cancels == 1U && f.async_transport.polls == 0U);
+}
+
 void testSocketReadinessProjection() {
   namespace admin = growbox::app::climate_io::runtime::admin;
   using Result = admin::SocketApiResult;
@@ -634,6 +670,7 @@ int main() {
 #ifdef BLOOMML_TEST_SOCKET_BRIDGE
   testSocketMaintenanceBridge();
   testSocketReadinessProjection();
+  testSocketHttpOwnerCycle();
 #endif
   testRawDeniedOutsideMaintenance();
   testSafeEntryCompletesBeforeMaintenanceAndClearsPhysicalTruth();

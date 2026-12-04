@@ -924,3 +924,13 @@ requests on epoch changes even without an observed disconnected cycle.
 Native wiring must convey epoch from auth owner without sharing its token
 or calling its methods concurrently; current work remains portable only.
 New session/maintenance regression pending; no listener or physical changes.
+
+Session rotation passed both targeted host suites, format and five
+architecture gates at 7c726fa (la-bloomml-session-epoch-check-20261204-v2).
+Publish only the session epoch, service generation and existing policy's
+absolute expiry through a task-context mailbox; no token crosses owners.
+Compose HTTP servicing and bridge polling around the existing maintenance
+tick, rechecking live admission after HTTP handling and after the tick.
+Native callers still need the unique live HTTPS service generation and
+fresh monotonic clock, plus endpoint readiness. No listener or physical
+outputs wired. New host regression pending.

@@ -2,6 +2,7 @@
 
 #include "climate/output/control/OutputMaintenanceControl.h"
 #include "climate/runtime/admin/SocketApi.h"
+#include "climate/runtime/admin/SocketHttpMailbox.h"
 
 namespace growbox::app::climate_io::runtime::admin {
 
@@ -25,6 +26,24 @@ public:
              owner_.socketTransportReady(endpoint, transport == SocketTransport::Shelly) &&
              ready(endpoint, transport);
     });
+  }
+
+  // One owner cycle: service HTTP at most once and recheck session before
+  // taking/resuming a command. Caller still performs exactly one owner tick.
+  template <typename ReadEpoch, typename Ready>
+  void serviceBeforeTick(SocketHttpMailbox& http, std::uint64_t now, const ReadEpoch& read_epoch,
+                         const Ready& ready) noexcept {
+    const auto epoch = read_epoch();
+    refreshReadiness(epoch, ready);
+    (void)http.service(api_, epoch, now);
+    refreshReadiness(read_epoch(), ready);
+    beforeTick(now);
+  }
+
+  template <typename ReadEpoch, typename Ready>
+  void serviceAfterTick(const ReadEpoch& read_epoch, const Ready& ready) noexcept {
+    refreshReadiness(read_epoch(), ready);
+    afterTick();
   }
 
   void beforeTick(std::uint64_t now) noexcept {

@@ -36,10 +36,15 @@ int main() {
   LoginObservation observation{0U, 1U};
   const auto read = [&]() { return observation; };
   LocalSessionToken first{}, second{}, empty{};
+  SessionAdmissionMailbox admission;
   assert(!owner.authorize(empty, read));
   assert(owner.sessionEpoch(observation) == 0U);
   assert(owner.login("fixture", read, first));
   assert(first != empty && owner.authorize(first, read));
+  admission.publish(owner.sessionAdmission(observation));
+  assert(admission.read(1U, 0U) == 1U);
+  assert(admission.read(2U, 0U) == 0U);
+  assert(admission.read(1U, LocalLoginPolicy::kSessionLifetimeMs) == 0U);
   assert(owner.sessionEpoch(observation) == 1U);
   assert(!owner.login("fixture", read, second));
   assert(second == empty && backend.attempts == 1U);
@@ -62,6 +67,9 @@ int main() {
   assert(!owner.authorize(first, read));
   assert(owner.authorize(second, read));
   assert(owner.sessionEpoch(observation) == 2U);
+  admission.publish(owner.sessionAdmission(observation));
+  assert(admission.read(1U, 8000U) == 2U);
+  assert(admission.read(1U, 8000U + LocalLoginPolicy::kSessionLifetimeMs) == 0U);
   observation.now_ms = 8000U + LocalLoginPolicy::kSessionLifetimeMs;
   assert(!owner.authorize(second, read));
   assert(owner.sessionEpoch(observation) == 0U);
@@ -83,6 +91,8 @@ int main() {
   assert(owner.login("fixture", read, second));
   assert(owner.sessionEpoch(observation) == 4U);
   owner.revoke();
+  admission.publish(owner.sessionAdmission(observation));
+  assert(admission.read(observation.admission, observation.now_ms) == 0U);
   assert(!owner.authorize(second, read));
   assert(owner.sessionEpoch(observation) == 0U);
 }

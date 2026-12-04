@@ -42,6 +42,10 @@ public:
     return observe(now_ms, admission) && session_until_ms_ != 0U && now_ms < session_until_ms_;
   }
 
+  std::uint64_t sessionDeadline() const noexcept {
+    return session_until_ms_;
+  }
+
   void revoke() noexcept {
     pending_ = false;
     session_until_ms_ = 0U;
