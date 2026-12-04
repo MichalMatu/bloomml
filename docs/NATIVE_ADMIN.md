@@ -484,3 +484,19 @@ completed readbacks against the supplied current Wi-Fi generation and
 monotonic age even between ticks. It is not a cross-task mailbox or
 authorization gate; read and tick must remain on one owner, with current
 clock/readiness obtained at projection time. Qualification pending.
+
+The read-time freshness tests, formatting and architecture passed at
+df0997f (receipt la-bloomml-shelly-diagnostic-read-freshness-check-20261204-v1).
+A4 remains software-qualified only; native device acceptance is open.
+
+### A3 offline web entry
+
+The separate native-admin.html / vite.native-admin.config.ts entry builds
+to web/dist-native-admin and uses the existing IPO editor with research
+navigation hidden, rather than a second configuration engine. Status
+shows explicitly unavailable device data. No fetch, server, credentials,
+firmware packaging, activation or write API is added. The existing public
+configurator remains unchanged by default. Offline build, size audit,
+browser UX and schema-driven status projection remain pending. A live
+panel remains gated on authenticated native transport and hardware
+readback; do not treat this preview as a working device connection.
