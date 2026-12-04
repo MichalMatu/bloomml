@@ -22,8 +22,7 @@ public:
     if ((previous & 1U) == static_cast<std::uint32_t>(ready))
       return;
     const auto next = generation + 1U;
-    word_.store((next << 1U) | (next != kExhausted && ready ? 1U : 0U),
-                std::memory_order_release);
+    word_.store((next << 1U) | (next != kExhausted && ready ? 1U : 0U), std::memory_order_release);
   }
 
   WifiReadiness read() const noexcept {
