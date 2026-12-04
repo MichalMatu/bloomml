@@ -753,3 +753,14 @@ Each entry carries id, name, transport, switch_ready, reported_state,
 last_command and signal (RF only). The view does not invent discovered
 devices or run automatic requests. Backend serving and real switching
 are still unimplemented; do not treat the view as native acceptance.
+
+The native socket screen passed 16/16 focused Vitest checks,
+typecheck/lint and isolated bundle build at eb6e705. The shared
+Shelly network worker now exposes an explicit maintenance RPC port
+using the existing single mailbox and HTTP buffer. Read-only remains
+the default; a request cannot promote a configured meter to actuator.
+Cancelled queued work is suppressed and cancelled in-flight results
+are discarded only after drain. An in-flight operation cannot be
+undone. The maintenance port is not instantiated or started; no
+device changes. Test the mock HTTP/mailbox and compile the native
+port before wiring it to the existing maintenance owner.
