@@ -2,18 +2,11 @@
 
 #include "climate/runtime/admin/EspHttpsServer.h"
 #include "climate/runtime/admin/LocalSessionCrypto.h"
+#include "climate/runtime/admin/NativeAdminAssets.h"
 #include "climate/runtime/admin/NativeStatusRead.h"
 #include "climate/runtime/admin/SocketHttpMailbox.h"
 
 namespace growbox::app::climate_io::runtime::admin {
-
-struct NativeAdminAsset {
-  std::string_view target;
-  const char* content_type{};
-  const char* content_encoding{};
-  const char* data{};
-  std::size_t size{};
-};
 
 // One HTTPS task owns authentication, request buffers and the HTTP side of
 // the socket mailbox. Composition supplies immutable trusted assets/origin.

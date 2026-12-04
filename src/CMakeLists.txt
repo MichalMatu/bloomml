@@ -258,4 +258,12 @@ if("$ENV{BLOOMML_LAB_NATIVE_HTTPS_COMPILE}" STREQUAL "1")
     "climate/runtime/admin/SocketApi.cpp"
     "climate/runtime/admin/EspHttpsServer.cpp"
     "climate/runtime/admin/EspAdminHandler.cpp")
+  # Explicit compile-only asset qualification; no listener or runtime instance.
+  if(DEFINED ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP} AND NOT "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}" STREQUAL "")
+    if(NOT IS_ABSOLUTE "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}" OR NOT EXISTS "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}")
+      message(FATAL_ERROR "Generate the native admin asset C++ file first")
+    endif()
+    target_sources(${COMPONENT_LIB} PRIVATE "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}")
+    target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,-u,bloomml_native_admin_assets")
+  endif()
 endif()

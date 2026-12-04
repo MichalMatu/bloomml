@@ -977,3 +977,11 @@ HTTPS-only credentials, explicit single requests and session-expired handling
 for sockets. HTTP preview remains offline. Status projection remains offline
 until wire decoding is qualified. Browser tests/build/packaging pending.
 No runtime instance, flash or physical authority.
+
+Browser login/logout qualification f81246c: seven targeted web tests,
+typecheck, lint, five architecture gates and native package 201862 bytes
+(la-bloomml-native-web-session-check-20261204-v1). Generate immutable C++
+asset table from the same bounded package, checking payload hashes before
+emitting; retain it explicitly in the compile-only ELF to measure linked
+flash size. No new filesystem, runtime instance or deployment. Generator
+and linked asset qualification pending; TLS runtime cost still unknown.

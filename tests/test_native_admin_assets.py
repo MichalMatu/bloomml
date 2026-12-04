@@ -68,3 +68,26 @@ def test_refuses_existing_or_nested_destination(source, tmp_path):
         assets.package(source, source / "packed")
     with pytest.raises(ValueError, match="must not exist"):
         assets.package(source, tmp_path)
+
+
+
+def test_embed_exact_deterministic_payloads(source, tmp_path):
+    packed = tmp_path / "packed"
+    manifest = assets.package(source, packed)
+    first, second = tmp_path / "first.cpp", tmp_path / "second.cpp"
+    assets.emit_cpp(packed, manifest, first)
+    assets.emit_cpp(packed, manifest, second)
+    assert first.read_bytes() == second.read_bytes()
+    text = first.read_text()
+    for index, item in enumerate(manifest["assets"]):
+        data = (packed / item["path"]).read_bytes()
+        literals = text.split(f"constexpr char asset_{index}[] =", 1)[1].split(";", 1)[0]
+        escaped = "".join(line.strip().strip('"') for line in literals.splitlines())
+        assert bytes.fromhex(escaped.replace("\\x", "")) == data
+        assert f'"/{item["path"]}"' in text
+    assert "bloomml_native_admin_assets" in text
+    with pytest.raises(ValueError, match="must not exist"):
+        assets.emit_cpp(packed, manifest, first)
+    (packed / manifest["assets"][0]["path"]).write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="changed"):
+        assets.emit_cpp(packed, manifest, tmp_path / "bad.cpp")

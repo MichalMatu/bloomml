@@ -84,12 +84,62 @@ def package(source: Path, destination: Path) -> dict:
     return manifest
 
 
+def emit_cpp(package_dir: Path, manifest: dict, destination: Path) -> None:
+    """Emit immutable C++ asset data from the just-validated package."""
+    if destination.exists() or destination.is_symlink():
+        raise ValueError("C++ destination must not exist")
+    lines = [
+        '#include "climate/runtime/admin/NativeAdminAssets.h"',
+        "",
+        "namespace growbox::app::climate_io::runtime::admin {",
+        "namespace {",
+    ]
+    rows = []
+    total = 0
+    for index, item in enumerate(manifest["assets"]):
+        name = item["path"]
+        if name != "native-admin.html" and not ASSET.fullmatch(name):
+            raise ValueError("unexpected embedded asset")
+        path = package_dir / name
+        if path.is_symlink() or path.stat().st_size != item["packed_bytes"]:
+            raise ValueError("packed asset changed")
+        total += item["packed_bytes"]
+        if index >= MAX_FILES or total > MAX_PACKED_BYTES:
+            raise ValueError("embedded asset budget exceeded")
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != item["sha256"]:
+            raise ValueError("packed asset changed")
+        symbol = f"asset_{index}"
+        lines.append(f"constexpr char {symbol}[] =")
+        for offset in range(0, len(data), 32):
+            escaped = "".join(f"\\x{byte:02x}" for byte in data[offset:offset + 32])
+            lines.append(f'    "{escaped}"')
+        lines[-1] += ";"
+        mime = MIME[Path(name).suffix]
+        encoding = "nullptr" if Path(name).suffix == ".woff2" else '"gzip"'
+        rows.append(
+            f'    {{"/{name}", "{mime}", {encoding}, {symbol}, sizeof({symbol}) - 1U}},'
+        )
+    if not rows or total != manifest["packed_bytes"]:
+        raise ValueError("embedded package mismatch")
+    lines += ["", "constexpr NativeAdminAsset assets[] = {", *rows, "};", "} // namespace",
+              "", 'extern "C" const NativeAdminAsset*',
+              "bloomml_native_admin_assets(std::size_t& count) noexcept {",
+              "  count = sizeof(assets) / sizeof(assets[0]);",
+              "  return assets;", "}", "",
+              "} // namespace growbox::app::climate_io::runtime::admin", ""]
+    destination.write_text("\n".join(lines), encoding="ascii")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--cpp", type=Path)
     args = parser.parse_args()
     manifest = package(args.source, args.destination)
+    if args.cpp is not None:
+        emit_cpp(args.destination, manifest, args.cpp)
     print(json.dumps(manifest, indent=2, sort_keys=True))
 
 
