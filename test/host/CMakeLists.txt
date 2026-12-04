@@ -966,3 +966,11 @@ target_include_directories(native_admin_server_lifecycle_tests PRIVATE "${PROJEC
 target_compile_features(native_admin_server_lifecycle_tests PRIVATE cxx_std_17)
 target_compile_options(native_admin_server_lifecycle_tests PRIVATE -Wall -Wextra -Wpedantic)
 add_test(NAME native_admin_server_lifecycle_tests COMMAND native_admin_server_lifecycle_tests)
+
+add_executable(wifi_readiness_state_tests
+  "${PROJECT_ROOT}/test/test_wifi_readiness_state/test_main.cpp")
+target_include_directories(wifi_readiness_state_tests PRIVATE "${PROJECT_ROOT}/src")
+target_compile_features(wifi_readiness_state_tests PRIVATE cxx_std_17)
+target_compile_options(wifi_readiness_state_tests PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(wifi_readiness_state_tests PRIVATE Threads::Threads)
+add_test(NAME wifi_readiness_state_tests COMMAND wifi_readiness_state_tests)
