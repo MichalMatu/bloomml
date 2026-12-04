@@ -18,7 +18,8 @@ public:
 
   bool begin() noexcept;
   bool submit(const output::ShellyRpcRequest& request, std::uint64_t deadline_ms) noexcept;
-  bool poll(output::ShellyRpcResponse& response) noexcept;
+  bool poll(output::ShellyRpcResponse& response,
+            ShellyReadOnlyDiagnostic* diagnostic = nullptr) noexcept;
   void cancel() noexcept {
     mailbox_.cancel();
   }
