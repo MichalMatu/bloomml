@@ -1,7 +1,7 @@
 #pragma once
 
-#include "climate/runtime/network/ShellyReadOnlyMailbox.h"
 #include "climate/output/transport/ShellyMaintenanceAdapter.h"
+#include "climate/runtime/network/ShellyReadOnlyMailbox.h"
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
@@ -15,7 +15,7 @@ public:
   explicit ShellyReadOnlyWorker(ShellyReadOnlyLocation location) noexcept
       : ShellyReadOnlyWorker(ShellyReadOnlyTargets::single(location)) {}
   explicit ShellyReadOnlyWorker(ShellyReadOnlyTargets targets,
-                               ShellyRpcAccess access = ShellyRpcAccess::ReadOnly) noexcept
+                                ShellyRpcAccess access = ShellyRpcAccess::ReadOnly) noexcept
       : mailbox_(targets, access), http_(targets, access), valid_(targets.valid()) {}
   ShellyReadOnlyWorker(const ShellyReadOnlyWorker&) = delete;
   ShellyReadOnlyWorker& operator=(const ShellyReadOnlyWorker&) = delete;
