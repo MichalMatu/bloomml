@@ -1,7 +1,16 @@
-#include "climate/runtime/admin/LocalPasswordVerifier.h"
+#include "climate/runtime/admin/LocalSessionCrypto.h"
 #include <cassert>
 #include <string>
 using namespace growbox::app::climate_io::runtime::admin;
+// Synthetic host entropy fixture only. Never used in firmware.
+bool fixtureEntropy(LocalSessionToken& token) noexcept {
+  token.fill(7U);
+  return true;
+}
+bool failingEntropy(LocalSessionToken& token) noexcept {
+  token.fill(9U);
+  return false;
+}
 int main() {
   // Public synthetic test vector, independently generated with Python hashlib.
   LocalPasswordRecord record{};
@@ -16,6 +25,25 @@ int main() {
   assert(!verifyLocalPassword(record, "fixture-only-passworD"));
   assert(!verifyLocalPassword(record, "short"));
   assert(!verifyLocalPassword(record, std::string(65, 'x')));
+  LocalSessionToken token{}, empty{}, issued{};
+  LocalSessionCrypto missing(record, nullptr);
+  LocalSessionCrypto failure(record, failingEntropy);
+  LocalSessionCrypto crypto(record, fixtureEntropy);
+  token.fill(1U);
+  assert(!missing.generate(token) && token == empty);
+  assert(!failure.generate(token) && token == empty);
+  assert(crypto.generate(token) && token != empty);
+  assert(crypto.equal(token, token) && !crypto.equal(token, empty));
+  crypto.clear(token);
+  assert(token == empty);
+  LocalSessionOwner<LocalSessionCrypto> session(crypto);
+  const auto read = []() { return LoginObservation{0U, 1U}; };
+  assert(session.login("fixture-only-password", read, issued));
+  assert(session.authorize(issued, read));
+  assert(!session.authorize(empty, read));
+  session.revoke();
+  assert(!session.authorize(issued, read));
+  crypto.clear(issued);
   record.salt[0] ^= 1U;
   assert(!verifyLocalPassword(record, "fixture-only-password"));
   record.salt.fill(0U);
