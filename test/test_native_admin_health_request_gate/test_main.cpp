@@ -1,0 +1,48 @@
+#include "climate/runtime/admin/HealthRequestGate.h"
+
+#include <cstdlib>
+
+using namespace growbox::app::climate_io::runtime;
+using namespace growbox::app::climate_io::runtime::admin;
+
+namespace {
+void check(bool value) {
+  if (!value)
+    std::abort();
+}
+} // namespace
+
+int main() {
+  WifiReadinessState wifi;
+  ServerLifecycle server;
+  HealthRequestGate gate;
+  const auto read = [&] { return wifi.read(); };
+  const auto health = [&] { return gate.classify(read, "GET", "/healthz"); };
+  check(health() == HealthRoute::Reject);
+  wifi.observe(true);
+  server.observe(true, true, wifi.read().generation);
+  auto start = server.nextOperation();
+  gate.publish(server);
+  check(health() == HealthRoute::Reject);
+  check(server.complete(start, true));
+  gate.publish(server);
+  check(health() == HealthRoute::Liveness);
+  check(gate.classify(read, "GET", "/api/v1/status") == HealthRoute::Reject);
+  wifi.observe(false);
+  check(health() == HealthRoute::Reject);
+  wifi.observe(true);
+  check(health() == HealthRoute::Reject);
+  server.observe(true, true, wifi.read().generation);
+  gate.publish(server);
+  auto stop = server.nextOperation();
+  check(stop.action == ServerAction::Stop && server.complete(stop, true));
+  start = server.nextOperation();
+  check(start.action == ServerAction::Start && server.complete(start, true));
+  gate.publish(server);
+  check(health() == HealthRoute::Liveness);
+  check(gate.classify([&] {
+          gate.revoke();
+          return wifi.read();
+        }, "GET", "/healthz") == HealthRoute::Reject);
+  check(health() == HealthRoute::Reject);
+}
