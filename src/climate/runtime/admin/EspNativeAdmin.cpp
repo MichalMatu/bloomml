@@ -46,9 +46,8 @@ extern "C" void bloomml_native_admin_link_probe(
     const CycleSnapshotMailbox& status, output::OutputMaintenanceControl& maintenance,
     const NativeAdminAsset* assets, std::size_t count,
     EspNativeAdmin::EnabledReader enabled) noexcept {
-  auto* admin = new (storage)
-      EspNativeAdmin(wifi, password, entropy, identity, origin, status, maintenance, assets, count,
-                     enabled);
+  auto* admin = new (storage) EspNativeAdmin(wifi, password, entropy, identity, origin, status,
+                                             maintenance, assets, count, enabled);
   (void)admin->beginServer();
 }
 
@@ -78,7 +77,8 @@ bool EspNativeAdmin::endpointReady(EndpointReady ready, ShellyCommissioningOwner
 }
 
 bool EspNativeAdmin::bindShelly(ShellyCommissioningOwner& shelly) noexcept {
-  if (server_task_ || shelly_ || !shelly.transport() || !populateShellySockets(inventory_, shelly.config()))
+  if (server_task_ || shelly_ || !shelly.transport() ||
+      !populateShellySockets(inventory_, shelly.config()))
     return false;
   shelly_ = &shelly;
   return true;
