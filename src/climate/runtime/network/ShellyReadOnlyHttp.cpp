@@ -33,8 +33,9 @@ esp_err_t onHttpEvent(esp_http_client_event_t* event) noexcept {
 }
 } // namespace
 
-ShellyReadOnlyHttpResult ShellyReadOnlyHttp::exchangeDetailed(
-    const output::ShellyRpcRequest& request, output::ShellyRpcResponse& response) noexcept {
+ShellyReadOnlyHttpResult
+ShellyReadOnlyHttp::exchangeDetailed(const output::ShellyRpcRequest& request,
+                                     output::ShellyRpcResponse& response) noexcept {
   using Result = ShellyReadOnlyHttpResult;
   response = {};
   // Hard read-only boundary, independent of any upstream actuator flag.
