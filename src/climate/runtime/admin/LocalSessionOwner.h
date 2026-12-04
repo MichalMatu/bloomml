@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <string_view>
 
 namespace growbox::app::climate_io::runtime::admin {
@@ -37,7 +38,8 @@ public:
     backend_.clear(issued);
     const auto before = read();
     refresh(before);
-    if (!policy_.beginAttempt(before.now_ms, before.admission))
+    if (epoch_ == std::numeric_limits<std::uint64_t>::max() ||
+        !policy_.beginAttempt(before.now_ms, before.admission))
       return false;
 
     LocalSessionToken candidate{};
@@ -52,6 +54,7 @@ public:
       token_ = candidate;
       issued = candidate;
       active_ = true;
+      ++epoch_;
     } else {
       refresh(after);
     }
@@ -67,6 +70,12 @@ public:
     const bool matches = backend_.equal(supplied, token_);
     const auto after = read();
     return refresh(after) && before.admission == after.admission && matches;
+  }
+
+  // Same serialized authentication owner only. Zero denotes no live session.
+  // Every successful login changes the epoch, even on the same connection.
+  std::uint64_t sessionEpoch(LoginObservation observation) noexcept {
+    return refresh(observation) ? epoch_ : 0U;
   }
 
   void revoke() noexcept {
@@ -90,6 +99,7 @@ private:
   LocalLoginPolicy policy_{};
   LocalSessionToken token_{};
   bool active_ = false;
+  std::uint64_t epoch_ = 0U;
 };
 
 } // namespace growbox::app::climate_io::runtime::admin

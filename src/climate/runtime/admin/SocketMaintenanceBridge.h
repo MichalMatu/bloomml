@@ -14,9 +14,13 @@ public:
 
   // The caller supplies live service admission and endpoint evidence; a
   // configured transport binding alone is not device readiness.
-  template <typename Ready> void refreshReadiness(bool admitted, const Ready& ready) noexcept {
+  template <typename Ready> void refreshReadiness(std::uint64_t epoch, const Ready& ready) noexcept {
+    if (epoch != epoch_) {
+      api_.revokeAll();
+      epoch_ = epoch;
+    }
     api_.refreshReadiness([&](auto endpoint, auto transport) {
-      return admitted && (sequence_ != 0U || !owner_.transitionActive()) &&
+      return epoch != 0U && (sequence_ != 0U || !owner_.transitionActive()) &&
              owner_.socketTransportReady(endpoint, transport == SocketTransport::Shelly) &&
              ready(endpoint, transport);
     });
@@ -71,6 +75,7 @@ private:
   output::OutputMaintenanceControl& owner_;
   SocketRequest request_{};
   std::uint64_t sequence_{};
+  std::uint64_t epoch_{};
 };
 
 } // namespace growbox::app::climate_io::runtime::admin

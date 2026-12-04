@@ -914,3 +914,13 @@ a lost response cannot undo a reservation. The native integration must revoke
 socket readiness on session/service loss before bridge polling, drain a
 running mailbox, and never retry a write automatically. No listener or
 runtime instance yet. Mailbox host regression pending.
+
+The bounded HTTP mailbox passed its selected host suite, formatting and
+five architecture gates at 144eb25 (la-bloomml-socket-http-mailbox-check-20261204-v2).
+Expose the live authentication session epoch on the serialized auth owner.
+Each successful login rotates it, including replacement on the same service
+admission; expiry and revocation expose zero. The bridge revokes old pending
+requests on epoch changes even without an observed disconnected cycle.
+Native wiring must convey epoch from auth owner without sharing its token
+or calling its methods concurrently; current work remains portable only.
+New session/maintenance regression pending; no listener or physical changes.

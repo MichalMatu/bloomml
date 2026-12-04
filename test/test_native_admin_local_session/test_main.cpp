@@ -37,8 +37,10 @@ int main() {
   const auto read = [&]() { return observation; };
   LocalSessionToken first{}, second{}, empty{};
   assert(!owner.authorize(empty, read));
+  assert(owner.sessionEpoch(observation) == 0U);
   assert(owner.login("fixture", read, first));
   assert(first != empty && owner.authorize(first, read));
+  assert(owner.sessionEpoch(observation) == 1U);
   assert(!owner.login("fixture", read, second));
   assert(second == empty && backend.attempts == 1U);
   observation.now_ms = 2000U;
@@ -53,17 +55,22 @@ int main() {
   observation.now_ms = 6000U;
   backend.random_ok = true;
   assert(!owner.login("fixture", read, second)); // repeated token
+  assert(owner.sessionEpoch(observation) == 1U);
   observation.now_ms = 8000U;
   backend.next = 2U;
   assert(owner.login("fixture", read, second));
   assert(!owner.authorize(first, read));
   assert(owner.authorize(second, read));
+  assert(owner.sessionEpoch(observation) == 2U);
   observation.now_ms = 8000U + LocalLoginPolicy::kSessionLifetimeMs;
   assert(!owner.authorize(second, read));
+  assert(owner.sessionEpoch(observation) == 0U);
   backend.next = 3U;
   assert(owner.login("fixture", read, first));
+  assert(owner.sessionEpoch(observation) == 3U);
   observation.admission = 2U;
   assert(!owner.authorize(first, read));
+  assert(owner.sessionEpoch(observation) == 0U);
   observation.now_ms += 2000U;
   backend.disconnect = &observation;
   assert(!owner.login("fixture", read, second));
@@ -74,6 +81,8 @@ int main() {
   assert(!owner.login("fixture", read, second)); // old admission cannot reopen
   observation.admission = 3U;
   assert(owner.login("fixture", read, second));
+  assert(owner.sessionEpoch(observation) == 4U);
   owner.revoke();
   assert(!owner.authorize(second, read));
+  assert(owner.sessionEpoch(observation) == 0U);
 }

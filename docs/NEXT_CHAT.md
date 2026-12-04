@@ -1,5 +1,30 @@
 # BloomML — handoff do następnego czatu (2026-12-04)
 
+## Latest resume point — native socket owner and HTTP handoff (2026-12-04)
+
+This section supersedes earlier software resume points. Exact receipts on
+main, all clean:
+- a3dd1c6: dispatch lease, 9 host suites + locked ESP32 build.
+- a9f2711: correlated relay readback, 9 host suites.
+- 65c884f: exact request cancellation, 10 host suites.
+- 48f9619: unassigned Shelly commissioning, 10 host suites.
+- 8a95c4f: explicit RF/Shelly binding, 12 host suites + locked ESP32 build,
+  70% nominal app partition free.
+- 3dc3251: serialized SocketMaintenanceBridge, 12 host suites.
+- 3e9287a: readiness projection, 12 host suites.
+- 144eb25: bounded SocketHttpMailbox, one selected host suite.
+All selected architecture/format gates passed after formatting corrections.
+See NATIVE_ADMIN.md for receipt IDs and limits. Session epoch rotation and
+bridge revocation added next; exact qualification pending.
+
+Next: native HTTPS adapter and serialized epoch publication/owner service
+integration; explicit target evidence and operator-present credential
+bootstrap. No real listener, runtime socket wiring, or flash yet. Do not
+invent target identities or claim RF physical feedback. Installed firmware
+594a703 unchanged; H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED,
+ML Shadow. No real output commands, secret exposure, or repeated rollback
+attempts. Continue safe software only; do not repeat unrelated passed gates.
+
 ## Latest resume point — native socket integration reaudit (2026-12-04)
 
 This section supersedes earlier software resume points. Exact source
