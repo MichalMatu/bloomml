@@ -8,6 +8,10 @@ int main() {
   using R = ProtectedRoute;
   assert(classifyProtectedRoute(false, "GET", "/api/v1/status", false, 0) == R::Reject);
   assert(classifyProtectedRoute(true, "GET", "/api/v1/status", false, 0) == R::Status);
+  assert(classifyProtectedRoute(true, "GET", "/api/v1/sockets", false, 0) == R::SocketsRead);
+  assert(classifyProtectedRoute(true, "POST", "/api/v1/sockets", false, 512) == R::SocketsCommand);
+  assert(classifyProtectedRoute(true, "POST", "/api/v1/sockets", false, 513) == R::Reject);
+  assert(classifyProtectedRoute(false, "POST", "/api/v1/sockets", false, 32) == R::Reject);
   assert(classifyProtectedRoute(true, "POST", "/api/v1/login", false, 16) == R::Login);
   assert(classifyProtectedRoute(true, "POST", "/api/v1/login", false, 64) == R::Login);
   assert(classifyProtectedRoute(true, "POST", "/api/v1/login", false, 15) == R::Reject);
