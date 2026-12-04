@@ -74,8 +74,8 @@ public:
   // Cancel only the exact standalone raw request. In-flight effects are
   // uncertain; lock the lifecycle rather than permitting a subsequent write.
   bool cancelRawRequest(std::uint64_t sequence) noexcept;
-  // Unassigned physical endpoint, isolated maintenance boot only. Never
-  // falls back to the synchronous role transport or modifies role state.
+  // Unassigned physical endpoint, isolated maintenance boot only. Pin the
+  // explicitly admitted transport; never fall back or modify role state.
   bool requestCommissioningRaw(OutputEndpointId endpoint, BinaryOutputState state,
                                std::uint64_t monotonic_ms) noexcept;
   OutputMaintenanceReport tick(std::uint64_t monotonic_ms, const SafetyEnvelope& safety) noexcept;
@@ -109,6 +109,7 @@ private:
   AsyncMaintenanceRequest async_request_{};
   bool async_active_{false};
   bool commissioning_{false};
+  bool commissioning_async_{false};
   bool valid_{false};
   bool enter_pending_{false};
   bool exit_pending_{false};

@@ -9,6 +9,10 @@ namespace output = growbox::app::output;
 
 class FakeTransport final : public output::OutputTransport {
 public:
+  bool admitsCommissioning(output::OutputEndpointId endpoint) const noexcept override {
+    return endpoint == commissioning_endpoint;
+  }
+  output::OutputEndpointId commissioning_endpoint = output::kInvalidOutputEndpoint;
   output::TxResult send(const output::OutputCommand& command) noexcept override {
     ++count;
     last = command;
@@ -310,6 +314,50 @@ void testUnassignedCommissioning() {
   }
 }
 
+void testUnassignedRfCommissioning() {
+  using Mode = output::OutputStartupMode;
+  using State = output::BinaryOutputState;
+  using Status = output::OutputMaintenanceStatus;
+  Fixture f(Mode::MaintenanceOnly);
+  f.enterMaintenance();
+  assert(!f.maintenance.requestCommissioningRaw(11U, State::On, 200U));
+  f.raw_transport.commissioning_endpoint = 11U;
+  assert(f.maintenance.requestCommissioningRaw(11U, State::On, 200U));
+  const auto result = f.maintenance.tick(200U, {});
+  assert(result.status == Status::Ready && result.has_raw_result && !result.raw_pending);
+  assert(result.physical == output::PhysicalOutputState::Unknown);
+  assert(result.reported_relay == output::PhysicalOutputState::Unknown);
+  assert(f.raw_transport.count == 1U && f.raw_transport.last.endpoint == 11U);
+  assert(f.state.find(11U) == nullptr && !f.state.find(1U)->has_successful_command);
+  assert(f.maintenance.requestCommissioningRaw(11U, State::Off, 201U));
+  f.raw_transport.commissioning_endpoint = output::kInvalidOutputEndpoint;
+  assert(f.maintenance.tick(201U, {}).status == Status::FaultLocked);
+  assert(f.raw_transport.count == 1U);
+
+  Fixture collision(Mode::MaintenanceOnly);
+  collision.enterMaintenance();
+  collision.raw_transport.commissioning_endpoint = 10U;
+  collision.async_transport.enabled = true;
+  collision.async_transport.commissioning = true;
+  assert(!collision.maintenance.requestCommissioningRaw(10U, State::On, 200U));
+  collision.async_transport.enabled = false;
+  assert(collision.maintenance.requestCommissioningRaw(10U, State::On, 201U));
+  collision.async_transport.enabled = true;
+  assert(collision.maintenance.tick(201U, {}).status == Status::FaultLocked);
+  assert(collision.raw_transport.count == 0U && collision.async_transport.starts == 0U);
+
+  Fixture failed(Mode::MaintenanceOnly);
+  failed.enterMaintenance();
+  failed.raw_transport.commissioning_endpoint = 11U;
+  failed.raw_transport.result = {output::TransportStatus::Failed,
+                                 output::TransportError::IoFailure};
+  assert(failed.maintenance.requestCommissioningRaw(11U, State::On, 200U));
+  const auto failure = failed.maintenance.tick(200U, {});
+  assert(failure.status == Status::FaultLocked && failure.has_raw_result);
+  assert(failed.raw_transport.count == 1U);
+  assert(!failed.maintenance.requestCommissioningRaw(11U, State::Off, 201U));
+}
+
 void testExactRawCancellation() {
   using Mode = output::OutputStartupMode;
   using State = output::BinaryOutputState;
@@ -483,6 +531,7 @@ int main() {
   testAsyncMaintenanceBoundary();
   testExactRawCancellation();
   testUnassignedCommissioning();
+  testUnassignedRfCommissioning();
   testRawDeniedOutsideMaintenance();
   testSafeEntryCompletesBeforeMaintenanceAndClearsPhysicalTruth();
   testHardSafetyVetoAndAlignedRawCommand();

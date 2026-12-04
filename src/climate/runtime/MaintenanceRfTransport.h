@@ -10,6 +10,8 @@ public:
   explicit MaintenanceRfTransport(RfDiagnostics& diagnostics) noexcept
       : diagnostics_(diagnostics) {}
 
+  bool admitsCommissioning(::growbox::app::output::OutputEndpointId endpoint) const noexcept override;
+
   ::growbox::app::output::TxResult
   send(const ::growbox::app::output::OutputCommand& command) noexcept override;
 

@@ -873,3 +873,13 @@ single-flight request/result, existing safety checks and fault locking.
 This only covers async commissioning (Shelly); RF unassigned binding and
 serialized SocketApi integration remain open. No native route/wiring or
 hardware admission. Regression pending.
+
+Unassigned async commissioning passed ten host suites and five architecture
+gates at 48f9619 (la-bloomml-unassigned-commissioning-check-20261204-v2).
+Extend the same isolated owner to explicit synchronous RF bindings. Pin the
+transport at admission and reject conflicts or changes; no async-to-RF
+fallback, no new RF identities, no role-state mutation, no claimed relay
+readback from RF. A failed commissioning transmission fault-locks. Native
+RF admission checks the existing registry and diagnostic readiness only;
+currently the registry has three known entries, not a discovery mechanism.
+Tests and native build pending. No hardware commands or flashing.

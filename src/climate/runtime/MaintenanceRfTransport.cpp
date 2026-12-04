@@ -4,6 +4,12 @@
 
 namespace growbox::app::climate_io::runtime {
 
+bool MaintenanceRfTransport::admitsCommissioning(
+    ::growbox::app::output::OutputEndpointId endpoint) const noexcept {
+  const auto* binding = rf433::findClimateRf433Endpoint(endpoint);
+  return binding != nullptr && binding->hardware != nullptr && diagnostics_.ready();
+}
+
 ::growbox::app::output::TxResult
 MaintenanceRfTransport::send(const ::growbox::app::output::OutputCommand& command) noexcept {
   using ::growbox::app::output::BinaryOutputState;
