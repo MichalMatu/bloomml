@@ -1030,3 +1030,23 @@ target_include_directories(native_admin_local_login_tests PRIVATE "${PROJECT_ROO
 target_compile_features(native_admin_local_login_tests PRIVATE cxx_std_17)
 target_compile_options(native_admin_local_login_tests PRIVATE -Wall -Wextra -Wpedantic)
 add_test(NAME native_admin_local_login_tests COMMAND native_admin_local_login_tests)
+
+# Optional native SDK crypto regression. The supplied archive must be built
+# for the host, not the ESP32-S3. Default portable tests stay independent.
+set(BLOOMML_HOST_MBEDTLS_INCLUDE "" CACHE PATH "Host mbedTLS include directory")
+set(BLOOMML_HOST_MBEDCRYPTO_LIBRARY "" CACHE FILEPATH "Host mbedcrypto archive")
+if(BLOOMML_HOST_MBEDTLS_INCLUDE OR BLOOMML_HOST_MBEDCRYPTO_LIBRARY)
+  if(NOT EXISTS "${BLOOMML_HOST_MBEDTLS_INCLUDE}/mbedtls/pkcs5.h"
+      OR NOT EXISTS "${BLOOMML_HOST_MBEDCRYPTO_LIBRARY}")
+    message(FATAL_ERROR "Host mbedTLS regression requires both include directory and archive")
+  endif()
+  add_executable(native_admin_local_password_tests
+    "${PROJECT_ROOT}/test/test_native_admin_local_password/test_main.cpp"
+    "${PROJECT_ROOT}/src/climate/runtime/admin/LocalPasswordVerifier.cpp")
+  target_include_directories(native_admin_local_password_tests PRIVATE
+    "${PROJECT_ROOT}/src" "${BLOOMML_HOST_MBEDTLS_INCLUDE}")
+  target_compile_features(native_admin_local_password_tests PRIVATE cxx_std_17)
+  target_compile_options(native_admin_local_password_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+  target_link_libraries(native_admin_local_password_tests PRIVATE "${BLOOMML_HOST_MBEDCRYPTO_LIBRARY}")
+  add_test(NAME native_admin_local_password_tests COMMAND native_admin_local_password_tests)
+endif()
