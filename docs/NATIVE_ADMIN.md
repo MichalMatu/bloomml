@@ -968,3 +968,12 @@ Provisional HTTP owner handoff budget 3 s, status freshness 5 s; native
 latency/stack/heap and linked resource measurements remain unqualified.
 Asset table generation, UI login, runtime composition, volatile enrollment
 and operator-present trust bootstrap remain open. No listener or flash.
+
+Native handler qualification at 290a7d2: three host suites, format,
+architecture and locked ESP32 compile passed (70% free; receipt
+la-bloomml-native-admin-handler-check-20261204-v2). Add minimal browser
+login/logout using the HttpOnly cookie; no browser-side token persistence,
+HTTPS-only credentials, explicit single requests and session-expired handling
+for sockets. HTTP preview remains offline. Status projection remains offline
+until wire decoding is qualified. Browser tests/build/packaging pending.
+No runtime instance, flash or physical authority.

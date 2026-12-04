@@ -1,3 +1,5 @@
+import { NativeSessionExpired } from "./native-session"
+
 export type SocketState = "on" | "off"
 
 export type NativeSocket = {
@@ -69,6 +71,7 @@ export async function requestSockets(action?: SocketAction): Promise<NativeSocke
     headers: action ? { "Content-Type": "application/json" } : { Accept: "application/json" },
     body: action ? JSON.stringify(action) : undefined,
   })
+  if (response.status === 401) throw new NativeSessionExpired()
   if (!response.ok || !response.headers.get("content-type")?.includes("application/json"))
     throw new Error("Socket API unavailable")
   return decodeSockets(await response.json())

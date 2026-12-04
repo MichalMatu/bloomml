@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { AppNavigation, AppPage, AppPageHeader, AppStyled, AppMutedText } from "@/components/app-chrome"
 import { Badge } from "@/components/ui/badge"
@@ -13,11 +13,16 @@ import {
 import { NativeSocketsPage } from "@/pages/native-sockets-page"
 import { IpoSetupPage } from "@/pages/ipo-setup-page"
 import { projectNativeStatus } from "@/domain/native-status-view"
+import { Input } from "@/components/ui/input"
+import { nativeSession, validNativePassword } from "@/domain/native-session"
 
 // No admitted device source exists in the offline preview.
 const sections = projectNativeStatus(null)
 
-export function NativeAdminPreview() {
+function NativeAdminPanel({ onLogout, onSessionExpired }: {
+  onLogout?: () => void
+  onSessionExpired?: () => void
+}) {
   const [page, setPage] = useState<"status" | "sockets" | "ipo">("sockets")
   return (
     <>
@@ -34,6 +39,7 @@ export function NativeAdminPreview() {
           aria-pressed={page === "ipo"} onClick={() => setPage("ipo")}>
           Konfiguracja IPO
         </Button>
+        {onLogout && <Button type="button" variant="outline" onClick={onLogout}>Log out</Button>}
       </AppNavigation>
       <div hidden={page !== "status"}>
         <AppPage>
@@ -61,11 +67,84 @@ export function NativeAdminPreview() {
         </AppPage>
       </div>
       <div hidden={page !== "sockets"}>
-        <NativeSocketsPage />
+        <NativeSocketsPage onSessionExpired={onSessionExpired} />
       </div>
       <div hidden={page !== "ipo"}>
         <IpoSetupPage showResearchLinks={false} />
       </div>
     </>
+  )
+}
+
+// HTTP remains an offline preview; a controller session is HTTPS-only.
+export function NativeAdminPreview() {
+  const [authenticated, setAuthenticated] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState("")
+  const inFlight = useRef(false)
+
+  async function login(password: string) {
+    if (inFlight.current) return
+    if (!validNativePassword(password)) {
+      setMessage("Enter a password of 16–64 UTF-8 bytes.")
+      return
+    }
+    inFlight.current = true
+    setBusy(true)
+    setMessage("")
+    try {
+      await nativeSession("login", password)
+      setAuthenticated(true)
+    } catch {
+      setMessage("Login failed or controller unavailable.")
+    } finally {
+      inFlight.current = false
+      setBusy(false)
+    }
+  }
+
+  async function logout() {
+    if (inFlight.current) return
+    inFlight.current = true
+    setAuthenticated(false)
+    setBusy(true)
+    setMessage("")
+    try {
+      await nativeSession("logout")
+    } catch {
+      setMessage("Local panel closed. Server logout could not be confirmed.")
+    } finally {
+      inFlight.current = false
+      setBusy(false)
+    }
+  }
+
+  if (window.location.protocol !== "https:") return <NativeAdminPanel />
+  if (authenticated) return <NativeAdminPanel onLogout={() => void logout()}
+    onSessionExpired={() => {
+      setAuthenticated(false)
+      setMessage("Session expired. Log in again.")
+    }} />
+  return (
+    <AppPage>
+      <AppPageHeader title="BloomML" />
+      <Card>
+        <CardHeader><CardTitle>Log in</CardTitle></CardHeader>
+        <CardContent>
+          <form onSubmit={event => {
+            event.preventDefault()
+            const form = event.currentTarget
+            const password = String(new FormData(form).get("password") ?? "")
+            form.reset()
+            void login(password)
+          }}>
+            <Input name="password" type="password" autoComplete="current-password"
+              aria-label="Controller password" required disabled={busy} />
+            <Button type="submit" disabled={busy}>{busy ? "Working…" : "Log in"}</Button>
+          </form>
+          {message && <p role="status">{message}</p>}
+        </CardContent>
+      </Card>
+    </AppPage>
   )
 }

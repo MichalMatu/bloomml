@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { requestSockets, socketEvidence } from "@/domain/native-sockets"
 import type { NativeSocket, SocketAction } from "@/domain/native-sockets"
+import { NativeSessionExpired } from "@/domain/native-session"
 
 function SocketCard({ socket, busy, run }: {
   socket: NativeSocket
@@ -47,7 +48,7 @@ function SocketCard({ socket, busy, run }: {
   )
 }
 
-export function NativeSocketsPage() {
+export function NativeSocketsPage({ onSessionExpired }: { onSessionExpired?: () => void } = {}) {
   const [sockets, setSockets] = useState<NativeSocket[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("Refresh to read the controller socket inventory.")
@@ -61,8 +62,9 @@ export function NativeSocketsPage() {
       const inventory = await requestSockets(action)
       setSockets(inventory)
       setMessage(inventory.length ? "" : "No configured sockets.")
-    } catch {
+    } catch (error) {
       setSockets(null)
+      if (error instanceof NativeSessionExpired) onSessionExpired?.()
       setMessage(action
         ? "Result unavailable. Refresh before sending another command."
         : "Socket API unavailable. Connect to the controller over HTTPS.")

@@ -20,7 +20,7 @@ slice publishes session admission metadata and composes HTTP/owner polling;
 qualified at 40194a2: two targeted host suites, format and architecture.
 Unique native server admission passed three host suites and locked ESP32
 compile at f30194b. EspHttpsServer compiled at 74a21c6; concrete HTTP handler and session
-cookie added next, qualification pending.
+cookie qualified at 290a7d2; browser login/logout added next, qualification pending.
 
 Next: native HTTPS adapter and serialized epoch publication/owner service
 integration; explicit target evidence and operator-present credential
