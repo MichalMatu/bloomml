@@ -2,6 +2,7 @@
 
 #include "climate/runtime/network/ShellyCommissioningConfig.h"
 #include "climate/runtime/network/ShellyReadOnlyMailbox.h"
+#include "climate/runtime/network/ShellyRpcTokenSequencer.h"
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
@@ -59,17 +60,28 @@ public:
   }
   bool dispatch(const output::ShellyRpcRequest& request,
                 std::uint64_t deadline_ms) noexcept override {
-    return begun_ && worker_.submit(request, deadline_ms);
+    output::ShellyRpcRequest wire{};
+    if (!idle() || !tokens_.reserve(request, wire))
+      return false;
+    if (worker_.submit(wire, deadline_ms))
+      return true;
+    tokens_.cancel();
+    return false;
   }
   bool receive(output::ShellyRpcResponse& response) noexcept override {
-    return begun_ && worker_.poll(response);
+    if (!begun_ || !worker_.poll(response))
+      return false;
+    (void)tokens_.complete(response);
+    return true;
   }
   void cancel() noexcept override {
+    tokens_.cancel();
     worker_.cancelAndDiscard();
   }
 
 private:
   ShellyReadOnlyWorker worker_;
+  ShellyRpcTokenSequencer tokens_{};
   bool begun_ = false;
 };
 

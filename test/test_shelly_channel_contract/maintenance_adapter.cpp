@@ -1,5 +1,6 @@
 #include "climate/output/transport/ShellyMaintenanceAdapter.h"
 #include "climate/runtime/network/ShellyCommissioningConfig.h"
+#include "climate/runtime/network/ShellyRpcTokenSequencer.h"
 
 #include <cassert>
 
@@ -47,6 +48,35 @@ public:
 
 void testShellyMaintenanceAdapter() {
   using Method = o::ShellyRpcMethod;
+  {
+    growbox::app::climate_io::runtime::ShellyRpcTokenSequencer tokens;
+    o::ShellyRpcRequest logical{}, wire{}, other{};
+    logical.token = 7U;
+    logical.method = Method::GetDeviceInfo;
+    assert(tokens.reserve(logical, wire) && wire.token == 1U);
+    assert(!tokens.reserve(logical, other));
+    o::ShellyRpcResponse response{};
+    response.token = wire.token;
+    response.method = wire.method;
+    assert(tokens.complete(response) && response.token == logical.token);
+    // A second logical producer can begin with its own token 1.
+    logical.token = 1U;
+    logical.method = Method::GetStatus;
+    assert(tokens.reserve(logical, wire) && wire.token == 2U);
+    tokens.cancel();
+    assert(tokens.reserve(logical, wire) && wire.token == 3U);
+    response.token = 2U;
+    response.method = wire.method;
+    assert(!tokens.complete(response) && response.token == 0U);
+    assert(tokens.reserve(logical, wire) && wire.token == 4U);
+    response.token = wire.token;
+    response.method = Method::Set;
+    assert(!tokens.complete(response));
+    assert(tokens.reserve(logical, wire) && wire.token == 5U);
+    response.token = wire.token;
+    response.method = wire.method;
+    assert(tokens.complete(response) && response.token == logical.token);
+  }
   o::ShellyBinding binding{1U, {{2U, 2U, 3U, 4U, 5U, 6U}, 4U, 3U, true}};
   o::AsyncMaintenanceRequest req{};
   req.command = {1U,

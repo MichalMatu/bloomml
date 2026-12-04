@@ -1020,3 +1020,14 @@ transport in RuntimeOutputOwner's existing maintenance control. Defaults
 remain unchanged. No target identities invented, no task or listener
 started, no flash. Test/compile qualification pending. Explicit live
 evidence and isolated maintenance boot admission are still required.
+
+Shared Shelly commissioning configuration passed at 6234ea6: two host
+suites, format, architecture, locked ESP32 compile, clean receipt
+la-bloomml-shared-shelly-commissioning-check-20261204-v2. This image did
+not include the generated assets; do not compare its 66% free directly
+with the full linked image at 20510fd. The shared worker requires one
+monotonic RPC token namespace, while diagnostic and command transactions
+have independent logical counters. Add bounded token translation at the
+existing maintenance port, preserve logical response correlation, consume
+cancelled IDs and reject stale/mismatched replies. No second worker or
+live diagnostic integration yet. Focused test and compile pending.
