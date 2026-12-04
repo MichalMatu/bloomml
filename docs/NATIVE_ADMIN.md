@@ -626,3 +626,18 @@ qualification; never bypass browser certificate warnings or use plain HTTP
 for credentials. TLS memory and latency must be measured, not inferred
 from the compile-only image. No hardware installation or output authority
 is granted by this design selection.
+
+The local login timing policy passed its focused host test at 814f8f7
+and repository formatting/architecture at e6e540d (receipts
+la-bloomml-local-login-policy-check-20261204-v1 and
+la-bloomml-local-login-format-check-20261204-v2). One session, absolute
+30-minute lifetime, provisional 2-second minimum attempt interval,
+revoked on admission change or monotonic regression. No token owner yet.
+SDK symbol preflight la-bloomml-password-crypto-symbol-check-20261204-v1
+confirmed the linked-library availability of PBKDF2, constant-time
+comparison and explicit zeroization. The compile-only verifier uses
+versioned PBKDF2-HMAC-SHA256 with a 16-byte salt, 32-byte digest and
+provisional 600000 iterations, bounded 16–64 byte password input.
+No enrollment/default password, persistence, route, or runtime owner
+is added. Measure KDF latency and task scheduling on native hardware
+before enabling this policy; no lowering the cost merely to pass a build.
