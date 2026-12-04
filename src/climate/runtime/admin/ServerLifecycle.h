@@ -18,13 +18,23 @@ struct ServerOperation {
 // Operations are acknowledged by that same owner. No networking or allocations.
 class ServerLifecycle final {
 public:
-  void observe(bool enabled, bool ip_ready) noexcept {
-    const bool next = enabled && ip_ready;
-    if (next != eligible_) {
-      eligible_ = next;
-      // A falling edge revokes admission even if IP returns before completion.
-      if (next)
-        advanceAdmission();
+  // The station owner supplies a coherent readiness/generation observation.
+  // A generation change invalidates admission even if readiness stayed true
+  // between polls. Regressed generations fail closed.
+  void observe(bool enabled, bool ip_ready, std::uint32_t station_generation) noexcept {
+    if (station_generation < station_generation_) {
+      eligible_ = false;
+      enabled_ = enabled;
+      return;
+    }
+    const bool changed = station_generation != station_generation_;
+    station_generation_ = station_generation;
+    const bool next = enabled && ip_ready && station_generation != 0U;
+    if (next && (!eligible_ || changed)) {
+      eligible_ = true;
+      advanceAdmission();
+    } else if (!next) {
+      eligible_ = false;
     }
     enabled_ = enabled;
   }
@@ -76,8 +86,8 @@ public:
   }
 
   bool admitted() const noexcept {
-    return eligible_ && possibly_running_ && !failed_ &&
-           pending_.action == ServerAction::None && running_admission_ == admission_;
+    return eligible_ && possibly_running_ && !failed_ && pending_.action == ServerAction::None &&
+           running_admission_ == admission_;
   }
 
   ServerPhase phase() const noexcept {
@@ -115,6 +125,7 @@ private:
   bool possibly_running_ = false;
   bool failed_ = false;
   bool stop_failed_ = false;
+  std::uint32_t station_generation_ = 0U;
   std::uint64_t admission_ = 0U;
   std::uint64_t running_admission_ = 0U;
   std::uint64_t start_attempt_admission_ = 0U;
@@ -130,7 +141,7 @@ enum class HealthRoute : std::uint8_t { Reject, Liveness };
 constexpr HealthRoute classifyHealthRoute(bool admitted, std::string_view method,
                                           std::string_view target) noexcept {
   return admitted && method == "GET" && target == "/healthz" ? HealthRoute::Liveness
-                                                            : HealthRoute::Reject;
+                                                             : HealthRoute::Reject;
 }
 
 inline constexpr std::string_view kLivenessBody = "{\"ok\":true}";
