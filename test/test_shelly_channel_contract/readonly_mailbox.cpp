@@ -39,7 +39,7 @@ void testShellyReadOnlyMailbox() {
   ++req.token;
   assert(box.submit(req, now, 200));
   now = 200;
-  assert(box.workOnce(clock, exchange) && exchanges == 2);
+  assert(box.workOnce(clock, exchange) && exchanges == 1);
   assert(box.poll(now, response) && !response.ok);
   ++req.token;
   assert(box.submit(req, now, 300));
@@ -140,4 +140,29 @@ void testShellyReadOnlyMailbox() {
   r::ShellyReadOnlyMailbox rejected(invalid);
   unknown.target = targets.locations[0].channel;
   assert(!rejected.submit(unknown, now, 400));
+
+  // Switching mode is explicit; a meter cannot be promoted by a request.
+  location.channel.actuator = true;
+  auto writable = r::ShellyReadOnlyTargets::single(location);
+  r::ShellyReadOnlyMailbox maintenance(writable, r::ShellyRpcAccess::Maintenance);
+  o::ShellyRpcRequest set{1U, o::ShellyRpcMethod::Set, location.channel, true};
+  const auto before_cancel = exchanges;
+  assert(maintenance.submit(set, now, 400));
+  maintenance.cancel(true);
+  assert(maintenance.idle() && !maintenance.workOnce(clock, exchange));
+  assert(exchanges == before_cancel);
+  ++set.token;
+  assert(maintenance.submit(set, now, 400));
+  assert(maintenance.workOnce(clock, exchange));
+  assert(maintenance.poll(now, response) && response.ok);
+  ++set.token;
+  assert(maintenance.submit(set, now, 400));
+  assert(maintenance.workOnce(clock, [&](const auto& request, auto& out) {
+    maintenance.cancel(true);
+    return exchange(request, out);
+  }));
+  assert(maintenance.idle() && !maintenance.poll(now, response));
+  writable.locations[0].channel.actuator = false;
+  r::ShellyReadOnlyMailbox meter(writable, r::ShellyRpcAccess::Maintenance);
+  assert(!meter.submit(set, now, 400));
 }
