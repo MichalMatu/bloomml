@@ -23,16 +23,17 @@ bool ShellyReadOnlyWorker::submit(const output::ShellyRpcRequest& request,
   return true;
 }
 
-bool ShellyReadOnlyWorker::poll(output::ShellyRpcResponse& response) noexcept {
-  return mailbox_.poll(nowMs(), response);
+bool ShellyReadOnlyWorker::poll(output::ShellyRpcResponse& response,
+                                ShellyReadOnlyDiagnostic* diagnostic) noexcept {
+  return mailbox_.poll(nowMs(), response, diagnostic);
 }
 
 void ShellyReadOnlyWorker::entry(void* context) noexcept {
   auto& self = *static_cast<ShellyReadOnlyWorker*>(context);
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    self.mailbox_.workOnce(nowMs, [&self](const auto& request, auto& response) {
-      return self.http_.exchange(request, response);
+    self.mailbox_.workOnceDetailed(nowMs, [&self](const auto& request, auto& response) {
+      return self.http_.exchangeDetailed(request, response);
     });
   }
 }
