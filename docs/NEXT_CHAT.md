@@ -49,7 +49,9 @@ Private USB material decoder qualified at 8825235 (host/architecture).
 One-shot bounded receiver qualified at 47fd633 (host/architecture).
 Read-only probe separation qualified at e0883c6 (2 host suites, isolated build).
 Canonical HTTPS private IPv4 origin and pre-listener TLS identity checks added;
-focused regression/SDK compile pending.
+origin regression and SDK compile qualified at 7189455. Actual TLS
+certificate behavior remains untested. Live station IPv4 binding added;
+focused regression/compile pending.
 Next: implement the private operator-present local commissioning ingress
 that supplies NativeCommissioningMaterial before starting the isolated
 runtime. Default app_main currently supplies null; no runtime listener,

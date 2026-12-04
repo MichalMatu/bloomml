@@ -50,10 +50,16 @@ bool validServerIdentity(HttpsIdentity identity, std::string_view origin) noexce
 
 } // namespace
 
+bool EspHttpsServer::matchesStation() const noexcept {
+  std::array<std::uint8_t, 4U> expected{};
+  const auto station = wifi_.readiness();
+  return station.ready && parseNativeAdminOrigin(origin_, expected) && station.ipv4 == expected;
+}
+
 ServerStartResult EspHttpsServer::start() noexcept {
   if (handle_ != nullptr)
     return ServerStartResult::Uncertain;
-  if (!wifi_.ready() || !validServerIdentity(identity_, origin_))
+  if (!matchesStation() || !validServerIdentity(identity_, origin_) || !matchesStation())
     return ServerStartResult::Absent;
   httpd_ssl_config_t config = HTTPD_SSL_CONFIG_DEFAULT();
   config.transport_mode = HTTPD_SSL_TRANSPORT_SECURE;

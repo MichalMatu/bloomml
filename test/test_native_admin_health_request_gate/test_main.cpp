@@ -88,4 +88,17 @@ int main() {
             },
             "GET", "/healthz") == HealthRoute::Reject);
   check(health() == HealthRoute::Reject);
+
+  const std::array<std::uint8_t, 4U> first_ip{192U, 168U, 1U, 20U};
+  const std::array<std::uint8_t, 4U> other_ip{192U, 168U, 1U, 21U};
+  wifi.observe(true, first_ip);
+  server.observe(true, true, wifi.read().generation);
+  stop = server.nextOperation();
+  check(stop.action == ServerAction::Stop && server.complete(stop, true));
+  start = server.nextOperation();
+  check(start.action == ServerAction::Start && server.complete(start, true));
+  gate.publish(server);
+  check(gate.admission(read) != 0U);
+  wifi.observe(true, other_ip);
+  check(gate.admission(read) == 0U);
 }

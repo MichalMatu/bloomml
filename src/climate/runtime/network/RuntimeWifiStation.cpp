@@ -54,10 +54,15 @@ bool RuntimeWifiStation::begin(const RuntimeWifiConfig& config) noexcept {
 }
 
 void RuntimeWifiStation::onEvent(void* context, esp_event_base_t base, std::int32_t id,
-                                 void*) noexcept {
+                                 void* event_data) noexcept {
   auto& self = *static_cast<RuntimeWifiStation*>(context);
-  if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP)
-    self.readiness_.observe(true);
+  if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+    const auto* event = static_cast<const ip_event_got_ip_t*>(event_data);
+    std::array<std::uint8_t, 4U> ip{};
+    if (event)
+      std::memcpy(ip.data(), &event->ip_info.ip.addr, ip.size());
+    self.readiness_.observe(event && event->ip_info.ip.addr != 0U, ip);
+  }
   if ((base == WIFI_EVENT && (id == WIFI_EVENT_STA_DISCONNECTED || id == WIFI_EVENT_STA_STOP)) ||
       (base == IP_EVENT && id == IP_EVENT_STA_LOST_IP))
     self.readiness_.observe(false);

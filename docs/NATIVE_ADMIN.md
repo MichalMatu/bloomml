@@ -1207,3 +1207,12 @@ Browser trust installation and matching actual station IP remain separate
 requirements. No TLS identity supplied, live USB, or hardware changes.
 Host origin regression and SDK compile pending; certificate behavior
 requires synthetic SDK/native evidence before activation.
+
+Canonical private origin and SDK identity compilation qualified at
+7189455 (host, format, five architecture gates, isolated compile; receipt
+la-bloomml-native-identity-check-20261204-v2). Certificate behavior still
+requires synthetic runtime verification. Extend the existing station event
+snapshot with coherent IPv4; IP changes advance the existing generation.
+Native HTTPS checks exact configured IP at lifecycle/HTTP admission and
+before starting TLS. No DHCP change, static addressing, hardware action
+or new credentials. Host generation regression and SDK compile pending.

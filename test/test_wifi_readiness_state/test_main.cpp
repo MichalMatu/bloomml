@@ -39,4 +39,16 @@ int main() {
   }
   writer.join();
   check(state.read().generation == 20003U);
+
+  const std::array<std::uint8_t, 4U> first{192U, 168U, 1U, 20U};
+  const std::array<std::uint8_t, 4U> second{192U, 168U, 1U, 21U};
+  state.observe(true, first);
+  check(state.read().ready && state.read().generation == 20004U && state.read().ipv4 == first);
+  state.observe(true, first);
+  check(state.read().generation == 20004U);
+  state.observe(true, second);
+  check(state.read().ready && state.read().generation == 20005U && state.read().ipv4 == second);
+  state.observe(false, second);
+  check(!state.read().ready && state.read().generation == 20006U &&
+        state.read().ipv4 == std::array<std::uint8_t, 4U>{});
 }

@@ -39,6 +39,7 @@ public:
 
   ServerStartResult start() noexcept;
   bool stop() noexcept;
+  bool matchesStation() const noexcept;
 
   std::uint64_t admission() const noexcept {
     return gate_.admission([this] { return wifi_.readiness(); });
