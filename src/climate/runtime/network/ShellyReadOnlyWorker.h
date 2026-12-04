@@ -1,6 +1,7 @@
 #pragma once
 
 #include "climate/runtime/network/ShellyReadOnlyMailbox.h"
+#include "climate/output/transport/ShellyMaintenanceAdapter.h"
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
@@ -13,8 +14,9 @@ class ShellyReadOnlyWorker final {
 public:
   explicit ShellyReadOnlyWorker(ShellyReadOnlyLocation location) noexcept
       : ShellyReadOnlyWorker(ShellyReadOnlyTargets::single(location)) {}
-  explicit ShellyReadOnlyWorker(ShellyReadOnlyTargets targets) noexcept
-      : mailbox_(targets), http_(targets), valid_(targets.valid()) {}
+  explicit ShellyReadOnlyWorker(ShellyReadOnlyTargets targets,
+                               ShellyRpcAccess access = ShellyRpcAccess::ReadOnly) noexcept
+      : mailbox_(targets, access), http_(targets, access), valid_(targets.valid()) {}
   ShellyReadOnlyWorker(const ShellyReadOnlyWorker&) = delete;
   ShellyReadOnlyWorker& operator=(const ShellyReadOnlyWorker&) = delete;
 
@@ -24,6 +26,9 @@ public:
             ShellyReadOnlyDiagnostic* diagnostic = nullptr) noexcept;
   void cancel() noexcept {
     mailbox_.cancel();
+  }
+  void cancelAndDiscard() noexcept {
+    mailbox_.cancel(true);
   }
   bool idle() const noexcept {
     return mailbox_.idle();
@@ -36,6 +41,36 @@ private:
   ShellyReadOnlyHttp http_;
   const bool valid_;
   TaskHandle_t task_{};
+};
+
+// The existing single worker implements the RPC port used by the maintenance
+// owner. No extra task/buffer, no implicit start or physical authorization.
+class ShellyMaintenanceRpcPort final : public output::ShellyRpcPort {
+public:
+  explicit ShellyMaintenanceRpcPort(ShellyReadOnlyTargets targets) noexcept
+      : worker_(targets, ShellyRpcAccess::Maintenance) {}
+  bool begin() noexcept {
+    if (!begun_)
+      begun_ = worker_.begin();
+    return begun_;
+  }
+  bool idle() const noexcept override {
+    return begun_ && worker_.idle();
+  }
+  bool dispatch(const output::ShellyRpcRequest& request,
+                std::uint64_t deadline_ms) noexcept override {
+    return begun_ && worker_.submit(request, deadline_ms);
+  }
+  bool receive(output::ShellyRpcResponse& response) noexcept override {
+    return begun_ && worker_.poll(response);
+  }
+  void cancel() noexcept override {
+    worker_.cancelAndDiscard();
+  }
+
+private:
+  ShellyReadOnlyWorker worker_;
+  bool begun_ = false;
 };
 
 } // namespace growbox::app::climate_io::runtime
