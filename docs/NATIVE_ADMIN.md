@@ -727,3 +727,16 @@ safety and lifecycle checks. This is a base for physical identification,
 not proof of a working native socket panel. The separate pre-assignment
 inventory and native Shelly write transport remain open. No real
 switching or firmware installation in this software-only change.
+
+The endpoint-based maintenance change at 4477e6b passed both focused
+host suites, formatting and architecture (receipt
+la-bloomml-socket-identification-base-check-20261204-v1). Next reuse one
+ShellyMaintenanceAdapter and one transaction/token sequence for all
+six Shelly channels, rather than duplicate workers and transactions.
+RF433 stays on the existing maintenance transport. The physical socket
+inventory must remain separate from assigned climate roles. The current
+adapter requires a real RPC port, and its four-request transaction
+needs a measured service cadence: the existing 1-second control tick
+and 5-second transaction budget cannot be assumed sufficient for eight
+separate poll phases. Native write dispatch and timing must be qualified
+before any operator test; do not activate automatic outputs.
