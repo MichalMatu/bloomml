@@ -56,6 +56,9 @@ public:
   SupervisorMode mode() const noexcept {
     return lifecycle_.mode();
   }
+  bool maintenanceOnly() const noexcept {
+    return lifecycle_.maintenanceOnly();
+  }
   bool transitionActive() const noexcept {
     return enter_pending_ || exit_pending_ || rearm_pending_ || raw_pending_ ||
            identification_.active() || automation_control_.transitionActive() ||

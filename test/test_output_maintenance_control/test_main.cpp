@@ -364,6 +364,30 @@ void testUnassignedRfCommissioning() {
 }
 
 #ifdef BLOOMML_TEST_SOCKET_BRIDGE
+void testSocketReadOnlyBoot() {
+  namespace admin = growbox::app::climate_io::runtime::admin;
+  Fixture f(output::OutputStartupMode::MaintenanceOnly);
+  admin::SocketApi api;
+  admin::SocketMaintenanceBridge bridge(api, f.maintenance);
+  std::array<char, admin::SocketApi::kResponseBytes> json{};
+  assert(f.maintenance.mode() == output::SupervisorMode::BootLocked);
+  assert(bridge.probeIdle() && !bridge.idle());
+  assert(api.add(10U, "shelly", admin::SocketTransport::Shelly));
+  bridge.refreshReadiness(1U, [](auto, auto) { return true; });
+  api.projectReadOnlyShellyRelays([](auto) { return output::PhysicalOutputState::Off; });
+  assert(api.handle("GET", {}, json.data(), json.size()) == admin::SocketApiResult::Ok);
+  assert(std::strstr(json.data(), "\"reported_state\":\"off\""));
+  assert(std::strstr(json.data(), "\"switch_ready\":false"));
+  assert(api.handle("POST", R"({"id":"shelly","action":"set","state":"on"})", json.data(),
+                    json.size()) == admin::SocketApiResult::NotReady);
+  bridge.beforeTick(100U);
+  bridge.afterTick();
+  assert(f.maintenance.mode() == output::SupervisorMode::BootLocked);
+  assert(f.raw_transport.count == 0U);
+  assert(f.maintenance.requestEnter());
+  assert(!bridge.probeIdle());
+}
+
 void testSocketMaintenanceBridge() {
   namespace admin = growbox::app::climate_io::runtime::admin;
   using Result = admin::SocketApiResult;
@@ -668,6 +692,7 @@ int main() {
   testUnassignedCommissioning();
   testUnassignedRfCommissioning();
 #ifdef BLOOMML_TEST_SOCKET_BRIDGE
+  testSocketReadOnlyBoot();
   testSocketMaintenanceBridge();
   testSocketReadinessProjection();
   testSocketHttpOwnerCycle();

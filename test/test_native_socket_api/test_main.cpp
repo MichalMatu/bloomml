@@ -55,6 +55,14 @@ int main() {
   assert(api.add(2U, "rf433-2", a::SocketTransport::Rf433));
   assert(api.add(3U, "rf433-3", a::SocketTransport::Rf433));
   assert(handle("POST", R"({"id":"shelly-6","action":"set","state":"on"})") == Result::NotReady);
+  api.projectReadOnlyShellyRelays([](auto) { return Physical::Off; });
+  assert(handle("GET") == Result::Ok);
+  assert(std::strstr(json.data(), "\"reported_state\":\"off\""));
+  assert(!std::strstr(json.data(), "\"switch_ready\":true"));
+  assert(handle("POST", R"({"id":"shelly-6","action":"set","state":"on"})") == Result::NotReady);
+  api.projectReadOnlyShellyRelays([](auto) { return Physical::Unknown; });
+  assert(handle("GET") == Result::Ok);
+  assert(!std::strstr(json.data(), "\"reported_state\":\"off\""));
   assert(api.setReady(15U, true));
   api.projectShellyRelays([](auto) { return Physical::Off; });
   assert(handle("GET") == Result::Ok);

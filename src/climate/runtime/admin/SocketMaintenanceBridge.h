@@ -58,6 +58,15 @@ public:
            owner_.mode() == output::SupervisorMode::MaintenanceLocked;
   }
 
+  // Read-only probing may run in the isolated boot before maintenance entry.
+  // Never enter maintenance merely to acquire readback.
+  bool probeIdle() const noexcept {
+    return owner_.valid() && owner_.maintenanceOnly() && sequence_ == 0U &&
+           !owner_.transitionActive() &&
+           (owner_.mode() == output::SupervisorMode::BootLocked ||
+            owner_.mode() == output::SupervisorMode::MaintenanceLocked);
+  }
+
   void beforeTick(std::uint64_t now) noexcept {
     if (owner_.mode() != output::SupervisorMode::MaintenanceLocked)
       api_.revokeAll();

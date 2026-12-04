@@ -1188,3 +1188,11 @@ excess batch input. On failure erase the verifier and entire frame; no
 rearm/fallback. Accepted views remain owned by the receiver until discard.
 UART caller must suppress echo, erase scratch, and drop later bytes.
 This is portable ingress only, no live port, trust or credentials. Test pending.
+
+One-shot private receiver qualified at 47fd633 (host, format, five
+architecture gates; la-bloomml-native-private-ingress-check-20261204-v2).
+Correct initial read-only commissioning: fresh Shelly relay evidence may
+be presented with switch_ready=false. Explicit authenticated GET may
+start a read-only probe in idle isolated BootLocked without entering
+maintenance. The existing switch gate is unchanged; no implicit writes,
+new provider, live USB, or flash. Targeted host/ESP compile pending.

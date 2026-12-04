@@ -137,10 +137,12 @@ void EspNativeAdmin::beforeMaintenanceTick(std::uint64_t now, EndpointReady read
   bridge_.serviceBeforeTick(
       http_, now, [this] { return liveEpoch(); }, evidence,
       [&] {
-        inventory_.projectShellyRelays(
-            [&](auto endpoint) { return shellyRelay(shelly, endpoint); });
+        inventory_.projectReadOnlyShellyRelays([&](auto endpoint) {
+          return liveEpoch() != 0U ? shellyRelay(shelly, endpoint)
+                                  : output::PhysicalOutputState::Unknown;
+        });
       });
-  if (inventory_.takeRefresh() && shelly && bridge_.idle() && liveEpoch() != 0U)
+  if (inventory_.takeRefresh() && shelly && bridge_.probeIdle() && liveEpoch() != 0U)
     (void)shelly->startProbePass(now, wifi_.readiness());
 }
 

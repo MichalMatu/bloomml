@@ -46,7 +46,8 @@ no live provider, qualified compile/link at 145f559 (64% flash free,
 la-bloomml-native-full-image-clock-check-20261204-v2.
 
 Private USB material decoder qualified at 8825235 (host/architecture).
-One-shot bounded receiver added; focused regression pending.
+One-shot bounded receiver qualified at 47fd633 (host/architecture).
+Read-only probe separated from switching readiness; regression pending.
 Next: implement the private operator-present local commissioning ingress
 that supplies NativeCommissioningMaterial before starting the isolated
 runtime. Default app_main currently supplies null; no runtime listener,

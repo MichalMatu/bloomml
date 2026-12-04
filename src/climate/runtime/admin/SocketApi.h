@@ -54,6 +54,21 @@ public:
     }
   }
 
+  // Separate read-only projection of fresh, authenticated probe evidence.
+  // A reported relay does not grant switching readiness or command authority.
+  // Caller must supply Unknown if evidence is stale or admission is absent.
+  template <typename Read> void projectReadOnlyShellyRelays(const Read& read) noexcept {
+    using Physical = output::PhysicalOutputState;
+    for (std::size_t i = 0U; i < count_; ++i) {
+      auto& entry = entries_[i];
+      if (entry.transport == SocketTransport::Shelly &&
+          !(busy_ && pending_.endpoint == entry.endpoint)) {
+        const auto state = read(entry.endpoint);
+        entry.relay = state == Physical::On || state == Physical::Off ? state : Physical::Unknown;
+      }
+    }
+  }
+
   // POST reserves one request only. The existing maintenance owner must take
   // it, independently admit it, and report actual completion. Until then the
   // entire inventory has switch_ready=false. No optimistic relay state.
