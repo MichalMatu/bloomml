@@ -1,7 +1,7 @@
 #pragma once
 
 #include "climate/runtime/network/RuntimeWifiProvisioning.h"
-#include "climate/runtime/network/ShellyReadOnlyHttp.h"
+#include "climate/runtime/network/ShellyReadOnlyMailbox.h"
 #include <cstring>
 #include <limits>
 #include <optional>
@@ -34,6 +34,23 @@ inline bool parseShellyProbeLocation(const char* args, ShellyReadOnlyLocation& l
 }
 
 enum class ShellyProbeState { Idle, Identity, Channel, Completed, Failed, Expired };
+enum class ShellyProbeFailure : std::uint8_t {
+  None,
+  WorkerStart,
+  Submit,
+  Disconnected,
+  Deadline,
+  ClockRegression,
+  WorkerReply,
+  InvalidReply,
+  Stale
+};
+
+struct ShellyProbeDiagnostic {
+  ShellyProbeFailure failure = ShellyProbeFailure::None;
+  ShellyProbeState phase = ShellyProbeState::Idle;
+  ShellyReadOnlyDiagnostic worker{};
+};
 
 // Single selected channel per boot. Worker ownership is firmware-long.
 // All HTTP requests remain strictly read-only; results are diagnostic only.
@@ -46,12 +63,16 @@ public:
         now > std::numeric_limits<std::uint64_t>::max() - 10000U)
       return false;
     location_ = location;
+    started_ = now;
     deadline_ = now + 10000U;
     worker_.emplace(location_);
     state_ = ShellyProbeState::Identity;
-    if (!worker_->begin() ||
-        !worker_->submit(request(1U, output::ShellyRpcMethod::GetDeviceInfo), deadline_)) {
-      state_ = ShellyProbeState::Failed;
+    if (!worker_->begin()) {
+      fail(ShellyProbeFailure::WorkerStart);
+      return false;
+    }
+    if (!worker_->submit(request(1U, output::ShellyRpcMethod::GetDeviceInfo), deadline_)) {
+      fail(ShellyProbeFailure::Submit);
       return false;
     }
     return true;
@@ -62,6 +83,10 @@ public:
       return;
     if (state_ == ShellyProbeState::Completed &&
         (!connected || now < completed_ || now - completed_ >= 10000U)) {
+      diagnostic_ = {!connected ? ShellyProbeFailure::Disconnected
+                                : (now < completed_ ? ShellyProbeFailure::ClockRegression
+                                                    : ShellyProbeFailure::Stale),
+                     state_, {}};
       state_ = ShellyProbeState::Expired;
       status_ = {};
     }
@@ -71,32 +96,39 @@ public:
       (void)worker_->poll(discarded);
       return;
     }
-    if (!connected || now >= deadline_) {
+    if (!connected || now < started_ || now >= deadline_) {
       worker_->cancel();
-      state_ = ShellyProbeState::Failed;
+      fail(!connected ? ShellyProbeFailure::Disconnected
+                      : (now < started_ ? ShellyProbeFailure::ClockRegression
+                                        : ShellyProbeFailure::Deadline));
       return;
     }
     output::ShellyRpcResponse reply{};
-    if (!worker_->poll(reply))
+    ShellyReadOnlyDiagnostic worker_diagnostic{};
+    if (!worker_->poll(reply, &worker_diagnostic))
       return;
+    if (!reply.ok || worker_diagnostic.completion != ShellyReadOnlyCompletion::Completed) {
+      fail(ShellyProbeFailure::WorkerReply, worker_diagnostic);
+      return;
+    }
     const bool identity = state_ == ShellyProbeState::Identity;
-    if (!reply.ok || reply.token != (identity ? 1U : 2U) ||
+    if (reply.token != (identity ? 1U : 2U) ||
         reply.method != (identity ? output::ShellyRpcMethod::GetDeviceInfo
                                   : output::ShellyRpcMethod::GetStatus) ||
         !output::sameShellyChannel(location_.channel, reply.observed)) {
-      state_ = ShellyProbeState::Failed;
+      fail(ShellyProbeFailure::InvalidReply);
       return;
     }
     if (identity) {
       state_ = ShellyProbeState::Channel;
       if (!worker_->submit(request(2U, output::ShellyRpcMethod::GetStatus), deadline_))
-        state_ = ShellyProbeState::Failed;
+        fail(ShellyProbeFailure::InvalidReply);
       return;
     }
     if (!reply.status.available ||
         !output::sameShellyChannel(location_.channel, reply.status.channel) ||
         (reply.status.has_power && !std::isfinite(reply.status.power_w))) {
-      state_ = ShellyProbeState::Failed;
+      fail(ShellyProbeFailure::InvalidReply);
       return;
     }
     status_ = reply.status;
@@ -109,6 +141,9 @@ public:
   }
   const output::ShellySwitchReadback& status() const noexcept {
     return status_;
+  }
+  const ShellyProbeDiagnostic& diagnostic() const noexcept {
+    return diagnostic_;
   }
   const char* stateName() const noexcept {
     switch (state_) {
@@ -129,6 +164,11 @@ public:
   }
 
 private:
+  void fail(ShellyProbeFailure failure, ShellyReadOnlyDiagnostic worker = {}) noexcept {
+    diagnostic_ = {failure, state_, worker};
+    status_ = {};
+    state_ = ShellyProbeState::Failed;
+  }
   bool active() const noexcept {
     return state_ == ShellyProbeState::Identity || state_ == ShellyProbeState::Channel;
   }
@@ -139,7 +179,9 @@ private:
   std::optional<Worker> worker_;
   ShellyReadOnlyLocation location_{};
   ShellyProbeState state_{ShellyProbeState::Idle};
+  std::uint64_t started_{};
   std::uint64_t deadline_{};
+  ShellyProbeDiagnostic diagnostic_{};
   std::uint64_t completed_{};
   output::ShellySwitchReadback status_{};
 };
