@@ -57,10 +57,10 @@ void RuntimeWifiStation::onEvent(void* context, esp_event_base_t base, std::int3
                                  void*) noexcept {
   auto& self = *static_cast<RuntimeWifiStation*>(context);
   if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP)
-    self.ready_.store(true, std::memory_order_release);
+    self.readiness_.observe(true);
   if ((base == WIFI_EVENT && (id == WIFI_EVENT_STA_DISCONNECTED || id == WIFI_EVENT_STA_STOP)) ||
       (base == IP_EVENT && id == IP_EVENT_STA_LOST_IP))
-    self.ready_.store(false, std::memory_order_release);
+    self.readiness_.observe(false);
 }
 
 } // namespace growbox::app::climate_io::runtime
