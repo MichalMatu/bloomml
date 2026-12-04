@@ -53,8 +53,8 @@ EspNativeAdmin::shellyRelay(ShellyCommissioningOwner* shelly,
 }
 
 bool EspNativeAdmin::endpointReady(EndpointReady ready, ShellyCommissioningOwner* shelly,
-                                    output::OutputEndpointId endpoint,
-                                    SocketTransport transport) const noexcept {
+                                   output::OutputEndpointId endpoint,
+                                   SocketTransport transport) const noexcept {
   return ready && ready(endpoint, transport) &&
          (transport == SocketTransport::Rf433 ||
           shellyRelay(shelly, endpoint) != output::PhysicalOutputState::Unknown);
@@ -67,9 +67,12 @@ void EspNativeAdmin::beforeMaintenanceTick(std::uint64_t now, EndpointReady read
   const auto evidence = [this, ready, shelly](auto endpoint, auto transport) {
     return endpointReady(ready, shelly, endpoint, transport);
   };
-  bridge_.serviceBeforeTick(http_, now, [this] { return liveEpoch(); }, evidence, [&] {
-    inventory_.projectShellyRelays([&](auto endpoint) { return shellyRelay(shelly, endpoint); });
-  });
+  bridge_.serviceBeforeTick(
+      http_, now, [this] { return liveEpoch(); }, evidence,
+      [&] {
+        inventory_.projectShellyRelays(
+            [&](auto endpoint) { return shellyRelay(shelly, endpoint); });
+      });
 }
 
 void EspNativeAdmin::afterMaintenanceTick(EndpointReady ready,

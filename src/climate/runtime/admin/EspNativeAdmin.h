@@ -43,7 +43,7 @@ public:
 private:
   std::uint64_t liveEpoch() const noexcept;
   output::PhysicalOutputState shellyRelay(ShellyCommissioningOwner* shelly,
-                                         output::OutputEndpointId endpoint) const noexcept;
+                                          output::OutputEndpointId endpoint) const noexcept;
   bool endpointReady(EndpointReady ready, ShellyCommissioningOwner* shelly,
                      output::OutputEndpointId endpoint, SocketTransport transport) const noexcept;
 

@@ -138,8 +138,8 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
         now_ms, schedule_intent, safety_snapshot.envelope);
 #ifdef BLOOMML_LAB_NATIVE_HTTPS_COMPILE
     if (services_.support.native_admin != nullptr) {
-      services_.support.native_admin->beforeMaintenanceTick(
-          now_ms, services_.support.socket_ready, services_.support.shelly_commissioning);
+      services_.support.native_admin->beforeMaintenanceTick(now_ms, services_.support.socket_ready,
+                                                            services_.support.shelly_commissioning);
     }
 #endif
     const auto maintenance_report =
@@ -147,7 +147,7 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
 #ifdef BLOOMML_LAB_NATIVE_HTTPS_COMPILE
     if (services_.support.native_admin != nullptr) {
       services_.support.native_admin->afterMaintenanceTick(services_.support.socket_ready,
-                                                          services_.support.shelly_commissioning);
+                                                           services_.support.shelly_commissioning);
     }
 #endif
     if (automation_report.status == output::OutputAutomationControlStatus::Invalid ||
