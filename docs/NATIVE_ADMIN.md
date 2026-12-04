@@ -663,3 +663,15 @@ the optional host CMake test (explicit host include/archive paths).
 Requalification of the retained test is pending. Native KDF latency,
 credential storage, session token owner, protected HTTPS serving and
 hardware admission remain open.
+
+The retained SDK password regression passed at 95bfefa (1/1);
+formatting and architecture closed at 7500ac5. The serialized
+single-session owner passed its portable lifecycle test at 2e278a8
+and formatting/architecture at d2592c5. It checks admission before
+and after verification and token comparison, rejects failed or repeated
+token generation, and revokes sessions on expiry or admission change.
+The new SDK-backed crypto adapter delegates password verification,
+constant-time token comparison and zeroization to the existing SDK
+primitives. It requires a separately qualified entropy source and
+immutable enrolled record; neither is installed. No listener or
+physical authority. Host composition and native compilation pending.
