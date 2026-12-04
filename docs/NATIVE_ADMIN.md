@@ -1041,3 +1041,11 @@ with per-channel evidence, live station generation and conservative
 maintenance is idle; no periodic retry, automatic switching, new task or
 live integration. Probe results are reported relay state, not independent
 physical feedback. Provisional expiry and native scheduling need testing.
+
+Shared commissioning read-only probe qualified at 39ae7e8: targeted
+Shelly host suite, format, five architecture gates and locked build,
+clean receipt la-bloomml-shared-commissioning-probe-check-20261204-v2.
+The probe now permanently clears evidence on observed station loss,
+generation change, clock regression and expiry, including while idle.
+A fresh explicit read-only probe is required to restore evidence; an old
+sample cannot be resurrected on recovery. Targeted regression pending.

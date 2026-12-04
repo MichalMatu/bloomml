@@ -28,7 +28,8 @@ coordinator hooks and explicit link probe qualified at 20510fd (61% app
 partition free). Shared Shelly commissioning configuration and optional
 async owner injection qualified at 6234ea6 (2 host suites, locked build).
 Shared RPC token sequencer qualified at ac54f75 (host/locked compile).
-Shared read-only commissioning probe added; qualification pending.
+Shared read-only commissioning probe qualified at 39ae7e8; idle evidence
+revocation regression added, qualification pending.
 
 Next: integrate the composition with existing runtime owners without
 creating a second maintenance tick; explicit target evidence, volatile

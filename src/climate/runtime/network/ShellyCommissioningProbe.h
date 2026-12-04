@@ -17,6 +17,7 @@ public:
       : config_(config), port_(port) {}
 
   bool start(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi) noexcept {
+    observe(now, wifi);
     const auto index = find(endpoint);
     if (active_ || !port_.idle() || index == config_.targets.count || !wifi.ready ||
         wifi.generation == 0U || now > std::numeric_limits<std::uint64_t>::max() - kProbeMs ||
@@ -33,9 +34,10 @@ public:
   }
 
   void tick(std::uint64_t now, WifiReadiness wifi) noexcept {
+    observe(now, wifi);
     if (!active_)
       return;
-    if (!wifi.ready || wifi.generation != station_ || now < started_ || now >= deadline_) {
+    if (now >= deadline_) {
       port_.cancel();
       active_ = false;
       return;
@@ -68,7 +70,8 @@ public:
             output::ShellySwitchReadback& status) const noexcept {
     status = {};
     const auto index = find(endpoint);
-    if (index == config_.targets.count || active_ || !wifi.ready || wifi.generation == 0U)
+    if (index == config_.targets.count || active_ || !wifi.ready || wifi.generation == 0U ||
+        wifi.generation != station_ || now < last_tick_)
       return false;
     const auto& item = evidence_[index];
     if (item.station != wifi.generation || !item.status.available || now < item.observed_ms ||
@@ -83,9 +86,24 @@ public:
       port_.cancel();
     active_ = false;
     evidence_ = {};
+    station_ = 0U;
   }
 
 private:
+  void observe(std::uint64_t now, WifiReadiness wifi) noexcept {
+    if (!wifi.ready || wifi.generation == 0U || wifi.generation != station_ ||
+        now < last_tick_) {
+      revoke();
+      if (wifi.ready)
+        station_ = wifi.generation;
+    }
+    last_tick_ = now;
+    for (auto& item : evidence_)
+      if (item.status.available &&
+          (now < item.observed_ms || now - item.observed_ms >= kEvidenceMs))
+        item = {};
+  }
+
   struct Evidence {
     std::uint32_t station{};
     std::uint64_t observed_ms{};
@@ -110,6 +128,7 @@ private:
   std::array<Evidence, ShellyReadOnlyTargets::kCapacity> evidence_{};
   std::size_t index_{};
   std::uint64_t token_{};
+  std::uint64_t last_tick_{};
   std::uint64_t started_{};
   std::uint64_t deadline_{};
   std::uint32_t station_{};

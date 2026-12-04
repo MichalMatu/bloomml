@@ -229,6 +229,21 @@ void testShellyMaintenanceAdapter() {
   assert(!probe.read(config.endpoints[1], 102U, wifi, observed));
   assert(!probe.read(config.endpoints[0], 102U, {true, 2U}, observed));
   assert(!probe.read(config.endpoints[0], 30100U, wifi, observed));
+  // An idle disconnect or clock regression must erase earlier evidence,
+  // even when a caller later supplies the same station generation/time.
+  probe.tick(103U, {false, 1U});
+  probe.tick(104U, wifi);
+  assert(!probe.read(config.endpoints[0], 104U, wifi, observed));
+  probe_port.expected_deadline = 10200U;
+  assert(probe.start(config.endpoints[0], 200U, wifi));
+  probe_port.ready = true;
+  probe.tick(201U, wifi);
+  probe_port.ready = true;
+  probe.tick(202U, wifi);
+  assert(probe.read(config.endpoints[0], 202U, wifi, observed));
+  probe.tick(201U, wifi);
+  probe.tick(203U, wifi);
+  assert(!probe.read(config.endpoints[0], 203U, wifi, observed));
   probe_port.expected_deadline = 10300U;
   assert(probe.start(config.endpoints[0], 300U, wifi));
   probe.tick(301U, {false, 1U});
