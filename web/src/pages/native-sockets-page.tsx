@@ -21,6 +21,8 @@ function SocketCard({ socket, busy, run }: {
       <CardContent>
         <AppStack>
           <AppMutedText>{socketEvidence(socket)}</AppMutedText>
+          {socket.operation === "pending" && <AppMutedText>Command pending · refresh for result</AppMutedText>}
+          {socket.operation === "failed" && <AppMutedText>Command failed or state uncertain</AppMutedText>}
           {socket.last_command && <AppMutedText>Last command: {socket.last_command.toUpperCase()}</AppMutedText>}
           <AppActionRow>
             <Button disabled={busy || !socket.switch_ready}
@@ -36,7 +38,7 @@ function SocketCard({ socket, busy, run }: {
               <Input aria-label={"Name " + socket.id} placeholder="Socket name" value={name}
                 maxLength={64} disabled={busy} onChange={event => setName(event.target.value)} />
               <Button type="submit" variant="outline"
-                disabled={busy || !name.trim() || name.trim() === socket.name}>Save name</Button>
+                disabled={busy || socket.operation === "pending" || !name.trim() || name.trim() === socket.name}>Save name</Button>
             </AppActionRow>
           </form>
         </AppStack>
