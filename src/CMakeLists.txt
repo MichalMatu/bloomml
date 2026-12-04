@@ -254,5 +254,6 @@ if("$ENV{BLOOMML_LAB_NATIVE_HTTPS_COMPILE}" STREQUAL "1")
   endif()
   target_sources(${COMPONENT_LIB} PRIVATE
     "climate/runtime/admin/LocalPasswordVerifier.cpp"
-    "climate/runtime/admin/LocalSessionCrypto.cpp")
+    "climate/runtime/admin/LocalSessionCrypto.cpp"
+    "climate/runtime/admin/SocketApi.cpp")
 endif()
