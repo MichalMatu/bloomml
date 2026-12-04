@@ -1216,3 +1216,20 @@ snapshot with coherent IPv4; IP changes advance the existing generation.
 Native HTTPS checks exact configured IP at lifecycle/HTTP admission and
 before starting TLS. No DHCP change, static addressing, hardware action
 or new credentials. Host generation regression and SDK compile pending.
+
+Station IPv4 admission qualified at b56aa91 (3 host suites, format,
+architecture, isolated compile; receipt
+la-bloomml-native-station-address-check-20261204-v2). Implement isolated
+asset-equipped boot provider: one UART owner receives UTC8 (big-endian
+Unix seconds supplied immediately before frame by local operator), length2
+and BLM1, with existing 30 s limit and firmware-lifetime storage. Reject
+into reset-only hold, no fallback to command console. Accepted origin and
+credentials remain volatile. The reference is projected onto the first RTC
+sample within 120 s; existing clock consumer independently checks skew.
+Wi-Fi still uses existing private console after accepted boot. Endpoint
+write callback is unconditionally false for this initial read-only build.
+Only the explicit isolated profile with linked assets enters this provider;
+ordinary firmware and compile profile without assets stay unchanged.
+No physical port access, firmware upload, live identities, or trust changes.
+Host reference regression and full linked compile pending. Host-side private
+sender and synthetic TLS behavior qualification remain necessary.

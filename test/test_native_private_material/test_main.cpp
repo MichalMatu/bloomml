@@ -1,4 +1,5 @@
 #include "climate/runtime/admin/NativeAdminOrigin.h"
+#include "climate/runtime/admin/NativeBootClockReference.h"
 #include "climate/runtime/admin/NativePrivateIngress.h"
 
 #include <cstdlib>
@@ -14,6 +15,16 @@ void check(bool value) {
 } // namespace
 
 int main() {
+  const NativeBootClockReference reference{1796371200U, 1000U};
+  std::uint64_t utc{};
+  check(!reference.atCapture(999U, utc) && utc == 0U);
+  check(reference.atCapture(1000U, utc) && utc == 1796371200U);
+  check(reference.atCapture(3500U, utc) && utc == 1796371202U);
+  check(reference.atCapture(121000U, utc) && utc == 1796371320U);
+  check(!reference.atCapture(121001U, utc) && utc == 0U);
+  check(!NativeBootClockReference{0U, 1U}.atCapture(1000U, utc));
+  check(!NativeBootClockReference{4102444799U, 0U}.atCapture(1000U, utc));
+
   std::array<std::uint8_t, 4U> ip{};
   check(parseNativeAdminOrigin("https://192.168.1.20", ip));
   check(ip == std::array<std::uint8_t, 4U>{192U, 168U, 1U, 20U});

@@ -5,6 +5,9 @@
 #else
 #include "legacy/LegacyRuntime.h"
 #endif
+#ifdef BLOOMML_LAB_NATIVE_BOOTSTRAP
+#include "climate/runtime/admin/NativeBootProvisioning.h"
+#endif
 #include "climate/runtime/RuntimeBuildConfig.h"
 #include "climate/runtime/diagnostics/Stage28eBreadcrumbs.h"
 #include "climate/runtime/diagnostics/Stage28ePlatformDiagnostics.h"
@@ -95,7 +98,12 @@ extern "C" void app_main() {
 #if GROWBOX_APP_CLIMATE_V6_FAKE
   growbox::app::climate_io::runClimateV6FakeRuntime();
 #elif GROWBOX_APP_CLIMATE_V6_REAL_INPUTS
+#ifdef BLOOMML_LAB_NATIVE_BOOTSTRAP
+  growbox::app::climate_io::runClimateV6RealInputRuntime(
+      growbox::app::climate_io::runtime::admin::receiveNativeBootMaterial());
+#else
   growbox::app::climate_io::runClimateV6RealInputRuntime();
+#endif
 #else
   growbox::app::legacy::runLegacyRuntime();
 #endif

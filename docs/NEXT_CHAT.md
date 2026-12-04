@@ -51,7 +51,9 @@ Read-only probe separation qualified at e0883c6 (2 host suites, isolated build).
 Canonical HTTPS private IPv4 origin and pre-listener TLS identity checks added;
 origin regression and SDK compile qualified at 7189455. Actual TLS
 certificate behavior remains untested. Live station IPv4 binding added;
-focused regression/compile pending.
+qualified at b56aa91 (3 host suites, isolated compile).
+Asset-equipped isolated boot provider added with operator UTC reference
+and read-only endpoint callback; full linked compile pending.
 Next: implement the private operator-present local commissioning ingress
 that supplies NativeCommissioningMaterial before starting the isolated
 runtime. Default app_main currently supplies null; no runtime listener,
