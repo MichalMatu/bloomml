@@ -641,3 +641,13 @@ provisional 600000 iterations, bounded 16–64 byte password input.
 No enrollment/default password, persistence, route, or runtime owner
 is added. Measure KDF latency and task scheduling on native hardware
 before enabling this policy; no lowering the cost merely to pass a build.
+
+The SDK password verifier compiled successfully at aa132d8 (receipt
+la-bloomml-local-password-verifier-compile-check-20261204-v2, exit 0).
+Formatting and architecture passed; ESP32-S3 object existence verified.
+App size remains 0x136990, 70% nominal app partition free; the unreferenced
+verifier may be removed by the linker. The build does not prove password
+verification behavior, active TLS cost, or native KDF latency. No flash.
+Next qualify the exact verifier against an independent synthetic
+PBKDF2 vector using the SDK's portable crypto library on the host;
+do not generate or store real credentials in the repository.
