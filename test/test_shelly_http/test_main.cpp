@@ -11,6 +11,7 @@ namespace {
 esp_http_client_config_t current{};
 std::string body;
 std::string posted;
+std::string expected_url = "http://192.168.10.20/rpc";
 unsigned opens = 0, closes = 0;
 int status = 200;
 bool complete = true;
@@ -18,7 +19,7 @@ bool init_ok = true, setup_ok = true, perform_ok = true, cleanup_ok = true;
 } // namespace
 esp_http_client_handle_t esp_http_client_init(const esp_http_client_config_t* c) {
   ++opens;
-  assert(c && std::strcmp(c->url, "http://192.168.10.20/rpc") == 0);
+  assert(c && std::strcmp(c->url, expected_url.c_str()) == 0);
   assert(c->method == HTTP_METHOD_POST && c->disable_auto_redirect);
   assert(c->timeout_ms == 1000 && c->max_authorization_retries == -1 && !c->keep_alive_enable);
   current = *c;
@@ -120,4 +121,27 @@ int main() {
   req.method = o::ShellyRpcMethod::Set;
   assert(diagnose() == Result::InvalidRequest && !response.ok);
   assert(opens == closes + 1U);
+
+  loc.ipv4 = {192, 168, 10, 20};
+  r::ShellyReadOnlyTargets targets = r::ShellyReadOnlyTargets::single(loc);
+  targets.count = 2U;
+  targets.locations[1] = loc;
+  targets.locations[1].ipv4[3] = 21U;
+  targets.locations[1].channel.mac[5] = 7U;
+  targets.locations[1].channel.component = 0U;
+  targets.locations[1].channel.generation = 3U;
+  assert(targets.valid());
+  r::ShellyReadOnlyHttp shared(targets);
+  req.method = o::ShellyRpcMethod::GetStatus;
+  req.target = loc.channel;
+  body = valid_body;
+  assert(shared.exchange(req, response));
+  expected_url = "http://192.168.10.21/rpc";
+  req.target = targets.locations[1].channel;
+  body = R"({"id":17,"src":"shellyplugsg3-020203040507","result":{"id":0,"output":false}})";
+  assert(shared.exchange(req, response) && !response.status.output);
+  const auto before_unknown = opens;
+  req.target.mac[5] = 99U;
+  assert(shared.exchangeDetailed(req, response) == Result::InvalidRequest);
+  assert(opens == before_unknown);
 }
