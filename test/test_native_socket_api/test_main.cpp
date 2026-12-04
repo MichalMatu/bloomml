@@ -15,7 +15,9 @@ int main() {
   auto handle = [&](std::string_view method, std::string_view body = {}) {
     return api.handle(method, body, json.data(), json.size());
   };
+  assert(!api.takeRefresh());
   assert(handle("GET") == Result::Ok && std::strcmp(json.data(), "{\"sockets\":[]}") == 0);
+  assert(api.takeRefresh() && !api.takeRefresh());
   assert(api.add(1U, "rf433-1", a::SocketTransport::Rf433));
   for (unsigned i = 0U; i < 6U; ++i) {
     const std::string_view ids[]{"shelly-1", "shelly-2", "shelly-3",

@@ -73,6 +73,8 @@ void EspNativeAdmin::beforeMaintenanceTick(std::uint64_t now, EndpointReady read
         inventory_.projectShellyRelays(
             [&](auto endpoint) { return shellyRelay(shelly, endpoint); });
       });
+  if (inventory_.takeRefresh() && shelly && bridge_.idle() && liveEpoch() != 0U)
+    (void)shelly->startProbePass(now, wifi_.readiness());
 }
 
 void EspNativeAdmin::afterMaintenanceTick(EndpointReady ready,

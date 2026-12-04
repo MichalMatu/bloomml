@@ -33,6 +33,22 @@ public:
     return active_;
   }
 
+  // One explicit refresh sweeps each configured channel at most once.
+  bool startPass(std::uint64_t now, WifiReadiness wifi) noexcept {
+    if (active_ || !config_.valid())
+      return false;
+    observe(now, wifi);
+    bool missing = false;
+    for (std::size_t i = 0U; i < config_.targets.count; ++i) {
+      output::ShellySwitchReadback status{};
+      missing |= !read(config_.endpoints[i], now, wifi, status);
+    }
+    if (!missing || !start(config_.endpoints[0], now, wifi))
+      return false;
+    pass_ = true;
+    return true;
+  }
+
   void tick(std::uint64_t now, WifiReadiness wifi) noexcept {
     observe(now, wifi);
     if (!active_)
@@ -40,6 +56,7 @@ public:
     if (now >= deadline_) {
       port_.cancel();
       active_ = false;
+      pass_ = false;
       return;
     }
     output::ShellyRpcResponse response{};
@@ -48,18 +65,20 @@ public:
     const auto& channel = config_.targets.locations[index_].channel;
     if (!response.ok || response.token != token_ || response.method != method_ ||
         !output::sameShellyChannel(response.observed, channel)) {
-      active_ = false;
+      finishChannel(now, wifi);
       return;
     }
     if (method_ == output::ShellyRpcMethod::GetDeviceInfo) {
       method_ = output::ShellyRpcMethod::GetStatus;
       active_ = submit();
+      if (!active_)
+        pass_ = false;
       return;
     }
     if (response.status.available && output::sameShellyChannel(response.status.channel, channel) &&
         (!response.status.has_power || std::isfinite(response.status.power_w)))
       evidence_[index_] = {station_, started_, response.status};
-    active_ = false;
+    finishChannel(now, wifi);
   }
 
   bool active() const noexcept {
@@ -104,11 +123,21 @@ public:
     if (active_)
       port_.cancel();
     active_ = false;
+    pass_ = false;
     evidence_ = {};
     station_ = 0U;
   }
 
 private:
+  void finishChannel(std::uint64_t now, WifiReadiness wifi) noexcept {
+    active_ = false;
+    if (pass_ && index_ + 1U < config_.targets.count) {
+      pass_ = start(config_.endpoints[index_ + 1U], now, wifi);
+    } else {
+      pass_ = false;
+    }
+  }
+
   void observe(std::uint64_t now, WifiReadiness wifi) noexcept {
     if (!wifi.ready || wifi.generation == 0U || wifi.generation != station_ || now < last_tick_) {
       revoke();
@@ -152,6 +181,7 @@ private:
   std::uint32_t station_{};
   output::ShellyRpcMethod method_{};
   bool active_{};
+  bool pass_{};
 };
 
 } // namespace growbox::app::climate_io::runtime

@@ -53,6 +53,11 @@ public:
     afterTick();
   }
 
+  bool idle() const noexcept {
+    return sequence_ == 0U && !owner_.transitionActive() &&
+           owner_.mode() == output::SupervisorMode::MaintenanceLocked;
+  }
+
   void beforeTick(std::uint64_t now) noexcept {
     if (owner_.mode() != output::SupervisorMode::MaintenanceLocked)
       api_.revokeAll();

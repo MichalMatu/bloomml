@@ -244,8 +244,12 @@ SocketApiResult SocketApi::handle(std::string_view method, std::string_view body
   if (!response || capacity < kResponseBytes)
     return SocketApiResult::EncodingFailed;
   response[0] = '\0';
-  if (method == "GET" && body.empty())
-    return encode(response, capacity) ? SocketApiResult::Ok : SocketApiResult::EncodingFailed;
+  if (method == "GET" && body.empty()) {
+    if (!encode(response, capacity))
+      return SocketApiResult::EncodingFailed;
+    refresh_requested_ = true;
+    return SocketApiResult::Ok;
+  }
   if (method != "POST")
     return SocketApiResult::Invalid;
   auto json = parseBody(body);

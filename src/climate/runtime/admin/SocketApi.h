@@ -66,6 +66,11 @@ public:
   SocketApiResult handle(std::string_view method, std::string_view body, char* response,
                          std::size_t capacity) noexcept;
   std::size_t encode(char* response, std::size_t capacity) const noexcept;
+  bool takeRefresh() noexcept {
+    const bool requested = refresh_requested_;
+    refresh_requested_ = false;
+    return requested;
+  }
 
 private:
   struct Entry {
@@ -89,6 +94,7 @@ private:
   bool busy_ = false;
   bool taken_ = false;
   bool pending_revoked_ = false;
+  bool refresh_requested_ = false;
 };
 
 } // namespace growbox::app::climate_io::runtime::admin

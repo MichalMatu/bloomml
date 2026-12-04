@@ -106,6 +106,10 @@ public:
     return valid_ && maintenance_idle && !adapter_.active() && probe_.start(endpoint, now, wifi);
   }
 
+  bool startProbePass(std::uint64_t now, WifiReadiness wifi) noexcept {
+    return valid_ && !adapter_.active() && probe_.startPass(now, wifi);
+  }
+
   void tickProbe(std::uint64_t now, WifiReadiness wifi) noexcept {
     transport_.observe(now, wifi);
   }

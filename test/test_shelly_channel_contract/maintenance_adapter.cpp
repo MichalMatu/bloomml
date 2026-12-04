@@ -290,6 +290,25 @@ void testShellyMaintenanceAdapter() {
   assert(result.result.status == o::TransportStatus::Failed);
   assert(qualified_port.writes == 1U);
 
+  FakePort sweep_port;
+  r::ShellyCommissioningProbe sweep(config, sweep_port);
+  sweep_port.expected_deadline = 11000U;
+  assert(sweep.startPass(1000U, wifi));
+  for (std::size_t i = 0U; i < config.targets.count; ++i) {
+    const auto now = 1000U + i * 2U;
+    assert(sweep.active() && !sweep.startPass(now, wifi));
+    assert(sweep_port.last.method == Method::GetDeviceInfo);
+    sweep_port.ready = true;
+    sweep.tick(now + 1U, wifi);
+    sweep_port.expected_deadline = now + 2U + 10000U;
+    sweep_port.ready = true;
+    sweep.tick(now + 2U, wifi);
+  }
+  assert(!sweep.active() && sweep_port.writes == 0U && sweep_port.dispatches == 12U);
+  for (auto endpoint : config.endpoints)
+    assert(sweep.read(endpoint, 1012U, wifi, observed));
+  assert(!sweep.startPass(1012U, wifi));
+
   FakePort shared;
   o::ShellyMaintenanceAdapter multi(bindings, bindings.size(), shared);
   assert(multi.valid() && !multi.handles(1U));
