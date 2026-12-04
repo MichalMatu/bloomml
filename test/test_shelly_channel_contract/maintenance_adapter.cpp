@@ -104,6 +104,20 @@ void testShellyMaintenanceAdapter() {
   assert(fourth.poll(req, 5100U, result) && result.result.status == o::TransportStatus::Failed);
   assert(expired.dispatches == 0U);
 
+  // Characterize the nominal one-second runtime cadence. Even with an
+  // immediately available response, the four-phase transaction times out
+  // after Set was dispatched, before independent readback.
+  FakePort slow;
+  o::ShellyMaintenanceAdapter paced(binding, slow);
+  assert(paced.start(req));
+  for (std::uint64_t now = 100U; now < 5100U; now += 1000U) {
+    slow.ready = true;
+    assert(!paced.poll(req, now, result));
+  }
+  assert(slow.writes == 1U && paced.writeMayHaveBeenDispatched());
+  assert(paced.poll(req, 5100U, result));
+  assert(result.result.status == o::TransportStatus::Failed && slow.dispatches == 3U);
+
   binding.channel.actuator = false;
   o::ShellyMaintenanceAdapter meter(binding, expired);
   assert(meter.handles(1U) && !meter.start(req));

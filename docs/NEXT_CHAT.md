@@ -1,5 +1,25 @@
 # BloomML — handoff do następnego czatu (2026-12-04)
 
+## Latest resume point — native socket integration reaudit (2026-12-04)
+
+This section supersedes earlier software resume points. Exact source
+44134fd4d066c68371fa342906e383ed05285e9e passed the Local Agent
+la-bloomml-native-admin-reaudit-20261204-v1 (exit 0, clean tree):
+25 selected host suites, 15 Python tests, 124 web tests, typecheck,
+lint, architecture/format, native admin build and packaging (201138
+bytes), locked ESP32 HTTPS compile-only image (70% app partition free).
+Readiness loss revokes queued socket requests and requires draining
+taken requests without reporting success even if readiness returns.
+
+Next priority is physical socket identification software, not additional
+authentication features. Resolve inventory capacity versus the seven-role
+maintenance policy and the Shelly RPC scheduling gap before native wiring.
+See the final integration constraints in NATIVE_ADMIN.md. No live listener,
+flash, real switch commands or automation admission. Installed firmware
+remains 594a703; H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED,
+ML Shadow. Keep one local HTTPS password and operator-present trust bootstrap.
+Do not repeat unrelated passed gates or the waived rollback backup.
+
 ## Latest resume point — native integration decision (2026-12-04)
 
 This section supersedes all earlier resume instructions, especially

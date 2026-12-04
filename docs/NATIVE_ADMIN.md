@@ -777,3 +777,39 @@ requested relay state. No runtime owner or native handler is attached yet.
 The API uses existing cJSON outside the control hot path and a provisional
 16 KiB response buffer. Names are limited to 64 bytes and are not
 persisted; actual device inventory and owner wiring remain the next step.
+
+### Integration reaudit and scheduling constraint — 2026-12-04
+
+Exact source 44134fd4d066c68371fa342906e383ed05285e9e passed the
+reaudit receipt la-bloomml-native-admin-reaudit-20261204-v1: 25 selected
+host suites, 15 Python, 124 web tests, typecheck, lint, formatting,
+architecture, offline packaging (201138 bytes) and locked HTTPS
+compile-only firmware (70% nominal app partition free). No native
+runtime admission or fresh physical evidence. The log was truncated
+but terminal exit 0 and the clean checkout were recorded.
+
+Two integration constraints remain:
+- SocketApi permits 32 physical inventory records; OutputMaintenanceControl
+  validates the seven-endpoint active policy and state store. Do not equate
+  inventory size with command authority or expand climate role capacity.
+  Design a bounded commissioning binding seam within the existing
+  maintenance ownership and safety/quiescence admission. Unassigned
+  endpoints remain unready until explicitly admitted. No second automation
+  controller, bypass transport, or duplicate mutable inventory.
+- ShellyMaintenanceAdapter requires four dispatch/receive pairs with
+  a separate owner-authorized poll between phases. The real runtime
+  coordinator calls maintenance tick once per nominal 1000 ms control
+  loop (plus processing time); the RPC transaction expires at 5000 ms.
+  Even immediate simulated network replies cannot complete that schedule.
+  The Set may already have been dispatched when the deadline expires.
+  A new characterization test records this risk; its result is pending.
+  Design a bounded faster maintenance service cadence or another
+  explicitly reviewed deadline contract, preserving safety checks at
+  each dispatch, generation revocation, drain and unknown-state semantics.
+  Do not simply extend a deadline to conceal stale authorization or
+  increase the sensor/ML cycle frequency. Qualify against virtual time
+  and fake transport before target connection. Live resource and
+  latency measurements remain operator-present gates.
+
+No changes to native runtime wiring, physical authority or authentication
+admission in this checkpoint.
