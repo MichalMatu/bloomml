@@ -8,6 +8,7 @@ export type NativeSocket = {
   reported_state: SocketState | null
   last_command: SocketState | null
   signal: "sent" | "observed" | null
+  operation: "idle" | "pending" | "completed" | "failed"
 }
 
 export type SocketAction =
@@ -30,6 +31,8 @@ export function decodeSockets(value: unknown): NativeSocket[] {
         (entry.transport !== "shelly" && entry.transport !== "rf433") ||
         !state(entry.reported_state) || !state(entry.last_command) ||
         (entry.signal !== null && entry.signal !== "sent" && entry.signal !== "observed") ||
+        (entry.operation !== "idle" && entry.operation !== "pending" &&
+         entry.operation !== "completed" && entry.operation !== "failed") ||
         (entry.transport === "rf433" && entry.reported_state !== null) ||
         (entry.transport === "shelly" && entry.signal !== null))
       throw new Error("Invalid socket entry")
@@ -39,7 +42,7 @@ export function decodeSockets(value: unknown): NativeSocket[] {
       switch_ready: entry.switch_ready,
       reported_state: entry.reported_state as SocketState | null,
       last_command: entry.last_command as SocketState | null,
-      signal: entry.signal,
+      signal: entry.signal, operation: entry.operation,
     }
   })
 }
