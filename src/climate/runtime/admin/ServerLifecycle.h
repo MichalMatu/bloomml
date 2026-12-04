@@ -31,7 +31,7 @@ public:
 
   // Explicit re-admission, not an automatic retry timer.
   void retry() noexcept {
-    if (eligible_ && pending_.action == ServerAction::None)
+    if (failed_ && (eligible_ || possibly_running_) && pending_.action == ServerAction::None)
       advanceAdmission();
   }
 
