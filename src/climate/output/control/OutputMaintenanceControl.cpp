@@ -185,6 +185,14 @@ bool OutputMaintenanceControl::requestExit() noexcept {
 
 bool OutputMaintenanceControl::requestRaw(OutputEndpointRole role, BinaryOutputState state,
                                           std::uint64_t monotonic_ms) noexcept {
+  const auto* endpoint = findOutputPolicyRole(policy_, role);
+  return requestRawEndpoint(endpoint ? endpoint->endpoint : kInvalidOutputEndpoint, state,
+                            monotonic_ms);
+}
+
+bool OutputMaintenanceControl::requestRawEndpoint(OutputEndpointId endpoint,
+                                                  BinaryOutputState state,
+                                                  std::uint64_t monotonic_ms) noexcept {
   if (identification_.active() || !valid_ || enter_pending_ || exit_pending_ || rearm_pending_ ||
       raw_pending_) {
     last_terminal_status_ = OutputMaintenanceStatus::Busy;
@@ -195,25 +203,28 @@ bool OutputMaintenanceControl::requestRaw(OutputEndpointRole role, BinaryOutputS
     last_terminal_status_ = OutputMaintenanceStatus::ModeDenied;
     return false;
   }
-  if (!binaryStateValid(state)) {
+  if (!binaryStateValid(state) || !isValidOutputEndpoint(endpoint) ||
+      !findOutputPolicyEndpoint(policy_, endpoint)) {
     last_terminal_status_ = OutputMaintenanceStatus::Invalid;
     return false;
   }
-  const auto* endpoint = findOutputPolicyRole(policy_, role);
-  if (endpoint == nullptr || !isValidOutputEndpoint(endpoint->endpoint)) {
-    last_terminal_status_ = OutputMaintenanceStatus::Invalid;
-    return false;
-  }
-  queueRaw(endpoint->endpoint, state, monotonic_ms);
+  queueRaw(endpoint, state, monotonic_ms);
   return true;
 }
 
 bool OutputMaintenanceControl::requestIdentify(OutputEndpointRole role,
                                                std::uint64_t monotonic_ms) noexcept {
+  const auto* endpoint = findOutputPolicyRole(policy_, role);
+  return requestIdentifyEndpoint(endpoint ? endpoint->endpoint : kInvalidOutputEndpoint,
+                                 monotonic_ms);
+}
+
+bool OutputMaintenanceControl::requestIdentifyEndpoint(OutputEndpointId endpoint,
+                                                       std::uint64_t monotonic_ms) noexcept {
   if (!valid_ || transitionActive() || lifecycle_.mode() != SupervisorMode::MaintenanceLocked)
     return false;
-  const auto* endpoint = findOutputPolicyRole(policy_, role);
-  if (endpoint == nullptr || !identification_.start(endpoint->endpoint, monotonic_ms))
+  if (!isValidOutputEndpoint(endpoint) || !findOutputPolicyEndpoint(policy_, endpoint) ||
+      !identification_.start(endpoint, monotonic_ms))
     return false;
   has_raw_result_ = false;
   last_raw_transport_ = {};
