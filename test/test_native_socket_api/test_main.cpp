@@ -64,8 +64,10 @@ int main() {
   assert(handle("GET") == Result::Ok);
   assert(std::strstr(json.data(), "\"signal\":\"observed\""));
   assert(!std::strstr(json.data(), "\"reported_state\":\"off\""));
-  assert(handle("POST", R"({"id":"rf433-1","action":"set","state":"on","state":"off"})") == Result::Invalid);
-  assert(handle("POST", R"({"id":"rf433-1","action":"rename","name":"a\u0000b"})") == Result::Invalid);
+  assert(handle("POST", R"({"id":"rf433-1","action":"set","state":"on","state":"off"})") ==
+         Result::Invalid);
+  assert(handle("POST", R"({"id":"rf433-1","action":"rename","name":"a\u0000b"})") ==
+         Result::Invalid);
   assert(handle("POST", R"({"id":"unknown","action":"set","state":"on"})") == Result::Invalid);
   assert(handle("POST", R"({"id":"rf433-1","action":"rename","name":"a\"b"})") == Result::Ok);
   assert(std::strstr(json.data(), "\"name\":\"a\\\"b\""));
