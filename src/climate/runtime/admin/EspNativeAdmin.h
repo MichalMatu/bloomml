@@ -4,6 +4,8 @@
 #include "climate/runtime/admin/NativeClockAdmission.h"
 #include "climate/runtime/admin/SocketMaintenanceBridge.h"
 
+#include <atomic>
+
 namespace growbox::app::climate_io::runtime {
 class ShellyCommissioningOwner;
 } // namespace growbox::app::climate_io::runtime
@@ -39,7 +41,7 @@ public:
   }
   // Boot-time binding before the server owner is started.
   bool bindShelly(ShellyCommissioningOwner& shelly) noexcept;
-  void beforeMaintenanceTick(std::uint64_t now, EndpointReady ready) noexcept;
+  void beforeMaintenanceTick(std::uint64_t now, EndpointReady ready, bool rtc_valid) noexcept;
   void afterMaintenanceTick(EndpointReady ready) noexcept;
 
 private:
@@ -55,6 +57,7 @@ private:
   const EnabledReader enabled_;
   const CycleSnapshotMailbox& status_;
   NativeClockAdmission clock_{{3000U, 30U * 60U * 1000U, 2U}};
+  std::atomic<bool> wall_clock_ready_{false};
   ServerOwner server_owner_;
   LocalSessionCrypto crypto_;
   SessionAdmissionMailbox sessions_{};

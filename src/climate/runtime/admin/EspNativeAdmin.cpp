@@ -4,7 +4,9 @@
 #include "climate/runtime/network/ShellyReadOnlyWorker.h"
 
 #include <esp_timer.h>
+#include <limits>
 #include <new>
+#include <sys/time.h>
 
 namespace growbox::app::climate_io::runtime::admin {
 
@@ -35,13 +37,34 @@ bool EspNativeAdmin::confirmClock(const CycleSnapshot& sample, std::uint64_t now
       current.boot_id != sample.boot_id || current.generation != sample.generation ||
       current.captured_ms != sample.captured_ms)
     return false;
-  return clock_.confirm(current, now, reference_at_capture_s);
+  if (!clock_.confirm(current, now, reference_at_capture_s))
+    return false;
+
+  // Only an independently confirmed local UTC reference may initialize the
+  // SDK wall clock. Do not write the RTC or trust network-supplied time.
+  const auto elapsed = now - current.captured_ms;
+  const auto seconds = reference_at_capture_s + elapsed / 1000U;
+  timeval wall{};
+  if (seconds > static_cast<std::uint64_t>(std::numeric_limits<decltype(wall.tv_sec)>::max())) {
+    clock_.revoke();
+    return false;
+  }
+  wall.tv_sec = static_cast<decltype(wall.tv_sec)>(seconds);
+  wall.tv_usec = static_cast<decltype(wall.tv_usec)>((elapsed % 1000U) * 1000U);
+  if (settimeofday(&wall, nullptr) != 0) {
+    clock_.revoke();
+    return false;
+  }
+  wall_clock_ready_.store(true, std::memory_order_release);
+  return true;
 }
 
 bool EspNativeAdmin::serverEnabled(const void* context) noexcept {
   const auto& self = *static_cast<const EspNativeAdmin*>(context);
-  const auto now = static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U;
-  return self.enabled_ && self.enabled_() && self.clock_.trusted(now);
+  return self.enabled_ && self.enabled_() &&
+         self.wall_clock_ready_.load(std::memory_order_acquire) &&
+         self.clock_.trustedNow(
+             [] { return static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U; });
 }
 
 void EspNativeAdmin::serverEntry(void* context) noexcept {
@@ -100,7 +123,10 @@ bool EspNativeAdmin::bindShelly(ShellyCommissioningOwner& shelly) noexcept {
   return true;
 }
 
-void EspNativeAdmin::beforeMaintenanceTick(std::uint64_t now, EndpointReady ready) noexcept {
+void EspNativeAdmin::beforeMaintenanceTick(std::uint64_t now, EndpointReady ready,
+                                           bool rtc_valid) noexcept {
+  if (!rtc_valid)
+    clock_.revoke();
   clock_.observe(status_, now);
   auto* const shelly = shelly_;
   if (shelly)

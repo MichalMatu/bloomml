@@ -61,7 +61,7 @@ int main() {
   check(admission.confirm(sample, 1100U, utc + 1U));
   check(admission.trusted(1100U));
   admission.observe(native, 1200U);
-  check(admission.trusted(1200U));
+  check(admission.trustedNow([] { return 1200U; }));
   check(!admission.trusted(3101U));
   check(!admission.trusted(1200U));
   check(!admission.confirm(sample, 1100U, utc + 1U));
@@ -75,4 +75,10 @@ int main() {
   check(!gap.trusted(3100U));
   check(native.read(3100U, 0U, sample) == SnapshotReadStatus::Fresh);
   check(!gap.confirm(sample, 3100U, utc + 3U));
+  NativeClockAdmission invalid({2000U, 10000U, 2U});
+  invalid.revoke(); // Pre-enrollment absence must not prevent initial confirmation.
+  check(invalid.confirm(sample, 3100U, utc + 3U));
+  invalid.revoke();
+  check(!invalid.trusted(3100U));
+  check(!invalid.confirm(sample, 3100U, utc + 3U));
 }

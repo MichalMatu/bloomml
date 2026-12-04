@@ -38,7 +38,9 @@ isolated build). Volatile password enrollment qualified at 64d5f62.
 Dedicated server task and live trust reader qualified at 0ae2ac4.
 Clock evidence connected to native admission and qualified at 002df8d.
 Isolated runtime composition accepts explicit local material; default null,
-no live provider, qualification pending.
+no live provider, qualified compile/link at 145f559 (64% flash free,
+104113 bytes linker DIRAM remaining). SDK wall clock synchronization and
+current RTC revocation correction added; full image qualification pending.
 
 Next: integrate the composition with existing runtime owners without
 creating a second maintenance tick; explicit target evidence, volatile

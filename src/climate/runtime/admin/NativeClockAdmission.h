@@ -33,14 +33,28 @@ public:
   }
 
   bool trusted(std::uint64_t now) const noexcept {
+    return trustedNow([now] { return now; });
+  }
+
+  // Capture monotonic time under the same guard as the observation. A
+  // concurrent reader must not compare a pre-observation time to newer state.
+  template <typename Clock> bool trustedNow(const Clock& clock) const noexcept {
     Guard guard(lock_);
     if (!confirmed_ || revoked_)
       return false;
-    if (!consumer_.trusted(now)) {
+    if (!consumer_.trusted(clock())) {
       revoked_ = true;
       return false;
     }
     return true;
+  }
+
+  void revoke() noexcept {
+    Guard guard(lock_);
+    if (confirmed_) {
+      consumer_.revoke();
+      revoked_ = true;
+    }
   }
 
 private:

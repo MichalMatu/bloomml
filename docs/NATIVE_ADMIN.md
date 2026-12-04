@@ -1130,3 +1130,14 @@ clock reference callback is nonblocking and tied to the exact cycle sample.
 Identity validation, SDK clock synchronization, actual local ingress and
 RAM/native latency qualification are still required before activation.
 Isolated runtime link/build and memory audit pending.
+
+Isolated boot composition qualified at 145f559 (format, five architecture
+gates, compile/link; receipt la-bloomml-native-boot-composition-check-20261204-v2).
+Without assets, image 0x16bb20, 64% app partition free; linker DIRAM
+237647/341760 bytes, 104113 bytes remaining. This is not free runtime heap.
+Correct native clock admission: initialize SDK wall time only after exact
+local UTC confirmation; successful settimeofday is required before TLS
+admission. Current invalid RTC sample revokes before maintenance; reader
+monotonic capture is inside the trust guard. No RTC hardware write, live
+provider, listener, or flash. Compile/test and full embedded-image size
+qualification pending; actual TLS/KDF/heap/stack timing remains untested.
