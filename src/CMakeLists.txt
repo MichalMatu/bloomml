@@ -223,6 +223,22 @@ if("$ENV{BLOOMML_LAB_RF_SERVICE}" STREQUAL "1")
   target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LAB_RF_SERVICE=1)
 endif()
 
+# Isolated commissioning boot, still compile-only until operator acceptance.
+# Keep the ordinary HTTPS compile profile and normal firmware unchanged.
+if("$ENV{BLOOMML_LAB_NATIVE_COMMISSIONING}" STREQUAL "1")
+  if(NOT GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs"
+      OR NOT "$ENV{BLOOMML_LAB_NATIVE_HTTPS_COMPILE}" STREQUAL "1"
+      OR NOT "$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1"
+      OR "$ENV{BLOOMML_LAB_RF_SERVICE}" STREQUAL "1"
+      OR "$ENV{BLOOMML_LAB_NATIVE_HTTP_COMPILE}" STREQUAL "1"
+      OR GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED OR GROWBOX_STAGE28_THERMAL_TEST_SEQUENCE_ENABLED
+      OR GROWBOX_RF433_LOOPBACK_ENABLED OR GROWBOX_RF433_REMOTE_CAPTURE_ENABLED
+      OR NOT GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED)
+    message(FATAL_ERROR "Native commissioning requires isolated locked HTTPS/Shelly build")
+  endif()
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LAB_NATIVE_COMMISSIONING=1)
+endif()
+
 # Compile-only runtime integration gate. No credential ingress, worker instance
 # or automatic authority is enabled by adding these sources.
 if("$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")

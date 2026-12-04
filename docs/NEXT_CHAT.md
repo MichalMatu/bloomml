@@ -29,8 +29,10 @@ partition free). Shared Shelly commissioning configuration and optional
 async owner injection qualified at 6234ea6 (2 host suites, locked build).
 Shared RPC token sequencer qualified at ac54f75 (host/locked compile).
 Shared read-only commissioning probe qualified at 39ae7e8; idle evidence
-revocation passed at 208b908; evidence-gated shared maintenance transport
-added, qualification pending.
+revocation passed at 208b908; evidence-gated transport qualified at
+18373fd; native relay projection at c0cff8a; explicit read-only refresh
+sweep at fa2c0ce (3 host suites and locked ESP32 build). Separate
+compile-only isolated commissioning boot profile added, qualification pending.
 
 Next: integrate the composition with existing runtime owners without
 creating a second maintenance tick; explicit target evidence, volatile

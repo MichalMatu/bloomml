@@ -43,6 +43,24 @@ if [[ "${BLOOMML_LAB_NATIVE_HTTPS_COMPILE:-0}" == "1" ]]; then
   SDKCONFIG_DEFAULTS+=";config/idf/sdkconfig.defaults.native_https_compile"
 fi
 
+if [[ "${BLOOMML_LAB_NATIVE_COMMISSIONING:-0}" == "1" ]]; then
+  if [[ "${BLOOMML_LAB_NATIVE_HTTPS_COMPILE:-0}" != "1" ||
+        "${BLOOMML_LAB_SHELLY_READONLY:-0}" != "1" ||
+        "${BLOOMML_LAB_RF_SERVICE:-0}" == "1" ||
+        ( "$COMMAND" != "build" && "$COMMAND" != "configure" ) ]]; then
+    echo "Native commissioning is compile-only and requires isolated HTTPS" >&2
+    exit 2
+  fi
+  if [[ "${GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED:-0}" != "0" ||
+        "${GROWBOX_STAGE28_THERMAL_TEST_SEQUENCE_ENABLED:-0}" != "0" ||
+        "${GROWBOX_RF433_LOOPBACK_ENABLED:-0}" != "0" ||
+        "${GROWBOX_RF433_REMOTE_CAPTURE_ENABLED:-0}" != "0" ||
+        "${GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED:-1}" != "1" ]]; then
+    echo "Native commissioning requires RF and automatic outputs disabled" >&2
+    exit 2
+  fi
+fi
+
 idf_args=(
   -B "$BUILD_DIR"
   -D "SDKCONFIG=$SDKCONFIG_PATH"

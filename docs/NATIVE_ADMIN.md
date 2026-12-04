@@ -1059,3 +1059,18 @@ freshness; power is cleared, failure/cancel invalidates the cache. The
 native owner delegates to this transport. Test and locked compile pending.
 Native readiness projection, explicit probe scheduling and credential
 bootstrap remain open. No listener, hardware activity or flash.
+
+Evidence-gated transport qualified at 18373fd (Shelly host suite, format,
+architecture, locked build; receipt la-bloomml-evidence-gated-transport-check-20261204-v2).
+Native readiness and relay projection passed at c0cff8a (2 host suites,
+locked build; la-bloomml-native-shelly-projection-check-20261204-v2).
+Explicit refresh starts a bounded read-only sweep only when evidence is
+missing and maintenance is idle. Qualified at fa2c0ce (3 host suites,
+format, architecture and locked build; receipt
+la-bloomml-native-refresh-sweep-check-20261204-v1). This is still not a live
+browser/device result. Add explicit BLOOMML_LAB_NATIVE_COMMISSIONING=1
+for a separate compile-only MaintenanceOnly boot. Normal and HTTPS compile
+profiles retain previous startup mode; RF and normal physical outputs are
+forbidden in this profile. No listener, worker instance, secrets or flash.
+Profile qualification pending. Next: compose a single boot owner with
+explicit inventory, volatile credential input and trust evidence.
