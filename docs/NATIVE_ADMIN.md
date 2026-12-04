@@ -534,3 +534,16 @@ The presentation projection now has a typed evidence subset and
 synthetic tests; it is not a full wire decoder or admission boundary.
 The preview still supplies null only. Live transport and schema freeze
 are open; no demo measurement is presented as actual hardware evidence.
+
+The typed status projection, TypeScript, lint and 17 focused web tests
+passed at 551ffec (receipt la-bloomml-native-status-view-check-20261204-v1).
+The isolated preview built successfully. No live API exists.
+
+Offline packaging is owned by tools/native_admin_assets.py, independent
+of the ESP-IDF composition. It accepts only the native entry and bounded
+JS/CSS/WOFF2 assets, rejects unexpected files and symlinks, and emits a
+deterministic payload manifest with MIME type, encoding, lengths and SHA256.
+The provisional compressed payload cap is 256 KiB (excluding manifest);
+the raw cap is 1 MiB. The package is not yet a firmware image or a route
+allowlist, and it is not automatically deployed. Actual linkage, flash
+placement, authenticated asset serving, and native memory remain gated.
