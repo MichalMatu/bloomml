@@ -974,3 +974,10 @@ target_compile_features(wifi_readiness_state_tests PRIVATE cxx_std_17)
 target_compile_options(wifi_readiness_state_tests PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(wifi_readiness_state_tests PRIVATE Threads::Threads)
 add_test(NAME wifi_readiness_state_tests COMMAND wifi_readiness_state_tests)
+
+add_executable(native_admin_health_request_gate_tests
+  "${PROJECT_ROOT}/test/test_native_admin_health_request_gate/test_main.cpp")
+target_include_directories(native_admin_health_request_gate_tests PRIVATE "${PROJECT_ROOT}/src")
+target_compile_features(native_admin_health_request_gate_tests PRIVATE cxx_std_17)
+target_compile_options(native_admin_health_request_gate_tests PRIVATE -Wall -Wextra -Wpedantic)
+add_test(NAME native_admin_health_request_gate_tests COMMAND native_admin_health_request_gate_tests)
