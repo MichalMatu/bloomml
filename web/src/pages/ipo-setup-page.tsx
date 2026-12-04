@@ -60,7 +60,7 @@ function parseSource(value: string): { device_id: string; channel: string } | nu
   return device_id && channel ? { device_id, channel } : null
 }
 
-export function IpoSetupPage() {
+export function IpoSetupPage({ showResearchLinks = true }: { showResearchLinks?: boolean } = {}) {
   const [profile, setProfile] = useState<IpoProfileV2>(createDefaultIpoProfile)
   const [newDriver, setNewDriver] = useState<DriverId>("rf433.binary_socket")
   const [newOutputRole, setNewOutputRole] = useState<OutputRole>("exhaust_fan")
@@ -256,11 +256,11 @@ export function IpoSetupPage() {
         title="BloomML · mapa IPO"
         badges={<><Badge variant="secondary">Profil v2</Badge><Badge variant="outline">Szkic offline · bez apply</Badge></>}
         description="Jeden proces: urządzenia → sygnały → procesy → wyjścia → cele. Fizyczne urządzenie pozostaje sterowane przez sprawdzony Rule, Safety i OutputSupervisor."
-        actions={<AppActionRow>
+        actions={showResearchLinks ? <AppActionRow>
           <Button type="button" variant="outline" onClick={() => navigate(ROUTES.chamber3d)}>Wizualizacja 3D</Button>
           <Button type="button" variant="ghost" onClick={() => navigate(ROUTES.profileV1)}>Archiwalny profil v1</Button>
           <Button type="button" variant="ghost" onClick={() => navigate(ROUTES.legacyV5)}>Laboratorium v5</Button>
-        </AppActionRow>}
+        </AppActionRow> : undefined}
       />
 
       <Card>
