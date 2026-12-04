@@ -1,6 +1,6 @@
+#include "climate/runtime/admin/ShellySocketInventory.h"
 #include "climate/runtime/admin/SocketApi.h"
 #include "climate/runtime/admin/SocketHttpMailbox.h"
-#include "climate/runtime/admin/ShellySocketInventory.h"
 
 #include <cassert>
 #include <cstring>

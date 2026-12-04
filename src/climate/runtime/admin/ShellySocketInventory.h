@@ -24,8 +24,8 @@ inline bool populateShellySockets(SocketApi& inventory,
     if (!config.targets.locations[i].channel.actuator)
       continue;
     char id[16]{};
-    const int size = std::snprintf(id, sizeof(id), "shelly-%u",
-                                   static_cast<unsigned>(config.endpoints[i]));
+    const int size =
+        std::snprintf(id, sizeof(id), "shelly-%u", static_cast<unsigned>(config.endpoints[i]));
     if (size <= 0 || static_cast<std::size_t>(size) >= sizeof(id) ||
         !inventory.add(config.endpoints[i], id, SocketTransport::Shelly))
       return false;
