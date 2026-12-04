@@ -71,6 +71,9 @@ public:
   bool requestRawEndpoint(OutputEndpointId endpoint, BinaryOutputState state,
                           std::uint64_t monotonic_ms) noexcept;
   bool requestIdentifyEndpoint(OutputEndpointId endpoint, std::uint64_t monotonic_ms) noexcept;
+  // Cancel only the exact standalone raw request. In-flight effects are
+  // uncertain; lock the lifecycle rather than permitting a subsequent write.
+  bool cancelRawRequest(std::uint64_t sequence) noexcept;
   OutputMaintenanceReport tick(std::uint64_t monotonic_ms, const SafetyEnvelope& safety) noexcept;
   OutputMaintenanceReport report() const noexcept;
 

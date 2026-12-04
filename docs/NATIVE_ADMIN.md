@@ -852,3 +852,13 @@ carries device-reported relay evidence separately from independent physical
 observation; a mismatched report fails closed. This enables future socket
 API correlation without inventing relay or load state. Tests pending.
 No runtime wiring or hardware action.
+
+The correlated readback change passed nine host suites and five architecture
+gates at a9f2711 (la-bloomml-maintenance-readback-check-20261204-v1).
+Add exact taken-request authorization query to SocketApi and exact raw
+sequence cancellation to the existing maintenance owner. Cancellation is
+conservatively fault-locking, including before reservation; no retry or
+new write is admitted. Future serialized integration must recheck before
+each owner poll and drain any outstanding network work before reuse.
+This is a portable seam only, not a native route or physical activation.
+Inventory/role capacity remains a separate unresolved integration gate.

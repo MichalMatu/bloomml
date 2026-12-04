@@ -162,6 +162,11 @@ bool SocketApi::take(SocketRequest& request) noexcept {
   return true;
 }
 
+bool SocketApi::authorized(const SocketRequest& request) const noexcept {
+  return busy_ && taken_ && !pending_revoked_ && request.sequence == pending_.sequence &&
+         request.endpoint == pending_.endpoint && request.state == pending_.state;
+}
+
 bool SocketApi::complete(const SocketRequest& request, bool success, Physical relay,
                          SocketSignal signal) noexcept {
   if (!busy_ || !taken_ || request.sequence != pending_.sequence ||

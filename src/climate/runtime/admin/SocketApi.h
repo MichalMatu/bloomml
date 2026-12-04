@@ -39,6 +39,8 @@ public:
   // it, independently admit it, and report actual completion. Until then the
   // entire inventory has switch_ready=false. No optimistic relay state.
   bool take(SocketRequest& request) noexcept;
+  // Recheck the same taken request before every maintenance owner poll.
+  bool authorized(const SocketRequest& request) const noexcept;
   bool complete(const SocketRequest& request, bool success,
                 output::PhysicalOutputState relay = output::PhysicalOutputState::Unknown,
                 SocketSignal signal = SocketSignal::None) noexcept;

@@ -234,6 +234,14 @@ bool OutputMaintenanceControl::requestIdentifyEndpoint(OutputEndpointId endpoint
   return true;
 }
 
+bool OutputMaintenanceControl::cancelRawRequest(std::uint64_t sequence) noexcept {
+  if (!raw_pending_ || identification_.active() || sequence == 0U ||
+      sequence != raw_command_.sequence)
+    return false;
+  failClosed();
+  return true;
+}
+
 void OutputMaintenanceControl::queueRaw(OutputEndpointId endpoint, BinaryOutputState state,
                                         std::uint64_t monotonic_ms) noexcept {
   raw_command_ = {};

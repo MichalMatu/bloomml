@@ -39,8 +39,10 @@ int main() {
   assert(!api.take(other));
   other = request;
   ++other.sequence;
+  assert(api.authorized(request) && !api.authorized(other));
   assert(!api.complete(other, true, Physical::On));
   assert(api.complete(request, true, Physical::On));
+  assert(!api.authorized(request));
   assert(handle("GET") == Result::Ok);
   assert(std::strstr(json.data(), "\"reported_state\":\"on\""));
   assert(std::strstr(json.data(), "\"operation\":\"completed\""));
@@ -89,8 +91,11 @@ int main() {
   assert(std::strstr(json.data(), "\"operation\":\"failed\""));
   assert(handle("POST", R"({"id":"shelly-6","action":"set","state":"on"})") == Result::Accepted);
   assert(api.take(request));
+  assert(api.authorized(request));
   assert(api.setReady(15U, false));
+  assert(!api.authorized(request));
   assert(api.setReady(15U, true));
+  assert(!api.authorized(request));
   assert(api.complete(request, true, Physical::On));
   assert(handle("GET") == Result::Ok);
   assert(!std::strstr(json.data(), "\"reported_state\":\"on\""));

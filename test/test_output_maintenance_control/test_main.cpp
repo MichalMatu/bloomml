@@ -260,6 +260,30 @@ void testAsyncMaintenanceBoundary() {
   }
 }
 
+void testExactRawCancellation() {
+  using Mode = output::OutputStartupMode;
+  using State = output::BinaryOutputState;
+  using Status = output::OutputMaintenanceStatus;
+  for (bool reserved : {false, true}) {
+    Fixture f(Mode::MaintenanceOnly);
+    f.async_transport.enabled = true;
+    f.enterMaintenance();
+    assert(f.maintenance.requestRawEndpoint(1U, State::On, 200U));
+    const auto sequence = f.maintenance.report().raw_command.sequence;
+    if (reserved)
+      f.maintenance.tick(200U, {});
+    assert(!f.maintenance.cancelRawRequest(sequence + 1U));
+    assert(f.maintenance.cancelRawRequest(sequence));
+    assert(!f.maintenance.cancelRawRequest(sequence));
+    auto report = f.maintenance.tick(201U, {});
+    assert(report.status == Status::FaultLocked && !report.raw_pending);
+    assert(report.reported_relay == output::PhysicalOutputState::Unknown);
+    assert(f.async_transport.cancels == (reserved ? 1U : 0U));
+    assert(f.async_transport.polls == 0U && f.raw_transport.count == 0U);
+    assert(!f.maintenance.requestRawEndpoint(1U, State::Off, 202U));
+  }
+}
+
 void testRawDeniedOutsideMaintenance() {
   Fixture f;
   f.bootstrapAutomatic();
@@ -407,6 +431,7 @@ int main() {
   testIsolatedServiceBootNeverArmsOrSendsAutomaticCommands();
   testIdentificationSequence();
   testAsyncMaintenanceBoundary();
+  testExactRawCancellation();
   testRawDeniedOutsideMaintenance();
   testSafeEntryCompletesBeforeMaintenanceAndClearsPhysicalTruth();
   testHardSafetyVetoAndAlignedRawCommand();
