@@ -64,18 +64,35 @@ r::ShellyReadOnlyTargets targets() {
 int main() {
   using State = r::ShellyProbeState;
   using Failure = r::ShellyProbeFailure;
-  r::ShellyDiagnosticPass<FakeWorker> pass(targets());
+  using Pass = r::ShellyDiagnosticPass<FakeWorker>;
+  auto read = [](const Pass& pass, std::size_t index, std::uint64_t now, r::WifiReadiness wifi) {
+    Pass::ChannelResult result{};
+    assert(pass.readResult(index, now, wifi, result));
+    return result;
+  };
+  Pass pass(targets());
   assert(!pass.start(100U, {false, 0U}));
   assert(pass.start(100U, {true, 1U}));
   for (unsigned i = 1U; i <= 12U; ++i)
     pass.tick(100U + i, {true, 1U});
   assert(!pass.active() && FakeWorker::starts == 1U && FakeWorker::submissions == 12U);
-  for (std::size_t i = 0; i < 6U; ++i)
-    assert(pass.result(i)->state == State::Completed && pass.result(i)->status.available);
+  for (std::size_t i = 0; i < 6U; ++i) {
+    const auto result = read(pass, i, 112U, {true, 1U});
+    assert(result.state == State::Completed && result.status.available);
+  }
+  assert(read(pass, 0U, 113U, {true, 3U}).diagnostic.failure == Failure::Disconnected);
+  assert(!read(pass, 0U, 113U, {false, 2U}).status.available);
+  assert(read(pass, 0U, 111U, {true, 1U}).diagnostic.failure == Failure::ClockRegression);
+  assert(read(pass, 0U, 10099U, {true, 1U}).status.available);
+  assert(read(pass, 0U, 10100U, {true, 1U}).diagnostic.failure == Failure::Stale);
+  Pass::ChannelResult invalid{};
+  invalid.status.available = true;
+  assert(!pass.readResult(6U, 112U, {true, 1U}, invalid) && !invalid.status.available);
   assert(!pass.start(200U, {true, 1U}));
   pass.tick(200U, {true, 3U});
-  assert(pass.result(0)->state == State::Expired && !pass.result(0)->status.available);
-  assert(pass.result(5)->diagnostic.failure == Failure::Disconnected);
+  assert(read(pass, 0U, 200U, {true, 3U}).state == State::Expired);
+  assert(!read(pass, 0U, 200U, {true, 3U}).status.available);
+  assert(read(pass, 5U, 200U, {true, 3U}).diagnostic.failure == Failure::Disconnected);
 
   FakeWorker::submissions = 0U;
   FakeWorker::deny_first_identity = true;
@@ -84,9 +101,10 @@ int main() {
   for (unsigned i = 1U; i <= 11U; ++i)
     mixed.tick(100U + i, {true, 1U});
   assert(!mixed.active() && FakeWorker::submissions == 11U);
-  assert(mixed.result(0)->state == State::Failed);
-  assert(mixed.result(0)->diagnostic.worker.http == r::ShellyReadOnlyHttpResult::HttpUnauthorized);
-  assert(mixed.result(5)->state == State::Completed);
+  const auto failed = read(mixed, 0U, 111U, {true, 1U});
+  assert(failed.state == State::Failed);
+  assert(failed.diagnostic.worker.http == r::ShellyReadOnlyHttpResult::HttpUnauthorized);
+  assert(read(mixed, 5U, 111U, {true, 1U}).state == State::Completed);
 
   FakeWorker::submissions = 0U;
   r::ShellyDiagnosticPass<FakeWorker> timeout(targets());
@@ -94,6 +112,6 @@ int main() {
   timeout.tick(10100U, {true, 1U});
   timeout.tick(10101U, {true, 1U});
   assert(!timeout.active() && FakeWorker::submissions == 1U);
-  assert(timeout.result(0)->diagnostic.failure == Failure::Deadline);
-  assert(timeout.result(1)->state == State::Idle);
+  assert(read(timeout, 0U, 10101U, {true, 1U}).diagnostic.failure == Failure::Deadline);
+  assert(read(timeout, 1U, 10101U, {true, 1U}).state == State::Idle);
 }
