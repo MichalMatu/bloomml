@@ -2,7 +2,7 @@
 
 #include "climate/runtime/network/RuntimeWifiConfig.h"
 
-#include <atomic>
+#include "climate/runtime/network/WifiReadinessState.h"
 #include <esp_event.h>
 
 namespace growbox::app::climate_io::runtime {
@@ -18,7 +18,10 @@ public:
 
   bool begin(const RuntimeWifiConfig& config) noexcept;
   bool ready() const noexcept {
-    return ready_.load(std::memory_order_acquire);
+    return readiness().ready;
+  }
+  WifiReadiness readiness() const noexcept {
+    return readiness_.read();
   }
   bool started() const noexcept {
     return started_;
@@ -29,7 +32,7 @@ private:
                       void* event_data) noexcept;
   bool attempted_{};
   bool started_{};
-  std::atomic<bool> ready_{false};
+  WifiReadinessState readiness_{};
   esp_event_handler_instance_t wifi_handler_{};
   esp_event_handler_instance_t ip_handler_{};
 };
