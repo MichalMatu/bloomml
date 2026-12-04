@@ -66,6 +66,10 @@ public:
   bool requestRaw(OutputEndpointRole role, BinaryOutputState state,
                   std::uint64_t monotonic_ms) noexcept;
   bool requestIdentify(OutputEndpointRole role, std::uint64_t monotonic_ms) noexcept;
+  // Address the configured physical endpoint without using its climate role.
+  bool requestRawEndpoint(OutputEndpointId endpoint, BinaryOutputState state,
+                          std::uint64_t monotonic_ms) noexcept;
+  bool requestIdentifyEndpoint(OutputEndpointId endpoint, std::uint64_t monotonic_ms) noexcept;
   OutputMaintenanceReport tick(std::uint64_t monotonic_ms, const SafetyEnvelope& safety) noexcept;
   OutputMaintenanceReport report() const noexcept;
 
