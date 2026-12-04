@@ -27,11 +27,11 @@ struct NativeCommissioningMaterial {
   bool validFor(const output::OutputPolicyConfig& policy) const noexcept {
     if (!shelly.valid() || !password || password->version != LocalPasswordRecord::kVersion ||
         !entropy || !identity.certificate || !identity.certificate_size || !identity.private_key ||
-        !identity.private_key_size || !matchingAdminOrigin(origin, origin) ||
-        !assets || asset_count == 0U || asset_count > 32U || !enabled || !endpoint_ready ||
-        !clock_reference ||
+        !identity.private_key_size || !matchingAdminOrigin(origin, origin) || !assets ||
+        asset_count == 0U || asset_count > 32U || !enabled || !endpoint_ready || !clock_reference ||
         std::all_of(password->salt.begin(), password->salt.end(), [](auto b) { return b == 0U; }) ||
-        std::all_of(password->digest.begin(), password->digest.end(), [](auto b) { return b == 0U; }))
+        std::all_of(password->digest.begin(), password->digest.end(),
+                    [](auto b) { return b == 0U; }))
       return false;
     bool actuator = false;
     for (std::size_t i = 0U; i < shelly.targets.count; ++i) {

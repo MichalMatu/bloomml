@@ -124,10 +124,9 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
       commissioning_transport = shelly_owner->transport();
   }
 #endif
-  static runtime::RuntimeOutputOwner output_owner(equipment, execution_status, rf_diagnostics,
-                                                  persistence_owner.policy(),
-                                                  persistence_owner.stateStore(),
-                                                  commissioning_transport);
+  static runtime::RuntimeOutputOwner output_owner(
+      equipment, execution_status, rf_diagnostics, persistence_owner.policy(),
+      persistence_owner.stateStore(), commissioning_transport);
   const bool output_bindings_valid = output_owner.bindingsValid();
   if (!output_bindings_valid || persistence_owner.initResult().status ==
                                     output::OutputPersistenceCoordinatorStatus::InvalidPolicy) {
