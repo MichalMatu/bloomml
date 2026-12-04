@@ -33,26 +33,27 @@ esp_err_t onHttpEvent(esp_http_client_event_t* event) noexcept {
 }
 } // namespace
 
-bool ShellyReadOnlyHttp::exchange(const output::ShellyRpcRequest& request,
-                                  output::ShellyRpcResponse& response) noexcept {
+ShellyReadOnlyHttpResult ShellyReadOnlyHttp::exchangeDetailed(
+    const output::ShellyRpcRequest& request, output::ShellyRpcResponse& response) noexcept {
+  using Result = ShellyReadOnlyHttpResult;
   response = {};
   // Hard read-only boundary, independent of any upstream actuator flag.
   if (!validShellyReadOnlyLocation(location_) ||
       !output::sameShellyChannel(request.target, location_.channel) ||
       (request.method != output::ShellyRpcMethod::GetDeviceInfo &&
        request.method != output::ShellyRpcMethod::GetStatus))
-    return false;
+    return Result::InvalidRequest;
 
   char payload[256]{};
   if (!output::encodeShellyRpc(request, payload, sizeof(payload)))
-    return false;
+    return Result::InvalidRequest;
   const auto& ip = location_.ipv4;
   char url[48]{};
   const int length = std::snprintf(url, sizeof(url), "http://%u.%u.%u.%u/rpc",
                                    static_cast<unsigned>(ip[0]), static_cast<unsigned>(ip[1]),
                                    static_cast<unsigned>(ip[2]), static_cast<unsigned>(ip[3]));
   if (length <= 0 || static_cast<std::size_t>(length) >= sizeof(url))
-    return false;
+    return Result::InvalidRequest;
 
   ResponseBuffer buffer{body_.data(), body_.size()};
   esp_http_client_config_t config{};
@@ -66,19 +67,38 @@ bool ShellyReadOnlyHttp::exchange(const output::ShellyRpcRequest& request,
   config.user_data = &buffer;
   const esp_http_client_handle_t client = esp_http_client_init(&config);
   if (!client)
-    return false;
+    return Result::ClientInitFailed;
 
-  const bool ok =
-      esp_http_client_set_header(client, "Content-Type", "application/json") == ESP_OK &&
-      esp_http_client_set_header(client, "Accept", "application/json") == ESP_OK &&
-      esp_http_client_set_post_field(client, payload, static_cast<int>(std::strlen(payload))) ==
-          ESP_OK &&
-      esp_http_client_perform(client) == ESP_OK && esp_http_client_get_status_code(client) == 200 &&
-      esp_http_client_is_complete_data_received(client) && !buffer.overflow;
-  const esp_err_t cleanup = esp_http_client_cleanup(client);
-  if (!ok || cleanup != ESP_OK)
-    return false;
-  return output::decodeShellyRpc(request, body_.data(), buffer.size, response);
+  Result result = Result::Ok;
+  if (esp_http_client_set_header(client, "Content-Type", "application/json") != ESP_OK ||
+      esp_http_client_set_header(client, "Accept", "application/json") != ESP_OK ||
+      esp_http_client_set_post_field(client, payload, static_cast<int>(std::strlen(payload))) !=
+          ESP_OK) {
+    result = Result::RequestSetupFailed;
+  } else {
+    const auto performed = esp_http_client_perform(client);
+    if (buffer.overflow) {
+      result = Result::BodyOverflow;
+    } else if (performed != ESP_OK) {
+      result = Result::TransportFailed;
+    } else {
+      const auto status = esp_http_client_get_status_code(client);
+      if (status == 401 || status == 403)
+        result = Result::HttpUnauthorized;
+      else if (status != 200)
+        result = Result::HttpRejected;
+      else if (!esp_http_client_is_complete_data_received(client))
+        result = Result::IncompleteBody;
+    }
+  }
+  const auto cleanup = esp_http_client_cleanup(client);
+  if (cleanup != ESP_OK)
+    return Result::CleanupFailed;
+  if (result != Result::Ok)
+    return result;
+  return output::decodeShellyRpc(request, body_.data(), buffer.size, response)
+             ? Result::Ok
+             : Result::InvalidRpcReply;
 }
 
 } // namespace growbox::app::climate_io::runtime
