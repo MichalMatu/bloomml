@@ -500,3 +500,17 @@ configurator remains unchanged by default. Offline build, size audit,
 browser UX and schema-driven status projection remain pending. A live
 panel remains gated on authenticated native transport and hardware
 readback; do not treat this preview as a working device connection.
+
+### A3 offline build checkpoint
+
+Receipt la-bloomml-native-admin-web-preview-check-20261204-v3 passed
+TypeScript, ESLint, 13/13 UI consistency tests and the isolated production
+build at fe37998. The preceding v2 receipt passed 116/117 web tests;
+its sole catalog mismatch was fixed and requalified in v3.
+The first isolated build emitted 364.25 kB JS (114.47 kB gzip),
+48.78 kB CSS (9.40 kB gzip) and five font files, but Vite also
+copied unrelated research public assets (5,440 KiB directory usage).
+The isolated config now disables public-directory copying. Verify
+the resulting artifact allowlist and exact size before considering
+firmware embedding. This is offline preview evidence only; no
+device API, firmware asset deployment or native browser acceptance.
