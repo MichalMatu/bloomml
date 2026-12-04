@@ -52,7 +52,7 @@ int main() {
 
   NativeClockAdmission admission({2000U, 10000U, 2U});
   CycleSnapshotMailbox native(3U);
-  check(native.publish(100U, { }));
+  check(native.publish(100U, {}));
   check(native.read(100U, 0U, sample) == SnapshotReadStatus::Fresh);
   check(!admission.confirm(sample, 100U, utc));
   evidence.rtc = {true, utc + 1U};

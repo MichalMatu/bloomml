@@ -16,8 +16,7 @@ EspNativeAdmin::EspNativeAdmin(const RuntimeWifiProvisioningTask& wifi,
                                const NativeAdminAsset* assets, std::size_t asset_count,
                                EnabledReader enabled) noexcept
     : wifi_(wifi), enabled_(enabled), status_(status), server_owner_(serverEnabled, this),
-      crypto_(password, entropy),
-      bridge_(inventory_, maintenance),
+      crypto_(password, entropy), bridge_(inventory_, maintenance),
       handler_(server_owner_.healthGate(), wifi, crypto_, sessions_, http_, status, origin, assets,
                asset_count),
       server_(server_owner_.healthGate(), wifi, identity, handler_) {}
@@ -30,7 +29,7 @@ bool EspNativeAdmin::beginServer() noexcept {
 }
 
 bool EspNativeAdmin::confirmClock(const CycleSnapshot& sample, std::uint64_t now,
-                                   std::uint64_t reference_at_capture_s) noexcept {
+                                  std::uint64_t reference_at_capture_s) noexcept {
   CycleSnapshot current{};
   if (status_.read(now, 3000U, current) != SnapshotReadStatus::Fresh ||
       current.boot_id != sample.boot_id || current.generation != sample.generation ||
