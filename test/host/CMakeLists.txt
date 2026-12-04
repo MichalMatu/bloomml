@@ -1042,7 +1042,8 @@ if(BLOOMML_HOST_MBEDTLS_INCLUDE OR BLOOMML_HOST_MBEDCRYPTO_LIBRARY)
   endif()
   add_executable(native_admin_local_password_tests
     "${PROJECT_ROOT}/test/test_native_admin_local_password/test_main.cpp"
-    "${PROJECT_ROOT}/src/climate/runtime/admin/LocalPasswordVerifier.cpp")
+    "${PROJECT_ROOT}/src/climate/runtime/admin/LocalPasswordVerifier.cpp"
+    "${PROJECT_ROOT}/src/climate/runtime/admin/LocalSessionCrypto.cpp")
   target_include_directories(native_admin_local_password_tests PRIVATE
     "${PROJECT_ROOT}/src" "${BLOOMML_HOST_MBEDTLS_INCLUDE}")
   target_compile_features(native_admin_local_password_tests PRIVATE cxx_std_17)
