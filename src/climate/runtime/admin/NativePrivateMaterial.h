@@ -45,8 +45,8 @@ inline bool decodeNativePrivateMaterial(std::string_view frame,
   constexpr std::size_t max_certificate = 4096U;
   constexpr std::size_t max_key = 2048U;
   if (frame.size() < header + entry + 4U || frame.substr(0U, 4U) != "BLM1" ||
-      frame.size() > header + entry * ShellyReadOnlyTargets::kCapacity + 4U +
-                         max_certificate + max_key)
+      frame.size() >
+          header + entry * ShellyReadOnlyTargets::kCapacity + 4U + max_certificate + max_key)
     return false;
   const auto byte = [&](std::size_t offset) { return static_cast<std::uint8_t>(frame[offset]); };
   const auto word = [&](std::size_t offset) {
