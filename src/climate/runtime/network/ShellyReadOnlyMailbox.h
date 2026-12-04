@@ -29,6 +29,10 @@ struct ShellyReadOnlyDiagnostic {
 // clock callback, allocation or blocking operation runs inside the guard.
 class ShellyReadOnlyMailbox final {
 public:
+  // Maximum queue age for a newly authorized write, separate from the
+  // overall transaction deadline. Native scheduling qualification is required.
+  static constexpr std::uint64_t kWriteDispatchLeaseMs = 250U;
+
   explicit ShellyReadOnlyMailbox(ShellyReadOnlyLocation location) noexcept
       : ShellyReadOnlyMailbox(ShellyReadOnlyTargets::single(location)) {}
   explicit ShellyReadOnlyMailbox(ShellyReadOnlyTargets targets,
@@ -50,6 +54,10 @@ public:
       return false;
     request_ = request;
     deadline_ms_ = deadline_ms;
+    dispatch_deadline_ms_ = deadline_ms;
+    if (request.method == output::ShellyRpcMethod::Set &&
+        deadline_ms - now_ms > kWriteDispatchLeaseMs)
+      dispatch_deadline_ms_ = now_ms + kWriteDispatchLeaseMs;
     last_token_ = request.token;
     cancelled_ = false;
     discard_ = false;
@@ -102,6 +110,7 @@ public:
   bool workOnceDetailed(Clock clock, Exchange exchange) noexcept {
     output::ShellyRpcRequest request{};
     std::uint64_t deadline{};
+    std::uint64_t dispatch_deadline{};
     {
       Guard guard(lock_);
       if (state_ != State::Queued)
@@ -117,13 +126,14 @@ public:
       state_ = State::Running;
       request = request_;
       deadline = deadline_ms_;
+      dispatch_deadline = dispatch_deadline_ms_;
     }
     output::ShellyRpcResponse candidate{};
     output::ShellyRpcResponse result{};
     result.token = request.token;
     result.method = request.method;
     ShellyReadOnlyDiagnostic diagnostic{ShellyReadOnlyCompletion::Deadline};
-    if (clock() < deadline) {
+    if (clock() < dispatch_deadline) {
       const auto http = exchange(request, candidate);
       if (clock() < deadline) {
         if (http != ShellyReadOnlyHttpResult::Ok) {
@@ -178,6 +188,7 @@ private:
   output::ShellyRpcResponse response_{};
   ShellyReadOnlyDiagnostic diagnostic_{};
   std::uint64_t deadline_ms_{};
+  std::uint64_t dispatch_deadline_ms_{};
   std::uint64_t last_token_{};
   bool cancelled_{};
   bool discard_{};

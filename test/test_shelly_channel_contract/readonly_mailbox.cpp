@@ -162,6 +162,35 @@ void testShellyReadOnlyMailbox() {
     return exchange(request, out);
   }));
   assert(maintenance.idle() && !maintenance.poll(now, response));
+  // Queue authorization expires independently of the overall reply budget.
+  now = 1000U;
+  ++set.token;
+  const auto before_expiry = exchanges;
+  assert(maintenance.submit(set, now, 13000U));
+  now += r::ShellyReadOnlyMailbox::kWriteDispatchLeaseMs;
+  assert(maintenance.workOnce(clock, exchange));
+  assert(exchanges == before_expiry);
+  assert(maintenance.poll(now, response, &diagnostic) && !response.ok);
+  assert(diagnostic.completion == Completion::Deadline);
+  assert(maintenance.idle() && !maintenance.submit(set, now, 13000U));
+
+  // A shorter overall deadline wins; a timely dispatch may receive its
+  // response after the dispatch lease, provided the overall deadline holds.
+  ++set.token;
+  assert(maintenance.submit(set, now, now + 10U));
+  now += 10U;
+  assert(maintenance.workOnce(clock, exchange) && exchanges == before_expiry);
+  assert(maintenance.poll(now, response, &diagnostic) && !response.ok);
+  ++set.token;
+  assert(maintenance.submit(set, now, 13000U));
+  now += r::ShellyReadOnlyMailbox::kWriteDispatchLeaseMs - 1U;
+  assert(maintenance.workOnce(clock, [&](const auto& request, auto& out) {
+    const bool ok = exchange(request, out);
+    now += 500U;
+    return ok;
+  }));
+  assert(maintenance.poll(now, response, &diagnostic) && response.ok);
+  assert(exchanges == before_expiry + 1U);
   writable.locations[0].channel.actuator = false;
   r::ShellyReadOnlyMailbox meter(writable, r::ShellyRpcAccess::Maintenance);
   assert(!meter.submit(set, now, 400));

@@ -830,3 +830,16 @@ separate short queue-dispatch authorization lease (distinct from reply
 and overall deadlines), check it at worker dispatch, and qualify delayed
 worker/cancellation/drain behavior. The longer total budget alone does not
 admit live maintenance; no hardware action or listener wiring.
+
+### Write dispatch freshness — software only
+
+The 12 s overall transaction budget passed nine selected host suites,
+formatting and architecture at 972d61f (receipt
+la-bloomml-shelly-transaction-budget-check-20261204-v1).
+A separate provisional 250 ms queue lease now bounds Set dispatch at the
+existing worker exchange boundary, without shortening the reply deadline.
+Expired queued writes must produce no exchange; tokens remain consumed,
+with no retry. Read diagnostics retain their existing deadline. This is
+not a guarantee about an already dispatched HTTP operation or the physical
+relay. Native scheduling/latency and maintenance admission remain open;
+no live worker wiring or hardware action. New lease tests are pending.
