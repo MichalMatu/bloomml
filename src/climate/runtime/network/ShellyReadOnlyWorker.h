@@ -12,7 +12,9 @@ namespace growbox::app::climate_io::runtime {
 class ShellyReadOnlyWorker final {
 public:
   explicit ShellyReadOnlyWorker(ShellyReadOnlyLocation location) noexcept
-      : mailbox_(location), http_(location), valid_(validShellyReadOnlyLocation(location)) {}
+      : ShellyReadOnlyWorker(ShellyReadOnlyTargets::single(location)) {}
+  explicit ShellyReadOnlyWorker(ShellyReadOnlyTargets targets) noexcept
+      : mailbox_(targets), http_(targets), valid_(targets.valid()) {}
   ShellyReadOnlyWorker(const ShellyReadOnlyWorker&) = delete;
   ShellyReadOnlyWorker& operator=(const ShellyReadOnlyWorker&) = delete;
 
