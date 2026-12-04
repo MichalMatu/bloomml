@@ -102,6 +102,22 @@ void testSupervisorEvidence() {
   check(copy.evidence.supervisor.output_ready && copy.generation == 2U);
 }
 
+void testRtcEvidence() {
+  CycleSnapshotMailbox mailbox(5U);
+  CycleEvidence evidence{};
+  evidence.rtc = {true, 1796000000U};
+  check(mailbox.publish(100U, evidence));
+  CycleSnapshot copy{};
+  check(mailbox.read(100U, 0U, copy) == SnapshotReadStatus::Fresh);
+  check(copy.evidence.rtc.valid && copy.evidence.rtc.unix_time_s == 1796000000U);
+  evidence.rtc = {};
+  check(mailbox.publish(101U, evidence));
+  check(mailbox.read(101U, 0U, copy) == SnapshotReadStatus::Fresh);
+  check(!copy.evidence.rtc.valid && copy.evidence.rtc.unix_time_s == 0U);
+  check(mailbox.read(102U, 0U, copy) == SnapshotReadStatus::Stale);
+  check(!copy.evidence.rtc.valid);
+}
+
 void testConcurrentReaders() {
   CycleSnapshotMailbox mailbox(3U);
   CycleEvidence first{};
@@ -140,6 +156,7 @@ int main() {
   testFreshnessAndIdentity();
   testCycleEvidenceProjection();
   testSupervisorEvidence();
+  testRtcEvidence();
   testConcurrentReaders();
   std::cout << "CycleSnapshot bytes=" << sizeof(CycleSnapshot)
             << "; mailbox bytes=" << sizeof(CycleSnapshotMailbox) << '\n';
