@@ -68,8 +68,7 @@ public:
         frame_[received_++] = c;
       }
     }
-    if (state_ == NativePrivateState::Receiving && prefix_bytes_ == 2U &&
-        received_ == expected_) {
+    if (state_ == NativePrivateState::Receiving && prefix_bytes_ == 2U && received_ == expected_) {
       if (decodeNativePrivateMaterial({frame_.data(), received_}, material_))
         state_ = NativePrivateState::Ready;
       else

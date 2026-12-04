@@ -44,8 +44,8 @@ inline constexpr std::size_t kNativePrivateMaxKeyBytes = 2048U;
 inline constexpr std::size_t kNativePrivateMinFrameBytes =
     kNativePrivateHeaderBytes + kNativePrivateEntryBytes + 4U + 2U;
 inline constexpr std::size_t kNativePrivateMaxFrameBytes =
-    kNativePrivateHeaderBytes + kNativePrivateEntryBytes * ShellyReadOnlyTargets::kCapacity +
-    4U + kNativePrivateMaxCertificateBytes + kNativePrivateMaxKeyBytes;
+    kNativePrivateHeaderBytes + kNativePrivateEntryBytes * ShellyReadOnlyTargets::kCapacity + 4U +
+    kNativePrivateMaxCertificateBytes + kNativePrivateMaxKeyBytes;
 
 inline bool decodeNativePrivateMaterial(std::string_view frame,
                                         NativePrivateMaterialView& material) noexcept {
@@ -93,8 +93,7 @@ inline bool decodeNativePrivateMaterial(std::string_view frame,
   const auto key_size = word(offset + 2U);
   const auto data_offset = offset + 4U;
   if (!cert_size || cert_size > kNativePrivateMaxCertificateBytes || !key_size ||
-      key_size > kNativePrivateMaxKeyBytes ||
-      frame.size() != data_offset + cert_size + key_size)
+      key_size > kNativePrivateMaxKeyBytes || frame.size() != data_offset + cert_size + key_size)
     return false;
   candidate.certificate = frame.substr(data_offset, cert_size);
   candidate.private_key = frame.substr(data_offset + cert_size, key_size);
