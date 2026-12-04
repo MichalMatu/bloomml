@@ -473,3 +473,14 @@ claims are not cryptographic device authentication. The worker's socket
 timeout is not a hard end-to-end deadline; cancellation cannot guarantee
 interruption of an already running SDK call. Native compile evidence,
 actual device readbacks, memory and loop/BLE/SD coexistence remain open.
+
+The native locked-profile compilation passed at 403bbc3 (receipt
+la-bloomml-shelly-diagnostic-native-build-20261204-v1, exit 0).
+App image 0x136990 bytes, 70% nominal app partition free. The actual
+worker specialization compiled; the linker can discard unreferenced
+code, so this is not a live memory-budget measurement. No flash.
+The new owner-side readResult returns a value copy and invalidates
+completed readbacks against the supplied current Wi-Fi generation and
+monotonic age even between ticks. It is not a cross-task mailbox or
+authorization gate; read and tick must remain on one owner, with current
+clock/readiness obtained at projection time. Qualification pending.
