@@ -48,8 +48,8 @@ inline bool decodeSessionCookie(std::string_view header, LocalSessionToken& toke
   return found;
 }
 
-inline std::array<char, kCookieHeaderBytes> encodeSessionCookie(
-    const LocalSessionToken& token) noexcept {
+inline std::array<char, kCookieHeaderBytes>
+encodeSessionCookie(const LocalSessionToken& token) noexcept {
   std::array<char, kCookieHeaderBytes> out{};
   std::size_t at = 0U;
   for (const char c : kSessionCookieName)

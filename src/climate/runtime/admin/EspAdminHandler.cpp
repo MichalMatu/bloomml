@@ -92,8 +92,8 @@ bool EspAdminHandler::readBody(httpd_req_t& request, std::uint64_t service) noex
 esp_err_t EspAdminHandler::login(httpd_req_t& request, std::uint64_t service) noexcept {
   LocalSessionToken token{};
   const auto read = [&] { return observe(service); };
-  const bool valid = readBody(request, service) &&
-                     auth_.login({body_.data(), request.content_len}, read, token);
+  const bool valid =
+      readBody(request, service) && auth_.login({body_.data(), request.content_len}, read, token);
   mbedtls_platform_zeroize(body_.data(), body_.size());
   sessions_.publish(auth_.sessionAdmission(read()));
   esp_err_t sent = ESP_FAIL;
@@ -126,8 +126,8 @@ esp_err_t EspAdminHandler::socketRequest(httpd_req_t& request, bool post,
   const auto grant = auth_.sessionAdmission(observation);
   sessions_.publish(grant);
   const auto deadline = observation.now_ms + kRequestMs;
-  const std::string_view body = post ? std::string_view(body_.data(), request.content_len)
-                                     : std::string_view{};
+  const std::string_view body =
+      post ? std::string_view(body_.data(), request.content_len) : std::string_view{};
   if (!sockets_.submit(post, body, grant.epoch, observation.now_ms, deadline))
     return failure(request, "503 Service Unavailable");
   while (true) {
@@ -142,7 +142,8 @@ esp_err_t EspAdminHandler::socketRequest(httpd_req_t& request, bool post,
         return ESP_FAIL;
       if (result == SocketApiResult::Ok || result == SocketApiResult::Accepted) {
         const auto* status = result == SocketApiResult::Ok ? "200 OK" : "202 Accepted";
-        return reply(request, status, response_.data(), std::char_traits<char>::length(response_.data()));
+        return reply(request, status, response_.data(),
+                     std::char_traits<char>::length(response_.data()));
       }
       if (result == SocketApiResult::Invalid)
         return failure(request, "400 Bad Request");
@@ -161,7 +162,7 @@ esp_err_t EspAdminHandler::socketRequest(httpd_req_t& request, bool post,
 }
 
 esp_err_t EspAdminHandler::serve(ProtectedRoute route, httpd_req_t& request,
-                                  std::uint64_t service) noexcept {
+                                 std::uint64_t service) noexcept {
   if (observe(service).admission == 0U)
     return ESP_FAIL;
   // Public immutable app shell only; all device data and commands require login.
