@@ -22,11 +22,12 @@ Unique native server admission passed three host suites and locked ESP32
 compile at f30194b. EspHttpsServer compiled at 74a21c6; concrete HTTP handler and session
 cookie qualified at 290a7d2; browser login/logout passed seven tests at
 f81246c (201862-byte package). Immutable firmware assets added next;
-linked asset qualification pending.
+linked assets qualified at 29ea951 (8/8 Python, all eight payloads in image,
+65% partition free). EspNativeAdmin composition added; compile pending.
 
-Next: native HTTPS adapter and serialized epoch publication/owner service
-integration; explicit target evidence and operator-present credential
-bootstrap. No real listener, runtime socket wiring, or flash yet. Do not
+Next: integrate the composition with existing runtime owners without
+creating a second maintenance tick; explicit target evidence, volatile
+operator-present credential bootstrap and linked TLS/resource qualification. No real listener, runtime socket wiring, or flash yet. Do not
 invent target identities or claim RF physical feedback. Installed firmware
 594a703 unchanged; H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED,
 ML Shadow. No real output commands, secret exposure, or repeated rollback

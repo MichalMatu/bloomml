@@ -985,3 +985,17 @@ asset table from the same bounded package, checking payload hashes before
 emitting; retain it explicitly in the compile-only ELF to measure linked
 flash size. No new filesystem, runtime instance or deployment. Generator
 and linked asset qualification pending; TLS runtime cost still unknown.
+
+Immutable embedded assets qualified at 29ea951 (8 Python tests, format,
+architecture and locked ESP32 link; all eight payloads found byte-for-byte
+in the application image, 201862 bytes, 65% nominal partition free;
+receipt la-bloomml-native-embedded-assets-check-20261204-v1).
+Add firmware-lifetime EspNativeAdmin composition for existing server,
+authentication, session publication, HTTP mailbox and socket bridge. It
+owns no physical transport and performs no tick or task creation. Live
+endpoint evidence is supplied by the existing maintenance owner; missing
+evidence rejects switches. Explicit caller supplies credentials, assets,
+and live service enable predicate. No instantiation or activation yet;
+compile check pending. Linked TLS/handler footprint and live RAM, stack,
+latency remain unqualified. Existing runtime tick wiring, verified target
+inventory and volatile operator bootstrap remain required.

@@ -257,7 +257,8 @@ if("$ENV{BLOOMML_LAB_NATIVE_HTTPS_COMPILE}" STREQUAL "1")
     "climate/runtime/admin/LocalSessionCrypto.cpp"
     "climate/runtime/admin/SocketApi.cpp"
     "climate/runtime/admin/EspHttpsServer.cpp"
-    "climate/runtime/admin/EspAdminHandler.cpp")
+    "climate/runtime/admin/EspAdminHandler.cpp"
+    "climate/runtime/admin/EspNativeAdmin.cpp")
   # Explicit compile-only asset qualification; no listener or runtime instance.
   if(DEFINED ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP} AND NOT "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}" STREQUAL "")
     if(NOT IS_ABSOLUTE "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}" OR NOT EXISTS "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}")
