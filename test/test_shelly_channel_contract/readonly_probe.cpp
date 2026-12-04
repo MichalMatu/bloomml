@@ -5,6 +5,7 @@ namespace r = growbox::app::climate_io::runtime;
 namespace o = growbox::app::output;
 namespace {
 struct FakeWorker {
+  static inline bool fail_identity = false;
   explicit FakeWorker(r::ShellyReadOnlyLocation) {}
   bool begin() {
     return true;
@@ -15,10 +16,19 @@ struct FakeWorker {
     pending = true;
     return true;
   }
-  bool poll(o::ShellyRpcResponse& reply) {
+  bool poll(o::ShellyRpcResponse& reply, r::ShellyReadOnlyDiagnostic* diagnostic = nullptr) {
     if (!pending)
       return false;
     pending = false;
+    if (fail_identity && last.method == o::ShellyRpcMethod::GetDeviceInfo) {
+      reply = {};
+      if (diagnostic)
+        *diagnostic = {r::ShellyReadOnlyCompletion::HttpFailure,
+                       r::ShellyReadOnlyHttpResult::HttpUnauthorized};
+      return true;
+    }
+    if (diagnostic)
+      *diagnostic = {r::ShellyReadOnlyCompletion::Completed};
     reply = {last.token, last.method, true, last.target, {last.target, true, true, true, 2.0F}};
     return true;
   }
@@ -53,6 +63,17 @@ void testShellyReadOnlyProbe() {
   assert(expired.start(loc, 100, true));
   expired.tick(10100, true);
   assert(expired.state() == State::Failed && !expired.status().available);
+  assert(expired.diagnostic().failure == r::ShellyProbeFailure::Deadline);
   expired.tick(10101, true);
   assert(expired.state() == State::Failed);
+  assert(probe.diagnostic().failure == r::ShellyProbeFailure::Disconnected);
+  FakeWorker::fail_identity = true;
+  r::ShellyReadOnlyProbe<FakeWorker> denied;
+  assert(denied.start(loc, 100, true));
+  denied.tick(101, true);
+  assert(denied.state() == State::Failed && !denied.status().available);
+  assert(denied.diagnostic().phase == State::Identity);
+  assert(denied.diagnostic().failure == r::ShellyProbeFailure::WorkerReply);
+  assert(denied.diagnostic().worker.http == r::ShellyReadOnlyHttpResult::HttpUnauthorized);
+  FakeWorker::fail_identity = false;
 }
