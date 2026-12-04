@@ -1058,3 +1058,10 @@ target_include_directories(native_admin_local_session_tests PRIVATE "${PROJECT_R
 target_compile_features(native_admin_local_session_tests PRIVATE cxx_std_17)
 target_compile_options(native_admin_local_session_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
 add_test(NAME native_admin_local_session_tests COMMAND native_admin_local_session_tests)
+
+add_executable(native_admin_protected_routes_tests
+  "${PROJECT_ROOT}/test/test_native_admin_protected_routes/test_main.cpp")
+target_include_directories(native_admin_protected_routes_tests PRIVATE "${PROJECT_ROOT}/src")
+target_compile_features(native_admin_protected_routes_tests PRIVATE cxx_std_17)
+target_compile_options(native_admin_protected_routes_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+add_test(NAME native_admin_protected_routes_tests COMMAND native_admin_protected_routes_tests)
