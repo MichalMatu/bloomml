@@ -1,4 +1,29 @@
-# BloomML — handoff do następnego czatu (2026-12-03)
+# BloomML — handoff do następnego czatu (2026-12-04)
+
+## Latest resume point — native integration decision (2026-12-04)
+
+This section supersedes all earlier resume instructions, especially
+the retired temporary Sockets/Web Serial workflow and older installed
+firmware statements. Start from fresh main HEAD and read AGENTS.md,
+the current documentation and [NATIVE_ADMIN.md](NATIVE_ADMIN.md).
+The installed firmware remains the locked 594a703 candidate; no newer
+build has been flashed. A0 complete, A1 software snapshot PASS, A2
+compile-only HTTPS profile PASS at aa76afc, A4 Shelly diagnostics
+software PASS, A3 offline browser and 199804-byte packaged assets PASS.
+No live HTTPS listener, deployed assets, working Shelly readback, or
+profile activation. Local Agent terminal receipt
+la-bloomml-native-https-compile-gate-20261204-v1 completed exit 0.
+
+Next: select local trust/bootstrap UX (recommended browser-trusted
+device identity with unique local login, or lab mTLS); qualify protected
+native route, wire decoding and asset embedding on the selected path.
+Native tests require explicit target inventory and an operator-present
+locked hardware window. Do not send secrets into tasks or receipts,
+flash an unapproved image, restore the temporary USB UI, repeat
+previously passed unrelated tests, or retry old firmware backup.
+H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED, ML Shadow.
+The earlier read-only installation approval does not grant authority
+to install a new candidate or activate physical outputs.
 
 ## Current direction — native HTTP administration
 
