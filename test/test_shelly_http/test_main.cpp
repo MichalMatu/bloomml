@@ -144,4 +144,22 @@ int main() {
   req.target.mac[5] = 99U;
   assert(shared.exchangeDetailed(req, response) == Result::InvalidRequest);
   assert(opens == before_unknown);
+
+  loc.channel.actuator = true;
+  expected_url = "http://192.168.10.20/rpc";
+  r::ShellyReadOnlyHttp maintenance(r::ShellyReadOnlyTargets::single(loc),
+                                   r::ShellyRpcAccess::Maintenance);
+  req.target = loc.channel;
+  req.method = o::ShellyRpcMethod::Set;
+  req.on = true;
+  body = R"({"id":17,"src":"shellypstripg4-020203040506","result":{"was_on":false}})";
+  assert(maintenance.exchange(req, response));
+  assert(posted == R"({"id":17,"method":"Switch.Set","params":{"id":3,"on":true}})");
+  req.target.actuator = false;
+  assert(!maintenance.exchange(req, response));
+  req.target.actuator = true;
+  loc.channel.actuator = false;
+  r::ShellyReadOnlyHttp meter(r::ShellyReadOnlyTargets::single(loc),
+                             r::ShellyRpcAccess::Maintenance);
+  assert(!meter.exchange(req, response));
 }
