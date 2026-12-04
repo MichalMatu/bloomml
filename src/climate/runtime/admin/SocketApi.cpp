@@ -128,8 +128,19 @@ bool SocketApi::setReady(output::OutputEndpointId endpoint, bool ready) noexcept
   if (!entry)
     return false;
   entry->ready = ready;
-  if (!ready)
+  if (!ready) {
     entry->relay = Physical::Unknown;
+    if (busy_ && pending_.endpoint == endpoint) {
+      if (taken_) {
+        // The owner must drain a dispatched request, even after readiness recovers.
+        pending_revoked_ = true;
+      } else {
+        entry->operation = SocketOperation::Failed;
+        busy_ = false;
+        pending_ = {};
+      }
+    }
+  }
   return true;
 }
 
@@ -159,8 +170,9 @@ bool SocketApi::complete(const SocketRequest& request, bool success, Physical re
   auto* entry = find(request.endpoint);
   const auto expected =
       request.state == output::BinaryOutputState::On ? Physical::On : Physical::Off;
+  success = success && entry->ready && !pending_revoked_;
   if (entry->transport == SocketTransport::Shelly)
-    success = success && entry->ready && relay == expected && signal == SocketSignal::None;
+    success = success && relay == expected && signal == SocketSignal::None;
   else
     success = success && relay == Physical::Unknown &&
               (signal == SocketSignal::Sent || signal == SocketSignal::Observed);
@@ -172,6 +184,7 @@ bool SocketApi::complete(const SocketRequest& request, bool success, Physical re
     entry->last = expected;
   busy_ = false;
   taken_ = false;
+  pending_revoked_ = false;
   pending_ = {};
   return true;
 }
@@ -250,6 +263,7 @@ SocketApiResult SocketApi::handle(std::string_view method, std::string_view body
                                               : output::BinaryOutputState::Off};
     busy_ = true;
     taken_ = false;
+    pending_revoked_ = false;
     entry->operation = SocketOperation::Pending;
     entry->relay = Physical::Unknown;
     entry->signal = SocketSignal::None;

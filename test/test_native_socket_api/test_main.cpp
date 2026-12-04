@@ -72,6 +72,28 @@ int main() {
   assert(handle("POST", R"({"id":"rf433-1","action":"rename","name":"a\"b"})") == Result::Ok);
   assert(std::strstr(json.data(), "\"name\":\"a\\\"b\""));
   assert(!api.take(request));
+  // Readiness loss must revoke a queued request before dispatch, and a
+  // dispatched request must drain without claiming success after recovery.
+  assert(handle("POST", R"({"id":"rf433-1","action":"set","state":"on"})") == Result::Accepted);
+  assert(api.setReady(1U, false));
+  assert(api.setReady(1U, true));
+  assert(!api.take(request));
+  assert(handle("POST", R"({"id":"rf433-1","action":"set","state":"on"})") == Result::Accepted);
+  assert(api.take(request));
+  assert(api.setReady(1U, false));
+  assert(api.setReady(1U, true));
+  assert(handle("POST", R"({"id":"rf433-1","action":"set","state":"off"})") == Result::Busy);
+  assert(api.complete(request, true, Physical::Unknown, a::SocketSignal::Sent));
+  assert(handle("GET") == Result::Ok);
+  assert(!std::strstr(json.data(), "\"signal\":\"sent\""));
+  assert(std::strstr(json.data(), "\"operation\":\"failed\""));
+  assert(handle("POST", R"({"id":"shelly-6","action":"set","state":"on"})") == Result::Accepted);
+  assert(api.take(request));
+  assert(api.setReady(15U, false));
+  assert(api.setReady(15U, true));
+  assert(api.complete(request, true, Physical::On));
+  assert(handle("GET") == Result::Ok);
+  assert(!std::strstr(json.data(), "\"reported_state\":\"on\""));
   char small[4]{};
   assert(api.encode(small, sizeof(small)) == 0U && small[0] == '\0');
 }

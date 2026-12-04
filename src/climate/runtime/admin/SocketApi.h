@@ -70,6 +70,7 @@ private:
   std::uint64_t sequence_ = 0U;
   bool busy_ = false;
   bool taken_ = false;
+  bool pending_revoked_ = false;
 };
 
 } // namespace growbox::app::climate_io::runtime::admin
