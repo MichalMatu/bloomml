@@ -31,6 +31,18 @@ if [[ "${BLOOMML_LAB_SHELLY_READONLY:-0}" == "1" ]]; then
   SDKCONFIG_DEFAULTS+=";config/idf/sdkconfig.defaults.shelly_readonly"
 fi
 
+if [[ "${BLOOMML_LAB_NATIVE_HTTPS_COMPILE:-0}" == "1" ]]; then
+  if [[ "${BLOOMML_LAB_SHELLY_READONLY:-0}" != "1" || ( "$COMMAND" != "build" && "$COMMAND" != "configure" ) ]]; then
+    echo "Native HTTPS profile is compile-only and requires locked networking" >&2
+    exit 2
+  fi
+  if [[ -z "${STAGE27C_BUILD_DIR:-}" || "$BUILD_DIR" == "build/idf-stage27c-crowpanel" ]]; then
+    echo "Native HTTPS profile requires a dedicated build directory" >&2
+    exit 2
+  fi
+  SDKCONFIG_DEFAULTS+=";config/idf/sdkconfig.defaults.native_https_compile"
+fi
+
 idf_args=(
   -B "$BUILD_DIR"
   -D "SDKCONFIG=$SDKCONFIG_PATH"
