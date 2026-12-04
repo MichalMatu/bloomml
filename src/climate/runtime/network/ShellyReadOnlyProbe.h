@@ -63,7 +63,7 @@ public:
         now > std::numeric_limits<std::uint64_t>::max() - 10000U)
       return false;
     location_ = location;
-    started_ = now;
+    last_tick_ = now;
     deadline_ = now + 10000U;
     worker_.emplace(location_);
     state_ = ShellyProbeState::Identity;
@@ -96,13 +96,14 @@ public:
       (void)worker_->poll(discarded);
       return;
     }
-    if (!connected || now < started_ || now >= deadline_) {
+    if (!connected || now < last_tick_ || now >= deadline_) {
       worker_->cancel();
       fail(!connected ? ShellyProbeFailure::Disconnected
                       : (now < started_ ? ShellyProbeFailure::ClockRegression
                                         : ShellyProbeFailure::Deadline));
       return;
     }
+    last_tick_ = now;
     output::ShellyRpcResponse reply{};
     ShellyReadOnlyDiagnostic worker_diagnostic{};
     if (!worker_->poll(reply, &worker_diagnostic))
@@ -122,7 +123,7 @@ public:
     if (identity) {
       state_ = ShellyProbeState::Channel;
       if (!worker_->submit(request(2U, output::ShellyRpcMethod::GetStatus), deadline_))
-        fail(ShellyProbeFailure::InvalidReply);
+        fail(ShellyProbeFailure::Submit);
       return;
     }
     if (!reply.status.available ||
@@ -179,7 +180,7 @@ private:
   std::optional<Worker> worker_;
   ShellyReadOnlyLocation location_{};
   ShellyProbeState state_{ShellyProbeState::Idle};
-  std::uint64_t started_{};
+  std::uint64_t last_tick_{};
   std::uint64_t deadline_{};
   ShellyProbeDiagnostic diagnostic_{};
   std::uint64_t completed_{};
