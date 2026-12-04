@@ -1,6 +1,7 @@
 #include "climate/runtime/admin/ServerLifecycle.h"
 
 #include <cstdlib>
+#include <initializer_list>
 
 using namespace growbox::app::climate_io::runtime::admin;
 
@@ -70,6 +71,22 @@ void testFailures() {
   check(server.nextOperation().action == ServerAction::Start);
 }
 
+void testDisabledStopFailure() {
+  ServerLifecycle server;
+  server.observe(true, true);
+  auto start = server.nextOperation();
+  check(server.complete(start, true));
+  server.observe(false, false);
+  auto stop = server.nextOperation();
+  check(server.complete(stop, false));
+  check(!server.admitted() && server.nextOperation().action == ServerAction::None);
+  server.retry();
+  stop = server.nextOperation();
+  check(stop.action == ServerAction::Stop && server.complete(stop, true));
+  check(server.phase() == ServerPhase::Disabled);
+  check(server.nextOperation().action == ServerAction::None);
+}
+
 void testRoutes() {
   check(classifyHealthRoute(true, "GET", "/healthz") == HealthRoute::Liveness);
   check(classifyHealthRoute(false, "GET", "/healthz") == HealthRoute::Reject);
@@ -84,5 +101,6 @@ int main() {
   testLifecycle();
   testLateStart();
   testFailures();
+  testDisabledStopFailure();
   testRoutes();
 }
