@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { AppPage, AppPageHeader } from "@/components/app-chrome"
+import { AppNavigation, AppPage, AppPageHeader, AppStyled, AppMutedText } from "@/components/app-chrome"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -23,7 +23,7 @@ export function NativeAdminPreview() {
   const [page, setPage] = useState<"status" | "ipo">("status")
   return (
     <>
-      <nav aria-label="Panel lokalny" className="mx-auto flex w-full max-w-3xl flex-wrap gap-2 px-6 pt-4">
+      <AppNavigation label="Panel lokalny">
         <Button type="button" variant={page === "status" ? "default" : "outline"}
           aria-pressed={page === "status"} onClick={() => setPage("status")}>
           Status
@@ -32,7 +32,7 @@ export function NativeAdminPreview() {
           aria-pressed={page === "ipo"} onClick={() => setPage("ipo")}>
           Konfiguracja IPO
         </Button>
-      </nav>
+      </AppNavigation>
       <div hidden={page !== "status"}>
         <AppPage>
           <AppPageHeader title="BloomML"
@@ -45,12 +45,12 @@ export function NativeAdminPreview() {
                 <CardDescription>Brak potwierdzonego odczytu</CardDescription>
               </CardHeader>
               <CardContent>
-                <dl className="grid gap-3">
+                <dl>
                   {section.fields.map((field) => (
-                    <div className="flex items-center justify-between gap-4" key={field}>
+                    <AppStyled layout="flexItemsCenterJustifyBetweenGap3" key={field}>
                       <dt>{field}</dt>
-                      <dd className="text-muted-foreground">Niedostępne</dd>
-                    </div>
+                      <dd><AppMutedText>Niedostępne</AppMutedText></dd>
+                    </AppStyled>
                   ))}
                 </dl>
               </CardContent>
