@@ -1,8 +1,9 @@
 # Native controller administration
 
-Status: A0 integrated on main and full mandatory pre-push gate passed.
-A1 is the next implementation slice. The currently installed firmware is
-unchanged. No HTTP service is enabled. The scoped reaudit and operator-approved
+Status: A0 integrated; A1 software qualification passed at 1248088.
+A1 native resource measurement and final wire-contract freeze remain open.
+A2 offline lifecycle design may proceed without enabling a listener.
+The currently installed firmware is unchanged. No HTTP service is enabled. The scoped reaudit and operator-approved
 execution sequence at the end of this document govern subsequent work.
 
 ## Product and ownership
@@ -223,3 +224,55 @@ profile mutation or physical output authorization in A1.
   output truth and health projections and wire encoding. Target lock latency,
   stack margin, network profile, complete API and hardware remain unqualified.
   No listener, mutation, physical authority or ML authority is added.
+
+## A1 software qualification — 2026-12-04
+
+Exact source: `12480881309182b6fe45535297643b5cd3b304bb`. Terminal receipt:
+`la-bloomml-native-a1-software-gate-20261204-v1`, done, exit 0.
+The ordered command chain completed formatting, the unskipped mandatory
+quality gate (architecture, non-hardware Python, host C++, display,
+clang-tidy and IDF builds), actual generated JSON validation, and an
+additional locked Shelly-read-only network profile build. The receipt
+retains only the last 60,000 output characters; do not infer individual
+test counts from the truncated log. Working tree and diff were empty.
+The locked network application binary was 0x1368b0 (1271984 bytes);
+the 0x400000-byte partition had 0x2c9750 (2922320 bytes) nominal free.
+The host cycle snapshot is 952 bytes, mailbox 1024 bytes. The JSON
+encoder uses a caller-owned buffer; a seven-endpoint representative
+fixture passed the draft schema and exact-capacity/overflow checks.
+
+This is software qualification, not target execution or a final budget.
+The serializer is host exercised; the server and its TLS/asset overhead
+are not yet linked and measured. Target critical-section time, stack
+margin, internal heap, worst-case full wire length and cross-field
+contract checks remain open. No flash, live probe, credentials,
+output activation or ML authority occurred. Keep the schema draft until
+those checks are resolved.
+
+## A2 initial lifecycle design (offline, no listener)
+
+- One composition-owned server lifetime; the existing station remains
+  sole event-loop and network owner. The network callback only reports
+  readiness. Never start, stop, allocate or serialize on the control tick
+  or inside the station event callback.
+- Begin with a portable, deterministic lifecycle policy, independently
+  tested: disabled, stopped, starting, running, stopping and failed.
+  A distinct readiness/enable generation identifies each admitted
+  attempt. A failed start must not spin; a new explicit admission or
+  station lifecycle transition is required. A late start completion after
+  loss of eligibility must transition to stop, never to admitted serving.
+  Stop/failure outcomes must not pretend the listener has disappeared.
+- The initial route contract permits exactly GET /healthz with a constant,
+  non-identifying liveness response. No detailed status, assets, version
+  strings, IP addresses, device IDs or configuration without a verified
+  encrypted authenticated session. Exact matching, no wildcard or
+  redirect, query strings not accepted in this initial contract.
+- No production listener is enabled by the portable policy. Native
+  adapter admission additionally requires explicit build/profile enable,
+  resource measurement and reviewed trust bootstrap. Start/stop,
+  disconnect, stale completion and start/stop failure tests precede
+  native integration. Authentication and TLS trust bootstrap must be
+  designed before exposing any detailed status. No default credential.
+
+A2 implementation must not block completion of A1 resource and
+wire-contract checks. No change to physical-output or commissioning gates.
