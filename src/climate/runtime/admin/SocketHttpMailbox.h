@@ -66,6 +66,12 @@ public:
     return ready ? SocketHttpResult::Ready : SocketHttpResult::Rejected;
   }
 
+  // The serialized HTTP owner can discard a finished abandoned response.
+  bool discardDone() noexcept {
+    auto expected = State::Done;
+    return state_.compare_exchange_strong(expected, State::Idle, std::memory_order_acq_rel);
+  }
+
   // Cancels only a queued request. Once running, collect/drain is mandatory.
   bool cancelQueued() noexcept {
     auto expected = State::Queued;

@@ -955,3 +955,16 @@ body handling, asset/status serving and socket mailbox integration before
 any live instance. No credential provisioning, server activation or flash.
 Native compile and SDK symbol qualification pending; unreferenced code may
 be discarded by linker. No active TLS memory/latency claim.
+
+ESP-IDF HTTPS transport compiled at 74a21c6, object verified, format and
+five architecture gates passed (la-bloomml-native-https-transport-check-20261204-v2).
+Add the concrete serialized HTTP handler: immutable public app shell over
+HTTPS, one HttpOnly/Secure/SameSite=Strict host cookie, exact same-origin
+POST, existing session owner and grant, authenticated status/sockets.
+Socket requests use the existing bounded mailbox, no physical calls or
+automatic write retry. A lost response after reservation is indeterminate;
+next request drains abandoned responses and must explicitly refresh.
+Provisional HTTP owner handoff budget 3 s, status freshness 5 s; native
+latency/stack/heap and linked resource measurements remain unqualified.
+Asset table generation, UI login, runtime composition, volatile enrollment
+and operator-present trust bootstrap remain open. No listener or flash.

@@ -131,6 +131,12 @@ int main() {
   assert(mailbox.service(api, 3U, 208U));
   assert(mailbox.collect(3U, 209U, json.data(), json.size(), result) == a::SocketHttpResult::Ready);
   assert(result == Result::Ok);
+  assert(mailbox.submit(false, {}, 3U, 210U, 300U));
+  assert(!mailbox.discardDone());
+  assert(mailbox.service(api, 3U, 211U));
+  assert(mailbox.discardDone());
+  assert(mailbox.submit(false, {}, 3U, 212U, 300U));
+  assert(mailbox.cancelQueued());
   char small[4]{};
   assert(api.encode(small, sizeof(small)) == 0U && small[0] == '\0');
 }

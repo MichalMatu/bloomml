@@ -19,8 +19,8 @@ bridge revocation passed two targeted host suites at 7c726fa. The next
 slice publishes session admission metadata and composes HTTP/owner polling;
 qualified at 40194a2: two targeted host suites, format and architecture.
 Unique native server admission passed three host suites and locked ESP32
-compile at f30194b. Compile-only EspHttpsServer transport added next;
-qualification pending.
+compile at f30194b. EspHttpsServer compiled at 74a21c6; concrete HTTP handler and session
+cookie added next, qualification pending.
 
 Next: native HTTPS adapter and serialized epoch publication/owner service
 integration; explicit target evidence and operator-present credential

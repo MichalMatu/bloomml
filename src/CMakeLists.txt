@@ -256,5 +256,6 @@ if("$ENV{BLOOMML_LAB_NATIVE_HTTPS_COMPILE}" STREQUAL "1")
     "climate/runtime/admin/LocalPasswordVerifier.cpp"
     "climate/runtime/admin/LocalSessionCrypto.cpp"
     "climate/runtime/admin/SocketApi.cpp"
-    "climate/runtime/admin/EspHttpsServer.cpp")
+    "climate/runtime/admin/EspHttpsServer.cpp"
+    "climate/runtime/admin/EspAdminHandler.cpp")
 endif()
