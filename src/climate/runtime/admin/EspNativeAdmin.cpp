@@ -62,9 +62,9 @@ bool EspNativeAdmin::confirmClock(const CycleSnapshot& sample, std::uint64_t now
 bool EspNativeAdmin::serverEnabled(const void* context) noexcept {
   const auto& self = *static_cast<const EspNativeAdmin*>(context);
   return self.enabled_ && self.enabled_() &&
-         self.wall_clock_ready_.load(std::memory_order_acquire) &&
-         self.clock_.trustedNow(
-             [] { return static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U; });
+         self.wall_clock_ready_.load(std::memory_order_acquire) && self.clock_.trustedNow([] {
+           return static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U;
+         });
 }
 
 void EspNativeAdmin::serverEntry(void* context) noexcept {
