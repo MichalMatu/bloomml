@@ -27,7 +27,8 @@ void testCycle() {
   StatusJsonWriter fallback(buffer, sizeof(buffer));
   writeCycle(fallback, evidence);
   check(fallback.valid());
-  check(std::strstr(buffer, "\"co2_ppm\":{\"status\":\"invalid\",\"value\":null,\"age_ms\":1}") != nullptr);
+  check(std::strstr(buffer, "\"co2_ppm\":{\"status\":\"invalid\",\"value\":null,\"age_ms\":1}") !=
+        nullptr);
   check(std::strstr(buffer, "\"execution\":{\"heater\":0,\"cooler\":null") != nullptr);
   check(std::strstr(buffer, "\"ml_safe\":null") != nullptr);
 
