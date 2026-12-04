@@ -1,7 +1,7 @@
 #include "climate/runtime/admin/SocketApi.h"
 
-#include <cJSON.h>
 #include <algorithm>
+#include <cJSON.h>
 #include <cstring>
 #include <limits>
 #include <memory>
@@ -21,13 +21,11 @@ bool validId(std::string_view id) noexcept {
 bool validName(std::string_view name) noexcept {
   // Bounded UTF-8 bytes; no ASCII control characters or embedded NUL.
   return name.size() <= SocketApi::kTextBytes &&
-         std::all_of(name.begin(), name.end(), [](unsigned char c) {
-           return c >= 32U && c != 127U;
-         });
+         std::all_of(name.begin(), name.end(),
+                     [](unsigned char c) { return c >= 32U && c != 127U; });
 }
 
-template <std::size_t N>
-void copyText(std::array<char, N>& out, std::string_view value) noexcept {
+template <std::size_t N> void copyText(std::array<char, N>& out, std::string_view value) noexcept {
   out.fill('\0');
   std::copy(value.begin(), value.end(), out.begin());
 }
@@ -44,10 +42,14 @@ bool addState(cJSON* object, const char* key, Physical state) noexcept {
 
 const char* operationName(SocketOperation operation) noexcept {
   switch (operation) {
-  case SocketOperation::Pending: return "pending";
-  case SocketOperation::Completed: return "completed";
-  case SocketOperation::Failed: return "failed";
-  default: return "idle";
+  case SocketOperation::Pending:
+    return "pending";
+  case SocketOperation::Completed:
+    return "completed";
+  case SocketOperation::Failed:
+    return "failed";
+  default:
+    return "idle";
   }
 }
 
@@ -64,9 +66,10 @@ bool exactFields(const cJSON* object, const char* third) noexcept {
   cJSON_ArrayForEach(item, object) {
     if (!item->string)
       return false;
-    const unsigned bit = std::strcmp(item->string, "id") == 0 ? 1U :
-                         std::strcmp(item->string, "action") == 0 ? 2U :
-                         std::strcmp(item->string, third) == 0 ? 4U : 0U;
+    const unsigned bit = std::strcmp(item->string, "id") == 0       ? 1U
+                         : std::strcmp(item->string, "action") == 0 ? 2U
+                         : std::strcmp(item->string, third) == 0    ? 4U
+                                                                    : 0U;
     if (bit == 0U || (mask & bit) != 0U)
       return false;
     mask |= bit;
@@ -77,8 +80,7 @@ bool exactFields(const cJSON* object, const char* third) noexcept {
 Json parseBody(std::string_view body) noexcept {
   Json result(nullptr, &cJSON_Delete);
   if (body.empty() || body.size() > SocketApi::kBodyBytes ||
-      body.find('\0') != std::string_view::npos ||
-      body.find("\\u0000") != std::string_view::npos)
+      body.find('\0') != std::string_view::npos || body.find("\\u0000") != std::string_view::npos)
     return result;
   const char* end = nullptr;
   result.reset(cJSON_ParseWithLengthOpts(body.data(), body.size(), &end, 0));
@@ -155,7 +157,8 @@ bool SocketApi::complete(const SocketRequest& request, bool success, Physical re
       request.endpoint != pending_.endpoint || request.state != pending_.state)
     return false;
   auto* entry = find(request.endpoint);
-  const auto expected = request.state == output::BinaryOutputState::On ? Physical::On : Physical::Off;
+  const auto expected =
+      request.state == output::BinaryOutputState::On ? Physical::On : Physical::Off;
   if (entry->transport == SocketTransport::Shelly)
     success = success && entry->ready && relay == expected && signal == SocketSignal::None;
   else
@@ -163,7 +166,8 @@ bool SocketApi::complete(const SocketRequest& request, bool success, Physical re
               (signal == SocketSignal::Sent || signal == SocketSignal::Observed);
   entry->operation = success ? SocketOperation::Completed : SocketOperation::Failed;
   entry->relay = success && entry->transport == SocketTransport::Shelly ? relay : Physical::Unknown;
-  entry->signal = success && entry->transport == SocketTransport::Rf433 ? signal : SocketSignal::None;
+  entry->signal =
+      success && entry->transport == SocketTransport::Rf433 ? signal : SocketSignal::None;
   if (success)
     entry->last = expected;
   busy_ = false;
@@ -199,8 +203,8 @@ std::size_t SocketApi::encode(char* response, std::size_t capacity) const noexce
         !cJSON_AddBoolToObject(value, "switch_ready", entry.ready && !busy_) ||
         !addState(value, "reported_state", entry.relay) ||
         !addState(value, "last_command", entry.last) ||
-        !(entry.signal == SocketSignal::None ? cJSON_AddNullToObject(value, "signal") :
-                                              cJSON_AddStringToObject(value, "signal", signal)) ||
+        !(entry.signal == SocketSignal::None ? cJSON_AddNullToObject(value, "signal")
+                                             : cJSON_AddStringToObject(value, "signal", signal)) ||
         !cJSON_AddStringToObject(value, "operation", operationName(entry.operation)))
       return 0U;
   }
@@ -211,8 +215,8 @@ std::size_t SocketApi::encode(char* response, std::size_t capacity) const noexce
   return std::strlen(response);
 }
 
-SocketApiResult SocketApi::handle(std::string_view method, std::string_view body,
-                                  char* response, std::size_t capacity) noexcept {
+SocketApiResult SocketApi::handle(std::string_view method, std::string_view body, char* response,
+                                  std::size_t capacity) noexcept {
   if (!response || capacity < kResponseBytes)
     return SocketApiResult::EncodingFailed;
   response[0] = '\0';
@@ -241,8 +245,9 @@ SocketApiResult SocketApi::handle(std::string_view method, std::string_view body
       return SocketApiResult::Invalid;
     if (!entry->ready || sequence_ == std::numeric_limits<std::uint64_t>::max())
       return SocketApiResult::NotReady;
-    pending_ = {++sequence_, entry->endpoint, std::strcmp(state, "on") == 0 ?
-                output::BinaryOutputState::On : output::BinaryOutputState::Off};
+    pending_ = {++sequence_, entry->endpoint,
+                std::strcmp(state, "on") == 0 ? output::BinaryOutputState::On
+                                              : output::BinaryOutputState::Off};
     busy_ = true;
     taken_ = false;
     entry->operation = SocketOperation::Pending;
