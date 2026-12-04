@@ -1,4 +1,4 @@
-#include "climate/runtime/admin/NativePrivateMaterial.h"
+#include "climate/runtime/admin/NativePrivateIngress.h"
 
 #include <cstdlib>
 #include <string>
@@ -58,4 +58,46 @@ int main() {
   check(decodeNativePrivateMaterial(frame, result));
   clearNativePrivateMaterial(result);
   check(result.password.version == 0U && result.private_key.empty());
+
+  std::string wire(2U, '\0');
+  wire[0] = static_cast<char>(frame.size() / 256U);
+  wire[1] = static_cast<char>(frame.size() % 256U);
+  wire += frame;
+  using State = NativePrivateState;
+  NativePrivateIngress ingress;
+  check(ingress.consume(wire, 100U) == State::Idle);
+  check(ingress.arm(100U) && !ingress.arm(100U));
+  for (std::size_t i = 0U; i < wire.size(); ++i) {
+    const auto state = ingress.consume(std::string_view(wire).substr(i, 1U), 101U + i);
+    check(state == (i + 1U == wire.size() ? State::Ready : State::Receiving));
+  }
+  check(ingress.material() && ingress.material()->certificate == "C1");
+  check(ingress.material()->password.version == 1U);
+  check(ingress.consume("discarded", 200U) == State::Ready);
+  ingress.discard();
+  check(!ingress.material() && !ingress.arm(201U));
+
+  NativePrivateIngress excess;
+  check(excess.arm(0U));
+  check(excess.consume(wire + "x", 1U) == State::Rejected);
+  check(!excess.material() && !excess.arm(2U));
+
+  NativePrivateIngress expired;
+  check(expired.arm(0U));
+  check(expired.consume(std::string_view(wire).substr(0U, 10U), 1U) == State::Receiving);
+  expired.tick(30000U);
+  check(expired.consume(wire, 30001U) == State::Rejected && !expired.material());
+
+  NativePrivateIngress regression;
+  check(regression.arm(100U));
+  check(regression.consume(wire, 99U) == State::Rejected);
+
+  NativePrivateIngress oversized;
+  check(oversized.arm(0U));
+  check(oversized.consume(std::string(2U, static_cast<char>(255U)), 1U) == State::Rejected);
+
+  NativePrivateIngress malformed;
+  check(malformed.arm(0U));
+  wire[2] = 'x';
+  check(malformed.consume(wire, 1U) == State::Rejected && !malformed.material());
 }

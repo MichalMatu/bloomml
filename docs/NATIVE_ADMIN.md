@@ -1179,3 +1179,12 @@ covers truncation, bounds, invalid targets, zero verifier and trailing
 data. Caller owns and wipes the frame. TLS identity/SAN and key validation,
 one-shot USB receive, and operator UTC confirmation remain separate.
 No actual ingress, credentials, listener or flash. Host test pending.
+
+Structural decoder qualified at 8825235 (host, format, five architecture
+gates, clean receipt la-bloomml-native-private-material-check-20261204-v2).
+Add one-shot fixed-buffer ingress with exact two-byte big-endian frame
+length, 30 s provisional timeout, rejection on regression, malformed or
+excess batch input. On failure erase the verifier and entire frame; no
+rearm/fallback. Accepted views remain owned by the receiver until discard.
+UART caller must suppress echo, erase scratch, and drop later bytes.
+This is portable ingress only, no live port, trust or credentials. Test pending.

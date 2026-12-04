@@ -37,16 +37,23 @@ inline void clearNativePrivateMaterial(NativePrivateMaterialView& material) noex
   material = {};
 }
 
+inline constexpr std::size_t kNativePrivateHeaderBytes = 57U;
+inline constexpr std::size_t kNativePrivateEntryBytes = 15U;
+inline constexpr std::size_t kNativePrivateMaxCertificateBytes = 4096U;
+inline constexpr std::size_t kNativePrivateMaxKeyBytes = 2048U;
+inline constexpr std::size_t kNativePrivateMinFrameBytes =
+    kNativePrivateHeaderBytes + kNativePrivateEntryBytes + 4U + 2U;
+inline constexpr std::size_t kNativePrivateMaxFrameBytes =
+    kNativePrivateHeaderBytes + kNativePrivateEntryBytes * ShellyReadOnlyTargets::kCapacity +
+    4U + kNativePrivateMaxCertificateBytes + kNativePrivateMaxKeyBytes;
+
 inline bool decodeNativePrivateMaterial(std::string_view frame,
                                         NativePrivateMaterialView& material) noexcept {
   clearNativePrivateMaterial(material);
-  constexpr std::size_t header = 57U;
-  constexpr std::size_t entry = 15U;
-  constexpr std::size_t max_certificate = 4096U;
-  constexpr std::size_t max_key = 2048U;
-  if (frame.size() < header + entry + 4U || frame.substr(0U, 4U) != "BLM1" ||
-      frame.size() >
-          header + entry * ShellyReadOnlyTargets::kCapacity + 4U + max_certificate + max_key)
+  constexpr auto header = kNativePrivateHeaderBytes;
+  constexpr auto entry = kNativePrivateEntryBytes;
+  if (frame.size() < kNativePrivateMinFrameBytes || frame.substr(0U, 4U) != "BLM1" ||
+      frame.size() > kNativePrivateMaxFrameBytes)
     return false;
   const auto byte = [&](std::size_t offset) { return static_cast<std::uint8_t>(frame[offset]); };
   const auto word = [&](std::size_t offset) {
@@ -85,7 +92,8 @@ inline bool decodeNativePrivateMaterial(std::string_view frame,
   const auto cert_size = word(offset);
   const auto key_size = word(offset + 2U);
   const auto data_offset = offset + 4U;
-  if (!cert_size || cert_size > max_certificate || !key_size || key_size > max_key ||
+  if (!cert_size || cert_size > kNativePrivateMaxCertificateBytes || !key_size ||
+      key_size > kNativePrivateMaxKeyBytes ||
       frame.size() != data_offset + cert_size + key_size)
     return false;
   candidate.certificate = frame.substr(data_offset, cert_size);
