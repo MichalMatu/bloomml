@@ -14,7 +14,8 @@ public:
 
   // The caller supplies live service admission and endpoint evidence; a
   // configured transport binding alone is not device readiness.
-  template <typename Ready> void refreshReadiness(std::uint64_t epoch, const Ready& ready) noexcept {
+  template <typename Ready>
+  void refreshReadiness(std::uint64_t epoch, const Ready& ready) noexcept {
     if (epoch != epoch_) {
       api_.revokeAll();
       epoch_ = epoch;
