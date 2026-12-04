@@ -347,3 +347,38 @@ failure behavior; verify compile-time resource configuration. Then choose
 the minimal design compatible with browser use and measure actual linked
 and native resource overhead. No activation of either listener and no
 change to hardware authority in this preflight.
+
+### HTTPS preflight evidence and next admission boundary
+
+Receipt la-bloomml-native-https-preflight-20261204-v1, source b91de3a,
+done with exit 0. Formatting and architecture passed. Installed
+ESP-IDF 5.5.4 provides esp_https_server, explicit secure transport mode,
+server certificate/key and client trust CA inputs, optional-auth setting,
+handshake timeout, and blocking stop. The SDK copies certificate and key
+buffers into its context. Its normal cleanup frees the copied key; the
+inspected source does not establish explicit zeroization. Do not claim
+secure erasure or lifetime isolation from this observation. The effective
+locked network configuration has TLS 1.2, 16384/4096-byte TLS input/output
+content limits, ten lwIP sockets and disabled coredumps. HTTPS server
+enablement was not present in the inspected configuration.
+
+Use mutual TLS as the initial **offline lab candidate**, because it can
+exercise verified client authentication without first introducing password
+storage, login or session machinery. This is not a permanent UX or
+commissioning decision. The operator's normal browser experience and
+certificate import/recovery remain to be qualified. The trust set must
+authorize only explicitly enrolled lab/operator identities (dedicated
+client trust, never the general public root store). Establish server
+identity trust separately. No optional client auth, insecure fallback,
+session tickets or production credential ingestion in this slice.
+
+Before adding a native HTTPS adapter, verify exact effective client
+verification mode in the installed ESP-TLS/mbedTLS implementation,
+including certificate validity checks and time source. Existing schedule
+RTC logic is not evidence that the SDK wall clock is initialized.
+A trusted wall clock, expiry, replacement/revocation and identity
+generation must be defined before enabling the protected listener.
+If time or identity is unqualified, remain closed; do not disable
+certificate checks to get a connection. Measure the actual memory costs
+in a separate compile profile and then on locked hardware. The compiled
+plain health adapter remains uninstantiated, and no new listener starts.
