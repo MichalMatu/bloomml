@@ -13,6 +13,8 @@ class ServerOwner final {
 public:
   explicit ServerOwner(HealthRequestGate::EnabledReader enabled = nullptr) noexcept
       : gate_(enabled) {}
+  ServerOwner(HealthRequestGate::ContextReader enabled, const void* context) noexcept
+      : gate_(enabled, context) {}
 
   template <typename EnabledReader, typename ReadinessReader, typename Backend>
   void service(const EnabledReader& enabled, const ReadinessReader& read,

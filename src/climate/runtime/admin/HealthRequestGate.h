@@ -20,6 +20,9 @@ public:
   // Optional immutable, nonblocking live trust reader. Revocation must
   // remain latched until the lifecycle owner observes it.
   explicit HealthRequestGate(EnabledReader enabled = nullptr) noexcept : enabled_(enabled) {}
+  using ContextReader = bool (*)(const void*) noexcept;
+  HealthRequestGate(ContextReader enabled, const void* context) noexcept
+      : contextual_(enabled), context_(context) {}
 
   void publish(const ServerLifecycle& lifecycle) noexcept {
     Guard guard(lock_);
@@ -34,12 +37,12 @@ public:
   template <typename ReadinessReader>
   std::uint64_t admission(const ReadinessReader& read_readiness) const noexcept {
     const auto before = snapshot();
-    if (before.service == 0U || (enabled_ && !enabled_()))
+    if (before.service == 0U || !enabled())
       return 0U;
     const WifiReadiness station = read_readiness();
     const auto after = snapshot();
     if (!station.ready || station.generation != before.station || after.service != before.service ||
-        after.station != before.station || (enabled_ && !enabled_()))
+        after.station != before.station || !enabled())
       return 0U;
     return before.service;
   }
@@ -84,7 +87,12 @@ private:
     return grant_;
   }
 
-  const EnabledReader enabled_;
+  bool enabled() const noexcept {
+    return contextual_ ? contextual_(context_) : !enabled_ || enabled_();
+  }
+  const EnabledReader enabled_{nullptr};
+  const ContextReader contextual_{nullptr};
+  const void* const context_{nullptr};
   Grant grant_{};
 };
 

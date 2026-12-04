@@ -1,0 +1,75 @@
+#pragma once
+
+#include "climate/runtime/admin/ClockEvidenceConsumer.h"
+
+namespace growbox::app::climate_io::runtime::admin {
+
+// One local confirmation per commissioning boot. Existing clock evidence
+// policy is reused; readers cannot resurrect revoked authority.
+class NativeClockAdmission final {
+public:
+  explicit NativeClockAdmission(ClockTrustPolicy policy) noexcept
+      : consumer_(policy), max_age_ms_(policy.max_sample_gap_ms) {}
+
+  bool confirm(const CycleSnapshot& sample, std::uint64_t now,
+               std::uint64_t reference_at_capture_s) noexcept {
+    Guard guard(lock_);
+    if (confirmed_ || !consumer_.confirm(sample, now, reference_at_capture_s))
+      return false;
+    confirmed_ = true;
+    return true;
+  }
+
+  void observe(const CycleSnapshotMailbox& mailbox, std::uint64_t now) noexcept {
+    CycleSnapshot sample{};
+    const auto fresh = mailbox.read(now, max_age_ms_, sample) == SnapshotReadStatus::Fresh;
+    Guard guard(lock_);
+    if (!confirmed_ || revoked_)
+      return;
+    if (!fresh || !consumer_.observe(sample, now)) {
+      consumer_.revoke();
+      revoked_ = true;
+    }
+  }
+
+  bool trusted(std::uint64_t now) const noexcept {
+    Guard guard(lock_);
+    if (!confirmed_ || revoked_)
+      return false;
+    if (!consumer_.trusted(now)) {
+      revoked_ = true;
+      return false;
+    }
+    return true;
+  }
+
+private:
+#ifdef ESP_PLATFORM
+  using Lock = portMUX_TYPE;
+  class Guard final {
+  public:
+    explicit Guard(Lock& lock) noexcept : lock_(lock) {
+      portENTER_CRITICAL(&lock_);
+    }
+    ~Guard() {
+      portEXIT_CRITICAL(&lock_);
+    }
+    Guard(const Guard&) = delete;
+    Guard& operator=(const Guard&) = delete;
+
+  private:
+    Lock& lock_;
+  };
+  mutable Lock lock_ = portMUX_INITIALIZER_UNLOCKED;
+#else
+  using Lock = std::mutex;
+  using Guard = std::lock_guard<Lock>;
+  mutable Lock lock_;
+#endif
+  ClockEvidenceConsumer consumer_;
+  const std::uint64_t max_age_ms_;
+  bool confirmed_{false};
+  mutable bool revoked_{false};
+};
+
+} // namespace growbox::app::climate_io::runtime::admin

@@ -1,4 +1,5 @@
 #include "climate/runtime/admin/ClockEvidenceConsumer.h"
+#include "climate/runtime/admin/NativeClockAdmission.h"
 
 #include <cstdlib>
 
@@ -48,4 +49,30 @@ int main() {
   check(consumer.confirm(sample, 3100U, utc + 3U));
   sample.evidence.rtc.unix_time_s += 1U;
   check(!consumer.observe(sample, 3101U));
+
+  NativeClockAdmission admission({2000U, 10000U, 2U});
+  CycleSnapshotMailbox native(3U);
+  check(native.publish(100U, { }));
+  check(native.read(100U, 0U, sample) == SnapshotReadStatus::Fresh);
+  check(!admission.confirm(sample, 100U, utc));
+  evidence.rtc = {true, utc + 1U};
+  check(native.publish(1100U, evidence));
+  check(native.read(1100U, 0U, sample) == SnapshotReadStatus::Fresh);
+  check(admission.confirm(sample, 1100U, utc + 1U));
+  check(admission.trusted(1100U));
+  admission.observe(native, 1200U);
+  check(admission.trusted(1200U));
+  check(!admission.trusted(3101U));
+  check(!admission.trusted(1200U));
+  check(!admission.confirm(sample, 1100U, utc + 1U));
+  NativeClockAdmission gap({2000U, 10000U, 2U});
+  check(gap.confirm(sample, 1100U, utc + 1U));
+  evidence.rtc = {};
+  check(native.publish(2100U, evidence));
+  evidence.rtc = {true, utc + 3U};
+  check(native.publish(3100U, evidence));
+  gap.observe(native, 3100U);
+  check(!gap.trusted(3100U));
+  check(native.read(3100U, 0U, sample) == SnapshotReadStatus::Fresh);
+  check(!gap.confirm(sample, 3100U, utc + 3U));
 }

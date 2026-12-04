@@ -15,7 +15,8 @@ EspNativeAdmin::EspNativeAdmin(const RuntimeWifiProvisioningTask& wifi,
                                output::OutputMaintenanceControl& maintenance,
                                const NativeAdminAsset* assets, std::size_t asset_count,
                                EnabledReader enabled) noexcept
-    : wifi_(wifi), enabled_(enabled), server_owner_(enabled), crypto_(password, entropy),
+    : wifi_(wifi), enabled_(enabled), status_(status), server_owner_(serverEnabled, this),
+      crypto_(password, entropy),
       bridge_(inventory_, maintenance),
       handler_(server_owner_.healthGate(), wifi, crypto_, sessions_, http_, status, origin, assets,
                asset_count),
@@ -28,10 +29,26 @@ bool EspNativeAdmin::beginServer() noexcept {
                      &server_task_) == pdPASS;
 }
 
+bool EspNativeAdmin::confirmClock(const CycleSnapshot& sample, std::uint64_t now,
+                                   std::uint64_t reference_at_capture_s) noexcept {
+  CycleSnapshot current{};
+  if (status_.read(now, 3000U, current) != SnapshotReadStatus::Fresh ||
+      current.boot_id != sample.boot_id || current.generation != sample.generation ||
+      current.captured_ms != sample.captured_ms)
+    return false;
+  return clock_.confirm(current, now, reference_at_capture_s);
+}
+
+bool EspNativeAdmin::serverEnabled(const void* context) noexcept {
+  const auto& self = *static_cast<const EspNativeAdmin*>(context);
+  const auto now = static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U;
+  return self.enabled_ && self.enabled_() && self.clock_.trusted(now);
+}
+
 void EspNativeAdmin::serverEntry(void* context) noexcept {
   auto& self = *static_cast<EspNativeAdmin*>(context);
   for (;;) {
-    self.server_owner_.service([&self] { return self.enabled_ && self.enabled_(); },
+    self.server_owner_.service([&self] { return serverEnabled(&self); },
                                [&self] { return self.wifi_.readiness(); }, self.server_);
     const auto ticks = pdMS_TO_TICKS(250U);
     vTaskDelay(ticks ? ticks : 1U);
@@ -85,6 +102,7 @@ bool EspNativeAdmin::bindShelly(ShellyCommissioningOwner& shelly) noexcept {
 }
 
 void EspNativeAdmin::beforeMaintenanceTick(std::uint64_t now, EndpointReady ready) noexcept {
+  clock_.observe(status_, now);
   auto* const shelly = shelly_;
   if (shelly)
     shelly->tickProbe(now, wifi_.readiness());

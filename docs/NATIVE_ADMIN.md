@@ -1105,3 +1105,13 @@ admission immediately on trust loss rather than waiting for task polling.
 Trust loss must remain latched until observed; no automatic recovery or
 trust producer yet. No runtime instance, real credentials or flash.
 Focused host and isolated compile qualification pending.
+
+Dedicated server lifecycle task qualified at 0ae2ac4 (3 host suites,
+format, architecture, isolated ESP32 build; receipt
+la-bloomml-native-server-task-check-20261204-v2). Connect its live gate to
+the existing RTC evidence consumer with single-confirmation, latched
+revocation shared by task-context readers. Initial clock policy is
+provisional: 3 s sample freshness, 30 min confirmation, 2 s skew. The
+operator reference must match the current exact snapshot; no network
+confirmation, system wall-clock synchronization or actual credential
+bootstrap is implemented. No listener or flash. Targeted tests pending.
