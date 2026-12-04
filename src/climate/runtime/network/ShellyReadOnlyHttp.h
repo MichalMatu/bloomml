@@ -64,6 +64,21 @@ struct ShellyReadOnlyTargets {
   }
 };
 
+// The existing diagnostic path defaults to read-only. Only the explicit
+// maintenance composition may instantiate the switching mode.
+enum class ShellyRpcAccess : std::uint8_t { ReadOnly, Maintenance };
+
+inline bool allowedShellyRpc(const ShellyReadOnlyTargets& targets, ShellyRpcAccess access,
+                            const output::ShellyRpcRequest& request) noexcept {
+  const auto* location = targets.find(request.target);
+  return location &&
+         (request.method == output::ShellyRpcMethod::GetDeviceInfo ||
+          request.method == output::ShellyRpcMethod::GetStatus ||
+          (access == ShellyRpcAccess::Maintenance &&
+           request.method == output::ShellyRpcMethod::Set && location->channel.actuator &&
+           request.target.actuator));
+}
+
 // Redacted transport outcome; never includes address, body or credentials.
 enum class ShellyReadOnlyHttpResult : std::uint8_t {
   Ok,
@@ -86,7 +101,9 @@ class ShellyReadOnlyHttp final {
 public:
   explicit ShellyReadOnlyHttp(ShellyReadOnlyLocation location) noexcept
       : ShellyReadOnlyHttp(ShellyReadOnlyTargets::single(location)) {}
-  explicit ShellyReadOnlyHttp(ShellyReadOnlyTargets targets) noexcept : targets_(targets) {}
+  explicit ShellyReadOnlyHttp(ShellyReadOnlyTargets targets,
+                              ShellyRpcAccess access = ShellyRpcAccess::ReadOnly) noexcept
+      : targets_(targets), access_(access) {}
   ShellyReadOnlyHttp(const ShellyReadOnlyHttp&) = delete;
   ShellyReadOnlyHttp& operator=(const ShellyReadOnlyHttp&) = delete;
 
@@ -99,6 +116,7 @@ public:
 
 private:
   const ShellyReadOnlyTargets targets_;
+  const ShellyRpcAccess access_;
   std::array<char, output::kShellyRpcMaxBody> body_{};
 };
 
