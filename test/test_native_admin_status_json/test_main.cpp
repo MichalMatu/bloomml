@@ -56,10 +56,17 @@ void testFullyPopulated(bool print) {
   }
   e.health.wifi = {WifiEvidenceState::Disconnected, snapshot.captured_ms};
   const auto max_counter = std::numeric_limits<std::uint32_t>::max();
-  e.health.storage = {true, snapshot.captured_ms, growbox::app::climate_io::storage::Stage27StorageBackendKind::Flash,
-                      false, true, snapshot.captured_ms, max_counter, max_counter};
-  e.health.profile = {true, snapshot.captured_ms, ProfileOrigin::OperatorV2,
-                      true, max_counter, true, max_counter, false};
+  e.health.storage = {true,
+                      snapshot.captured_ms,
+                      growbox::app::climate_io::storage::Stage27StorageBackendKind::Flash,
+                      false,
+                      true,
+                      snapshot.captured_ms,
+                      max_counter,
+                      max_counter};
+  e.health.profile = {
+      true, snapshot.captured_ms, ProfileOrigin::OperatorV2, true, max_counter, true, max_counter,
+      false};
   char buffer[8192]{};
   const auto size = encodeNativeStatus(snapshot, buffer, sizeof(buffer));
   check(size > 0U && size == std::strlen(buffer));
