@@ -91,7 +91,8 @@ class ShellyCommissioningOwner final {
 public:
   explicit ShellyCommissioningOwner(const ShellyCommissioningConfig& config) noexcept
       : port_(config.targets), adapter_(config.bindings(), config.targets.count, port_),
-        probe_(config, port_), transport_(adapter_, probe_), valid_(config.valid() && adapter_.valid()) {}
+        probe_(config, port_), transport_(adapter_, probe_),
+        valid_(config.valid() && adapter_.valid()) {}
   ShellyCommissioningOwner(const ShellyCommissioningOwner&) = delete;
   ShellyCommissioningOwner& operator=(const ShellyCommissioningOwner&) = delete;
 
