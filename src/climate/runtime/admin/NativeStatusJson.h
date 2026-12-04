@@ -393,7 +393,7 @@ inline void writeHealth(StatusJsonWriter& w, const HealthEvidence& h,
 // Encode only a snapshot that the caller has checked for freshness.
 // Return zero and clear the caller's buffer on invalid or oversized evidence.
 inline std::size_t encodeNativeStatus(const CycleSnapshot& s, char* buffer,
-                                     std::size_t capacity) noexcept {
+                                      std::size_t capacity) noexcept {
   StatusJsonWriter w(buffer, capacity);
   if (s.generation == 0U) {
     w.reject();
