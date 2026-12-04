@@ -547,3 +547,12 @@ The provisional compressed payload cap is 256 KiB (excluding manifest);
 the raw cap is 1 MiB. The package is not yet a firmware image or a route
 allowlist, and it is not automatically deployed. Actual linkage, flash
 placement, authenticated asset serving, and native memory remain gated.
+
+Packaging qualification passed at f6f818a (receipt
+la-bloomml-native-admin-package-check-20261204-v1): seven Python tests,
+Ruff, and byte-identical packages from the existing 551ffec web build.
+Eight payloads total 491517 raw bytes and 199804 packed bytes, within
+the provisional 262144-byte cap (manifest excluded). This is not a
+linked image or RAM measurement. A loopback-only browser smoke of the
+actual compressed payloads is the next offline gate. It must not be
+interpreted as a production listener or TLS admission test.
