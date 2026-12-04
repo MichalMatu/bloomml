@@ -449,3 +449,27 @@ response body or credential is included in diagnostic results; no
 additional request, scan, retry, write or hardware access is authorized.
 Host fake-client qualification is pending. Actual device identity, Wi-Fi
 coexistence and all six channel readbacks remain separate native gates.
+
+### A4 software checkpoint — 2026-12-04
+
+- HTTP diagnostic classification: host fake-client PASS at 800f825,
+  receipt la-bloomml-shelly-http-diagnostics-check-20261204-v2.
+- Asynchronous diagnostic propagation: host contract and architecture
+  PASS at a1adc06, receipt la-bloomml-shelly-worker-diagnostics-check-20261204-v1.
+- Probe failure phase: host PASS at 73fe05b, formatting correction 40dde4e.
+- Shared worker/allowlist: two host targets PASS at 2a5c1e6,
+  formatting-only corrections through b80a155.
+- Sequential diagnostic pass: host PASS at af37440, formatting-only
+  corrections through 868aaf8. Tests cover six explicit channels,
+  twelve read-only RPCs on the success path, individual failure,
+  deadline abort and Wi-Fi generation change. No automatic retries.
+
+The production worker specialization is explicitly compiled but not
+instantiated. The firmware remains locked; no console probe is restored,
+no addresses are enrolled and no network request or relay action occurs.
+The latest-value result must be consumed by its single owner and
+freshness/readiness checked before any API projection. Plain HTTP identity
+claims are not cryptographic device authentication. The worker's socket
+timeout is not a hard end-to-end deadline; cancellation cannot guarantee
+interruption of an already running SDK call. Native compile evidence,
+actual device readbacks, memory and loop/BLE/SD coexistence remain open.
