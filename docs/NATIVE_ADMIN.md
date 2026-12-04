@@ -591,3 +591,23 @@ Operator-present integration is still necessary:
 Existing gates and build-only guards remain in force. A1 software
 status, A2 lifecycle/clock and A4 read-only diagnostics are not
 evidence of a working protected service or physical output readiness.
+
+### Consolidated software checkpoint — 2026-12-04
+
+The locked HTTPS compile-only build passed at aa76afc (receipt
+la-bloomml-native-https-compile-gate-20261204-v1, exit 0, clean tree).
+ESP32-S3 application 0x136990 bytes; nominal 70% of the 4 MiB app
+partition free. No HTTPS owner is instantiated, so the linked size
+does not measure active TLS resource cost. No flash or hardware action.
+
+A0 cleanup complete; A1 read-only snapshot software qualified, wire
+freeze and native resource gate open; A2 lifecycle/clock and compile-only
+profiles qualified, trust/bootstrap and protected serving open; A4
+read-only Shelly diagnostics software qualified, native readback open;
+A3 offline panel/packaging qualified, native embedding/serving open.
+No new physical authority or API activation. H1 partial, H2/H3 not
+admitted, ML Shadow only. Resume at trust/bootstrap selection and
+explicit operator-present hardware integration, not another offline
+UI prototype. Recommended product direction is browser-trusted device
+identity with unique local login; mTLS remains a lab alternative.
+Neither is approved or implemented as a live service yet.
