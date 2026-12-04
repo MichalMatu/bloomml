@@ -31,7 +31,9 @@ class ShellyReadOnlyMailbox final {
 public:
   explicit ShellyReadOnlyMailbox(ShellyReadOnlyLocation location) noexcept
       : ShellyReadOnlyMailbox(ShellyReadOnlyTargets::single(location)) {}
-  explicit ShellyReadOnlyMailbox(ShellyReadOnlyTargets targets) noexcept : targets_(targets) {}
+  explicit ShellyReadOnlyMailbox(ShellyReadOnlyTargets targets,
+                                 ShellyRpcAccess access = ShellyRpcAccess::ReadOnly) noexcept
+      : targets_(targets), access_(access) {}
 
   bool idle() const noexcept {
     Guard guard(lock_);
@@ -40,10 +42,8 @@ public:
 
   bool submit(const output::ShellyRpcRequest& request, std::uint64_t now_ms,
               std::uint64_t deadline_ms) noexcept {
-    if (!targets_.find(request.target) || request.token == 0U ||
-        request.token > output::kShellyRpcMaxToken || now_ms >= deadline_ms ||
-        (request.method != output::ShellyRpcMethod::GetDeviceInfo &&
-         request.method != output::ShellyRpcMethod::GetStatus))
+    if (!allowedShellyRpc(targets_, access_, request) || request.token == 0U ||
+        request.token > output::kShellyRpcMaxToken || now_ms >= deadline_ms)
       return false;
     Guard guard(lock_);
     if (state_ != State::Idle || request.token <= last_token_)
@@ -52,14 +52,19 @@ public:
     deadline_ms_ = deadline_ms;
     last_token_ = request.token;
     cancelled_ = false;
+    discard_ = false;
     state_ = State::Queued;
     return true;
   }
 
-  void cancel() noexcept {
+  void cancel(bool discard = false) noexcept {
     Guard guard(lock_);
-    if (state_ != State::Idle)
-      cancelled_ = true;
+    if (state_ == State::Idle)
+      return;
+    cancelled_ = true;
+    discard_ = discard_ || discard;
+    if (discard_ && state_ != State::Running)
+      state_ = State::Idle;
   }
 
   bool poll(std::uint64_t now_ms, output::ShellyRpcResponse& response,
@@ -101,6 +106,14 @@ public:
       Guard guard(lock_);
       if (state_ != State::Queued)
         return false;
+      if (cancelled_) {
+        response_ = {};
+        diagnostic_ = {ShellyReadOnlyCompletion::Cancelled};
+        state_ = discard_ ? State::Idle : State::Done;
+        return true;
+      }
+      // This is the dispatch boundary: cancellation before it suppresses
+      // I/O; after it the in-flight effect may be uncertain.
       state_ = State::Running;
       request = request_;
       deadline = deadline_ms_;
@@ -129,7 +142,7 @@ public:
       Guard guard(lock_);
       response_ = result;
       diagnostic_ = diagnostic;
-      state_ = State::Done;
+      state_ = discard_ ? State::Idle : State::Done;
     }
     return true;
   }
@@ -159,6 +172,7 @@ private:
   mutable Lock lock_;
 #endif
   const ShellyReadOnlyTargets targets_;
+  const ShellyRpcAccess access_;
   State state_{State::Idle};
   output::ShellyRpcRequest request_{};
   output::ShellyRpcResponse response_{};
@@ -166,6 +180,7 @@ private:
   std::uint64_t deadline_ms_{};
   std::uint64_t last_token_{};
   bool cancelled_{};
+  bool discard_{};
 };
 
 } // namespace growbox::app::climate_io::runtime
