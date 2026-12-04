@@ -12,6 +12,14 @@ if("$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")
   set(BLOOMML_SHELLY_REQUIRES esp_wifi esp_event esp_netif esp_http_client)
 endif()
 
+# Compile-only HTTP adapter; no runtime owner is instantiated.
+if("$ENV{BLOOMML_LAB_NATIVE_HTTP_COMPILE}" STREQUAL "1")
+  if(NOT "$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")
+    message(FATAL_ERROR "Native health adapter requires locked network profile")
+  endif()
+  list(APPEND BLOOMML_SHELLY_REQUIRES esp_http_server)
+endif()
+
 idf_component_register(
   SRCS
     "main.cpp"
@@ -224,4 +232,8 @@ if("$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")
     "climate/runtime/network/ShellyReadOnlyWorker.cpp"
     "climate/output/transport/ShellyRpcCodec.cpp")
   target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LAB_SHELLY_READONLY=1)
+endif()
+
+if("$ENV{BLOOMML_LAB_NATIVE_HTTP_COMPILE}" STREQUAL "1")
+  target_sources(${COMPONENT_LIB} PRIVATE "climate/runtime/admin/EspHealthServer.cpp")
 endif()
