@@ -1,0 +1,102 @@
+// Presentation subset of native-status.v1.draft.schema.json.
+// Input must already be validated by the future wire boundary. This is
+// not a decoder, connection state, clock authority or command interface.
+type Measurement = {
+  status: "unavailable" | "invalid" | "fresh" | "stale"
+  value: number | null
+  age_ms: number | null
+}
+type SwitchState = "off" | "on"
+type Endpoint = {
+  endpoint_id: number
+  requested: { level: number; source: string } | null
+  resolved: SwitchState | null
+  attempt: { command: { state: SwitchState }; status: string; error: string } | null
+  last_successful_command: { state: SwitchState; provenance: "current_boot" | "restored" } | null
+  physical_observation: { state: SwitchState; independent: boolean } | null
+}
+
+export type NativeStatusEvidence = {
+  cycle: {
+    input: { measurements: {
+      air_temperature_c: Measurement
+      relative_humidity_pct: Measurement
+      co2_ppm: Measurement
+    } } | null
+    decision: { mode: "rule" | "ml_shadow" | "ml_active"; authoritative_ml: boolean; runtime_status: string } | null
+    io_status: string
+  }
+  supervisor: { mode: string; output_ready: boolean }
+  outputs: { endpoints: Endpoint[] } | null
+  health: {
+    wifi: { state: "unknown" | "disconnected" | "ip_ready" }
+    storage: { backend: "none" | "sd" | "flash"; sd_mounted: boolean; write_errors: number; queue_drops: number } | null
+    profile: { active_origin: string; active_generation: number | null; stored_generation: number | null } | null
+  }
+}
+
+export type StatusSection = {
+  title: string
+  rows: { label: string; value: string }[]
+}
+
+const unavailable = "Niedostępne"
+const stateLabel = (state: SwitchState | null) =>
+  state === "on" ? "ON" : state === "off" ? "OFF" : unavailable
+const row = (label: string, value: string = unavailable) => ({ label, value })
+
+function measurement(value: Measurement | undefined, unit: string): string {
+  if (!value || value.status === "unavailable") return unavailable
+  if (value.status === "invalid") return "Nieprawidłowy"
+  if (value.value === null || !Number.isFinite(value.value)) return unavailable
+  return value.value.toLocaleString("pl-PL", { maximumFractionDigits: 2 }) + " " + unit +
+    (value.status === "stale" ? " · nieaktualny" : "")
+}
+
+function endpointSection(endpoint: Endpoint): StatusSection {
+  const request = endpoint.requested
+  const attempt = endpoint.attempt
+  const last = endpoint.last_successful_command
+  const physical = endpoint.physical_observation
+  return {
+    title: "Wyjście " + endpoint.endpoint_id,
+    rows: [
+      row("Żądanie", request ? (request.level * 100).toFixed(0) + "% · " + request.source : unavailable),
+      row("Rozstrzygnięcie", stateLabel(endpoint.resolved)),
+      row("Próba wykonania", attempt ? stateLabel(attempt.command.state) + " · " + attempt.status + " · " + attempt.error : unavailable),
+      row("Ostatnia komenda", last ? stateLabel(last.state) + (last.provenance === "restored" ? " · odtworzona" : " · bieżący rozruch") : unavailable),
+      row("Odczyt fizyczny", physical?.independent ? stateLabel(physical.state) + " · niezależny" : unavailable),
+    ],
+  }
+}
+
+// Caller owns current-session and freshness admission. Null must be
+// supplied on disconnect, expiry or validation failure; no previous cache.
+export function projectNativeStatus(evidence: NativeStatusEvidence | null): StatusSection[] {
+  const measurements = evidence?.cycle.input?.measurements
+  const decision = evidence?.cycle.decision
+  const storage = evidence?.health.storage
+  const profile = evidence?.health.profile
+  const endpoints = evidence?.outputs?.endpoints
+  const wifi = evidence?.health.wifi.state
+  return [
+    { title: "Czujniki", rows: [
+      row("Temperatura", measurement(measurements?.air_temperature_c, "°C")),
+      row("Wilgotność", measurement(measurements?.relative_humidity_pct, "%")),
+      row("CO₂", measurement(measurements?.co2_ppm, "ppm")),
+    ] },
+    { title: "Proces", rows: [
+      row("Tryb", decision?.mode),
+      row("Decyzja", decision ? (decision.authoritative_ml ? "ML" : "Rule") + " · " + decision.runtime_status : unavailable),
+      row("Stan zabezpieczeń", evidence ? evidence.supervisor.mode + " · " + evidence.cycle.io_status : unavailable),
+    ] },
+    ...(endpoints?.length ? endpoints.map(endpointSection) : [{ title: "Wyjścia", rows: [
+      row("Żądanie"), row("Wykonanie"), row("Odczyt fizyczny"),
+    ] }]),
+    { title: "Urządzenie", rows: [
+      row("Wi-Fi", wifi === "ip_ready" ? "Adres IP uzyskany" : wifi === "disconnected" ? "Rozłączone" : unavailable),
+      row("SD", storage ? (storage.sd_mounted ? "Zamontowana" : "Niezamontowana") + " · " + storage.backend + " · błędy: " + storage.write_errors + " · utracone: " + storage.queue_drops : unavailable),
+      row("Aktywny profil", profile ? profile.active_origin + " · aktywny: " + (profile.active_generation ?? "—") + " · zapisany: " + (profile.stored_generation ?? "—") : unavailable),
+    ] },
+  ]
+}
