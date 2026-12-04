@@ -40,9 +40,8 @@ ShellyReadOnlyHttp::exchangeDetailed(const output::ShellyRpcRequest& request,
   response = {};
   // Hard read-only boundary, independent of any upstream actuator flag.
   const auto* location = targets_.find(request.target);
-  if (!location ||
-      (request.method != output::ShellyRpcMethod::GetDeviceInfo &&
-       request.method != output::ShellyRpcMethod::GetStatus))
+  if (!location || (request.method != output::ShellyRpcMethod::GetDeviceInfo &&
+                    request.method != output::ShellyRpcMethod::GetStatus))
     return Result::InvalidRequest;
 
   char payload[256]{};
