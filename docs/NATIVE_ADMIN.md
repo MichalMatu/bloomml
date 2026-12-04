@@ -514,3 +514,13 @@ The isolated config now disables public-directory copying. Verify
 the resulting artifact allowlist and exact size before considering
 firmware embedding. This is offline preview evidence only; no
 device API, firmware asset deployment or native browser acceptance.
+
+The isolated asset audit passed at 6a57209 (receipt
+la-bloomml-native-admin-asset-isolation-check-20261204-v1).
+Exactly eight files: HTML, one JS bundle, one stylesheet and five fonts.
+Raw total 489880 bytes; deterministic gzip for HTML/JS/CSS and unchanged
+WOFF2 totals 199037 bytes. No research public assets remain. These
+are candidate packaged sizes, not linked firmware or RAM measurements.
+Browser qualification must use the existing preview on loopback only,
+with no device endpoints, and verify offline labels, draft preservation
+across navigation and absence of external requests.
