@@ -81,6 +81,25 @@ public:
     return true;
   }
 
+  // Update the relay field of already qualified evidence. A write result
+  // never extends the original identity evidence lifetime.
+  void recordRelay(output::OutputEndpointId endpoint, output::PhysicalOutputState relay,
+                   std::uint64_t now, WifiReadiness wifi) noexcept {
+    const auto index = find(endpoint);
+    if (index == config_.targets.count)
+      return;
+    output::ShellySwitchReadback status{};
+    if ((relay != output::PhysicalOutputState::On && relay != output::PhysicalOutputState::Off) ||
+        !read(endpoint, now, wifi, status)) {
+      evidence_[index] = {};
+      return;
+    }
+    auto& item = evidence_[index];
+    item.status.output = relay == output::PhysicalOutputState::On;
+    item.status.has_power = false;
+    item.status.power_w = 0.0F;
+  }
+
   void revoke() noexcept {
     if (active_)
       port_.cancel();

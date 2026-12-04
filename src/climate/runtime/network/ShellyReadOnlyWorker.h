@@ -1,6 +1,6 @@
 #pragma once
 
-#include "climate/runtime/network/ShellyCommissioningProbe.h"
+#include "climate/runtime/network/ShellyCommissioningTransport.h"
 #include "climate/runtime/network/ShellyReadOnlyMailbox.h"
 #include "climate/runtime/network/ShellyRpcTokenSequencer.h"
 #include <freertos/FreeRTOS.h>
@@ -91,7 +91,7 @@ class ShellyCommissioningOwner final {
 public:
   explicit ShellyCommissioningOwner(const ShellyCommissioningConfig& config) noexcept
       : port_(config.targets), adapter_(config.bindings(), config.targets.count, port_),
-        probe_(config, port_), valid_(config.valid() && adapter_.valid()) {}
+        probe_(config, port_), transport_(adapter_, probe_), valid_(config.valid() && adapter_.valid()) {}
   ShellyCommissioningOwner(const ShellyCommissioningOwner&) = delete;
   ShellyCommissioningOwner& operator=(const ShellyCommissioningOwner&) = delete;
 
@@ -106,7 +106,7 @@ public:
   }
 
   void tickProbe(std::uint64_t now, WifiReadiness wifi) noexcept {
-    probe_.tick(now, wifi);
+    transport_.observe(now, wifi);
   }
 
   bool readProbe(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi,
@@ -119,13 +119,14 @@ public:
   }
 
   output::AsyncMaintenanceTransport* transport() noexcept {
-    return valid_ ? &adapter_ : nullptr;
+    return valid_ ? &transport_ : nullptr;
   }
 
 private:
   ShellyMaintenanceRpcPort port_;
   output::ShellyMaintenanceAdapter adapter_;
   ShellyCommissioningProbe probe_;
+  ShellyCommissioningTransport transport_;
   const bool valid_;
 };
 

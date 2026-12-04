@@ -1049,3 +1049,13 @@ The probe now permanently clears evidence on observed station loss,
 generation change, clock regression and expiry, including while idle.
 A fresh explicit read-only probe is required to restore evidence; an old
 sample cannot be resurrected on recovery. Targeted regression pending.
+
+Idle evidence revocation passed at 208b908 (selected Shelly host suite,
+format and architecture; receipt la-bloomml-commissioning-evidence-revocation-check-20261204-v2).
+Use a portable commissioning transport around the existing adapter/probe:
+fresh channel identity/status gates reservation and every poll. Verified
+relay completion updates the cached relay without extending identity
+freshness; power is cleared, failure/cancel invalidates the cache. The
+native owner delegates to this transport. Test and locked compile pending.
+Native readiness projection, explicit probe scheduling and credential
+bootstrap remain open. No listener, hardware activity or flash.

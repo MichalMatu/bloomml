@@ -1,5 +1,5 @@
 #include "climate/output/transport/ShellyMaintenanceAdapter.h"
-#include "climate/runtime/network/ShellyCommissioningProbe.h"
+#include "climate/runtime/network/ShellyCommissioningTransport.h"
 #include "climate/runtime/network/ShellyRpcTokenSequencer.h"
 
 #include <cassert>
@@ -249,6 +249,46 @@ void testShellyMaintenanceAdapter() {
   probe.tick(301U, {false, 1U});
   assert(!probe.active() && probe_port.writes == 0U);
   assert(!probe.read(config.endpoints[0], 302U, wifi, observed));
+
+  // Exercise the same evidence-gated transport used by the native owner.
+  FakePort qualified_port;
+  qualified_port.expected_deadline = 11000U;
+  r::ShellyCommissioningProbe qualified_probe(config, qualified_port);
+  o::ShellyMaintenanceAdapter qualified_adapter(mapped, mapped.size(), qualified_port);
+  r::ShellyCommissioningTransport qualified(qualified_adapter, qualified_probe);
+  auto command = req;
+  command.command.endpoint = config.endpoints[0];
+  command.command.due_ms = 1000U;
+  command.deadline_ms = 13000U;
+  assert(!qualified.start(command));
+  assert(qualified_probe.start(config.endpoints[0], 1000U, wifi));
+  qualified_port.ready = true;
+  qualified.observe(1001U, wifi);
+  qualified_port.ready = true;
+  qualified.observe(1002U, wifi);
+  command.command.due_ms = 1002U;
+  command.deadline_ms = 13002U;
+  qualified_port.expected_deadline = command.deadline_ms;
+  assert(qualified.start(command));
+  for (std::uint64_t step = 1U; step <= 8U; ++step) {
+    qualified_port.ready = true;
+    qualified_port.reported_on = true;
+    const auto now = 1002U + step * 1000U;
+    qualified.observe(now, wifi);
+    assert(qualified.poll(command, now, result) == (step == 8U));
+  }
+  assert(result.reported_relay == o::PhysicalOutputState::On);
+  assert(qualified_probe.read(command.command.endpoint, 9002U, wifi, observed));
+  assert(observed.output && !observed.has_power);
+  assert(!qualified_probe.read(command.command.endpoint, 31000U, wifi, observed));
+  command.command.due_ms = 9003U;
+  command.deadline_ms = 21003U;
+  qualified_port.expected_deadline = command.deadline_ms;
+  assert(qualified.start(command));
+  qualified.observe(9004U, {false, 1U});
+  assert(qualified.poll(command, 9004U, result));
+  assert(result.result.status == o::TransportStatus::Failed);
+  assert(qualified_port.writes == 1U);
 
   FakePort shared;
   o::ShellyMaintenanceAdapter multi(bindings, bindings.size(), shared);
