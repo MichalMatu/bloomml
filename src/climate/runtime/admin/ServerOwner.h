@@ -12,7 +12,8 @@ enum class ServerStartResult : std::uint8_t { Started, Absent, Uncertain };
 class ServerOwner final {
 public:
   template <typename EnabledReader, typename ReadinessReader, typename Backend>
-  void service(const EnabledReader& enabled, const ReadinessReader& read, Backend& backend) noexcept {
+  void service(const EnabledReader& enabled, const ReadinessReader& read,
+               Backend& backend) noexcept {
     observe(enabled(), read());
     gate_.publish(lifecycle_);
     const auto operation = lifecycle_.nextOperation();
