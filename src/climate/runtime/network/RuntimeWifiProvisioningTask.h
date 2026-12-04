@@ -19,6 +19,9 @@ public:
   bool ready() const noexcept {
     return station_.ready();
   }
+  WifiReadiness readiness() const noexcept {
+    return station_.readiness();
+  }
   const char* status() const noexcept;
 
 private:
