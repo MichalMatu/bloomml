@@ -19,6 +19,52 @@ inline bool validShellyReadOnlyLocation(const ShellyReadOnlyLocation& location) 
   return private_ip && ip[3] != 0U && ip[3] != 255U && output::validShellyChannel(location.channel);
 }
 
+// Explicit, immutable channel allowlist shared by one mailbox and one HTTP
+// buffer. A multi-channel device may share its IP and MAC, but aliases,
+// conflicting identities and duplicate channels are rejected.
+struct ShellyReadOnlyTargets {
+  static constexpr std::size_t kCapacity = 6U;
+  std::array<ShellyReadOnlyLocation, kCapacity> locations{};
+  std::size_t count = 0U;
+
+  static ShellyReadOnlyTargets single(ShellyReadOnlyLocation location) noexcept {
+    ShellyReadOnlyTargets result{};
+    result.locations[0] = location;
+    result.count = 1U;
+    return result;
+  }
+
+  bool valid() const noexcept {
+    if (count == 0U || count > locations.size())
+      return false;
+    for (std::size_t i = 0; i < count; ++i) {
+      const auto& a = locations[i];
+      if (!validShellyReadOnlyLocation(a) ||
+          (a.channel.generation == 3U && a.channel.component != 0U))
+        return false;
+      for (std::size_t j = 0; j < i; ++j) {
+        const auto& b = locations[j];
+        const bool same_mac = a.channel.mac == b.channel.mac;
+        const bool same_ip = a.ipv4 == b.ipv4;
+        if (same_mac != same_ip ||
+            (same_mac && a.channel.generation != b.channel.generation) ||
+            output::sameShellyChannel(a.channel, b.channel))
+          return false;
+      }
+    }
+    return true;
+  }
+
+  const ShellyReadOnlyLocation* find(const output::ShellyChannel& channel) const noexcept {
+    if (!valid())
+      return nullptr;
+    for (std::size_t i = 0; i < count; ++i)
+      if (output::sameShellyChannel(locations[i].channel, channel))
+        return &locations[i];
+    return nullptr;
+  }
+};
+
 // Redacted transport outcome; never includes address, body or credentials.
 enum class ShellyReadOnlyHttpResult : std::uint8_t {
   Ok,
@@ -34,12 +80,14 @@ enum class ShellyReadOnlyHttpResult : std::uint8_t {
   InvalidRpcReply
 };
 
-// One explicit, private network location. Called only from a network worker;
+// One explicit, bounded set of private locations. Called only from a network worker;
 // never call this blocking exchange from the climate or safety tick.
 // The ESP-IDF socket timeout is not a whole-transaction deadline.
 class ShellyReadOnlyHttp final {
 public:
-  explicit ShellyReadOnlyHttp(ShellyReadOnlyLocation location) noexcept : location_(location) {}
+  explicit ShellyReadOnlyHttp(ShellyReadOnlyLocation location) noexcept
+      : ShellyReadOnlyHttp(ShellyReadOnlyTargets::single(location)) {}
+  explicit ShellyReadOnlyHttp(ShellyReadOnlyTargets targets) noexcept : targets_(targets) {}
   ShellyReadOnlyHttp(const ShellyReadOnlyHttp&) = delete;
   ShellyReadOnlyHttp& operator=(const ShellyReadOnlyHttp&) = delete;
 
@@ -51,7 +99,7 @@ public:
                                             output::ShellyRpcResponse& response) noexcept;
 
 private:
-  const ShellyReadOnlyLocation location_;
+  const ShellyReadOnlyTargets targets_;
   std::array<char, output::kShellyRpcMaxBody> body_{};
 };
 
