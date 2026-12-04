@@ -39,8 +39,8 @@ ShellyReadOnlyHttp::exchangeDetailed(const output::ShellyRpcRequest& request,
   using Result = ShellyReadOnlyHttpResult;
   response = {};
   // Hard read-only boundary, independent of any upstream actuator flag.
-  if (!validShellyReadOnlyLocation(location_) ||
-      !output::sameShellyChannel(request.target, location_.channel) ||
+  const auto* location = targets_.find(request.target);
+  if (!location ||
       (request.method != output::ShellyRpcMethod::GetDeviceInfo &&
        request.method != output::ShellyRpcMethod::GetStatus))
     return Result::InvalidRequest;
@@ -48,7 +48,7 @@ ShellyReadOnlyHttp::exchangeDetailed(const output::ShellyRpcRequest& request,
   char payload[256]{};
   if (!output::encodeShellyRpc(request, payload, sizeof(payload)))
     return Result::InvalidRequest;
-  const auto& ip = location_.ipv4;
+  const auto& ip = location->ipv4;
   char url[48]{};
   const int length = std::snprintf(url, sizeof(url), "http://%u.%u.%u.%u/rpc",
                                    static_cast<unsigned>(ip[0]), static_cast<unsigned>(ip[1]),
