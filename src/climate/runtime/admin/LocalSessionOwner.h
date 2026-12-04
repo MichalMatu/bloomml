@@ -25,7 +25,9 @@ struct LoginObservation {
 template <typename Backend> class LocalSessionOwner final {
 public:
   explicit LocalSessionOwner(Backend& backend) noexcept : backend_(backend) {}
-  ~LocalSessionOwner() { revoke(); }
+  ~LocalSessionOwner() {
+    revoke();
+  }
   LocalSessionOwner(const LocalSessionOwner&) = delete;
   LocalSessionOwner& operator=(const LocalSessionOwner&) = delete;
 
@@ -39,10 +41,10 @@ public:
       return false;
 
     LocalSessionToken candidate{};
-    const bool ready = backend_.verify(password) && backend_.generate(candidate) &&
-                       std::any_of(candidate.begin(), candidate.end(),
-                                   [](auto byte) { return byte != 0U; }) &&
-                       (!active_ || !backend_.equal(candidate, token_));
+    const bool ready =
+        backend_.verify(password) && backend_.generate(candidate) &&
+        std::any_of(candidate.begin(), candidate.end(), [](auto byte) { return byte != 0U; }) &&
+        (!active_ || !backend_.equal(candidate, token_));
     const auto after = read();
     const bool admitted = policy_.completeAttempt(after.now_ms, after.admission, ready);
     if (admitted && before.admission == after.admission) {
