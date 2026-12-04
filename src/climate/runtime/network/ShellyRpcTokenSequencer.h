@@ -9,8 +9,7 @@ namespace growbox::app::climate_io::runtime {
 // reused. A stale response must not be relabelled as the current request.
 class ShellyRpcTokenSequencer final {
 public:
-  bool reserve(const output::ShellyRpcRequest& logical,
-               output::ShellyRpcRequest& wire) noexcept {
+  bool reserve(const output::ShellyRpcRequest& logical, output::ShellyRpcRequest& wire) noexcept {
     wire = {};
     if (pending_ || logical.token == 0U || logical.token > output::kShellyRpcMaxToken ||
         next_ == output::kShellyRpcMaxToken)
