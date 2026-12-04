@@ -33,8 +33,8 @@ public:
       return 0U;
     const WifiReadiness station = read_readiness();
     const auto after = snapshot();
-    if (!station.ready || station.generation != before.station ||
-        after.service != before.service || after.station != before.station)
+    if (!station.ready || station.generation != before.station || after.service != before.service ||
+        after.station != before.station)
       return 0U;
     return before.service;
   }
