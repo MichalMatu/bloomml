@@ -107,4 +107,47 @@ void testShellyMaintenanceAdapter() {
   binding.channel.actuator = false;
   o::ShellyMaintenanceAdapter meter(binding, expired);
   assert(meter.handles(1U) && !meter.start(req));
+
+  // One transaction/port across four strip channels and two Gen3 plugs.
+  o::ShellyMaintenanceAdapter::Bindings bindings{};
+  for (std::size_t i = 0U; i < bindings.size(); ++i) {
+    auto channel = binding.channel;
+    channel.actuator = true;
+    channel.component = static_cast<std::uint8_t>(i < 4U ? i : 0U);
+    if (i >= 4U) {
+      channel.generation = 3U;
+      channel.mac[5] = static_cast<std::uint8_t>(10U + i);
+    }
+    bindings[i] = {static_cast<o::OutputEndpointId>(i + 10U), channel};
+  }
+  FakePort shared;
+  o::ShellyMaintenanceAdapter multi(bindings, bindings.size(), shared);
+  assert(multi.valid() && !multi.handles(1U));
+  std::uint64_t last_token = 0U;
+  for (const auto& target : bindings) {
+    req.command.endpoint = target.endpoint;
+    ++req.command.sequence;
+    assert(multi.handles(target.endpoint) && multi.start(req));
+    for (auto method : {Method::GetDeviceInfo, Method::GetStatus, Method::Set, Method::GetStatus}) {
+      assert(!multi.poll(req, 101U, result));
+      assert(shared.last.method == method && shared.last.token > last_token);
+      assert(o::sameShellyChannel(shared.last.target, target.channel));
+      last_token = shared.last.token;
+      shared.ready = true;
+      shared.reported_on = true;
+      const bool complete = multi.poll(req, 102U, result);
+      if (complete)
+        assert(result.result.status == o::TransportStatus::Completed);
+    }
+    assert(o::sameAsyncRequest(req, result.request));
+  }
+  assert(shared.writes == 6U && shared.dispatches == 24U);
+  auto invalid = bindings;
+  invalid[1].endpoint = invalid[0].endpoint;
+  o::ShellyMaintenanceAdapter duplicate(invalid, invalid.size(), shared);
+  assert(!duplicate.valid() && duplicate.handles(req.command.endpoint) && !duplicate.start(req));
+  invalid = bindings;
+  invalid[1].channel = invalid[0].channel;
+  o::ShellyMaintenanceAdapter duplicateChannel(invalid, invalid.size(), shared);
+  assert(!duplicateChannel.valid());
 }
