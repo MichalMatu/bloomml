@@ -1,7 +1,9 @@
 #include "climate/runtime/admin/LocalPasswordVerifier.h"
 
 #include <algorithm>
+extern "C" {
 #include <mbedtls/constant_time.h>
+}
 #include <mbedtls/pkcs5.h>
 #include <mbedtls/platform_util.h>
 
