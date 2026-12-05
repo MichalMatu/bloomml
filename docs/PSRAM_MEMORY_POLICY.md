@@ -204,3 +204,28 @@ diagnostics, retaining the existing pins, timing and transaction
 sequence. Candidate build and architecture checks passed; no new
 hardware evidence yet. Wi-Fi association, remaining memory audit,
 IPO observation and concurrent peripheral qualification remain open.
+
+### Controlled I2C and Wi-Fi follow-up
+
+Exact f9f9121 hardware A/B: both the local HTTP/PSRAM profile and
+the isolated non-network CAPS_ALLOC profile timed out on 0x62 and
+0x68. The latter had 178,996–183,348 B internal free. A rebuild of
+historical d10d549 source with storage disabled also timed out on both
+addresses; no claim of byte-identical historical firmware. Its 14/14
+loop overruns contrast with 0/30 on restored f9f9121. Qualified HTTP
+firmware was restored after each test. Operator-authorized NVS-only
+erase completed; both I2C probes still timed out. Clean-NVS observation:
+0/78 loop overruns, internal free 94,651–98,907 B, largest 31,744 B,
+no panic, BLE fresh, SD mounted, AP/DHCP up, no joined client.
+IPO role validity varied between boots; do not close observation audit.
+A complete removal of power from MCU and sensors remains an operator
+check; no pin changes or hardware fault diagnosis asserted.
+
+With recovered internal headroom, qualify the default ESP-IDF
+Wi-Fi receive buffer settings in local HTTP only (16 static, 32 dynamic,
+16 RX BA window versus 8/16/6). Keep PSRAM policy, AP security policy,
+BLE sensor safety and all real-output locks unchanged. Architecture and
+candidate build passed; real association and memory cost require hardware
+measurement. Remaining framebuffer 4,736 B is CPU/SPI non-DMA candidate,
+not migrated yet. Explicit task-stack size reporting, dynamic allocation
+audit, IRAM/DMA ownership and concurrent stress remain open.

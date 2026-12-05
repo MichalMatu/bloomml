@@ -46,9 +46,11 @@ bool RuntimeWifiStation::initialize(bool with_ap) noexcept {
     // Low-throughput, two-client HTTP panel. Release permanently reserved
     // RX DMA buffers for association, DHCP and the concurrent BLE/display.
     // Keep a finite dynamic RX queue and a compatible Block Ack window.
+#ifndef BLOOMML_LOCAL_HTTP
     init.static_rx_buf_num = 8;
     init.dynamic_rx_buf_num = 16;
     init.rx_ba_win = 6;
+#endif
   }
 #endif
   if (esp_wifi_init(&init) != ESP_OK || esp_wifi_set_storage(WIFI_STORAGE_RAM) != ESP_OK)
