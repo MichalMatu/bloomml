@@ -180,3 +180,27 @@ Next gates:
 - Memory: audit remaining static objects, CPU-only framebuffer, queues,
   dynamic allocation ownership and IRAM/DMA constraints. Test coexistence
   and flash/cache activity before final admission. No real outputs/RF.
+
+### I2C regression isolation
+
+Installed exact 03a5ce1: 67 measured cycles, zero budget overruns,
+loop maximum 381,653 us versus prior 2,002,403 us; control maximum
+51,941 us versus prior 1,002,313 us. Both boot probes return
+ESP_ERR_TIMEOUT before Wi-Fi startup. SCD41 zero samples, RTC zero
+successful reads, BLE TP357 and Xiaomi fresh, SD mounted. IPO selected
+signals still invalid; inspect the control-loop latched path independently.
+Physical display refreshed without reported errors, but fallback text
+was not independently observed by an operator. Internal free
+93,675–98,255 B, minimum 92,643 B, largest 31,744 B; no observed panic.
+
+Historical d10d5491eb4d0df9627fa37a219fbaa66228eb0c (Dec 3) had
+documented 1800 s stability and trusted RTC / fresh sensor evidence.
+The bus driver and board configuration are unchanged between that
+baseline and 03a5ce1. No cached image containing the historical SHA
+was found in the enumerated build directories. Do not equate lack of
+a cached binary with lack of source history. The cause of the I2C
+failure is not yet isolated. Add read-only line-level and probe
+diagnostics, retaining the existing pins, timing and transaction
+sequence. Candidate build and architecture checks passed; no new
+hardware evidence yet. Wi-Fi association, remaining memory audit,
+IPO observation and concurrent peripheral qualification remain open.
