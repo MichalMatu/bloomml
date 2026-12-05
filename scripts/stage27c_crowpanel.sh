@@ -23,7 +23,7 @@ if [[ "${GROWBOX_RF433_LOOPBACK_ENABLED:-0}" == "1" ]]; then
   SDKCONFIG_DEFAULTS+=";config/idf/sdkconfig.defaults.stage28rf"
 fi
 
-# Independent local HTTP candidate: observer only, no Shelly/HTTPS lab authority.
+# Independent local HTTP candidate: protected network setup, no physical output authority.
 if [[ "${BLOOMML_LOCAL_HTTP:-0}" == "1" ]]; then
   if [[ "$COMMAND" != "build" && "$COMMAND" != "configure" ]]; then
     if [[ "$COMMAND" != "flash" ||
@@ -53,6 +53,18 @@ if [[ "${BLOOMML_LOCAL_HTTP:-0}" == "1" ]]; then
     echo "Local HTTP candidate requires an isolated locked build directory" >&2
     exit 2
   fi
+  # First boot exposes a unique AP key only on the physical display.
+  # Explicitly set this profile's values instead of inheriting stale cache.
+  if [[ "${GROWBOX_EINK_DISPLAY_ENABLED:-1}" != "1" ]]; then
+    echo "Local HTTP network setup requires the physical e-ink display" >&2
+    exit 2
+  fi
+  export GROWBOX_EINK_DISPLAY_ENABLED=1
+  export GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED=0
+  export GROWBOX_STAGE28_THERMAL_TEST_SEQUENCE_ENABLED=0
+  export GROWBOX_RF433_LOOPBACK_ENABLED=0
+  export GROWBOX_RF433_REMOTE_CAPTURE_ENABLED=0
+  export GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED=1
   SDKCONFIG_DEFAULTS+=";config/idf/sdkconfig.defaults.shelly_readonly"
 fi
 

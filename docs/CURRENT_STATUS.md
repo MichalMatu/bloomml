@@ -17,6 +17,9 @@ Receipt la-bloomml-wifi-mvp-integration-20261205-v2: four browser simulations
 (mobile/desktop, light/dark), 24/24 native C++ suites, 24/24 Python tests,
 NVS and five architecture gates PASS. The preceding v1 receipt passed
 135/135 frontend tests. The linked candidate retains 63% app partition.
+The exact-source image at 52b2b8f was rejected for hardware acceptance
+because its cached e-ink setting was disabled. The isolated HTTP build
+must enforce the display-enabled configuration before flash.
 No new physical tests or flash occurred. See [NEXT_CHAT.md](NEXT_CHAT.md)
 for exact-build and hardware acceptance instructions.
 

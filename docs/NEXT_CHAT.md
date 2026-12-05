@@ -37,7 +37,9 @@ Network to scan or enter an SSID and password. AP+STA retains the setup AP;
 STA closes it after confirmed association and a result-readback window.
 On station loss it restores the setup AP and retries. The saved profile
 survives reboot; NVS at-rest encryption is not enabled. A working e-ink
-display is required for normal first setup. Do not copy passwords into task
+display is required for normal first setup. The local HTTP build requires
+GROWBOX_EINK_DISPLAY_ENABLED=1; do not install the earlier disabled-display
+candidate from 52b2b8f. Do not copy passwords into task
 logs or browser-test artifacts. No terminal is required for normal setup.
 
 Software evidence: la-bloomml-wifi-mvp-integration-20261205-v1 and v2;

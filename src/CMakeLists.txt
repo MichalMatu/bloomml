@@ -307,8 +307,11 @@ if("$ENV{BLOOMML_LAB_NATIVE_HTTPS_COMPILE}" STREQUAL "1")
   endif()
 endif()
 
-# Local read-only panel: independent of TLS commissioning and physical writes.
+# Local network setup: independent of TLS commissioning and physical writes.
 if("$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1")
+  if(NOT GROWBOX_EINK_DISPLAY_ENABLED)
+    message(FATAL_ERROR "Local HTTP network setup requires the physical e-ink display")
+  endif()
   if(NOT GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs"
       OR "$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1"
       OR "$ENV{BLOOMML_LAB_NATIVE_HTTP_COMPILE}" STREQUAL "1"
