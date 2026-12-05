@@ -247,12 +247,24 @@ static void testLocalWifiStore() {
   assert(store.loadProfile(saved) == LocalWifiStoreResult::Missing);
   assert(saved.mode == LocalWifiMode::Ap);
   RuntimeWifiConfig setup{};
+  persistent["gb_wifi"]["setup_v1"] = Bytes(100U, 1U);
   assert(store.loadSetupAp(setup) == LocalWifiStoreResult::Missing);
+  assert(persistent["gb_wifi"]["setup_v1"] == Bytes(100U, 1U));
   setup.ssid[0] = 'a';
   setup.ssid_length = 1U;
   setup.password.fill('x');
-  setup.password_length = 8U;
+  setup.password_length = 7U;
   assert(store.saveSetupAp(setup) == LocalWifiStoreResult::Invalid);
+  setup.password_length = 0U;
+  assert(store.saveSetupAp(setup) == LocalWifiStoreResult::Ok);
+  reboot();
+  assert(store.loadSetupAp(setup) == LocalWifiStoreResult::Ok && setup.password_length == 0U);
+  setup.password.fill('x');
+  setup.password_length = 8U;
+  assert(store.saveSetupAp(setup) == LocalWifiStoreResult::Ok);
+  reboot();
+  assert(store.loadSetupAp(setup) == LocalWifiStoreResult::Ok && setup.password_length == 8U);
+  setup.password.fill('x');
   setup.password_length = 20U;
   assert(store.saveSetupAp(setup) == LocalWifiStoreResult::Ok);
   saved.mode = LocalWifiMode::Sta;
@@ -281,6 +293,9 @@ static void testLocalWifiStore() {
   assert(store.loadProfile(loaded) == LocalWifiStoreResult::Invalid);
   assert(loaded.mode == LocalWifiMode::Ap && loaded.station.password_length == 0U);
   assert(persistent["gb_wifi"]["profile_v1"][0] == 9U);
+  persistent["gb_wifi"]["setup_v2"][0] = 9U;
+  assert(store.loadSetupAp(setup) == LocalWifiStoreResult::Invalid);
+  assert(setup.password_length == 0U && setup.ssid_length == 0U);
   assert(persistent["gb_outstate"]["keep"] == Bytes{42U});
 }
 

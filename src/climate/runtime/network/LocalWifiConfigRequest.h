@@ -6,6 +6,26 @@
 
 namespace growbox::app::climate_io::runtime {
 
+// AP security changes have their own bounded request, independent of STA settings.
+inline bool decodeLocalApPassword(std::string_view body, RuntimeWifiConfig& output) noexcept {
+  clearRuntimeWifiConfig(output);
+  if (body == "ap_password")
+    return true;
+  constexpr std::string_view prefix = "ap_password ";
+  if (body.substr(0, prefix.size()) != prefix)
+    return false;
+  const auto password = body.substr(prefix.size());
+  if (password.size() < 8U || password.size() > 63U)
+    return false;
+  for (const auto c : password)
+    if (c < 32 || c > 126)
+      return false;
+  output.password_length = password.size();
+  for (std::size_t i = 0; i < password.size(); ++i)
+    output.password[i] = static_cast<std::uint8_t>(password[i]);
+  return true;
+}
+
 // Small canonical body, not a URL/query string. No allocation, no logging.
 // AP or STA/APSTA plus the existing bounded private credential encoding.
 inline bool decodeLocalWifiRequest(std::string_view body, LocalWifiProfile& output) noexcept {

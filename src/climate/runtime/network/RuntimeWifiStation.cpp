@@ -90,7 +90,7 @@ bool RuntimeWifiStation::configureAp(const RuntimeWifiConfig& config) noexcept {
   ap.ap.ssid_len = static_cast<std::uint8_t>(config.ssid_length);
   std::memcpy(ap.ap.password, config.password.data(), config.password_length);
   ap.ap.channel = 1U;
-  ap.ap.authmode = WIFI_AUTH_WPA2_PSK;
+  ap.ap.authmode = config.password_length ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
   ap.ap.max_connection = 2U;
   ap.ap.pmf_cfg.capable = true;
   const auto status = esp_wifi_set_config(WIFI_IF_AP, &ap);
@@ -110,37 +110,23 @@ void RuntimeWifiStation::observeAp(bool active) noexcept {
 
 bool RuntimeWifiStation::generateLocalSetupAp(RuntimeWifiConfig& config) noexcept {
   wipe(&config, sizeof(config));
-  // Start an unassociated STA only to enable RF entropy; no open AP and
-  // no association attempt. ESP-IDF 5.5 ESP32-S3 RNG requires active RF.
+  // Generate only the device-specific SSID. Do not invent a password.
   if (!initialize(true) || esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK || !startDriver())
     return false;
-  std::array<std::uint8_t, 12U> random{};
   std::array<std::uint8_t, 6U> mac{};
-  esp_fill_random(random.data(), random.size());
   const bool mac_ok = esp_wifi_get_mac(WIFI_IF_STA, mac.data()) == ESP_OK;
   const bool stopped = esp_wifi_stop() == ESP_OK;
   started_ = !stopped;
-  if (!mac_ok || !stopped) {
-    wipe(random.data(), random.size());
+  if (!mac_ok || !stopped)
     return false;
-  }
   char ssid[24]{};
   const auto length =
       std::snprintf(ssid, sizeof(ssid), "BloomML-%02X%02X%02X", static_cast<unsigned>(mac[3]),
                     static_cast<unsigned>(mac[4]), static_cast<unsigned>(mac[5]));
-  constexpr char hex[] = "0123456789ABCDEF";
-  if (length <= 0 || static_cast<std::size_t>(length) >= sizeof(ssid)) {
-    wipe(random.data(), random.size());
+  if (length <= 0 || static_cast<std::size_t>(length) >= sizeof(ssid))
     return false;
-  }
   config.ssid_length = static_cast<std::size_t>(length);
   std::memcpy(config.ssid.data(), ssid, config.ssid_length);
-  config.password_length = random.size() * 2U;
-  for (std::size_t i = 0; i < random.size(); ++i) {
-    config.password[i * 2U] = hex[random[i] >> 4U];
-    config.password[i * 2U + 1U] = hex[random[i] & 15U];
-  }
-  wipe(random.data(), random.size());
   return validLocalSetupAp(config);
 }
 
@@ -175,6 +161,13 @@ bool RuntimeWifiStation::applyLocal(const LocalWifiProfile& profile) noexcept {
   if (esp_wifi_set_mode(WIFI_MODE_APSTA) != ESP_OK || !configureStation(profile.station))
     return false;
   return esp_wifi_connect() == ESP_OK;
+}
+
+bool RuntimeWifiStation::updateLocalAp(const RuntimeWifiConfig& config) noexcept {
+  if (!started_ || !apReadiness().ready || !configureAp(config))
+    return false;
+  // Revoke existing associations so old open clients must authenticate again.
+  return esp_wifi_deauth_sta(0U) == ESP_OK;
 }
 
 bool RuntimeWifiStation::finishLocalSta() noexcept {

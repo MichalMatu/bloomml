@@ -92,7 +92,8 @@ LocalWifiMode RuntimeWifiProvisioningTask::configuredMode() const noexcept {
 }
 
 bool RuntimeWifiProvisioningTask::submitLocal(const LocalWifiProfile& profile) noexcept {
-  if (!validLocalWifiProfile(profile) || !apReadiness().ready)
+  if (!validLocalWifiProfile(profile) || !apReadiness().ready ||
+      (profile.mode != LocalWifiMode::Ap && !apProtected()))
     return false;
   portENTER_CRITICAL(&lock_);
   const bool accepted = state_ == State::Started && !local_busy_;
@@ -102,6 +103,33 @@ bool RuntimeWifiProvisioningTask::submitLocal(const LocalWifiProfile& profile) n
     local_busy_ = true;
     local_result_ = LocalResult::Pending;
   }
+  portEXIT_CRITICAL(&lock_);
+  return accepted;
+}
+
+bool RuntimeWifiProvisioningTask::apProtected() const noexcept {
+  portENTER_CRITICAL(&lock_);
+  const bool protected_ap = setup_ap_.password_length != 0U;
+  portEXIT_CRITICAL(&lock_);
+  return protected_ap;
+}
+
+bool RuntimeWifiProvisioningTask::submitLocalApPassword(
+    const RuntimeWifiConfig& password) noexcept {
+  if (!apReadiness().ready)
+    return false;
+  portENTER_CRITICAL(&lock_);
+  RuntimeWifiConfig candidate = setup_ap_;
+  candidate.password = password.password;
+  candidate.password_length = password.password_length;
+  const bool accepted = state_ == State::Started && !local_busy_ && validLocalSetupAp(candidate);
+  if (accepted) {
+    ap_pending_ = candidate;
+    ap_queued_ = true;
+    local_busy_ = true;
+    local_result_ = LocalResult::Pending;
+  }
+  clearRuntimeWifiConfig(candidate);
   portEXIT_CRITICAL(&lock_);
   return accepted;
 }
@@ -159,9 +187,10 @@ void RuntimeWifiProvisioningTask::readSetupDisplay(std::array<char, 28U>& ssid,
   if (!apReadiness().ready)
     return;
   portENTER_CRITICAL(&lock_);
-  if (setup_ap_.ssid_length < ssid.size() && setup_ap_.password_length < password.size()) {
+  if (setup_ap_.ssid_length < ssid.size()) {
     std::memcpy(ssid.data(), setup_ap_.ssid.data(), setup_ap_.ssid_length);
-    std::memcpy(password.data(), setup_ap_.password.data(), setup_ap_.password_length);
+    const char* state = setup_ap_.password_length ? "Set" : "None";
+    std::memcpy(password.data(), state, std::strlen(state));
   }
   portEXIT_CRITICAL(&lock_);
 }
@@ -174,12 +203,13 @@ void RuntimeWifiProvisioningTask::runLocal() noexcept {
   RuntimeWifiConfig setup{};
   LocalWifiProfile profile{};
   const auto setup_status = store.loadSetupAp(setup);
-  const bool existing = setup_status == LocalWifiStoreResult::Ok && setup.ssid_length < 28U &&
-                        setup.password_length == 24U;
-  const bool created = !existing && setup_status != LocalWifiStoreResult::Unavailable &&
+  const bool existing = setup_status == LocalWifiStoreResult::Ok && setup.ssid_length < 28U;
+  // Missing v2 record means fresh open AP, including the deliberate v1 migration.
+  // Never downgrade an unreadable or corrupt v2 protected record to open.
+  const bool created = setup_status == LocalWifiStoreResult::Missing &&
                        station_.generateLocalSetupAp(setup) &&
                        store.saveSetupAp(setup) == LocalWifiStoreResult::Ok;
-  // Missing/corrupt station profile means protected AP recovery, not erase.
+  // Missing/corrupt station profile means AP recovery, not erase.
   (void)store.loadProfile(profile);
   const bool ok = (existing || created) && station_.beginLocal(setup, profile);
   portENTER_CRITICAL(&lock_);
@@ -199,7 +229,14 @@ void RuntimeWifiProvisioningTask::runLocal() noexcept {
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(1000U));
     LocalWifiProfile candidate{};
+    RuntimeWifiConfig ap_candidate{};
     portENTER_CRITICAL(&lock_);
+    const bool ap_change = ap_queued_;
+    if (ap_change) {
+      ap_candidate = ap_pending_;
+      clearRuntimeWifiConfig(ap_pending_);
+      ap_queued_ = false;
+    }
     const bool queued = local_queued_;
     const bool scan = scan_queued_;
     scan_queued_ = false;
@@ -210,6 +247,40 @@ void RuntimeWifiProvisioningTask::runLocal() noexcept {
       local_queued_ = false;
     }
     portEXIT_CRITICAL(&lock_);
+    if (ap_change) {
+      // Let the accepted HTTP response leave before changing AP association.
+      vTaskDelay(pdMS_TO_TICKS(1500U));
+      const bool applied = station_.updateLocalAp(ap_candidate);
+      const bool saved = applied && store.saveSetupAp(ap_candidate) == LocalWifiStoreResult::Ok;
+      if (!saved) {
+        // Old durable settings remain the source of truth on failure.
+        RuntimeWifiConfig previous{};
+        portENTER_CRITICAL(&lock_);
+        previous = setup_ap_;
+        portEXIT_CRITICAL(&lock_);
+        const bool restored = station_.updateLocalAp(previous);
+        clearRuntimeWifiConfig(previous);
+        if (!restored) {
+          // A failed rollback is not an admitted configuration.
+          portENTER_CRITICAL(&lock_);
+          state_ = State::Failed;
+          portEXIT_CRITICAL(&lock_);
+        }
+      }
+      portENTER_CRITICAL(&lock_);
+      if (saved) {
+        clearRuntimeWifiConfig(setup_ap_);
+        setup_ap_ = ap_candidate;
+      }
+      clearRuntimeWifiConfig(ap_candidate);
+      local_result_ = saved ? LocalResult::Saved : LocalResult::Failed;
+      local_busy_ = false;
+      const bool failed = state_ == State::Failed;
+      portEXIT_CRITICAL(&lock_);
+      if (failed)
+        return;
+      continue;
+    }
     if (scan) {
       LocalScanResult result{};
       (void)station_.scanLocal(result);

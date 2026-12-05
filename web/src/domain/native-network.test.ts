@@ -3,6 +3,7 @@ import {
   decodeNetworkStatus,
   decodeNetworkScan,
   encodeWifiRequest,
+  encodeApPassword,
 } from "./native-network"
 
 const sta = {
@@ -13,6 +14,7 @@ const sta = {
   ap_ip: null,
   configuration_available: false,
   setup_access: false,
+  ap_protected: true,
   operation: "idle",
 }
 
@@ -58,6 +60,18 @@ describe("network status contract", () => {
     expect(() => encodeWifiRequest("sta", "a".repeat(33), "12345678")).toThrow()
     expect(() => encodeWifiRequest("sta", "a", "short")).toThrow()
     expect(() => encodeWifiRequest("sta", "", "12345678", "00")).toThrow()
+  })
+  it("encodes optional AP security independently of the station", () => {
+    expect(encodeApPassword("")).toBe("ap_password")
+    expect(encodeApPassword("myPass123")).toBe("ap_password myPass123")
+    expect(() => encodeApPassword("short")).toThrow()
+    expect(() => encodeApPassword("x".repeat(64))).toThrow()
+    expect(
+      decodeNetworkStatus({ ...sta, ap_protected: false }).ap_protected
+    ).toBe(false)
+    expect(() =>
+      decodeNetworkStatus({ ...sta, ap_protected: "false" })
+    ).toThrow()
   })
   it("bounds and deduplicates scan results", () => {
     const item = { ssid_hex: "6162", rssi: -45, supported: true }

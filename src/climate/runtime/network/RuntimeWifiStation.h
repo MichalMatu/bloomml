@@ -25,10 +25,11 @@ public:
   bool begin(const RuntimeWifiConfig& config) noexcept;
 #ifdef BLOOMML_LOCAL_HTTP
   // Only the provisioning owner task may call these, never an HTTP handler.
-  // Local startup always retains a WPA2 setup AP until STA is proven ready.
+  // Local startup retains a setup AP until STA is proven ready.
   bool generateLocalSetupAp(RuntimeWifiConfig& config) noexcept;
   bool beginLocal(const RuntimeWifiConfig& setup_ap, const LocalWifiProfile& profile) noexcept;
   bool applyLocal(const LocalWifiProfile& profile) noexcept;
+  bool updateLocalAp(const RuntimeWifiConfig& config) noexcept;
   bool finishLocalSta() noexcept;
   bool retryLocalSta() noexcept;
   bool scanLocal(LocalScanResult& result) noexcept;

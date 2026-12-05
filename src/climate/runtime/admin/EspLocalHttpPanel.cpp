@@ -247,10 +247,16 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
         return ESP_FAIL;
       offset += static_cast<std::size_t>(n);
     }
+    const std::string_view payload(body.bytes.data(), offset);
     LocalWifiProfile profile{};
-    const bool valid = decodeLocalWifiRequest(std::string_view(body.bytes.data(), offset), profile);
+    RuntimeWifiConfig ap_password{};
+    const bool ap_change = payload.substr(0, 11U) == "ap_password";
+    const bool valid = ap_change ? decodeLocalApPassword(payload, ap_password)
+                                 : decodeLocalWifiRequest(payload, profile);
     const bool accepted = valid && admitted() == service && self.setupClient(*request, true) &&
-                          self.wifi_.submitLocal(profile);
+                          (ap_change ? self.wifi_.submitLocalApPassword(ap_password)
+                                     : self.wifi_.submitLocal(profile));
+    clearRuntimeWifiConfig(ap_password);
     clearRuntimeWifiConfig(profile.station);
     if (!valid) {
       (void)httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Invalid Wi-Fi settings");
@@ -282,15 +288,15 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
     (void)formatIp(station, sta_ip, sizeof(sta_ip));
     (void)formatIp(ap, ap_ip, sizeof(ap_ip));
     const bool setup_access = self.setupClient(*request, false);
-    const int size =
-        std::snprintf(json, sizeof(json),
-                      "{\"schema_version\":1,\"configured_mode\":\"%s\","
-                      "\"active_mode\":\"%s\",\"sta_ip\":%s,"
-                      "\"ap_ip\":%s,\"configuration_available\":%s,"
-                      "\"setup_access\":%s,\"operation\":\"%s\"}",
-                      localWifiModeName(configured), localWifiModeName(active), sta_ip, ap_ip,
-                      setup_access && !self.wifi_.localBusy() ? "true" : "false",
-                      setup_access ? "true" : "false", self.wifi_.localResult());
+    const int size = std::snprintf(
+        json, sizeof(json),
+        "{\"schema_version\":1,\"configured_mode\":\"%s\","
+        "\"active_mode\":\"%s\",\"sta_ip\":%s,"
+        "\"ap_ip\":%s,\"configuration_available\":%s,"
+        "\"setup_access\":%s,\"ap_protected\":%s,\"operation\":\"%s\"}",
+        localWifiModeName(configured), localWifiModeName(active), sta_ip, ap_ip,
+        setup_access && !self.wifi_.localBusy() ? "true" : "false", setup_access ? "true" : "false",
+        self.wifi_.apProtected() ? "true" : "false", self.wifi_.localResult());
     if ((station.ready || ap.ready) && admitted() == service && size > 0 &&
         static_cast<std::size_t>(size) < sizeof(json) &&
         httpd_resp_set_type(request, "application/json") == ESP_OK)

@@ -43,6 +43,7 @@ try:
                     "ap_ip": "192.168.4.1",
                     "configuration_available": True,
                     "setup_access": True,
+                    "ap_protected": False,
                     "operation": "idle",
                 }
                 scan = {"state": "idle", "networks": []}
@@ -67,8 +68,14 @@ try:
                         route.fulfill(json=scan)
 
                 def configure(route):
-                    posts.append(route.request.post_data)
-                    status.update(operation="failed")
+                    body = route.request.post_data
+                    posts.append(body)
+                    if body == "ap_password":
+                        status.update(operation="saved", ap_protected=False)
+                    elif body == "ap_password synthetic-ap":
+                        status.update(operation="saved", ap_protected=True)
+                    else:
+                        status.update(operation="failed")
                     route.fulfill(status=202, body="Pending")
 
                 page.route(
@@ -86,6 +93,13 @@ try:
                 expect(page.locator("html")).to_have_class(theme)
                 page.locator("#wifi-mode").click()
                 page.get_by_role("option", name="AP + STA — both networks", exact=True).click()
+                expect(page.locator("#wifi-password")).to_have_count(0)
+                expect(page.get_by_role("button", name="Save & Connect")).to_be_disabled()
+                expect(page.get_by_role("button", name="Make open")).to_have_count(0)
+                page.locator("#ap-password").fill("synthetic-ap")
+                page.get_by_role("button", name="Save password").click()
+                expect(page.get_by_role("button", name="Make open")).to_be_visible(timeout=10000)
+                expect(page.locator("#ap-password")).to_have_value("")
                 page.get_by_role("button", name="Scan networks").click()
                 expect(
                     page.get_by_text("Select a compatible network or enter SSID manually.")
@@ -100,9 +114,11 @@ try:
                         "Connection trial failed. Previous configuration retained; retry on the setup AP."
                     )
                 ).to_be_visible(timeout=10000)
-                assert posts == ["scan", "ap_sta 546573742d57694669 73796e746865746963313233"], (
-                    posts
-                )
+                assert posts == [
+                    "ap_password synthetic-ap",
+                    "scan",
+                    "ap_sta 546573742d57694669 73796e746865746963313233",
+                ], posts
                 expect(page.locator("#wifi-password")).to_have_value("")
                 assert page.evaluate(
                     "document.documentElement.scrollWidth <= window.innerWidth + 1"
@@ -110,6 +126,11 @@ try:
                 page.screenshot(
                     path=str(artifacts / f"network-{width}-{theme}.png"), full_page=True
                 )
+                page.get_by_role("button", name="Make open").click()
+                expect(page.locator("#wifi-password")).to_have_count(0, timeout=10000)
+                expect(page.get_by_role("button", name="Save & Connect")).to_be_disabled()
+                expect(page.get_by_role("button", name="Make open")).to_have_count(0)
+                assert posts[-1] == "ap_password"
                 # Change mode and verify hidden inputs, then simulate LAN access.
                 page.locator("#wifi-mode").click()
                 page.get_by_role("option", name="AP — local network only", exact=True).click()
@@ -123,17 +144,16 @@ try:
                     configuration_available=False,
                 )
                 expect(
-                    page.get_by_text(
-                        "Network changes are available only from the protected device AP."
-                    )
+                    page.get_by_text("Network changes are available only from the device AP.")
                 ).to_be_visible(timeout=10000)
                 expect(page.get_by_role("button", name="Save & Connect")).to_have_count(0)
                 expect(page.locator("#wifi-password")).to_have_count(0)
                 expect(page.get_by_role("button", name="Scan networks")).to_have_count(0)
-                assert len(posts) == 2
+                expect(page.locator("#ap-password")).to_have_count(0)
+                assert len(posts) == 4
                 assert not errors, errors
                 print(
-                    f"BROWSER_PASS {width}x{height} {theme}: scan, failed save, secret cleared, AP-only write, no overflow"
+                    f"BROWSER_PASS {width}x{height} {theme}: open AP, set/remove password, scan, failed save, secret cleared, AP-only write, no overflow"
                 )
                 context.close()
         browser.close()

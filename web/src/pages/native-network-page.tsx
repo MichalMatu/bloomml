@@ -32,6 +32,7 @@ import {
   readNetworkScan,
   requestNetworkScan,
   saveNetworkConfiguration,
+  saveApPassword,
   wifiModeLabels,
 } from "@/domain/native-network"
 import type {
@@ -48,6 +49,8 @@ export function NativeNetworkPage() {
   const [ssid, setSsid] = useState("")
   const [selected, setSelected] = useState("manual")
   const [password, setPassword] = useState("")
+  const [apPassword, setApPassword] = useState("")
+  const [apMessage, setApMessage] = useState("")
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
   const initialized = useRef(false)
@@ -103,9 +106,37 @@ export function NativeNetworkPage() {
     }
   }
 
+  async function changeApPassword(value: string) {
+    if (!status?.configuration_available || busy) return
+    setBusy(true)
+    setApMessage("")
+    try {
+      await saveApPassword(value)
+      setApMessage(
+        "Change requested. Reconnect to BloomML using the new security settings."
+      )
+    } catch (error) {
+      setApMessage(
+        error instanceof Error
+          ? error.message
+          : "AP settings could not be submitted."
+      )
+    } finally {
+      setApPassword("")
+      setBusy(false)
+      setRefresh((n) => n + 1)
+    }
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault()
     if (!status?.configuration_available || busy) return
+    if (mode !== "ap" && !status.ap_protected) {
+      setMessage(
+        "Protect the access point before entering home Wi-Fi credentials."
+      )
+      return
+    }
     if (
       mode !== "ap" &&
       selected !== "manual" &&
@@ -152,6 +183,10 @@ export function NativeNetworkPage() {
     ],
     ["Station IP", status?.sta_ip ?? "Unavailable"],
     ["Access point IP", status?.ap_ip ?? "Unavailable"],
+    [
+      "AP security",
+      status ? (status.ap_protected ? "WPA2" : "Open") : "Unavailable",
+    ],
   ]
   const disabled = busy || !status?.configuration_available
   const previous = lastStatus?.operation === "saved" ? lastStatus.sta_ip : null
@@ -206,10 +241,75 @@ export function NativeNetworkPage() {
       </Card>
       <Card>
         <CardHeader>
+          <CardTitle>Access point password</CardTitle>
+          <CardDescription>
+            Open by default. Set your own password to protect the BloomML Wi-Fi.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {status?.setup_access || lastStatus?.setup_access ? (
+            <form
+              autoComplete="off"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (apPassword) void changeApPassword(apPassword)
+              }}
+            >
+              <AppCardBody>
+                <AppFormField label="AP password" htmlFor="ap-password">
+                  <Input
+                    id="ap-password"
+                    type="password"
+                    value={apPassword}
+                    disabled={disabled}
+                    minLength={8}
+                    maxLength={63}
+                    required
+                    autoComplete="new-password"
+                    onChange={(event) => setApPassword(event.target.value)}
+                  />
+                </AppFormField>
+                <AppMutedText>
+                  An open AP is accessible to nearby devices. Choose a unique
+                  password, then reconnect before entering home Wi-Fi
+                  credentials. Changing security disconnects clients.
+                </AppMutedText>
+                <AppActionRow>
+                  <Button
+                    type="submit"
+                    disabled={disabled || apPassword.length < 8}
+                  >
+                    Save password
+                  </Button>
+                  {status?.ap_protected && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={disabled}
+                      onClick={() => void changeApPassword("")}
+                    >
+                      Make open
+                    </Button>
+                  )}
+                </AppActionRow>
+                <div role="status" aria-live="polite">
+                  {apMessage}
+                </div>
+              </AppCardBody>
+            </form>
+          ) : (
+            <AppMutedText>
+              Join the BloomML AP to change its password.
+            </AppMutedText>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
           <CardTitle>Wi-Fi configuration</CardTitle>
           <CardDescription>
-            Join the protected BloomML access point shown on the physical
-            display to configure the network.
+            Join the BloomML access point shown on the physical display to
+            configure the network.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -238,7 +338,13 @@ export function NativeNetworkPage() {
                     </SelectContent>
                   </Select>
                 </AppFormField>
-                {mode !== "ap" && (
+                {mode !== "ap" && !status?.ap_protected && (
+                  <AppMutedText>
+                    Set an AP password and reconnect before entering home Wi-Fi
+                    credentials.
+                  </AppMutedText>
+                )}
+                {mode !== "ap" && status?.ap_protected && (
                   <>
                     <AppActionRow>
                       <Button
@@ -319,7 +425,12 @@ export function NativeNetworkPage() {
                   unavailable.
                 </AppMutedText>
                 <AppActionRow>
-                  <Button type="submit" disabled={disabled}>
+                  <Button
+                    type="submit"
+                    disabled={
+                      disabled || (mode !== "ap" && !status?.ap_protected)
+                    }
+                  >
                     Save &amp; Connect
                   </Button>
                 </AppActionRow>
@@ -336,7 +447,7 @@ export function NativeNetworkPage() {
             </form>
           ) : (
             <AppMutedText>
-              Network changes are available only from the protected device AP.
+              Network changes are available only from the device AP.
             </AppMutedText>
           )}
         </CardContent>

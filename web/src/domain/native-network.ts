@@ -9,6 +9,7 @@ export interface NetworkStatus {
   ap_ip: string | null
   configuration_available: boolean
   setup_access: boolean
+  ap_protected: boolean
   operation: NetworkOperation
 }
 
@@ -60,6 +61,7 @@ export function decodeNetworkStatus(value: unknown): NetworkStatus {
     !isIp(data.ap_ip) ||
     typeof data.configuration_available !== "boolean" ||
     typeof data.setup_access !== "boolean" ||
+    typeof data.ap_protected !== "boolean" ||
     !(
       data.operation === "idle" ||
       data.operation === "pending" ||
@@ -81,6 +83,7 @@ export function decodeNetworkStatus(value: unknown): NetworkStatus {
     ap_ip: data.ap_ip,
     configuration_available: data.configuration_available,
     setup_access: data.setup_access,
+    ap_protected: data.ap_protected,
     operation: data.operation,
   }
 }
@@ -198,6 +201,17 @@ async function submit(path: string, body?: string): Promise<void> {
 
 export function requestNetworkScan(): Promise<void> {
   return submit("/api/v1/network/scan")
+}
+
+export function encodeApPassword(password: string): string {
+  if (password === "") return "ap_password"
+  if (!/^[ -~]{8,63}$/.test(password))
+    throw new Error("Use 8–63 printable ASCII characters.")
+  return "ap_password " + password
+}
+
+export function saveApPassword(password: string): Promise<void> {
+  return submit("/api/v1/network/config", encodeApPassword(password))
 }
 
 export function saveNetworkConfiguration(

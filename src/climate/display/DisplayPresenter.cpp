@@ -295,12 +295,10 @@ void buildSystemPage(const DisplaySnapshot& snapshot, DisplayPageModel& page) no
   if (network.enabled) {
     (void)appendLine(page, "STA IP", network.sta_ip[0] ? network.sta_ip.data() : "--");
     (void)appendLine(page, "AP IP", network.ap_ip[0] ? network.ap_ip.data() : "--");
-    if (network.setup_ssid[0] && network.setup_password[0]) {
+    if (network.setup_ssid[0]) {
       (void)appendLine(page, "AP SSID", network.setup_ssid.data());
-      std::snprintf(value, sizeof(value), "%.12s", network.setup_password.data());
-      (void)appendLine(page, "Key 1/2", value);
-      std::snprintf(value, sizeof(value), "%.12s", network.setup_password.data() + 12U);
-      (void)appendLine(page, "Key 2/2", value);
+      (void)appendLine(page, "Password",
+                       network.setup_password[0] ? network.setup_password.data() : "Unknown");
     }
     (void)appendLine(page, "Mode", modeName(snapshot.lifecycle_mode));
     formatSafety(snapshot, value, sizeof(value));

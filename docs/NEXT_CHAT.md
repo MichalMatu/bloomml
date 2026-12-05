@@ -82,3 +82,15 @@ acceptance from a successful flash. No IPO activation or ML Active.
 [H1 SD/freshness](checkpoints/2026-12-03-bloomml-h1-sd-freshness.md);
 [Shelly checkpoint](checkpoints/2026-12-03-shelly-transport-integration.md).
 Historical firmware IDs and older plans are not current installation state.
+
+## Local HTTP AP security revision (2026-12-05)
+
+Operator requested open AP by default and optional user-chosen WPA2 password.
+The isolated HTTP observer build retains physical output/RF locks. The new
+setup_v2 record intentionally supersedes generated setup_v1 credentials once,
+without erasing the station profile or other NVS. A corrupt/unavailable v2
+record does not silently downgrade to open. Only associated AP clients may
+change AP security; open AP is unauthenticated and HTTP is not encrypted.
+Set a unique AP password and reconnect before submitting home Wi-Fi credentials.
+The System display shows AP password state, not the secret. No change to TLS,
+output authority, IPO, or other firmware profiles. Hardware acceptance pending.

@@ -30,11 +30,13 @@ public:
   WifiReadiness listenerReadiness() const noexcept;
   LocalWifiMode configuredMode() const noexcept;
   bool submitLocal(const LocalWifiProfile& profile) noexcept;
+  bool submitLocalApPassword(const RuntimeWifiConfig& password) noexcept;
+  bool apProtected() const noexcept;
   bool localBusy() const noexcept;
   bool requestLocalScan() noexcept;
   LocalScanResult localScan() const noexcept;
   const char* localResult() const noexcept;
-  // Only for the physical display. Never expose or log this data.
+  // Physical display receives SSID and password state, never the secret.
   void readSetupDisplay(std::array<char, 28U>& ssid,
                         std::array<char, 28U>& password) const noexcept;
 #endif
@@ -46,6 +48,8 @@ private:
   RuntimeWifiConfig pending_{};
 #ifdef BLOOMML_LOCAL_HTTP
   RuntimeWifiConfig setup_ap_{};
+  RuntimeWifiConfig ap_pending_{};
+  bool ap_queued_{};
   LocalWifiMode configured_mode_{LocalWifiMode::Ap};
   LocalWifiProfile local_pending_{};
   bool local_queued_{};

@@ -26,6 +26,11 @@ int main() {
   profile.station.password.fill('x');
   profile.station.password_length = 8U;
   check(validLocalWifiProfile(profile));
+  check(validLocalSetupAp(profile.station));
+  profile.station.password_length = 0U;
+  check(validLocalSetupAp(profile.station));
+  check(!validRuntimeWifiConfig(profile.station));
+  profile.station.password_length = 7U;
   check(!validLocalSetupAp(profile.station));
   profile.station.password_length = 16U;
   check(validLocalSetupAp(profile.station));
@@ -50,6 +55,16 @@ int main() {
     check(!decodeLocalWifiRequest(invalid, profile));
     check(profile.station.password_length == 0U && profile.mode == LocalWifiMode::Ap);
   }
+
+  RuntimeWifiConfig ap_password{};
+  check(decodeLocalApPassword("ap_password", ap_password));
+  check(ap_password.password_length == 0U);
+  check(decodeLocalApPassword("ap_password abcdefgh", ap_password));
+  check(ap_password.password_length == 8U && ap_password.password[0] == 'a');
+  check(!decodeLocalApPassword("ap_password short", ap_password));
+  check(!decodeLocalApPassword("ap_password ", ap_password));
+  check(!decodeLocalApPassword("ap_passwordabcdefgh", ap_password));
+  check(!decodeLocalApPassword("ap_password abcdefg\n", ap_password));
 
   WifiReadinessState state;
   check(!state.read().ready && state.read().generation == 0U);

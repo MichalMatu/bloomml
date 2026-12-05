@@ -11,10 +11,16 @@ struct LocalWifiProfile {
   RuntimeWifiConfig station{};
 };
 
-// AP credentials are unique to this device, supplied through physical
-// commissioning. No shared or open AP is admissible.
+// Isolated local HTTP MVP: AP is open by default, optionally WPA2 protected.
 inline bool validLocalSetupAp(const RuntimeWifiConfig& config) noexcept {
-  return validRuntimeWifiConfig(config) && config.password_length >= 16U;
+  if (config.password_length != 0U)
+    return validRuntimeWifiConfig(config);
+  if (config.ssid_length == 0U || config.ssid_length > config.ssid.size())
+    return false;
+  for (std::size_t i = 0; i < config.ssid_length; ++i)
+    if (config.ssid[i] == 0U)
+      return false;
+  return true;
 }
 
 inline bool validLocalWifiMode(LocalWifiMode mode) noexcept {
@@ -27,7 +33,7 @@ inline bool validLocalWifiProfile(const LocalWifiProfile& profile) noexcept {
   return profile.mode == LocalWifiMode::Ap || validRuntimeWifiConfig(profile.station);
 }
 
-// Keep the protected recovery AP during an association attempt, including
+// Keep the recovery AP during an association attempt, including
 // the first boot of a saved STA profile. The runtime owner switches to STA
 // only after actual IP readiness; reconnect uses the same policy.
 inline LocalWifiMode effectiveLocalWifiMode(const LocalWifiProfile& profile,

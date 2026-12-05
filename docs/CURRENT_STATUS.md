@@ -99,3 +99,15 @@ Naprawy `cf1c434` (web typecheck, HTTP diagnostics POST), `196c305` (96 narusze�
 **Dowody:** [finalny checkpoint](checkpoints/2026-11-07-bloomml-documentation-freeze-handoff.md) · [build + NVS matrix](checkpoints/2026-11-07-bloomml-ipo-v2-hardware-qualification-gate.md) · [transakcja IPO](checkpoints/2026-11-07-bloomml-ipo-v2-activation-transaction.md).
 
 **Najnowszy checkpoint:** [nocny handoff](checkpoints/2026-12-03-bloomml-night-handoff.md). Regresja Python 638 PASS, 7 pominiętych, 9 sprzętowych wyłączonych; naprawy host-only opublikowane w d6533c4. Nie dopuszcza to pracy obciążonych wyjść bez nadzoru.
+
+## Local HTTP AP security revision (2026-12-05)
+
+Operator requested open AP by default and optional user-chosen WPA2 password.
+The isolated HTTP observer build retains physical output/RF locks. The new
+setup_v2 record intentionally supersedes generated setup_v1 credentials once,
+without erasing the station profile or other NVS. A corrupt/unavailable v2
+record does not silently downgrade to open. Only associated AP clients may
+change AP security; open AP is unauthenticated and HTTP is not encrypted.
+Set a unique AP password and reconnect before submitting home Wi-Fi credentials.
+The System display shows AP password state, not the secret. No change to TLS,
+output authority, IPO, or other firmware profiles. Hardware acceptance pending.

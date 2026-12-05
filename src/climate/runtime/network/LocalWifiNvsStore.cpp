@@ -8,7 +8,8 @@ namespace growbox::app::climate_io::runtime {
 namespace {
 constexpr char kNamespace[] = "gb_wifi";
 constexpr char kProfileKey[] = "profile_v1";
-constexpr char kSetupKey[] = "setup_v1";
+// Separate versioned key deliberately retires the old generated setup password.
+constexpr char kSetupKey[] = "setup_v2";
 using Record = std::array<std::uint8_t, 100U>;
 
 // Keep padding and platform-dependent size_t out of durable records.
@@ -55,6 +56,19 @@ bool decode(const Record& bytes, LocalWifiProfile& profile) noexcept {
     return false;
   }
   profile.mode = mode;
+  return true;
+}
+
+bool encodeSetup(const RuntimeWifiConfig& config, Record& bytes) noexcept {
+  if (!validLocalSetupAp(config))
+    return false;
+  bytes.fill(0U);
+  bytes[0] = 2U;
+  bytes[1] = static_cast<std::uint8_t>(LocalWifiMode::ApSta);
+  bytes[2] = static_cast<std::uint8_t>(config.ssid_length);
+  bytes[3] = static_cast<std::uint8_t>(config.password_length);
+  std::copy_n(config.ssid.begin(), config.ssid_length, bytes.begin() + 4U);
+  std::copy_n(config.password.begin(), config.password_length, bytes.begin() + 36U);
   return true;
 }
 
@@ -116,12 +130,16 @@ LocalWifiStoreResult LocalWifiNvsStore::loadSetupAp(RuntimeWifiConfig& output) n
   const auto result = read(kSetupKey, record.bytes);
   if (result != LocalWifiStoreResult::Ok)
     return result;
-  LocalWifiProfile profile{};
-  const bool valid = decode(record.bytes, profile) && profile.mode == LocalWifiMode::ApSta &&
-                     validLocalSetupAp(profile.station);
+  RuntimeWifiConfig config{};
+  config.ssid_length = record.bytes[2];
+  config.password_length = record.bytes[3];
+  std::copy_n(record.bytes.begin() + 4U, config.ssid.size(), config.ssid.begin());
+  std::copy_n(record.bytes.begin() + 36U, config.password.size(), config.password.begin());
+  PrivateRecord canonical;
+  const bool valid = encodeSetup(config, canonical.bytes) && canonical.bytes == record.bytes;
   if (valid)
-    output = profile.station;
-  clearRuntimeWifiConfig(profile.station);
+    output = config;
+  clearRuntimeWifiConfig(config);
   return valid ? LocalWifiStoreResult::Ok : LocalWifiStoreResult::Invalid;
 }
 
@@ -134,7 +152,7 @@ LocalWifiStoreResult LocalWifiNvsStore::saveProfile(const LocalWifiProfile& conf
 
 LocalWifiStoreResult LocalWifiNvsStore::saveSetupAp(const RuntimeWifiConfig& config) noexcept {
   PrivateRecord record;
-  if (!validLocalSetupAp(config) || !encode(LocalWifiMode::ApSta, config, record.bytes))
+  if (!encodeSetup(config, record.bytes))
     return LocalWifiStoreResult::Invalid;
   return write(kSetupKey, record.bytes);
 }
