@@ -265,6 +265,14 @@ After changing `tools/panel/static/js/form.js` or `tools/panel/static/panel.css`
 .venv/bin/python -m pytest tests/test_panel_layout.py -q
 ```
 
+## QA workspace and storage policy
+
+- Reuse the registered managed checkout, compatible incremental build directories, host SDKs, package-manager stores and browser cache. Keep the existing TensorFlow research environment and distinct incompatible firmware profiles.
+- Do not create per-test checkout clones or archive complete QA workspaces, including after failed tests. Never retain copies of `.git`, dependency trees or reproducible build caches as routine QA evidence.
+- Retain the exact source SHA, selected checks, outcome, necessary diagnostics and unique unpublished work. Remove only disposable test outputs after descendants exit and durable evidence exists, regardless of outcome.
+- Preserve research datasets, model artifacts, hardware captures and exact firmware evidence that cannot be reproduced from Git, and required release/rollback state. Do not clean active work or an owner's checkout.
+- Use the existing focused verification paths and compatible incremental builds. Do not add a cache manager, archive manager or scheduled cleanup service.
+
 ## Verification selection
 
 Use the smallest relevant gate first, then widen only as needed.
