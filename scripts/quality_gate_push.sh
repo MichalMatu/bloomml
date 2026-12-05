@@ -56,6 +56,12 @@ else
 fi
 
 if [[ "${SKIP_IDF_BUILD:-}" != "1" ]]; then
+  while IFS= read -r name; do
+    case "$name" in
+      BLOOMML_*|GROWBOX_*|STAGE27C_*|IDF_GATE_*) unset "$name" ;;
+    esac
+  done < <(compgen -e)
+
   bash "${ROOT}/scripts/idf_gate_build.sh"
   IDF_GATE_BUILD_DIR="build/idf-gate-v6-fake" IDF_GATE_APP_MODE="climate-v6-fake" \
     bash "${ROOT}/scripts/idf_gate_build.sh"

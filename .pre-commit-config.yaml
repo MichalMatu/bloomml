@@ -1,6 +1,7 @@
 # Local quality gate. Install: make setup-dev
 # Manual run: make check-fast  |  Full gate: make check
 default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
 exclude: ^lib/growbox_clay_ui/third_party/clay/include/clay/clay[.]h$
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
