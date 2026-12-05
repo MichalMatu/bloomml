@@ -66,7 +66,8 @@ def sdk_identity(idf_root):
     state = hashlib.sha256()
     for path, dirs, files in os.walk(idf_root, followlinks=False):
         dirs[:] = sorted(d for d in dirs if d != ".git" and d != "__pycache__")
-        for name in sorted(dirs + files):
+        names = files + [name for name in dirs if (Path(path) / name).is_symlink()]
+        for name in sorted(names):
             if name == ".git" or name.endswith(".pyc"):
                 continue
             p = Path(path) / name
@@ -87,6 +88,48 @@ def sdk_identity(idf_root):
     return ["installed-tree", state.hexdigest()]
 
 
+def build_environment(environ):
+    # Explicit launcher arguments identify the gate. Ignore transient SDK
+    # activation bookkeeping; actual executable identities are checked below.
+    return {
+        k: v
+        for k, v in environ.items()
+        if (
+            k.startswith(("BLOOMML_", "GROWBOX_", "CMAKE_"))
+            or k
+            in {
+                "IDF_TARGET",
+                "IDF_PATH",
+                "IDF_TOOLS_PATH",
+                "IDF_PYTHON_ENV_PATH",
+                "IDF_COMPONENT_MANAGER",
+                "IDF_EXTRA_ACTIONS_PATH",
+                "IDF_CCACHE_ENABLE",
+                "CC",
+                "CXX",
+                "CFLAGS",
+                "CXXFLAGS",
+                "CPPFLAGS",
+                "LDFLAGS",
+                "AR",
+                "AS",
+                "LD",
+                "RANLIB",
+                "NM",
+                "STRIP",
+                "PYTHONPATH",
+                "CPATH",
+                "C_INCLUDE_PATH",
+                "CPLUS_INCLUDE_PATH",
+                "LIBRARY_PATH",
+                "PKG_CONFIG_PATH",
+                "SDKROOT",
+            }
+        )
+        and k != "GROWBOX_FIRMWARE_GIT_SHA"
+    }
+
+
 def fingerprint(defaults, profile, mode):
     paths = output("git", "ls-files", "-z").split("\0")
     config = [
@@ -105,17 +148,14 @@ def fingerprint(defaults, profile, mode):
     for name in defaults.split(";"):
         if not (ROOT / name).is_file():
             raise ValueError("Missing SDK defaults: " + name)
-    env = {
-        k: v
-        for k, v in os.environ.items()
-        if k.startswith(("BLOOMML_", "GROWBOX_", "IDF_", "ESP_IDF_", "CMAKE_"))
-        or k in {"CC", "CXX", "CFLAGS", "CXXFLAGS", "PATH"}
-    }
+    env = build_environment(os.environ)
     tools = {}
     for tool in ("idf.py", "cmake", "ninja", "xtensa-esp32s3-elf-gcc"):
         path = shutil.which(tool)
         if path:
-            tools[tool] = [str(Path(path).resolve()), output(tool, "--version")]
+            resolved = Path(path).resolve()
+            st = resolved.stat()
+            tools[tool] = [str(resolved), st.st_size, st.st_mtime_ns, output(tool, "--version")]
     idf_root = Path(os.environ["IDF_PATH"]).resolve()
     idf_revision = sdk_identity(idf_root)
     key = [
@@ -197,7 +237,7 @@ def main():
         if mode:
             args += ["-D", "GROWBOX_APP_MODE=" + mode]
         run(*args, "build")
-        state = cache_state(directory, sdk, key)
+        state = cache_state(directory, sdk, fingerprint(defaults, profile, mode))
         if state is None:
             raise ValueError("Successful build lacks expected cache metadata")
         stamp.write_text(json.dumps(state, sort_keys=True) + "\n")

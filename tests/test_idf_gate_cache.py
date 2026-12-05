@@ -54,3 +54,30 @@ def test_sdk_archive_identity(tmp_path, monkeypatch):
     assert first == gate.sdk_identity(tmp_path)
     source.write_text("different")
     assert first != gate.sdk_identity(tmp_path)
+
+
+def test_sdk_identity_ignores_python_cache_directories(tmp_path, monkeypatch):
+    monkeypatch.setattr(gate, "output", lambda *args: "")
+    source = tmp_path / "components"
+    source.mkdir()
+    (source / "source.c").write_text("int x;")
+    first = gate.sdk_identity(tmp_path)
+    cache = source / "__pycache__"
+    cache.mkdir()
+    (cache / "temporary.pyc").write_bytes(b"cache")
+    assert first == gate.sdk_identity(tmp_path)
+    (source / "source.c").write_text("int y;")
+    assert first != gate.sdk_identity(tmp_path)
+
+
+def test_build_environment_ignores_launcher_bookkeeping():
+    baseline = {"IDF_TARGET": "esp32s3", "BLOOMML_LOCAL_HTTP": "0", "CC": "cc"}
+    noisy = baseline | {
+        "IDF_GATE_BUILD_DIR": "build/idf-gate",
+        "IDF_TOOLS_EXPORT_CMD": "temporary",
+        "IDF_PYTHON_ENV_PATH": "/stable/python",
+        "PATH": "/transient:/bin",
+        "GROWBOX_FIRMWARE_GIT_SHA": "previous",
+    }
+    assert gate.build_environment(noisy) == baseline | {"IDF_PYTHON_ENV_PATH": "/stable/python"}
+    assert gate.build_environment(baseline | {"BLOOMML_LOCAL_HTTP": "1"}) != baseline
