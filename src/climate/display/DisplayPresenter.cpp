@@ -244,9 +244,9 @@ void buildEnvironmentPage(const DisplaySnapshot& snapshot, const DisplayPresente
   setText(page.title, "Growbox status");
   char value[28]{};
 
-  // Use fresh paired inside TP357 measurements for display only if the
-  // primary SCD41 temperature/humidity pair is unavailable or stale.
-  // Keep the source explicit and retain SCD41/CO2/clock warning truth.
+  // Present the fresh paired inside TP357 observation first, matching Mint's
+  // normal sensor roles. SCD41 is the display-only fallback for T/RH.
+  // CO2 and SCD41/clock warnings remain independent of this presentation.
   const bool primary_fresh = snapshot.scd_available && snapshot.temperature_c.valid &&
                              snapshot.relative_humidity_pct.valid &&
                              snapshot.temperature_c.age_ms <= config.sensor_stale_after_ms &&
@@ -254,12 +254,15 @@ void buildEnvironmentPage(const DisplaySnapshot& snapshot, const DisplayPresente
   const bool ble_fresh = snapshot.tp357_temperature_c.valid && snapshot.tp357_humidity_pct.valid &&
                          snapshot.tp357_temperature_c.age_ms <= config.sensor_stale_after_ms &&
                          snapshot.tp357_humidity_pct.age_ms <= config.sensor_stale_after_ms;
-  const bool use_tp357 = !primary_fresh && ble_fresh;
-  formatMeasurement(use_tp357 ? snapshot.tp357_temperature_c : snapshot.temperature_c,
-                    use_tp357 ? "C TP357" : "C", value, sizeof(value));
+  const bool use_tp357 = ble_fresh;
+  const DisplaySensorValue unavailable{};
+  const auto& temperature = use_tp357 ? snapshot.tp357_temperature_c
+                                      : (primary_fresh ? snapshot.temperature_c : unavailable);
+  const auto& humidity = use_tp357 ? snapshot.tp357_humidity_pct
+                                   : (primary_fresh ? snapshot.relative_humidity_pct : unavailable);
+  formatMeasurement(temperature, use_tp357 ? "C TP357" : "C", value, sizeof(value));
   (void)appendLine(page, "Temp", value);
-  formatMeasurement(use_tp357 ? snapshot.tp357_humidity_pct : snapshot.relative_humidity_pct,
-                    use_tp357 ? "% TP357" : "%", value, sizeof(value));
+  formatMeasurement(humidity, use_tp357 ? "% TP357" : "%", value, sizeof(value));
   (void)appendLine(page, "RH", value);
   formatMeasurement(snapshot.co2_ppm, "ppm", value, sizeof(value));
   (void)appendLine(page, "CO2", value);

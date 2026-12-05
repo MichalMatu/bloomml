@@ -195,7 +195,7 @@ void testObserverProjectsAuthoritativeTelemetryIntoDisplayRuntime() {
   assert(observer.confirmRendered(124'001U));
 }
 
-void testIndependentBleDisplayFallbackWithMissingScdAndClock() {
+void testIndependentBleDisplayPriorityWithMissingScdAndClock() {
   display::DisplayTelemetryObserver observer{endpointRoles()};
   auto telemetry_snapshot = nominalTelemetry(123'000U);
   const auto storage_status = nominalStorage();
@@ -226,6 +226,15 @@ void testIndependentBleDisplayFallbackWithMissingScdAndClock() {
   telemetry_snapshot.scd_available = true;
   telemetry_snapshot.scd_sample = true;
   telemetry_snapshot.tp_age_ms = 1'000U;
+  assert(observer.observe(telemetry_snapshot, storage_status));
+  const auto& recovered = observer.lastFrame().page_model;
+  assert(std::strcmp(findLine(recovered, "Temp")->value.data(), "18.9 C TP357") == 0);
+  assert(std::strcmp(findLine(recovered, "RH")->value.data(), "31.0 % TP357") == 0);
+  assert(observer.lastSnapshot().temperature_c.valid);
+  assert(observer.lastSnapshot().co2_ppm.valid);
+  assert(recovered.warning); // RTC still missing.
+  telemetry_snapshot.uptime_ms += 1'000U;
+  telemetry_snapshot.tp_age_ms = 31'000U;
   assert(observer.observe(telemetry_snapshot, storage_status));
   assert(std::strcmp(findLine(observer.lastFrame().page_model, "Temp")->value.data(), "23.4 C") ==
          0);
@@ -357,7 +366,7 @@ void testObserverFailsClosedOnInvalidEndpointRoles() {
 
 int main() {
   testObserverProjectsAuthoritativeTelemetryIntoDisplayRuntime();
-  testIndependentBleDisplayFallbackWithMissingScdAndClock();
+  testIndependentBleDisplayPriorityWithMissingScdAndClock();
   testObserverCarriesShortFirmwareShaIntoSystemAndDiagnostics();
   testObserverPlansMenuImmediatelyFromCachedSnapshot();
   testClayCoordinatorAcknowledgesOnlySuccessfulBackendRender();

@@ -169,6 +169,40 @@ void testEnvironmentPageContainsAuthoritativeClimateState() {
   assert(std::strcmp(findLine(page, "Safety")->value.data(), "OK") == 0);
 }
 
+void testFreshTp357PreferredWithoutMaskingScd41Truth() {
+  auto snapshot = nominalSnapshot();
+  snapshot.tp357_temperature_c = {true, 20.7F, 1000U};
+  snapshot.tp357_humidity_pct = {true, 36.0F, 1000U};
+  display::DisplayPageModel page{};
+  auto render = [&]() {
+    assert(display::buildDisplayPage(snapshot, display::DisplayPage::Environment, page));
+    assert(page.line_count == 10U);
+  };
+  render();
+  assert(std::strcmp(findLine(page, "Temp")->value.data(), "20.7 C TP357") == 0);
+  assert(std::strcmp(findLine(page, "RH")->value.data(), "36.0 % TP357") == 0);
+  assert(std::strcmp(findLine(page, "CO2")->value.data(), "712.0 ppm") == 0);
+  assert(!page.warning);
+  snapshot.scd_available = false;
+  snapshot.co2_ppm.valid = false;
+  render();
+  assert(std::strcmp(findLine(page, "Temp")->value.data(), "20.7 C TP357") == 0);
+  assert(std::strcmp(findLine(page, "CO2")->value.data(), "--") == 0);
+  assert(std::strcmp(findLine(page, "SCD41")->value.data(), "UNAVAILABLE") == 0);
+  assert(page.warning);
+  snapshot.scd_available = true;
+  snapshot.co2_ppm.valid = true;
+  snapshot.tp357_humidity_pct.age_ms = 1000000U;
+  render();
+  assert(std::strcmp(findLine(page, "Temp")->value.data(), "23.4 C") == 0);
+  assert(std::strcmp(findLine(page, "RH")->value.data(), "61.2 %") == 0);
+  snapshot.temperature_c.age_ms = 1000000U;
+  render();
+  assert(std::strcmp(findLine(page, "Temp")->value.data(), "--") == 0);
+  assert(std::strcmp(findLine(page, "RH")->value.data(), "--") == 0);
+  assert(page.warning);
+}
+
 void testWarningsAreDerivedFromProjectedRuntimeTruth() {
   auto snapshot = nominalSnapshot();
   snapshot.co2_ppm.age_ms = 45'000U;
@@ -401,6 +435,7 @@ void testClayAdapterMapsRenderRolesAndFailsClosedBeforeFrame() {
 
 int main() {
   testEnvironmentPageContainsAuthoritativeClimateState();
+  testFreshTp357PreferredWithoutMaskingScd41Truth();
   testWarningsAreDerivedFromProjectedRuntimeTruth();
   testFreshnessPolicyIsExplicitPresenterConfig();
   testOutputsPageKeepsRequestedEffectiveAndPhysicalTruthSeparate();
