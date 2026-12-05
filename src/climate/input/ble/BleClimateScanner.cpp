@@ -136,6 +136,17 @@ bool BleClimateScanner::sampleXiaomi(std::uint64_t monotonic_ms,
   return sampled;
 }
 
+bool BleClimateScanner::readDiagnostics(std::uint64_t monotonic_ms,
+                                        BleClimateDiagnosticSnapshot& output) const noexcept {
+  output = {};
+  if (mutex_ == nullptr || xSemaphoreTake(mutex_, pdMS_TO_TICKS(20)) != pdTRUE) {
+    return false;
+  }
+  state_.readDiagnostics(monotonic_ms, output);
+  xSemaphoreGive(mutex_);
+  return true;
+}
+
 std::uint64_t BleClimateScanner::tp357LastPacketSeenMs() const noexcept {
   if (mutex_ == nullptr || xSemaphoreTake(mutex_, pdMS_TO_TICKS(20)) != pdTRUE) {
     return 0U;

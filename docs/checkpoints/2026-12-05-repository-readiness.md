@@ -41,3 +41,18 @@ checks). Host, synthetic crypto and compile evidence cannot qualify physical
 TLS, switching, timing or resource headroom. No USB open, flash, device
 reset, credential handling or real output access in repository preparation.
 Native read-only hardware acceptance remains HOLD; H1 PARTIAL, H2/H3 NOT ADMITTED.
+
+## Independent BLE diagnostic refinement
+
+The scanner now captures both cached measurements and packet counters under
+one mutex acquisition instead of eight separate acquisitions in telemetry.
+No additional task, persistent cache or change to LampSafety authority.
+Lock failure produces invalid samples and zero unavailable counters in the
+existing format. No sensor freshness timestamp is advanced by a read.
+Host gate 9/9, replay 14/14 and five architecture guards PASS in
+la-bloomml-ble-diagnostics-coherent-snapshot-20261205-v1. Exact-source
+native build and publication are tracked by the terminal receipt
+la-bloomml-ble-diagnostics-native-qualification-20261205-v1.
+SCD41 duplicate-poll regression reproduced separately; its incomplete
+changes are not included here. RTC Rule/schedule already share one read
+per cycle; preserve the independent lamp safety input. No device action.

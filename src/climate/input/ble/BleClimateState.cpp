@@ -153,6 +153,19 @@ bool BleClimateState::sampleXiaomi(std::uint64_t monotonic_ms,
   return sampleTarget(xiaomi_, monotonic_ms, output);
 }
 
+void BleClimateState::readDiagnostics(std::uint64_t monotonic_ms,
+                                      BleClimateDiagnosticSnapshot& output) const noexcept {
+  const auto capture = [monotonic_ms](const TargetState& target,
+                                      BleClimateDiagnosticReading& result) {
+    result.sampled = sampleTarget(target, monotonic_ms, result.reading);
+    result.packets = target.packet_count;
+    result.accepted = target.accepted_count;
+    result.rejected = target.rejected_count;
+  };
+  capture(tp357_, output.tp357);
+  capture(xiaomi_, output.xiaomi);
+}
+
 std::uint64_t BleClimateState::tp357LastPacketSeenMs() const noexcept {
   return tp357_.last_packet_seen_ms;
 }

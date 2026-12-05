@@ -117,6 +117,38 @@ void testRejectedPacketsDoNotRefreshMeasurementFreshness() {
   assert(state.xiaomiRejectedCount() == 1U);
 }
 
+void testCoherentDiagnosticSnapshot() {
+  BleClimateState state;
+  assert(state.configure("F7:5F:8D:0F:76:20", "A4:C1:38:4F:24:CD"));
+  growbox::app::climate_io::native::BleClimateDiagnosticSnapshot diag{};
+  state.readDiagnostics(100U, diag);
+  assert(!diag.tp357.sampled && !diag.xiaomi.sampled);
+  assert(diag.tp357.packets == 0U && diag.xiaomi.packets == 0U);
+  assert(state.ingestNimbleAdvertisement(kTp357NimbleAddress.data(), kTp357Advertisement.data(),
+                                         kTp357Advertisement.size(),
+                                         1000U) == BleClimateIngestResult::MeasurementAccepted);
+  constexpr std::array<std::uint8_t, 3> malformed{{0x08U, 0xFFU, 0xC2U}};
+  assert(state.ingestNimbleAdvertisement(kTp357NimbleAddress.data(), malformed.data(),
+                                         malformed.size(),
+                                         2000U) == BleClimateIngestResult::PacketRejected);
+  assert(state.ingestNimbleAdvertisement(kXiaomiNimbleAddress.data(), kXiaomiAdvertisement.data(),
+                                         kXiaomiAdvertisement.size(),
+                                         2100U) == BleClimateIngestResult::MeasurementAccepted);
+  state.readDiagnostics(2500U, diag);
+  assert(diag.tp357.sampled && diag.xiaomi.sampled);
+  assert(diag.tp357.packets == 2U && diag.tp357.accepted == 1U && diag.tp357.rejected == 1U);
+  assert(diag.tp357.reading.age_ms == 1500U);
+  assert(diag.xiaomi.packets == 1U && diag.xiaomi.accepted == 1U && diag.xiaomi.rejected == 0U &&
+         diag.xiaomi.reading.age_ms == 400U);
+  assert(closeEnough(diag.tp357.reading.temperature_c, 23.6F));
+  assert(closeEnough(diag.xiaomi.reading.temperature_c, 25.0F));
+  assert(!state.configure("invalid", "invalid"));
+  state.readDiagnostics(2600U, diag);
+  assert(!diag.tp357.sampled && !diag.xiaomi.sampled);
+  assert(diag.tp357.packets == 0U && diag.xiaomi.packets == 0U);
+  assert(diag.tp357.reading.valid_measurement_ms == 0U);
+}
+
 void testInvalidConfigurationIsRejected() {
   BleClimateState state;
   assert(!state.configure("F7:5F:8D:0F:76:20", "F7:5F:8D:0F:76:20"));
@@ -129,6 +161,7 @@ void testInvalidConfigurationIsRejected() {
 int main() {
   testExactIdentityRoutesBothSensors();
   testRejectedPacketsDoNotRefreshMeasurementFreshness();
+  testCoherentDiagnosticSnapshot();
   testInvalidConfigurationIsRejected();
   return 0;
 }

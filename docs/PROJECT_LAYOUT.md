@@ -99,6 +99,15 @@ Do not move climate policy into transport, direct configured-output writes into 
 - Test Lab uses an explicit isolated build cache and named CTest sets. See
   TEST_LAB.md for variants. No hardware activity is inferred from host PASS.
 
+## BLE diagnostic ownership
+
+The scanner owns the advertisement state and mutex. Telemetry reads both
+measurements and their packet counters in one bounded diagnostic snapshot,
+rather than eight independent lock acquisitions. The temporary snapshot
+is local to the observer; no new cache, task or output authority exists.
+A lock failure leaves both samples invalid and counters unavailable (zero
+in the existing wire format). The independent LampSafety path is unchanged.
+
 ## Configuration boundary
 
 Board/runtime defaults live under `config/` and are resolved by CMake. Production C++ consumes generated typed `RuntimeBuildConfig.h`; do not add duplicate fallback tables in source files.

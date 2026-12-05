@@ -40,10 +40,12 @@ void TelemetryReporter::record(
     std::uint64_t now_ms, const ::growbox::climate::ClimateLoopResult& loop_result,
     const ::growbox::climate::ClimateRuntimeDecision& decision,
     const ::growbox::app::output::OutputExecutionTelemetrySnapshot& output_execution) noexcept {
-  native::BleClimateReading tp357{};
-  native::BleClimateReading xiaomi{};
-  const bool tp357_sampled = ble_.sampleTp357(now_ms, tp357);
-  const bool xiaomi_sampled = ble_.sampleXiaomi(now_ms, xiaomi);
+  native::BleClimateDiagnosticSnapshot ble_diagnostics{};
+  (void)ble_.readDiagnostics(now_ms, ble_diagnostics);
+  const auto& tp357 = ble_diagnostics.tp357.reading;
+  const auto& xiaomi = ble_diagnostics.xiaomi.reading;
+  const bool tp357_sampled = ble_diagnostics.tp357.sampled;
+  const bool xiaomi_sampled = ble_diagnostics.xiaomi.sampled;
 
   InsideEnvironmentSnapshot scd_diag{};
   static_cast<void>(scd41_.sample(now_ms, scd_diag));
@@ -123,17 +125,17 @@ void TelemetryReporter::record(
   snapshot.tp_temperature_c = tp357_sampled ? tp357.temperature_c : 0.0F;
   snapshot.tp_humidity_pct = tp357_sampled ? tp357.relative_humidity_pct : 0.0F;
   snapshot.tp_age_ms = tp357_sampled ? tp357.age_ms : 0U;
-  snapshot.tp_packets = ble_.tp357PacketCount();
-  snapshot.tp_accepted = ble_.tp357AcceptedCount();
-  snapshot.tp_rejected = ble_.tp357RejectedCount();
+  snapshot.tp_packets = ble_diagnostics.tp357.packets;
+  snapshot.tp_accepted = ble_diagnostics.tp357.accepted;
+  snapshot.tp_rejected = ble_diagnostics.tp357.rejected;
 
   snapshot.xiaomi_sample = xiaomi_sampled;
   snapshot.xiaomi_temperature_c = xiaomi_sampled ? xiaomi.temperature_c : 0.0F;
   snapshot.xiaomi_humidity_pct = xiaomi_sampled ? xiaomi.relative_humidity_pct : 0.0F;
   snapshot.xiaomi_age_ms = xiaomi_sampled ? xiaomi.age_ms : 0U;
-  snapshot.xiaomi_packets = ble_.xiaomiPacketCount();
-  snapshot.xiaomi_accepted = ble_.xiaomiAcceptedCount();
-  snapshot.xiaomi_rejected = ble_.xiaomiRejectedCount();
+  snapshot.xiaomi_packets = ble_diagnostics.xiaomi.packets;
+  snapshot.xiaomi_accepted = ble_diagnostics.xiaomi.accepted;
+  snapshot.xiaomi_rejected = ble_diagnostics.xiaomi.rejected;
 
   snapshot.runtime_status = static_cast<std::uint32_t>(decision.status);
   snapshot.runtime_mode = static_cast<std::uint32_t>(decision.mode);

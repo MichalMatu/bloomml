@@ -78,7 +78,7 @@ not as concurrent goals against one cache. LAB_BUILD_DIR defaults to
 build/host-lab and is separate from ordinary HOST_BUILD_DIR. Each variant
 explicitly selects/clears optional Stage13 and host crypto settings.
 
-- make test-lab PYTHON=.venv/bin/python: eight named host suites plus Python
+- make test-lab PYTHON=.venv/bin/python: nine named host suites (including BLE diagnostics) plus Python
   replay/crosscheck (14 cases after firmware identity regression).
 - make test-lab-stage13 with the same variables: two real-model suites, with
   generated verified weights and no model training.

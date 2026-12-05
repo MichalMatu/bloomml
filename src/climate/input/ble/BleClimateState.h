@@ -16,6 +16,19 @@ struct BleClimateReading {
   std::uint64_t age_ms = 0U;
 };
 
+struct BleClimateDiagnosticReading {
+  BleClimateReading reading{};
+  bool sampled{false};
+  std::uint32_t packets{0U};
+  std::uint32_t accepted{0U};
+  std::uint32_t rejected{0U};
+};
+
+struct BleClimateDiagnosticSnapshot {
+  BleClimateDiagnosticReading tp357{};
+  BleClimateDiagnosticReading xiaomi{};
+};
+
 enum class BleClimateIngestResult : std::uint8_t {
   Ignored = 0U,
   PacketRejected,
@@ -37,6 +50,8 @@ public:
 
   bool sampleTp357(std::uint64_t monotonic_ms, BleClimateReading& output) const noexcept;
   bool sampleXiaomi(std::uint64_t monotonic_ms, BleClimateReading& output) const noexcept;
+  void readDiagnostics(std::uint64_t monotonic_ms,
+                       BleClimateDiagnosticSnapshot& output) const noexcept;
 
   std::uint64_t tp357LastPacketSeenMs() const noexcept;
   std::uint64_t tp357LastValidMeasurementMs() const noexcept;
