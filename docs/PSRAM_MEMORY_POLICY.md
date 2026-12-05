@@ -142,3 +142,41 @@ and SDK core-1 Wi-Fi configuration build passed; BLE controller and
 host remain on core 0, coexistence enabled. This combined candidate
 cannot independently establish causation for any association improvement.
 No phone association success has been observed yet.
+
+## Installed P3 and application audit continuation
+
+Exact f4c6297 installed and verified on the designated isolated N8R8 board.
+17/17 tasks identified: e-ink stack in PSRAM, all other observed stacks
+internal; Wi-Fi core 1, BLE controller and host core 0. Free internal
+94,031–98,287 B, minimum 92,999 B, largest 31,744 B. PSRAM free
+8,049,464 B. Zero observed panics or display failures during postboot
+observation. Concurrent flash/cache behavior and real phone association
+remain unqualified. The 90-second subsequent sensor audit found valid
+fresh TP357 and Xiaomi samples, absent SCD41 samples, RTC read failures,
+and all selected IPO environmental signals invalid. Control-cycle maximum
+1,002,313 us and loop maximum 2,002,403 us. GPIO configuration uses
+I2C SDA 21/SCL 38 without overlap with configured display, keys, or SD.
+
+Source audit: composite provider returned before sampling environmental
+inputs when RTC/schedule was invalid; display projected SCD41 only.
+RTC and Sensirion bus transfers allowed 1000 ms per transfer. Candidate
+samples environmental sources independently while still rejecting invalid
+control context, limits RTC read and Sensirion transfer timeouts to 50 ms
+without changing sensor command settling delays, and displays fresh TP357
+temperature/humidity as a labelled read-only fallback. CO2, SCD41 and
+RTC warning truth remains unchanged. Stale BLE fallback rejected.
+Targeted CTest: composite, SCD41 recovery, display observer and presenter
+all passed; Python SCD41 startup policy 3/3 passed; architecture and
+isolated firmware build passed. No claim of repaired I2C electrical bus
+or Wi-Fi association. Hardware acceptance remains pending.
+
+Next gates:
+- Verify exact installed image, environmental selections, rendered source
+  labels, loop timing and RTC/SCD41 bus error classification.
+- Diagnose I2C startup probe results and bus/device availability; do not
+  change board pins or fabricate clock or sensor values.
+- Wi-Fi: verify actual association/DHCP/HTTP; compare official SoftAP
+  behavior and measured BLE scan duty cycle. Retain BLE safety input.
+- Memory: audit remaining static objects, CPU-only framebuffer, queues,
+  dynamic allocation ownership and IRAM/DMA constraints. Test coexistence
+  and flash/cache activity before final admission. No real outputs/RF.

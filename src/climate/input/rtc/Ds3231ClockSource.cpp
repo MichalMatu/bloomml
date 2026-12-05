@@ -12,6 +12,9 @@ constexpr std::uint8_t kTimeRegister = 0x00U;
 constexpr std::uint8_t kStatusRegister = 0x0FU;
 constexpr std::uint8_t kOscillatorStopFlag = 0x80U;
 constexpr std::uint32_t kI2cClockHz = 100'000U;
+// A failed RTC must not consume the entire one-second control budget.
+// Bound each read transaction; keep the existing explicit write policy.
+constexpr int kReadTimeoutMs = 50;
 constexpr int kTimeoutMs = 1000;
 
 } // namespace
@@ -44,7 +47,7 @@ bool Ds3231ClockSource::sample(std::uint64_t monotonic_ms,
   std::array<std::uint8_t, 7> registers{};
   const std::uint8_t time_register = kTimeRegister;
   if (i2c_master_transmit_receive(device_, &time_register, 1U, registers.data(), registers.size(),
-                                  kTimeoutMs) != ESP_OK) {
+                                  kReadTimeoutMs) != ESP_OK) {
     ++read_error_count_;
     available_ = false;
     trusted_ = false;
@@ -53,7 +56,7 @@ bool Ds3231ClockSource::sample(std::uint64_t monotonic_ms,
 
   std::uint8_t status = 0U;
   const std::uint8_t status_register = kStatusRegister;
-  if (i2c_master_transmit_receive(device_, &status_register, 1U, &status, 1U, kTimeoutMs) !=
+  if (i2c_master_transmit_receive(device_, &status_register, 1U, &status, 1U, kReadTimeoutMs) !=
       ESP_OK) {
     ++read_error_count_;
     available_ = false;

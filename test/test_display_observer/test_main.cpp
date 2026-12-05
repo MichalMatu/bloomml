@@ -195,6 +195,42 @@ void testObserverProjectsAuthoritativeTelemetryIntoDisplayRuntime() {
   assert(observer.confirmRendered(124'001U));
 }
 
+void testIndependentBleDisplayFallbackWithMissingScdAndClock() {
+  display::DisplayTelemetryObserver observer{endpointRoles()};
+  auto telemetry_snapshot = nominalTelemetry(123'000U);
+  const auto storage_status = nominalStorage();
+  telemetry_snapshot.input_sampled = false;
+  telemetry_snapshot.scd_available = false;
+  telemetry_snapshot.scd_sample = false;
+  telemetry_snapshot.rtc_available = false;
+  telemetry_snapshot.rtc_trusted = false;
+  telemetry_snapshot.tp_sample = true;
+  telemetry_snapshot.tp_temperature_c = 18.9F;
+  telemetry_snapshot.tp_humidity_pct = 31.0F;
+  telemetry_snapshot.tp_age_ms = 1'000U;
+  assert(observer.observe(telemetry_snapshot, storage_status));
+  const auto& page = observer.lastFrame().page_model;
+  assert(page.warning);
+  assert(!observer.lastSnapshot().temperature_c.valid);
+  assert(observer.lastSnapshot().tp357_temperature_c.valid);
+  assert(std::strcmp(findLine(page, "Temp")->value.data(), "18.9 C TP357") == 0);
+  assert(std::strcmp(findLine(page, "RH")->value.data(), "31.0 % TP357") == 0);
+  assert(std::strcmp(findLine(page, "CO2")->value.data(), "--") == 0);
+  assert(std::strcmp(findLine(page, "SCD41")->value.data(), "UNAVAILABLE") == 0);
+  assert(std::strcmp(findLine(page, "Time")->value.data(), "MISSING") == 0);
+  telemetry_snapshot.uptime_ms += 1'000U;
+  telemetry_snapshot.tp_age_ms = 31'000U;
+  assert(observer.observe(telemetry_snapshot, storage_status));
+  assert(std::strcmp(findLine(observer.lastFrame().page_model, "Temp")->value.data(), "--") == 0);
+  assert(std::strcmp(findLine(observer.lastFrame().page_model, "RH")->value.data(), "--") == 0);
+  telemetry_snapshot.scd_available = true;
+  telemetry_snapshot.scd_sample = true;
+  telemetry_snapshot.tp_age_ms = 1'000U;
+  assert(observer.observe(telemetry_snapshot, storage_status));
+  assert(std::strcmp(findLine(observer.lastFrame().page_model, "Temp")->value.data(), "23.4 C") ==
+         0);
+}
+
 void testObserverCarriesShortFirmwareShaIntoSystemAndDiagnostics() {
   display::DisplayTelemetryObserver observer{endpointRoles(), "0123456789abcdef"};
   auto telemetry_snapshot = nominalTelemetry(123'000U);
@@ -321,6 +357,7 @@ void testObserverFailsClosedOnInvalidEndpointRoles() {
 
 int main() {
   testObserverProjectsAuthoritativeTelemetryIntoDisplayRuntime();
+  testIndependentBleDisplayFallbackWithMissingScdAndClock();
   testObserverCarriesShortFirmwareShaIntoSystemAndDiagnostics();
   testObserverPlansMenuImmediatelyFromCachedSnapshot();
   testClayCoordinatorAcknowledgesOnlySuccessfulBackendRender();

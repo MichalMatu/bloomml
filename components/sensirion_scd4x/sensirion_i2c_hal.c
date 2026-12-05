@@ -7,6 +7,8 @@
 #include <freertos/task.h>
 
 static i2c_master_dev_handle_t g_device = NULL;
+// Bound each bus transfer. Sensor command execution delays remain unchanged.
+enum { kI2cTransferTimeoutMs = 50 };
 
 void growbox_sensirion_i2c_bind_device(i2c_master_dev_handle_t device) {
     g_device = device;
@@ -27,7 +29,7 @@ int8_t sensirion_i2c_hal_read(uint8_t address, uint8_t* data, uint8_t count) {
     if (g_device == NULL || data == NULL || count == 0U) {
         return -1;
     }
-    return i2c_master_receive(g_device, data, count, 1000) == ESP_OK ? 0 : -1;
+    return i2c_master_receive(g_device, data, count, kI2cTransferTimeoutMs) == ESP_OK ? 0 : -1;
 }
 
 int8_t sensirion_i2c_hal_write(uint8_t address, const uint8_t* data, uint8_t count) {
@@ -35,7 +37,7 @@ int8_t sensirion_i2c_hal_write(uint8_t address, const uint8_t* data, uint8_t cou
     if (g_device == NULL || data == NULL || count == 0U) {
         return -1;
     }
-    return i2c_master_transmit(g_device, data, count, 1000) == ESP_OK ? 0 : -1;
+    return i2c_master_transmit(g_device, data, count, kI2cTransferTimeoutMs) == ESP_OK ? 0 : -1;
 }
 
 void sensirion_i2c_hal_sleep_usec(uint32_t useconds) {

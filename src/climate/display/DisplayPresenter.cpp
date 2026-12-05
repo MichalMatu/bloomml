@@ -244,9 +244,22 @@ void buildEnvironmentPage(const DisplaySnapshot& snapshot, const DisplayPresente
   setText(page.title, "Growbox status");
   char value[28]{};
 
-  formatMeasurement(snapshot.temperature_c, "C", value, sizeof(value));
+  // Use fresh paired inside TP357 measurements for display only if the
+  // primary SCD41 temperature/humidity pair is unavailable or stale.
+  // Keep the source explicit and retain SCD41/CO2/clock warning truth.
+  const bool primary_fresh = snapshot.scd_available && snapshot.temperature_c.valid &&
+                             snapshot.relative_humidity_pct.valid &&
+                             snapshot.temperature_c.age_ms <= config.sensor_stale_after_ms &&
+                             snapshot.relative_humidity_pct.age_ms <= config.sensor_stale_after_ms;
+  const bool ble_fresh = snapshot.tp357_temperature_c.valid && snapshot.tp357_humidity_pct.valid &&
+                         snapshot.tp357_temperature_c.age_ms <= config.sensor_stale_after_ms &&
+                         snapshot.tp357_humidity_pct.age_ms <= config.sensor_stale_after_ms;
+  const bool use_tp357 = !primary_fresh && ble_fresh;
+  formatMeasurement(use_tp357 ? snapshot.tp357_temperature_c : snapshot.temperature_c,
+                    use_tp357 ? "C TP357" : "C", value, sizeof(value));
   (void)appendLine(page, "Temp", value);
-  formatMeasurement(snapshot.relative_humidity_pct, "%", value, sizeof(value));
+  formatMeasurement(use_tp357 ? snapshot.tp357_humidity_pct : snapshot.relative_humidity_pct,
+                    use_tp357 ? "% TP357" : "%", value, sizeof(value));
   (void)appendLine(page, "RH", value);
   formatMeasurement(snapshot.co2_ppm, "ppm", value, sizeof(value));
   (void)appendLine(page, "CO2", value);

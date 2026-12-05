@@ -6,6 +6,13 @@ bool CompositeClimateSnapshotProvider::snapshot(std::uint64_t monotonic_ms,
                                                 ClimateInputSnapshot& output) noexcept {
   output = {};
 
+  // Refresh independent sensor sources even when the clock or schedule is
+  // unavailable. Do not admit a control snapshot without a valid schedule.
+  InsideEnvironmentSnapshot inside{};
+  const bool inside_sampled = inside_source_.sample(monotonic_ms, inside);
+  OutsideEnvironmentSnapshot outside{};
+  const bool outside_sampled = outside_source_.sample(monotonic_ms, outside);
+
   ClimateWallClockSnapshot clock{};
   if (!clock_source_.sample(monotonic_ms, clock) || !clock.valid) {
     return false;
@@ -16,15 +23,13 @@ bool CompositeClimateSnapshotProvider::snapshot(std::uint64_t monotonic_ms,
     return false;
   }
 
-  InsideEnvironmentSnapshot inside{};
-  if (inside_source_.sample(monotonic_ms, inside)) {
+  if (inside_sampled) {
     output.measurements.air_temperature_c = inside.air_temperature_c;
     output.measurements.relative_humidity_pct = inside.relative_humidity_pct;
     output.measurements.co2_ppm = inside.co2_ppm;
   }
 
-  OutsideEnvironmentSnapshot outside{};
-  if (outside_source_.sample(monotonic_ms, outside)) {
+  if (outside_sampled) {
     output.measurements.outside_temperature_c = outside.air_temperature_c;
     output.measurements.outside_humidity_pct = outside.relative_humidity_pct;
   }

@@ -79,6 +79,10 @@ struct DisplaySnapshot {
   DisplaySensorValue temperature_c{};
   DisplaySensorValue relative_humidity_pct{};
   DisplaySensorValue co2_ppm{};
+  // Independent raw inside BLE observation, never a substitute for CO2
+  // or for the authoritative climate-control snapshot.
+  DisplaySensorValue tp357_temperature_c{};
+  DisplaySensorValue tp357_humidity_pct{};
 
   bool rtc_available{false};
   bool rtc_trusted{false};
@@ -168,6 +172,9 @@ inline bool buildDisplaySnapshot(
   output.relative_humidity_pct = {telemetry.scd_sample, telemetry.scd_humidity_pct,
                                   telemetry.scd_age_ms};
   output.co2_ppm = {telemetry.scd_sample, telemetry.scd_co2_ppm, telemetry.scd_age_ms};
+  output.tp357_temperature_c = {telemetry.tp_sample, telemetry.tp_temperature_c,
+                                telemetry.tp_age_ms};
+  output.tp357_humidity_pct = {telemetry.tp_sample, telemetry.tp_humidity_pct, telemetry.tp_age_ms};
 
   output.rtc_available = telemetry.rtc_available;
   output.rtc_trusted = telemetry.rtc_trusted;

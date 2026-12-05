@@ -1,5 +1,5 @@
-#include "climate/application/ClimateApplication.h"
 #include "climate/ClimateRuntimeController.h"
+#include "climate/application/ClimateApplication.h"
 #include "climate/application/ClimateCompositeInput.h"
 
 #include <cassert>
@@ -223,8 +223,10 @@ void testClockAndScheduleConfigAreRequiredContext() {
   assert(!provider.hasLastSnapshot());
   assert(clock.calls == 1U);
   assert(schedule_config.calls == 0U);
-  assert(inside.calls == 0U);
-  assert(outside.calls == 0U);
+  assert(inside.calls == 1U);
+  assert(outside.calls == 1U);
+  assert(!snapshot.measurements.air_temperature_c.valid);
+  assert(!snapshot.measurements.outside_temperature_c.valid);
 
   clock.available = true;
   clock.valid = false;
@@ -237,8 +239,10 @@ void testClockAndScheduleConfigAreRequiredContext() {
   assert(!provider.snapshot(5'000U, snapshot));
   assert(!provider.hasLastSnapshot());
   assert(schedule_config.calls == 1U);
-  assert(inside.calls == 0U);
-  assert(outside.calls == 0U);
+  assert(inside.calls == 3U);
+  assert(outside.calls == 3U);
+  assert(!snapshot.measurements.air_temperature_c.valid);
+  assert(!snapshot.measurements.outside_temperature_c.valid);
 }
 
 void testFailedSampleDoesNotOverwriteLastSuccessfulObservation() {
