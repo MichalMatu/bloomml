@@ -251,7 +251,13 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   bool display_ready = false;
   bool display_buttons_ready = false;
   if constexpr (runtime_config::kEinkDisplayEnabled) {
+    // Main-owner presentation state only. The worker receives frame copies;
+    // ISR/queue controls, output authority and storage owners stay internal.
+#ifdef BLOOMML_LOCAL_HTTP
+    static EXT_RAM_BSS_ATTR display::DisplayTelemetryObserver enabled_display_observer(
+#else
     static display::DisplayTelemetryObserver enabled_display_observer(
+#endif
         {stage28d::kExhaustFanEndpoint, stage28d::kScheduledLightEndpoint,
          stage28d::kHumidifierEndpoint},
         runtime_config::kFirmwareGitSha);
@@ -281,7 +287,10 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
     const bool framebuffer_in_psram = esp_ptr_external_ram(display_framebuffer.data());
     ESP_LOGI(kTag, "MEMORY_PLACEMENT display_framebuffer_psram=%u bytes=%u",
              framebuffer_in_psram ? 1U : 0U, static_cast<unsigned>(display_framebuffer.size()));
-    display_ready = framebuffer_in_psram && enabled_display_service.begin();
+    const bool observer_in_psram = esp_ptr_external_ram(&enabled_display_observer);
+    ESP_LOGI(kTag, "MEMORY_PLACEMENT display_observer_psram=%u bytes=%u",
+             observer_in_psram ? 1U : 0U, static_cast<unsigned>(sizeof(enabled_display_observer)));
+    display_ready = framebuffer_in_psram && observer_in_psram && enabled_display_service.begin();
 #else
     display_ready = enabled_display_service.begin();
 #endif

@@ -304,3 +304,29 @@ captured counts and unproven completeness; compare repeated snapshots.
 Attribution is to the allocating task, not necessarily logical owner;
 static buffers and SDK tracking bookkeeping are not included in totals.
 No diagnostic image installed at this point.
+
+### P5 hardware attribution and P8 display observer
+
+e553e7a diagnostic/normal hardware A/B completed and normal image restored.
+Two identical diagnostic snapshots: 15 allocator entries, 28 heap entries,
+501 blocks, no reported metadata allocation errors. Completeness remains
+unproven; allocating task does not imply final owner. Main attributed
+89,556 B internal, Wi-Fi 58,316 B, IPC0 31,000 B, Wi-Fi provisioning
+20,056 B, local HTTP 9,688 B, BT controller 7,672 B. Do not treat IPC
+attribution as relocatable IPC stack memory.
+
+Normal free internal 85,939 B vs diagnostic 77,531 B at AP observation;
+PSRAM free 8,044,732 B vs 8,031,372 B. Largest internal block 31,744 B
+vs 31,736 B. Maximum loop time 381,443 vs 531,704 us; both 0/67
+overruns, no panic. Diagnostic instrumentation stays disabled normally.
+Both images retained output/RF locks. AP/DHCP up, zero associations,
+both I2C devices TIMEOUT. Concurrent real HTTP/NVS/display load pending.
+
+P8 moves only the main-owner read-only display presentation observer,
+3,640 B, to static external BSS for local HTTP. Worker receives frame
+copies; queue controls, TCB, output authority, storage and button ISR
+state remain internal. Candidate linker confirms observer .ext_ram.bss
+0xe38 and display service .dram0.bss 0xeb0. Framebuffer remains external.
+Startup verifies external placement before enabling the display.
+Candidate compilation and architecture passed; hardware qualification
+and actual runtime heap delta remain pending. Wi-Fi RX/TX policy unchanged.
