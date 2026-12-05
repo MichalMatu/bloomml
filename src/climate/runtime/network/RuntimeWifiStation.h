@@ -7,6 +7,7 @@
 #ifdef BLOOMML_LOCAL_HTTP
 #include "climate/runtime/network/LocalWifiProfile.h"
 #include "climate/runtime/network/LocalWifiScan.h"
+#include <atomic>
 #include <esp_netif.h>
 #endif
 
@@ -30,6 +31,7 @@ public:
   bool beginLocal(const RuntimeWifiConfig& setup_ap, const LocalWifiProfile& profile) noexcept;
   bool applyLocal(const LocalWifiProfile& profile) noexcept;
   bool updateLocalAp(const RuntimeWifiConfig& config) noexcept;
+  void reportLocalAp() noexcept;
   bool finishLocalSta() noexcept;
   bool retryLocalSta() noexcept;
   bool scanLocal(LocalScanResult& result) noexcept;
@@ -57,6 +59,10 @@ private:
   void observeAp(bool active) noexcept;
   esp_netif_t* ap_netif_{};
   WifiReadinessState ap_readiness_{};
+  std::atomic<std::uint32_t> ap_joins_{0U};
+  std::atomic<std::uint32_t> ap_leaves_{0U};
+  std::atomic<std::uint32_t> ap_ip_assignments_{0U};
+  std::atomic<std::uint32_t> ap_last_leave_reason_{0U};
 #endif
   static void onEvent(void* context, esp_event_base_t base, std::int32_t id,
                       void* event_data) noexcept;

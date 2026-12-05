@@ -226,8 +226,13 @@ void RuntimeWifiProvisioningTask::runLocal() noexcept {
   }
 
   unsigned retry_ticks = 0U;
+  unsigned diagnostic_ticks = 14U;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(1000U));
+    if (++diagnostic_ticks >= 15U) {
+      diagnostic_ticks = 0U;
+      station_.reportLocalAp();
+    }
     LocalWifiProfile candidate{};
     RuntimeWifiConfig ap_candidate{};
     portENTER_CRITICAL(&lock_);

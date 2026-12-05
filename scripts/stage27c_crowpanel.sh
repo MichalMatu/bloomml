@@ -65,7 +65,7 @@ if [[ "${BLOOMML_LOCAL_HTTP:-0}" == "1" ]]; then
   export GROWBOX_RF433_LOOPBACK_ENABLED=0
   export GROWBOX_RF433_REMOTE_CAPTURE_ENABLED=0
   export GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED=1
-  SDKCONFIG_DEFAULTS+=";config/idf/sdkconfig.defaults.shelly_readonly"
+  SDKCONFIG_DEFAULTS+=";config/idf/sdkconfig.defaults.shelly_readonly;config/idf/sdkconfig.defaults.local_http_psram"
 fi
 
 if [[ "${BLOOMML_LAB_SHELLY_READONLY:-0}" == "1" ]]; then
@@ -155,12 +155,31 @@ verify_esp32s3_port() {
   fi
 }
 
+verify_local_http_memory_policy() {
+  if [[ "${BLOOMML_LOCAL_HTTP:-0}" != "1" ]]; then
+    return 0
+  fi
+  local setting
+  while IFS= read -r setting; do
+    case "$setting" in
+      CONFIG_*)
+        if ! grep -Fxq "$setting" "$SDKCONFIG_PATH"; then
+          echo "Local HTTP sdkconfig memory policy mismatch: $setting" >&2
+          return 2
+        fi
+        ;;
+    esac
+  done < config/idf/sdkconfig.defaults.local_http_psram
+}
+
 case "$COMMAND" in
   configure)
     idf.py "${idf_args[@]}" reconfigure
+    verify_local_http_memory_policy
     ;;
   build)
     idf.py "${idf_args[@]}" build
+    verify_local_http_memory_policy
     ;;
   flash)
     resolve_crowpanel_port
@@ -170,7 +189,9 @@ case "$COMMAND" in
         echo "Authorized serial device is busy" >&2
         exit 2
       fi
+      verify_local_http_memory_policy
       idf.py "${idf_args[@]}" build
+      verify_local_http_memory_policy
       actual_sha="$("$STAGE27C_PYTHON" -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$BUILD_DIR/growbox_ml_controller.bin")"
       if [[ "$actual_sha" != "$BLOOMML_LOCAL_HTTP_IMAGE_SHA256" ]]; then
         echo "Qualified local HTTP image changed; refusing to flash" >&2

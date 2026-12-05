@@ -34,7 +34,8 @@ private:
   TaskHandle_t task_{};
   const NativeAdminAsset* assets_{};
   std::size_t count_{};
-  std::array<char, 16384U> response_{};
+  static constexpr std::size_t kResponseBytes = 16384U;
+  char* response_{};
 };
 
 } // namespace growbox::app::climate_io::runtime::admin

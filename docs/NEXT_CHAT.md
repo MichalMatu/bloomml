@@ -94,3 +94,15 @@ change AP security; open AP is unauthenticated and HTTP is not encrypted.
 Set a unique AP password and reconnect before submitting home Wi-Fi credentials.
 The System display shows AP password state, not the secret. No change to TLS,
 output authority, IPO, or other firmware profiles. Hardware acceptance pending.
+
+### Local AP client association investigation
+
+The operator reported that the installed open AP is visible but phone connection fails.
+A 65-second serial observation recorded zero joins/leaves/DHCP assignments and
+16,448–20,704 bytes free internal memory. This is a lead, not a confirmed
+cause. The isolated local HTTP profile reduces static RX buffers from 16 to 8,
+limits dynamic RX to 16 and uses RX BA window 6, with explicit 100 ms beacon
+and open/WPA2-compatible defaults. No change to BLE, display or output safety.
+The Wi-Fi owner reports bounded numeric AP auth, channel, association/DHCP
+counters and internal heap/largest block every 15 seconds; no SSID, MAC, IP
+or credentials in these diagnostics. Physical phone acceptance remains open.

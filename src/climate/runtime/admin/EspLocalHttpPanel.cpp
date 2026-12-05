@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <esp_timer.h>
 #include <esp_wifi.h>
@@ -24,7 +25,20 @@ bool EspLocalHttpPanel::begin() noexcept {
   assets_ = bloomml_native_admin_assets(count_);
   if (!assets_ || count_ == 0U || count_ > 32U || !findAsset("/"))
     return false;
-  return xTaskCreate(entry, "local_http", 4096U, this, tskIDLE_PRIORITY + 1U, &task_) == pdPASS;
+  // The HTTP handler owns this large CPU-only response buffer.
+  response_ =
+      static_cast<char*>(heap_caps_malloc(kResponseBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  if (!response_) {
+    ESP_LOGE(kTag, "PSRAM response allocation failed");
+    return false;
+  }
+  if (xTaskCreate(entry, "local_http", 4096U, this, tskIDLE_PRIORITY + 1U, &task_) != pdPASS) {
+    heap_caps_free(response_);
+    response_ = nullptr;
+    return false;
+  }
+  ESP_LOGI(kTag, "HTTP response_psram_bytes=%u", static_cast<unsigned>(kResponseBytes));
+  return true;
 }
 
 void EspLocalHttpPanel::entry(void* context) noexcept {
@@ -303,14 +317,14 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
       (void)httpd_resp_send(request, json, size);
   } else if (target == "/api/v1/status") {
     const auto result =
-        readNativeStatus(self.status_, nowMs, 5000U, self.response_.data(), self.response_.size());
+        readNativeStatus(self.status_, nowMs, 5000U, self.response_, kResponseBytes);
     if (admitted() != service)
       return ESP_FAIL;
     if (result.result != StatusReadResult::Ready) {
       if (httpd_resp_set_status(request, "503 Service Unavailable") == ESP_OK)
         (void)httpd_resp_sendstr(request, "Status unavailable");
     } else if (httpd_resp_set_type(request, "application/json") == ESP_OK)
-      (void)httpd_resp_send(request, self.response_.data(), result.size);
+      (void)httpd_resp_send(request, self.response_, result.size);
   } else if (const auto* asset = self.findAsset(target)) {
     if (httpd_resp_set_type(request, asset->content_type) != ESP_OK)
       return ESP_FAIL;

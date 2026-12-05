@@ -5,7 +5,9 @@
 #include <esp_wifi.h>
 #ifdef BLOOMML_LOCAL_HTTP
 #include <cstdio>
-#include <esp_random.h>
+#include <esp_heap_caps.h>
+#include <esp_log.h>
+#include <esp_mac.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #endif
@@ -39,6 +41,16 @@ bool RuntimeWifiStation::initialize(bool with_ap) noexcept {
 #endif
   wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
   init.nvs_enable = 0;
+#ifdef BLOOMML_LOCAL_HTTP
+  if (with_ap) {
+    // Low-throughput, two-client HTTP panel. Release permanently reserved
+    // RX DMA buffers for association, DHCP and the concurrent BLE/display.
+    // Keep a finite dynamic RX queue and a compatible Block Ack window.
+    init.static_rx_buf_num = 8;
+    init.dynamic_rx_buf_num = 16;
+    init.rx_ba_win = 6;
+  }
+#endif
   if (esp_wifi_init(&init) != ESP_OK || esp_wifi_set_storage(WIFI_STORAGE_RAM) != ESP_OK)
     return false;
   initialized_ = esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, onEvent, this,
@@ -92,7 +104,11 @@ bool RuntimeWifiStation::configureAp(const RuntimeWifiConfig& config) noexcept {
   ap.ap.channel = 1U;
   ap.ap.authmode = config.password_length ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
   ap.ap.max_connection = 2U;
-  ap.ap.pmf_cfg.capable = true;
+  ap.ap.beacon_interval = 100U;
+  ap.ap.pmf_cfg.capable = config.password_length != 0U;
+  ap.ap.pmf_cfg.required = false;
+  if (config.password_length)
+    ap.ap.pairwise_cipher = WIFI_CIPHER_TYPE_CCMP;
   const auto status = esp_wifi_set_config(WIFI_IF_AP, &ap);
   wipe(&ap, sizeof(ap));
   return status == ESP_OK;
@@ -110,14 +126,10 @@ void RuntimeWifiStation::observeAp(bool active) noexcept {
 
 bool RuntimeWifiStation::generateLocalSetupAp(RuntimeWifiConfig& config) noexcept {
   wipe(&config, sizeof(config));
-  // Generate only the device-specific SSID. Do not invent a password.
-  if (!initialize(true) || esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK || !startDriver())
-    return false;
+  // Obtain the same device identity without starting and stopping the RF
+  // driver merely to generate an open AP SSID.
   std::array<std::uint8_t, 6U> mac{};
-  const bool mac_ok = esp_wifi_get_mac(WIFI_IF_STA, mac.data()) == ESP_OK;
-  const bool stopped = esp_wifi_stop() == ESP_OK;
-  started_ = !stopped;
-  if (!mac_ok || !stopped)
+  if (esp_read_mac(mac.data(), ESP_MAC_WIFI_STA) != ESP_OK)
     return false;
   char ssid[24]{};
   const auto length =
@@ -168,6 +180,35 @@ bool RuntimeWifiStation::updateLocalAp(const RuntimeWifiConfig& config) noexcept
     return false;
   // Revoke existing associations so old open clients must authenticate again.
   return esp_wifi_deauth_sta(0U) == ESP_OK;
+}
+
+void RuntimeWifiStation::reportLocalAp() noexcept {
+  // Owner-task-only: the event callback updates counters; no expensive
+  // driver/netif inspection or secret logging in the climate tick.
+  if (!apReadiness().ready)
+    return;
+  wifi_config_t config{};
+  const auto config_rc = esp_wifi_get_config(WIFI_IF_AP, &config);
+  const int auth = config_rc == ESP_OK ? static_cast<int>(config.ap.authmode) : -1;
+  const unsigned beacon = config_rc == ESP_OK ? config.ap.beacon_interval : 0U;
+  const unsigned channel = config_rc == ESP_OK ? config.ap.channel : 0U;
+  wipe(&config, sizeof(config));
+  wifi_sta_list_t clients{};
+  const auto client_rc = esp_wifi_ap_get_sta_list(&clients);
+  esp_netif_dhcp_status_t dhcp{};
+  const auto dhcp_rc = esp_netif_dhcps_get_status(ap_netif_, &dhcp);
+  ESP_LOGW("LocalAp",
+           "AP_DIAG auth=%d ch=%u beacon=%u clients=%d dhcp=%d up=%d "
+           "joins=%lu leaves=%lu assigned=%lu reason=%lu heap=%u largest=%u",
+           auth, channel, beacon, client_rc == ESP_OK ? clients.num : -1,
+           dhcp_rc == ESP_OK ? static_cast<int>(dhcp) : -1, esp_netif_is_netif_up(ap_netif_),
+           static_cast<unsigned long>(ap_joins_.load(std::memory_order_relaxed)),
+           static_cast<unsigned long>(ap_leaves_.load(std::memory_order_relaxed)),
+           static_cast<unsigned long>(ap_ip_assignments_.load(std::memory_order_relaxed)),
+           static_cast<unsigned long>(ap_last_leave_reason_.load(std::memory_order_relaxed)),
+           static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+           static_cast<unsigned>(
+               heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
 }
 
 bool RuntimeWifiStation::finishLocalSta() noexcept {
@@ -253,6 +294,16 @@ void RuntimeWifiStation::onEvent(void* context, esp_event_base_t base, std::int3
     self.observeAp(true);
   if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STOP)
     self.observeAp(false);
+  if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STACONNECTED)
+    self.ap_joins_.fetch_add(1U, std::memory_order_relaxed);
+  if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STADISCONNECTED) {
+    self.ap_leaves_.fetch_add(1U, std::memory_order_relaxed);
+    const auto* event = static_cast<const wifi_event_ap_stadisconnected_t*>(event_data);
+    if (event)
+      self.ap_last_leave_reason_.store(event->reason, std::memory_order_relaxed);
+  }
+  if (base == IP_EVENT && id == IP_EVENT_AP_STAIPASSIGNED)
+    self.ap_ip_assignments_.fetch_add(1U, std::memory_order_relaxed);
 #endif
   if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
     const auto* event = static_cast<const ip_event_got_ip_t*>(event_data);
