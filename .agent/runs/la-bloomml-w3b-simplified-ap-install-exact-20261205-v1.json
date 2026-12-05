@@ -1,0 +1,14 @@
+{
+  "event": "task_started",
+  "task_id": "la-bloomml-w3b-simplified-ap-install-exact-20261205-v1",
+  "task_digest": "966edf12dfed157da4abcde7d447a5a912ae7afe7dd8b5ae4bcbf55e56297365",
+  "idle_timeout": 180,
+  "task_timeout": 780,
+  "memory_limit_mb": 4096,
+  "started_at": "2026-12-05T17:20:59.923792+00:00",
+  "attempt_id": "71db8c4b79d7f44de8c52275",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 38878,
+  "updated_at": "2026-12-05T17:20:59.923848+00:00",
+  "pid": 38878
+}
