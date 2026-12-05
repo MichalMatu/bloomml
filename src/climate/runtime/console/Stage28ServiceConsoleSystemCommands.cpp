@@ -360,7 +360,7 @@ void Stage28ServiceConsoleSystemCommands::printStatus(std::uint64_t now_ms) noex
   // of individual peripherals. Do not emit addresses or allocation contents.
   heap_all_tasks_stat_t stats{};
   const esp_err_t alloc_result = heap_caps_alloc_all_task_stat_arrays(&stats);
-  const std::size_t task_capacity = stats.task_count;
+  const std::size_t heap_task_capacity = stats.task_count;
   const std::size_t heap_capacity = stats.heap_count;
   const std::size_t block_capacity = stats.alloc_count;
   const esp_err_t collect_result =
@@ -407,7 +407,7 @@ void Stage28ServiceConsoleSystemCommands::printStatus(std::uint64_t now_ms) noex
   sink_.writeFormatted(
       "heap_tracking_limits task_capacity=%lu heap_capacity=%lu block_capacity=%lu "
       "captured_tasks=%lu captured_heaps=%lu captured_blocks=%lu completeness=unproven\r\n",
-      static_cast<unsigned long>(task_capacity), static_cast<unsigned long>(heap_capacity),
+      static_cast<unsigned long>(heap_task_capacity), static_cast<unsigned long>(heap_capacity),
       static_cast<unsigned long>(block_capacity), static_cast<unsigned long>(stats.task_count),
       static_cast<unsigned long>(stats.heap_count), static_cast<unsigned long>(stats.alloc_count));
   // Also release partial allocations when the SDK allocation helper fails.
