@@ -250,6 +250,41 @@ void testRejectedCommandResetsRuntimeStateBeforeRecoveryTick() {
   assert(sink.requests.size() == 3U);
 }
 
+void testMissingBootInputWithUnavailableOutputsAndLateSensorRecovery() {
+  for (const auto observation :
+       {ClimateFaultObservation::Disabled, ClimateFaultObservation::Enabled}) {
+    ScriptedInputSource source({{false, {}}, {true, inputFor(20.0F)}, {true, inputFor(21.0F)}});
+    ScriptedActuatorSink sink({false, false, false, false});
+    ClimateRuntimeController runtime{};
+    ClimateControlLoop loop(runtime, source, sink);
+    ClimateRuntimeDecision decision{};
+    ClimateStepObservation step{};
+    const auto boot = loop.tick(1000U, decision, observation, &step);
+    assert(!boot.input_sampled);
+    assert(boot.io_status == ClimateLoopIoStatus::ActuatorApplyFailed);
+    assert(boot.fail_safe_attempted && !boot.fail_safe_applied);
+    assert(loop.actuatorFaultLatched());
+    assert(sink.requests.size() == 2U);
+    for (const auto now : {6000U, 7000U}) {
+      const auto result = loop.tick(now, decision, observation, &step);
+      assert(result.io_status == ClimateLoopIoStatus::ActuatorFaultLatched);
+      assert(result.fail_safe_attempted && !result.fail_safe_applied);
+      assert(!result.command_applied && loop.actuatorFaultLatched());
+      assert(off(sink.requests.back()));
+      assert(off(decision.applied));
+      assert(!decision.authoritative_ml);
+      assert(decision.execution.known_mask == ClimateExecutionKnownNone);
+      const bool observe = observation == ClimateFaultObservation::Enabled;
+      assert(result.input_sampled == observe);
+      assert(step.process_ran == observe);
+      if (observe)
+        assert(step.input.state.measurements.air_temperature_c.valid);
+    }
+    assert(sink.requests.size() == 4U);
+    assert(source.calls == (observation == ClimateFaultObservation::Enabled ? 3U : 1U));
+  }
+}
+
 void testFaultObservationPreservesContainment() {
   std::vector<ClimatePolicyRequest> reference;
   for (const auto observation :
@@ -308,5 +343,6 @@ int main() {
   testSafetyTransitionsStayAuthoritativeAcrossTicks();
   testRejectedCommandResetsRuntimeStateBeforeRecoveryTick();
   testFaultObservationPreservesContainment();
+  testMissingBootInputWithUnavailableOutputsAndLateSensorRecovery();
   return 0;
 }

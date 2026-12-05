@@ -18,6 +18,7 @@
 #ifdef BLOOMML_LAB_NATIVE_HTTPS_COMPILE
 #include "climate/runtime/admin/EspNativeAdmin.h"
 #endif
+#include "climate/runtime/RuntimeBuildConfig.h"
 #include "climate/runtime/console/Stage28ServiceConsole.h"
 #include "climate/runtime/core/RuntimeOutputTransport.h"
 #include "climate/runtime/diagnostics/RfDiagnostics.h"
@@ -178,7 +179,16 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   ::growbox::climate::ClimateStepObservation step_observation{};
   auto* const observer = services_.support.cycle_observer;
   auto* const captured_step = observer != nullptr ? &step_observation : nullptr;
-#ifdef BLOOMML_LAB_STAGE13
+#if defined(BLOOMML_LOCAL_HTTP)
+  static_assert(!runtime_config::kRealOutputsEnabled);
+  static_assert(!runtime_config::kRf433LoopbackEnabled);
+  static_assert(!runtime_config::kRf433RemoteCaptureEnabled);
+  static_assert(!runtime_config::kThermalTestSequenceEnabled);
+#endif
+#if defined(BLOOMML_LAB_STAGE13) || defined(BLOOMML_LOCAL_HTTP)
+  // Reuse the diagnostic-only fault observation in the physically locked
+  // read-only HTTP profile. Keep fail-safe first, preserve the fault latch
+  // and report unknown execution; never admit real output authority.
   const auto observation = services_.outputs.execution_status.transport_available
                                ? ::growbox::climate::ClimateFaultObservation::Disabled
                                : ::growbox::climate::ClimateFaultObservation::Enabled;
