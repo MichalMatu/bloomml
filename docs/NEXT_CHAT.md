@@ -33,8 +33,15 @@ The IPO editor remains draft-only. No network output writes or automatic
 authority. Wi-Fi credentials remain operator-local and must not enter Git
 or task output. Previous HTTPS lab profiles and their guards remain intact.
 
-The candidate is compile-only until the separate isolated hardware acceptance
-procedure is established. Use only the authorized ESP32-S3 serial port
+The isolated HTTP hardware acceptance uses the existing stage27c script:
+explicit BLOOMML_LOCAL_HTTP_HARDWARE_ACCEPTANCE=1, authorized PORT and
+BLOOMML_LOCAL_HTTP_IMAGE_SHA256 from an exact clean-source build receipt.
+The script rejects other profiles, wrong ports, dirty source or changed image.
+No implicit flash. After accepted installation, run
+.venv/bin/python -m tools.local_http_wifi interactively on the Mac.
+The helper asks for SSID and hidden WPA2 password, sends the existing private
+USB frame, and prints the DHCP panel URL only. Never run this helper through
+Local Agent; credentials are RAM-only and need re-entry on reboot. Use only the authorized ESP32-S3 serial port
 /dev/cu.usbserial-130; verify exclusive access and physical isolation.
 Do not use the historical HTTPS installation plan as a prerequisite.
 First physical acceptance: boot, DHCP, browser panel and live status,

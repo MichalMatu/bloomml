@@ -26,8 +26,18 @@ fi
 # Independent local HTTP candidate: observer only, no Shelly/HTTPS lab authority.
 if [[ "${BLOOMML_LOCAL_HTTP:-0}" == "1" ]]; then
   if [[ "$COMMAND" != "build" && "$COMMAND" != "configure" ]]; then
-    echo "Local HTTP candidate requires separate hardware acceptance" >&2
-    exit 2
+    if [[ "$COMMAND" != "flash" ||
+          "${BLOOMML_LOCAL_HTTP_HARDWARE_ACCEPTANCE:-0}" != "1" ||
+          "${PORT:-}" != "/dev/cu.usbserial-130" ]]; then
+      echo "Local HTTP flash requires explicit isolated acceptance and port /dev/cu.usbserial-130" >&2
+      exit 2
+    fi
+    if [[ ! "${BLOOMML_LOCAL_HTTP_IMAGE_SHA256:-}" =~ ^[0-9a-f]{64}$ ||
+          "$FIRMWARE_GIT_SHA" != "$(git rev-parse HEAD)" ||
+          -n "$(git status --porcelain)" ]]; then
+      echo "Local HTTP flash requires a clean source revision and qualified image SHA256" >&2
+      exit 2
+    fi
   fi
   if [[ -z "${STAGE27C_BUILD_DIR:-}" || "$BUILD_DIR" == "build/idf-stage27c-crowpanel" ||
         "${BLOOMML_LAB_SHELLY_READONLY:-0}" != "0" ||
@@ -142,8 +152,24 @@ case "$COMMAND" in
     ;;
   flash)
     resolve_crowpanel_port
-    verify_esp32s3_port
-    idf.py "${idf_args[@]}" -p "$resolved_port" build flash
+    if [[ "${BLOOMML_LOCAL_HTTP:-0}" == "1" ]]; then
+      test -c "$resolved_port"
+      if lsof "$resolved_port" /dev/tty.usbserial-130; then
+        echo "Authorized serial device is busy" >&2
+        exit 2
+      fi
+      idf.py "${idf_args[@]}" build
+      actual_sha="$("$STAGE27C_PYTHON" -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$BUILD_DIR/growbox_ml_controller.bin")"
+      if [[ "$actual_sha" != "$BLOOMML_LOCAL_HTTP_IMAGE_SHA256" ]]; then
+        echo "Qualified local HTTP image changed; refusing to flash" >&2
+        exit 2
+      fi
+      verify_esp32s3_port
+      idf.py "${idf_args[@]}" -p "$resolved_port" flash
+    else
+      verify_esp32s3_port
+      idf.py "${idf_args[@]}" -p "$resolved_port" build flash
+    fi
     ;;
   monitor)
     resolve_crowpanel_port
