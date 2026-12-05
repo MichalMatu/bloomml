@@ -14,6 +14,9 @@ public:
   RuntimeWifiProvisioningTask() = default;
   RuntimeWifiProvisioningTask(const RuntimeWifiProvisioningTask&) = delete;
   RuntimeWifiProvisioningTask& operator=(const RuntimeWifiProvisioningTask&) = delete;
+  static constexpr std::uint32_t taskStackBytes() noexcept {
+    return 8192U;
+  }
   bool begin() noexcept;
   bool submit(const RuntimeWifiConfig& config) noexcept;
   bool ready() const noexcept {

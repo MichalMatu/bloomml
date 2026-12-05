@@ -16,6 +16,12 @@ class EspLocalHttpPanel final {
 public:
   EspLocalHttpPanel(RuntimeWifiProvisioningTask& wifi, const CycleSnapshotMailbox& status) noexcept
       : wifi_(wifi), status_(status) {}
+  static constexpr std::uint32_t taskStackBytes() noexcept {
+    return 4096U;
+  }
+  static constexpr std::uint32_t serverStackBytes() noexcept {
+    return 8192U;
+  }
   bool begin() noexcept;
   ServerStartResult start() noexcept;
   bool stop() noexcept;

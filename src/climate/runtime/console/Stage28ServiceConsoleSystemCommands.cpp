@@ -1,6 +1,11 @@
 #include "climate/runtime/console/Stage28ServiceConsoleSystemCommands.h"
 
+#include "climate/display/CrowPanelDisplayService.h"
 #include "climate/input/ble/BleClimateScanner.h"
+#include "climate/runtime/network/RuntimeWifiProvisioningTask.h"
+#ifdef BLOOMML_LOCAL_HTTP
+#include "climate/runtime/admin/EspLocalHttpPanel.h"
+#endif
 #include "climate/input/rtc/Ds3231ClockSource.h"
 #include "climate/input/sensors/Scd41InsideSource.h"
 #include "climate/rf433/Rf433HardwareConfig.h"
@@ -48,6 +53,32 @@ std::uint32_t knownConfiguredTaskStackBytes(const char* name) noexcept {
     return static_cast<std::uint32_t>(CONFIG_ESP_MAIN_TASK_STACK_SIZE);
   if (std::strcmp(name, "stage27_store") == 0)
     return storage::Stage27TelemetryLogger::taskStackBytes();
+  if (std::strcmp(name, "eink_display") == 0)
+    return display::CrowPanelDisplayService::taskStackBytes();
+  if (std::strcmp(name, "wifi_provision") == 0)
+    return RuntimeWifiProvisioningTask::taskStackBytes();
+#ifdef BLOOMML_LOCAL_HTTP
+  if (std::strcmp(name, "local_http") == 0)
+    return admin::EspLocalHttpPanel::taskStackBytes();
+  if (std::strcmp(name, "httpd") == 0)
+    return admin::EspLocalHttpPanel::serverStackBytes();
+#endif
+#if defined(CONFIG_ESP_IPC_TASK_STACK_SIZE)
+  if (std::strcmp(name, "ipc0") == 0 || std::strcmp(name, "ipc1") == 0)
+    return static_cast<std::uint32_t>(CONFIG_ESP_IPC_TASK_STACK_SIZE);
+#endif
+#if defined(CONFIG_FREERTOS_IDLE_TASK_STACKSIZE)
+  if (std::strcmp(name, "IDLE0") == 0 || std::strcmp(name, "IDLE1") == 0)
+    return static_cast<std::uint32_t>(CONFIG_FREERTOS_IDLE_TASK_STACKSIZE);
+#endif
+#if defined(CONFIG_FREERTOS_TIMER_TASK_STACK_DEPTH)
+  if (std::strcmp(name, "Tmr Svc") == 0)
+    return static_cast<std::uint32_t>(CONFIG_FREERTOS_TIMER_TASK_STACK_DEPTH);
+#endif
+#if defined(CONFIG_LWIP_TCPIP_TASK_STACK_SIZE)
+  if (std::strcmp(name, "tiT") == 0)
+    return static_cast<std::uint32_t>(CONFIG_LWIP_TCPIP_TASK_STACK_SIZE);
+#endif
 #if defined(CONFIG_ESP_TIMER_TASK_STACK_SIZE)
   if (std::strcmp(name, "esp_timer") == 0)
     return static_cast<std::uint32_t>(CONFIG_ESP_TIMER_TASK_STACK_SIZE);

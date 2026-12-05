@@ -251,3 +251,32 @@ backend remains .dram0.bss (0x64). Startup checks actual external placement
 before starting the display worker. Architecture and candidate build passed.
 Hardware full/partial refresh, concurrent flash/cache behavior, real HTTP
 traffic and net runtime heap delta remain to be qualified.
+
+### P4 hardware and P5–P7 inventory
+
+8967077: physical framebuffer placement confirmed in PSRAM, 4,736 B.
+Internal free 85,939–90,195 B (4,732 B more than initial 37ed490
+observation; 4,728 B more than subsequent passive observation).
+Minimum 84,907 B, largest block 31,744 B. Five successful display
+refreshes, no panic, 0/67 loop overruns. BLE and SD operational,
+AP/DHCP up, association not confirmed. Both I2C probes still TIMEOUT.
+Previous breadcrumb reset_reason=0 does not establish current reset cause.
+Concurrent HTTP/flash/display stress remains open.
+
+P5 source allocation inventory and exact ELF section ownership completed.
+Largest internal static owners: io_owner 7416 B, output_owner 4336 B,
+display_service 3760 B, display_observer 3640 B, persistence_owner 3136 B,
+ipo_activation 3120 B, input_registry 2088 B. IRAM text 0x2139b B;
+retain cache-safe SDK functions, DMA buffers and internal stacks of
+flash/NVS writers. Do not move composite owners without call-chain audit.
+ESP-IDF heap task tracking remains disabled in normal firmware; SDK
+warns about allocation/free while scheduler suspended. Use separately
+qualified diagnostic build only, with overhead explicitly measured.
+Dynamic per-task measured allocation attribution remains open.
+
+Stack diagnostics candidate centralizes local HTTP lifecycle (4096 B),
+HTTP server (8192 B), Wi-Fi provisioning (8192 B), uses existing display
+and storage owner constants, and reports SDK IPC, idle, timer and TCP/IP
+configured sizes. Closed-source Wi-Fi and BT controller sizes remain
+unknown. No stack size reduction; all 17 tasks were captured on 8967077.
+Runtime reporting and under-load margins require confirmation.

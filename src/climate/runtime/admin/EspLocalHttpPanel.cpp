@@ -32,7 +32,8 @@ bool EspLocalHttpPanel::begin() noexcept {
     ESP_LOGE(kTag, "PSRAM response allocation failed");
     return false;
   }
-  if (xTaskCreate(entry, "local_http", 4096U, this, tskIDLE_PRIORITY + 1U, &task_) != pdPASS) {
+  if (xTaskCreate(entry, "local_http", taskStackBytes(), this, tskIDLE_PRIORITY + 1U, &task_) !=
+      pdPASS) {
     heap_caps_free(response_);
     response_ = nullptr;
     return false;
@@ -55,7 +56,7 @@ ServerStartResult EspLocalHttpPanel::start() noexcept {
     return ServerStartResult::Uncertain;
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
   config.server_port = 80;
-  config.stack_size = 8192;
+  config.stack_size = serverStackBytes();
   config.max_open_sockets = 3;
   config.max_uri_handlers = 3;
   config.backlog_conn = 3;

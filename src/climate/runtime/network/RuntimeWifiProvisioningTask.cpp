@@ -9,7 +9,8 @@ namespace growbox::app::climate_io::runtime {
 bool RuntimeWifiProvisioningTask::begin() noexcept {
   if (task_)
     return false;
-  return xTaskCreate(entry, "wifi_provision", 8192U, this, tskIDLE_PRIORITY + 1U, &task_) == pdPASS;
+  return xTaskCreate(entry, "wifi_provision", taskStackBytes(), this, tskIDLE_PRIORITY + 1U,
+                     &task_) == pdPASS;
 }
 
 bool RuntimeWifiProvisioningTask::submit(const RuntimeWifiConfig& config) noexcept {
