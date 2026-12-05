@@ -172,13 +172,7 @@ Hardware tests are never claimed by sandbox profiles.
 
 ## Historical GitHub workflow definitions — not executed
 
-`.github/workflows/sandbox-pack.yml` creates:
-
-- an exact source snapshot on every relevant push/manual run
-- host/web/IDF packs only when their dependency/tooling inputs changed, or when a manual run forces rebuild
-- a full sandbox-pack validation job when all three packs are rebuilt together
-
-This means ordinary source changes create a new small source snapshot but continue to reuse existing dependency packs.
+`.github/workflows/sandbox-pack.yml` is manual-dispatch only; it has no push trigger and uses three-day artifact retention. If explicitly authorized and actually needed for a separate offline environment, it can create an exact source snapshot and selected dependency packs, with a combined validation job when all three packs are rebuilt. Routine QA and ordinary source publication do not create or retain new sandbox packs.
 
 Historical `.github/workflows/ci.yml` and `sandbox-pack.yml` definitions are not execution authority or evidence of a passing gate. Do not run or query GitHub Actions; record manual exact-SHA gate results instead.
 
@@ -197,8 +191,8 @@ For each new software task:
 9. Run broader profiles when the changed surface requires them.
 10. Publish a small verified fast-forward to `main` using GitHub Connector or authorized Local Agent. No new branches.
 11. Record exact-SHA manual gate results and unresolved checks without GitHub Actions.
-12. After merge, store the new exact source snapshot in Library.
-13. Store a new dependency pack only when its key changed.
+12. Store an exact source snapshot in Library only when a distinct offline sandbox task actually needs it; do not generate or retain a new pack after routine publication.
+13. Reuse an existing compatible dependency pack. Create a replacement only when the dependency key changed and an offline task needs it.
 
 Use Local Agent only when the task needs actual Mac/USB/serial/hardware state.
 
