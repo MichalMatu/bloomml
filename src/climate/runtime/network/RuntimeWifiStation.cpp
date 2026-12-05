@@ -41,18 +41,7 @@ bool RuntimeWifiStation::initialize(bool with_ap) noexcept {
 #endif
   wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
   init.nvs_enable = 0;
-#ifdef BLOOMML_LOCAL_HTTP
-  if (with_ap) {
-    // Low-throughput, two-client HTTP panel. Release permanently reserved
-    // RX DMA buffers for association, DHCP and the concurrent BLE/display.
-    // Keep a finite dynamic RX queue and a compatible Block Ack window.
-#ifndef BLOOMML_LOCAL_HTTP
-    init.static_rx_buf_num = 8;
-    init.dynamic_rx_buf_num = 16;
-    init.rx_ba_win = 6;
-#endif
-  }
-#endif
+  // Preserve the effective SDK RX/TX defaults; no buffer-size override.
   if (esp_wifi_init(&init) != ESP_OK || esp_wifi_set_storage(WIFI_STORAGE_RAM) != ESP_OK)
     return false;
   initialized_ = esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, onEvent, this,
@@ -194,7 +183,32 @@ void RuntimeWifiStation::reportLocalAp() noexcept {
   const int auth = config_rc == ESP_OK ? static_cast<int>(config.ap.authmode) : -1;
   const unsigned beacon = config_rc == ESP_OK ? config.ap.beacon_interval : 0U;
   const unsigned channel = config_rc == ESP_OK ? config.ap.channel : 0U;
+  const int hidden = config_rc == ESP_OK ? config.ap.ssid_hidden : -1;
+  const unsigned ssid_length = config_rc == ESP_OK ? config.ap.ssid_len : 0U;
   wipe(&config, sizeof(config));
+  wifi_mode_t mode{};
+  wifi_bandwidth_t bandwidth{};
+  wifi_second_chan_t secondary{};
+  std::uint8_t primary = 0U;
+  std::uint8_t protocol = 0U;
+  std::int8_t tx_power = 0;
+  wifi_ps_type_t ps{};
+  const auto mode_rc = esp_wifi_get_mode(&mode);
+  const auto bw_rc = esp_wifi_get_bandwidth(WIFI_IF_AP, &bandwidth);
+  const auto channel_rc = esp_wifi_get_channel(&primary, &secondary);
+  const auto protocol_rc = esp_wifi_get_protocol(WIFI_IF_AP, &protocol);
+  const auto power_rc = esp_wifi_get_max_tx_power(&tx_power);
+  const auto ps_rc = esp_wifi_get_ps(&ps);
+  ESP_LOGW("LocalAp",
+           "AP_RADIO mode=%d bw=%d primary=%d secondary=%d protocol=%d "
+           "tx_qdbm=%d ps=%d hidden=%d ssid_len=%u",
+           mode_rc == ESP_OK ? static_cast<int>(mode) : -1,
+           bw_rc == ESP_OK ? static_cast<int>(bandwidth) : -1,
+           channel_rc == ESP_OK ? static_cast<int>(primary) : -1,
+           channel_rc == ESP_OK ? static_cast<int>(secondary) : -1,
+           protocol_rc == ESP_OK ? static_cast<int>(protocol) : -1,
+           power_rc == ESP_OK ? static_cast<int>(tx_power) : -1,
+           ps_rc == ESP_OK ? static_cast<int>(ps) : -1, hidden, ssid_length);
   wifi_sta_list_t clients{};
   const auto client_rc = esp_wifi_ap_get_sta_list(&clients);
   esp_netif_dhcp_status_t dhcp{};
