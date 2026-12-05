@@ -6,7 +6,7 @@
 #include "climate/runtime/console/Stage28ServiceConsoleSystemCommands.h"
 #include "climate/runtime/diagnostics/Stage28eDiagnosticsCore.h"
 
-#ifdef BLOOMML_LAB_SHELLY_READONLY
+#ifdef BLOOMML_WIFI_PROVISIONING
 #include "climate/runtime/network/RuntimeWifiPrivateIngress.h"
 #include "climate/runtime/network/RuntimeWifiProvisioningTask.h"
 #endif
@@ -54,7 +54,7 @@ public:
     const RuntimeInsideSource* inside_source{nullptr};
     const RuntimeNearbySource* nearby_source{nullptr};
     const profile::IpoProfileActivationTransaction* profile_activation{nullptr};
-#ifdef BLOOMML_LAB_SHELLY_READONLY
+#ifdef BLOOMML_WIFI_PROVISIONING
     RuntimeWifiProvisioningTask* wifi_provisioning{nullptr};
 #endif
   };
@@ -86,7 +86,7 @@ private:
   std::size_t length_{0U};
   bool discarding_{false};
   bool ready_{false};
-#ifdef BLOOMML_LAB_SHELLY_READONLY
+#ifdef BLOOMML_WIFI_PROVISIONING
   RuntimeWifiProvisioningTask* wifi_provisioning_{};
   RuntimeWifiPrivateIngress wifi_ingress_{};
 #endif

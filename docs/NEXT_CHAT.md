@@ -22,23 +22,24 @@
   [checkpoint](checkpoints/2026-12-05-repository-readiness.md) and terminal
   receipts. Fetch the current source SHA, not a hard-coded handoff SHA.
 
-## Next work: isolated native read-only acceptance
+## Next work: local HTTP panel
 
-Before any flash obtain explicit operator-present approval, exact designated
-ESP32-S3 and exclusive authorized /dev/cu.usbserial-130 (fresh enumeration),
-independently secure physical loads, select private IPv4 and exact Shelly
-inventory, trusted certificate and local hidden password. Never use port 10
-or substitute 1120 without explicit authorization. Do not collect secrets
-through chat, Git, agent receipts or task logs. Ordinary boot remains without
-native admin authority. Use the existing local bootstrap sender, not the
-retired temporary Web Serial UI. If approval/identity/isolation is missing,
-continue only independent safe software work or report the blocked gate.
+The operator superseded the previous HTTPS commissioning direction on
+2026-12-05. Reuse the existing native panel assets, cycle snapshot and
+station provisioning. Serve the panel and GET /api/v1/status over HTTP
+on port 80 using DHCP, on a trusted LAN only. No fixed address, certificate,
+password/session or Shelly inventory is required for this observer slice.
+The IPO editor remains draft-only. No network output writes or automatic
+authority. Wi-Fi credentials remain operator-local and must not enter Git
+or task output. Previous HTTPS lab profiles and their guards remain intact.
 
-Acceptance: boot provisioning, Wi-Fi association, browser-trusted HTTPS,
-login/status, read-only Shelly identity and relay evidence, rejected Set,
-heap/stack and cycle/TLS/login timing. No maintenance entry, relay writes,
-RF TX, IPO activation or ML Active. Do not repeat successful unrelated gates.
-See [NATIVE_ADMIN.md](NATIVE_ADMIN.md) for the exact contract.
+The candidate is compile-only until the separate isolated hardware acceptance
+procedure is established. Use only the authorized ESP32-S3 serial port
+/dev/cu.usbserial-130; verify exclusive access and physical isolation.
+Do not use the historical HTTPS installation plan as a prerequisite.
+First physical acceptance: boot, DHCP, browser panel and live status,
+loss of connectivity, GET-only API, heap and control tick measurements.
+No maintenance entry, relay writes, RF TX, IPO activation or ML Active.
 
 ## Remaining independent qualification
 

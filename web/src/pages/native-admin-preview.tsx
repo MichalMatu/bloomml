@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { AppNavigation, AppPage, AppPageHeader, AppStyled, AppMutedText } from "@/components/app-chrome"
 import { Badge } from "@/components/ui/badge"
@@ -7,50 +7,75 @@ import {
   Card,
   CardHeader,
   CardTitle,
-  CardDescription,
   CardContent,
 } from "@/components/ui/card"
 import { NativeSocketsPage } from "@/pages/native-sockets-page"
 import { IpoSetupPage } from "@/pages/ipo-setup-page"
 import { projectNativeStatus } from "@/domain/native-status-view"
+import { readLocalStatus } from "@/domain/native-local-status"
+import type { StatusSection } from "@/domain/native-status-view"
 import { Input } from "@/components/ui/input"
 import { nativeSession, validNativePassword } from "@/domain/native-session"
-
-// No admitted device source exists in the offline preview.
-const sections = projectNativeStatus(null)
 
 function NativeAdminPanel({ onLogout, onSessionExpired }: {
   onLogout?: () => void
   onSessionExpired?: () => void
 }) {
-  const [page, setPage] = useState<"status" | "sockets" | "ipo">("sockets")
+  const [page, setPage] = useState<"status" | "sockets" | "ipo">("status")
+  const localHttp = window.location.protocol === "http:"
+  const [sections, setSections] = useState<StatusSection[]>(() => projectNativeStatus(null))
+  const [connected, setConnected] = useState(false)
+  useEffect(() => {
+    if (!localHttp || page !== "status") return
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout>
+    async function refresh() {
+      try {
+        const rows = await readLocalStatus(controller.signal)
+        if (!controller.signal.aborted) {
+          setSections(rows)
+          setConnected(true)
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setSections(projectNativeStatus(null))
+          setConnected(false)
+        }
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(refresh, 2000)
+      }
+    }
+    void refresh()
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
+  }, [localHttp, page])
   return (
     <>
-      <AppNavigation label="Panel lokalny">
+      <AppNavigation label="BloomML">
         <Button type="button" variant={page === "status" ? "default" : "outline"}
           aria-pressed={page === "status"} onClick={() => setPage("status")}>
           Status
         </Button>
-        <Button type="button" variant={page === "sockets" ? "default" : "outline"}
+        {!localHttp && (<Button type="button" variant={page === "sockets" ? "default" : "outline"}
           aria-pressed={page === "sockets"} onClick={() => setPage("sockets")}>
           Sockets
-        </Button>
+        </Button>)}
         <Button type="button" variant={page === "ipo" ? "default" : "outline"}
           aria-pressed={page === "ipo"} onClick={() => setPage("ipo")}>
-          Konfiguracja IPO
+          IPO
         </Button>
         {onLogout && <Button type="button" variant="outline" onClick={onLogout}>Log out</Button>}
       </AppNavigation>
       <div hidden={page !== "status"}>
         <AppPage>
           <AppPageHeader title="BloomML"
-            badges={<Badge variant="outline">Podgląd offline</Badge>}
-            description="Brak połączenia z ESP32-S3. Dane urządzenia są niedostępne." />
+            badges={<Badge variant="outline">{connected ? "Connected" : "Offline"}</Badge>} />
           {sections.map((section) => (
             <Card key={section.title}>
               <CardHeader>
                 <CardTitle>{section.title}</CardTitle>
-                <CardDescription>Brak potwierdzonego odczytu</CardDescription>
               </CardHeader>
               <CardContent>
                 <dl>
@@ -66,9 +91,11 @@ function NativeAdminPanel({ onLogout, onSessionExpired }: {
           ))}
         </AppPage>
       </div>
-      <div hidden={page !== "sockets"}>
-        <NativeSocketsPage onSessionExpired={onSessionExpired} />
-      </div>
+      {!localHttp && (
+        <div hidden={page !== "sockets"}>
+          <NativeSocketsPage onSessionExpired={onSessionExpired} />
+        </div>
+      )}
       <div hidden={page !== "ipo"}>
         <IpoSetupPage showResearchLinks={false} />
       </div>
@@ -76,7 +103,7 @@ function NativeAdminPanel({ onLogout, onSessionExpired }: {
   )
 }
 
-// HTTP remains an offline preview; a controller session is HTTPS-only.
+// Local HTTP opens directly; historical HTTPS preview remains separate.
 export function NativeAdminPreview() {
   const [authenticated, setAuthenticated] = useState(false)
   const [busy, setBusy] = useState(false)

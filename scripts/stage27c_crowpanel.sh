@@ -23,6 +23,29 @@ if [[ "${GROWBOX_RF433_LOOPBACK_ENABLED:-0}" == "1" ]]; then
   SDKCONFIG_DEFAULTS+=";config/idf/sdkconfig.defaults.stage28rf"
 fi
 
+# Independent local HTTP candidate: observer only, no Shelly/HTTPS lab authority.
+if [[ "${BLOOMML_LOCAL_HTTP:-0}" == "1" ]]; then
+  if [[ "$COMMAND" != "build" && "$COMMAND" != "configure" ]]; then
+    echo "Local HTTP candidate requires separate hardware acceptance" >&2
+    exit 2
+  fi
+  if [[ -z "${STAGE27C_BUILD_DIR:-}" || "$BUILD_DIR" == "build/idf-stage27c-crowpanel" ||
+        "${BLOOMML_LAB_SHELLY_READONLY:-0}" != "0" ||
+        "${BLOOMML_LAB_NATIVE_HTTP_COMPILE:-0}" != "0" ||
+        "${BLOOMML_LAB_NATIVE_HTTPS_COMPILE:-0}" != "0" ||
+        "${BLOOMML_LAB_NATIVE_COMMISSIONING:-0}" != "0" ||
+        "${BLOOMML_LAB_RF_SERVICE:-0}" != "0" ||
+        "${GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED:-0}" != "0" ||
+        "${GROWBOX_STAGE28_THERMAL_TEST_SEQUENCE_ENABLED:-0}" != "0" ||
+        "${GROWBOX_RF433_LOOPBACK_ENABLED:-0}" != "0" ||
+        "${GROWBOX_RF433_REMOTE_CAPTURE_ENABLED:-0}" != "0" ||
+        "${GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED:-1}" != "1" ]]; then
+    echo "Local HTTP candidate requires an isolated locked build directory" >&2
+    exit 2
+  fi
+  SDKCONFIG_DEFAULTS+=";config/idf/sdkconfig.defaults.shelly_readonly"
+fi
+
 if [[ "${BLOOMML_LAB_SHELLY_READONLY:-0}" == "1" ]]; then
   if [[ "$COMMAND" != "build" && "$COMMAND" != "configure" ]]; then
     echo "Shelly read-only integration is not approved for hardware installation" >&2

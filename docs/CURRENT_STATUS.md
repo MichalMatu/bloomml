@@ -4,14 +4,24 @@
 
 **STATUS: H0 PASS / H1 PARTIAL / IPO ACTIVATION CLOSED.**
 
-**2026-12-04 — native admin software qualification closed; hardware HOLD.**
+**2026-12-05 — local HTTP observer candidate compiled; hardware not yet tested.**
+The operator replaced the HTTPS commissioning MVP with a simple LAN HTTP panel.
+Reuse the native web assets, status snapshot and private Wi-Fi provisioning.
+The browser polls GET /api/v1/status on port 80. The IPO editor stays draft-only;
+socket operations and output writes are not exposed in this profile. DHCP,
+no certificate, login or fixed IP. The independent HTTP/Wi-Fi build linked all
+8 assets (202225 bytes); image 1533200 bytes, 63% application partition free.
+These are software-only results; final source and hardware acceptance remain
+open. See [NEXT_CHAT.md](NEXT_CHAT.md).
+
+**Historical 2026-12-04 — HTTPS software qualification (superseded MVP).**
 The isolated asset-equipped boot provider at 98efb76 linked all eight web assets
 (201862 bytes), with 60% nominal app partition remaining and 97377 bytes linker
 DIRAM remaining (not free runtime heap). The local sender and synthetic SDK
 certificate validation at 073a575 passed 8 and 6 cases respectively. Installed
 firmware remains 594a703, outputs and RF locked. No live HTTPS listener, browser
 TLS, Shelly readback or runtime resource qualification is established.
-Operator-present read-only acceptance is next, only after explicit flash
+The previous plan required operator-present read-only acceptance after explicit flash
 approval, fresh port/target and independent load isolation, and local identity,
 inventory and credentials. See NATIVE_ADMIN.md and NEXT_CHAT.md. The former
 temporary Web Serial panel is retired. No H2/H3 admission, maintenance entry,

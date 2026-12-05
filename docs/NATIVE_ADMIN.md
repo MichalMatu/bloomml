@@ -1,5 +1,14 @@
 # Native controller administration
 
+**Current MVP decision (2026-12-05):** the operator superseded the HTTPS
+commissioning direction. Use the existing native panel and status API on
+ordinary HTTP port 80 with DHCP on a trusted LAN. The new isolated HTTP
+observer does not require the TLS, password, RTC-trust or Shelly-inventory
+bootstrap. No network writes, IPO activation or physical authority. See
+[NEXT_CHAT.md](NEXT_CHAT.md) for the active acceptance sequence. The HTTPS
+work below is retained historical engineering evidence and its existing
+compile-only guards remain unchanged; it is not the active MVP roadmap.
+
 Status: A0 integrated; A1 software qualification passed at 1248088.
 A1 native resource measurement and final wire-contract freeze remain open.
 A2 offline lifecycle design may proceed without enabling a listener.

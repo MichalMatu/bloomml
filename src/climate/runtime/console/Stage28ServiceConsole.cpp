@@ -30,7 +30,7 @@ Stage28ServiceConsole::Stage28ServiceConsole(Config config, native::BleClimateSc
                         config.schedule_profile, config.profile_store, config.inside_source,
                         config.nearby_source, config.profile_activation},
                        ble, scd41, clock, rf_diagnostics, *this, output_commands_) {
-#ifdef BLOOMML_LAB_SHELLY_READONLY
+#ifdef BLOOMML_WIFI_PROVISIONING
   wifi_provisioning_ = config.wifi_provisioning;
 #endif
 }
@@ -72,7 +72,7 @@ void Stage28ServiceConsole::poll(std::uint64_t now_ms) noexcept {
     return;
   }
 
-#ifdef BLOOMML_LAB_SHELLY_READONLY
+#ifdef BLOOMML_WIFI_PROVISIONING
   wifi_ingress_.tick(now_ms);
   const auto wipeBytes = [](auto& bytes) {
     auto* data = reinterpret_cast<volatile unsigned char*>(bytes.data());
@@ -86,7 +86,7 @@ void Stage28ServiceConsole::poll(std::uint64_t now_ms) noexcept {
     return;
   }
 
-#ifdef BLOOMML_LAB_SHELLY_READONLY
+#ifdef BLOOMML_WIFI_PROVISIONING
   if (wifi_ingress_.ownsInput()) {
     RuntimeWifiConfig config{};
     for (int index = 0; index < received; ++index) {
@@ -116,7 +116,7 @@ void Stage28ServiceConsole::poll(std::uint64_t now_ms) noexcept {
     if (character == '\b' || character == 0x7F) {
       if (!discarding_ && length_ > 0U) {
         --length_;
-#ifndef BLOOMML_LAB_SHELLY_READONLY
+#ifndef BLOOMML_WIFI_PROVISIONING
         writeText("\b \b");
 #endif
       }
@@ -132,7 +132,7 @@ void Stage28ServiceConsole::poll(std::uint64_t now_ms) noexcept {
       }
       length_ = 0U;
       discarding_ = false;
-#ifdef BLOOMML_LAB_SHELLY_READONLY
+#ifdef BLOOMML_WIFI_PROVISIONING
       wipeBytes(line_);
       if (wifi_ingress_.ownsInput()) {
         wipeBytes(buffer);
@@ -154,19 +154,19 @@ void Stage28ServiceConsole::poll(std::uint64_t now_ms) noexcept {
     }
     if (character >= 0x20 && character <= 0x7E) {
       line_[length_++] = character;
-#ifndef BLOOMML_LAB_SHELLY_READONLY
+#ifndef BLOOMML_WIFI_PROVISIONING
       char echo[2]{character, '\0'};
       writeText(echo);
 #endif
     }
   }
-#ifdef BLOOMML_LAB_SHELLY_READONLY
+#ifdef BLOOMML_WIFI_PROVISIONING
   wipeBytes(buffer);
 #endif
 }
 
 void Stage28ServiceConsole::processLine(std::uint64_t now_ms) noexcept {
-#ifdef BLOOMML_LAB_SHELLY_READONLY
+#ifdef BLOOMML_WIFI_PROVISIONING
   if (std::strcmp(line_.data(), "wifi status") == 0) {
     writeFormatted("wifi state=%s ready=%d\r\n",
                    wifi_provisioning_ ? wifi_provisioning_->status() : "unavailable",

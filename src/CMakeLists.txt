@@ -12,6 +12,11 @@ if("$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")
   set(BLOOMML_SHELLY_REQUIRES esp_wifi esp_event esp_netif esp_http_client)
 endif()
 
+# Local HTTP panel uses the existing station and observer, not HTTPS.
+if("$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1")
+  list(APPEND BLOOMML_SHELLY_REQUIRES esp_wifi esp_event esp_netif esp_http_server)
+endif()
+
 # Compile-only HTTP adapter; no runtime owner is instantiated.
 if("$ENV{BLOOMML_LAB_NATIVE_HTTP_COMPILE}" STREQUAL "1")
   if(NOT "$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")
@@ -239,6 +244,19 @@ if("$ENV{BLOOMML_LAB_NATIVE_COMMISSIONING}" STREQUAL "1")
   target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LAB_NATIVE_COMMISSIONING=1)
 endif()
 
+# Both profiles share the private local station provisioning, without a second event loop.
+if("$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1" OR "$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1")
+  if(NOT GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs"
+      OR NOT CONFIG_ESP_COREDUMP_ENABLE_TO_NONE OR CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH
+      OR CONFIG_ESP_COREDUMP_ENABLE_TO_UART OR CONFIG_ESP_COREDUMP_CAPTURE_DRAM)
+    message(FATAL_ERROR "Wi-Fi provisioning requires real-input mode and disabled crash capture")
+  endif()
+  target_sources(${COMPONENT_LIB} PRIVATE
+    "climate/runtime/network/RuntimeWifiStation.cpp"
+    "climate/runtime/network/RuntimeWifiProvisioningTask.cpp")
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_WIFI_PROVISIONING=1)
+endif()
+
 # Compile-only runtime integration gate. No credential ingress, worker instance
 # or automatic authority is enabled by adding these sources.
 if("$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")
@@ -250,8 +268,6 @@ if("$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")
     message(FATAL_ERROR "Shelly read-only build requires disabled crash capture")
   endif()
   target_sources(${COMPONENT_LIB} PRIVATE
-    "climate/runtime/network/RuntimeWifiStation.cpp"
-    "climate/runtime/network/RuntimeWifiProvisioningTask.cpp"
     "climate/runtime/network/ShellyReadOnlyHttp.cpp"
     "climate/runtime/network/ShellyReadOnlyWorker.cpp"
     "climate/output/transport/ShellyRpcCodec.cpp")
@@ -289,4 +305,26 @@ if("$ENV{BLOOMML_LAB_NATIVE_HTTPS_COMPILE}" STREQUAL "1")
       target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LAB_NATIVE_BOOTSTRAP=1)
     endif()
   endif()
+endif()
+
+# Local read-only panel: independent of TLS commissioning and physical writes.
+if("$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1")
+  if(NOT GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs"
+      OR "$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1"
+      OR "$ENV{BLOOMML_LAB_NATIVE_HTTP_COMPILE}" STREQUAL "1"
+      OR "$ENV{BLOOMML_LAB_NATIVE_COMMISSIONING}" STREQUAL "1"
+      OR "$ENV{BLOOMML_LAB_NATIVE_HTTPS_COMPILE}" STREQUAL "1"
+      OR "$ENV{BLOOMML_LAB_RF_SERVICE}" STREQUAL "1"
+      OR GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED OR GROWBOX_STAGE28_THERMAL_TEST_SEQUENCE_ENABLED
+      OR GROWBOX_RF433_LOOPBACK_ENABLED OR GROWBOX_RF433_REMOTE_CAPTURE_ENABLED
+      OR NOT GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED)
+    message(FATAL_ERROR "Local HTTP panel requires locked real-input runtime")
+  endif()
+  if(NOT IS_ABSOLUTE "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}" OR NOT EXISTS "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}")
+    message(FATAL_ERROR "Generate the native admin asset C++ file first")
+  endif()
+  target_sources(${COMPONENT_LIB} PRIVATE
+    "climate/runtime/admin/EspLocalHttpPanel.cpp"
+    "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}")
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LOCAL_HTTP=1)
 endif()

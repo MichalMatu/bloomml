@@ -1,0 +1,40 @@
+#pragma once
+
+#include "climate/runtime/admin/NativeAdminAssets.h"
+#include "climate/runtime/admin/NativeStatusRead.h"
+#include "climate/runtime/admin/ServerOwner.h"
+#include "climate/runtime/network/RuntimeWifiProvisioningTask.h"
+
+#include <array>
+#include <esp_http_server.h>
+
+namespace growbox::app::climate_io::runtime::admin {
+
+// Local read-only panel. One server lifecycle, one existing cycle snapshot.
+// No login, credential ingress, output requests or network I/O on the control tick.
+class EspLocalHttpPanel final {
+public:
+  EspLocalHttpPanel(const RuntimeWifiProvisioningTask& wifi,
+                    const CycleSnapshotMailbox& status) noexcept
+      : wifi_(wifi), status_(status) {}
+  bool begin() noexcept;
+  ServerStartResult start() noexcept;
+  bool stop() noexcept;
+
+private:
+  static void entry(void* context) noexcept;
+  static esp_err_t dispatch(httpd_req_t* request) noexcept;
+  bool hostMatches(httpd_req_t& request) const noexcept;
+  const NativeAdminAsset* findAsset(std::string_view target) const noexcept;
+
+  const RuntimeWifiProvisioningTask& wifi_;
+  const CycleSnapshotMailbox& status_;
+  ServerOwner owner_{};
+  httpd_handle_t handle_{};
+  TaskHandle_t task_{};
+  const NativeAdminAsset* assets_{};
+  std::size_t count_{};
+  std::array<char, 16384U> response_{};
+};
+
+} // namespace growbox::app::climate_io::runtime::admin

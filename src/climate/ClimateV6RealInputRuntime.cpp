@@ -15,6 +15,9 @@
 #include "climate/runtime/RuntimeAdapters.h"
 #include "climate/runtime/RuntimeBuildConfig.h"
 #include "climate/runtime/admin/CycleSnapshotMailbox.h"
+#ifdef BLOOMML_LOCAL_HTTP
+#include "climate/runtime/admin/EspLocalHttpPanel.h"
+#endif
 #ifdef BLOOMML_LAB_NATIVE_COMMISSIONING
 #include "climate/runtime/admin/NativeCommissioningMaterial.h"
 #include "climate/runtime/network/ShellyReadOnlyWorker.h"
@@ -206,7 +209,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
            static_cast<unsigned>(output_owner.lifecycle().mode()));
 #endif
 
-#ifdef BLOOMML_LAB_SHELLY_READONLY
+#ifdef BLOOMML_WIFI_PROVISIONING
   static_assert(!runtime_config::kRealOutputsEnabled,
                 "Read-only networking cannot enable automatic physical outputs");
   static runtime::RuntimeWifiProvisioningTask wifi_provisioning;
@@ -220,7 +223,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
        &output_owner.automationControl(), &output_owner.manualControl(),
        &output_owner.maintenanceControl(), &profile_owner, &ipo_boot_store, &inside, &outside,
        &ipo_activation
-#ifdef BLOOMML_LAB_SHELLY_READONLY
+#ifdef BLOOMML_WIFI_PROVISIONING
        ,
        wifi_provisioning_ready ? &wifi_provisioning : nullptr
 #endif
@@ -314,6 +317,11 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   };
   // Same boot identity as existing diagnostics. No second hardware sample or network listener.
   static runtime::admin::CycleSnapshotMailbox cycle_observer(boot_identity.boot_id);
+#ifdef BLOOMML_LOCAL_HTTP
+  static runtime::admin::EspLocalHttpPanel local_panel(wifi_provisioning, cycle_observer);
+  if (wifi_provisioning_ready && !local_panel.begin())
+    ESP_LOGE(kTag, "Local HTTP panel task unavailable");
+#endif
 #ifdef BLOOMML_LAB_NATIVE_COMMISSIONING
   static std::optional<runtime::admin::EspNativeAdmin> native_admin;
   runtime::admin::EspNativeAdmin* native_admin_ready = nullptr;
@@ -342,7 +350,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
        endpointFor(output::OutputEndpointRole::ExhaustFan)},
       {service_console, rf_diagnostics, telemetry_reporter, runtime_timing, &cycle_observer,
        storage_logger_ready ? &storage_logger : nullptr, &ipo_activation,
-#ifdef BLOOMML_LAB_SHELLY_READONLY
+#ifdef BLOOMML_WIFI_PROVISIONING
        wifi_provisioning_ready ? &wifi_provisioning : nullptr
 #else
        nullptr

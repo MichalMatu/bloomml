@@ -24,7 +24,7 @@
 #include "climate/runtime/diagnostics/Stage28eDiagnosticsCore.h"
 #include "climate/runtime/profile/IpoProfileActivationTransaction.h"
 #include "climate/runtime/schedule/ScheduleIntentAdapter.h"
-#ifdef BLOOMML_LAB_SHELLY_READONLY
+#ifdef BLOOMML_WIFI_PROVISIONING
 #include "climate/runtime/network/RuntimeWifiProvisioningTask.h"
 #include <cstring>
 #endif
@@ -238,7 +238,7 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
                                           services_.outputs.supervisor_sink.lastResolution());
     }
     evidence.health.wifi = admin::projectWifi(false, false, now_ms);
-#ifdef BLOOMML_LAB_SHELLY_READONLY
+#ifdef BLOOMML_WIFI_PROVISIONING
     if (services_.support.wifi != nullptr) {
       const auto& wifi = *services_.support.wifi;
       evidence.health.wifi =

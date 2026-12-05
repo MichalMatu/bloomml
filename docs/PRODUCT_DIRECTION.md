@@ -2,7 +2,12 @@
 
 Decision date: 2026-11-07. This document describes the intended product and current limitations; it does not authorize ML to actuate hardware.
 
-## Native operator administration (2026-12-03)
+## Native operator administration (2026-12-05)
+
+The first usable panel is an ordinary local HTTP observer with DHCP, using
+existing UI and firmware status data. No certificate, fixed IP or login is
+required for this read-only trusted-LAN profile. No Internet exposure or
+physical writes; future write authority remains a separate decision.
 
 The operator approved an ESP32-hosted admin application and same-origin
 versioned API in place of the temporary Web Serial Sockets panel.

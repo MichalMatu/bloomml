@@ -37,7 +37,7 @@ Use `docs/README.md` for documentation navigation and `CURRENT_STATUS.md` for ac
 │       ├── output/
 │       ├── rf433/
 │       ├── runtime/
-│       │   ├── admin/          # HTTPS/session/API, bounded owner mailboxes, provisioning
+│       │   ├── admin/          # local HTTP observer, API, historical TLS lab, bounded mailboxes
 │       │   ├── console/        # explicit local diagnostics/maintenance requests
 │       │   ├── core/           # runtime composition, lifetime and tick orchestration
 │       │   ├── diagnostics/    # diagnostics only
@@ -75,6 +75,14 @@ Use `docs/README.md` for documentation navigation and `CURRENT_STATUS.md` for ac
 Do not move climate policy into transport, direct configured-output writes into runtime/console code, or control ownership into display/UI code.
 
 ## Native administration boundary
+
+- EspLocalHttpPanel serves immutable assets and fresh status snapshots over
+  ordinary HTTP, using the existing ServerOwner and private Wi-Fi station.
+  The only live routes are GET status and exact embedded assets; no writes,
+  session state or second control owner. Existing snapshot and station owners
+  are shared, not duplicated. The dedicated lifecycle task uses a 4096-byte
+  stack and HTTP server task an 8192-byte stack; response buffer is 16 KiB.
+  Hardware heap and stack margins still require measurement.
 
 - EspNativeAdmin composes server, session, API, mailbox and bridge; construction
   does not start work or grant physical authority.
