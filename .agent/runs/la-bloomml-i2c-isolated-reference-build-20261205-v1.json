@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "la-bloomml-i2c-isolated-reference-build-20261205-v1",
+  "task_digest": "532dd475f38e2ef0fd715c582a0a8f49761a4e4f2f42aa7e2ee3b5c4276672df",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-05T13:33:22.697601+00:00",
+  "attempt_id": "476e1ccf5ee32983fc2c1816",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 53320,
+  "updated_at": "2026-12-05T13:33:22.738544+00:00",
+  "pid": 53320
+}

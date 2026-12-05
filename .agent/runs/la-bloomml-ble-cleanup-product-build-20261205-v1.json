@@ -1,0 +1,11 @@
+{
+  "event": "result_republished",
+  "status": "done",
+  "failure_reason": null,
+  "attempt_id": "a8c5cff7e6cfc23f19454afc",
+  "task_digest": "512701d92d630a0a05d01e74bb3c85eb2b9720ddee1315ad098ede69a171b97a",
+  "updated_at": "2026-12-05T14:26:49.495038+00:00",
+  "task_id": "la-bloomml-ble-cleanup-product-build-20261205-v1",
+  "daemon_version": "4.20.16",
+  "pid": 45696
+}

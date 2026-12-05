@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "la-bloomml-locked-http-fault-observation-build-20261205-v1",
+  "task_digest": "a6e52905e865e4990ff97b0588e684f962f8c319e32793216411d09f58e88168",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-05T15:00:02.964553+00:00",
+  "attempt_id": "d9a3e1998fdc0511a915b37e",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 5086,
+  "updated_at": "2026-12-05T15:00:02.989118+00:00",
+  "pid": 5086
+}

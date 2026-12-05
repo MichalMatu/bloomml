@@ -1,0 +1,63 @@
+{
+  "allow_write": true,
+  "attempt_id": "6428eaa4bd85e4ed73c91d5b",
+  "command_timeout": 3600,
+  "commands": [
+    {
+      "background_process_leak": false,
+      "captured_output_chars": 2809,
+      "command": "bash <<'PUBLISH'\nset -euo pipefail\nsha=4855a4eb3626c02c6c58164cbff898a28fd9e770\ntest \"$(git rev-parse HEAD)\" = \"$sha\"\ntest \"$(git ls-remote origin refs/heads/main | cut -f1)\" = \"$sha\"\ntest \"$(git diff --name-only)\" = \"$(printf '%s\\n' docs/TEST_LAB.md src/climate/display/DisplayPresenter.cpp src/climate/input/ble/BleClimateScanner.cpp src/climate/runtime/network/RuntimeWifiStation.cpp test/test_display_observer/test_main.cpp test/test_display_presenter/test_main.cpp)\"\ntest -z \"$(git diff --cached --name-only)\"\ntest \"$(git ls-files --others --exclude-standard | grep -v '^test/lab/i2c_reference/' || true)\" = \"\"\ntest -f test/lab/i2c_reference/README.md\na=src/climate/input/ble/BleClimateScanner.cpp\nb=src/climate/runtime/network/RuntimeWifiStation.cpp\nbackup=\"$PWD/build/ble-cleanup-radio-preserve-v1\"\ncmp \"$a\" \"$backup/BleClimateScanner.cpp\"\ncmp \"$b\" \"$backup/RuntimeWifiStation.cpp\"\ngit diff -- \"$a\" \"$b\" | cmp - \"$backup/radio-candidate.patch\"\ntest \"$(shasum -a 256 \"$backup/radio-experiment.bin\" | cut -d' ' -f1)\" = 66d27a1f2dd521ab9bc0ff1ce939e5ea80ff9f691e7ddd7b85198420a1fae929\ntest \"$(shasum -a 256 build/p9-original-4855a4e/growbox_ml_controller.bin | cut -d' ' -f1)\" = 3bd79aeb7e0fd56fa122f7527aa83b9793cbd07cff8a997549a0cd2142592ed2\nbefore=\"$(git diff -- \"$a\" \"$b\" | shasum -a 256)\"\nrestore() {\n  rc=$?\n  trap - EXIT\n  cp \"$backup/BleClimateScanner.cpp\" \"$a\" || exit 91\n  cp \"$backup/RuntimeWifiStation.cpp\" \"$b\" || exit 91\n  test \"$(git diff -- \"$a\" \"$b\" | shasum -a 256)\" = \"$before\" || exit 92\n  echo RADIO_EXPERIMENT_RESTORED\n  exit \"$rc\"\n}\ntrap restore EXIT\ngit show \"HEAD:$a\" > \"$a\"\ngit show \"HEAD:$b\" > \"$b\"\ngit diff --check\ngit add docs/TEST_LAB.md src/climate/display/DisplayPresenter.cpp test/test_display_observer/test_main.cpp test/test_display_presenter/test_main.cpp test/lab/i2c_reference\ntest \"$(git diff --cached --name-only | grep -vE '^(docs/TEST_LAB.md|src/climate/display/DisplayPresenter.cpp|test/test_display_(observer|presenter)/test_main.cpp|test/lab/i2c_reference/)' || true)\" = \"\"\ngit diff --cached --check\ngit diff --cached --stat\ngit commit -m \"fix(display): prefer fresh TP357 readings and retain I2C diagnostic lab\"\nnew=\"$(git rev-parse HEAD)\"\ntest -z \"$(git status --porcelain)\"\necho LOCAL_COMMIT \"$new\"\n# Never skip installed hooks. Run canonical push gate explicitly only if a\n# pre-push hook is absent; otherwise the installed pre-commit hook owns it.\nhook=\"$(git rev-parse --git-path hooks/pre-push)\"\ncustom=\"$(git config --get core.hooksPath || true)\"\nif [ -n \"$custom\" ]; then hook=\"$custom/pre-push\"; fi\nif test -x \"$hook\"; then\n  grep -q 'pre_commit' \"$hook\" || { echo UNKNOWN_PRE_PUSH_HOOK_NO_PUSH; exit 1; }\n  echo PRE_PUSH_GATE_VIA_INSTALLED_HOOK\nelse\n  echo PRE_PUSH_GATE_EXPLICIT_NO_INSTALLED_HOOK\n  bash scripts/quality_gate_push.sh\nfi\ntest \"$(git ls-remote origin refs/heads/main | cut -f1)\" = \"$sha\"\ngit push origin HEAD:refs/heads/main\ntest \"$(git ls-remote origin refs/heads/main | cut -f1)\" = \"$new\"\ntest -z \"$(git status --porcelain)\"\necho PRODUCT_CLEANUP_PUBLISHED \"$new\"\necho NO_FLASH_EXACT_PUBLISHED_IMAGE_BUILD_STILL_REQUIRED\nPUBLISH",
+      "current_rss_mb": 21.05,
+      "elapsed_seconds": 252.42,
+      "exit_code": 0,
+      "idle_timed_out": false,
+      "memory_limit_mb": 4096,
+      "memory_limited": false,
+      "output": " docs/TEST_LAB.md                                  |  4 ++\n src/climate/display/DisplayPresenter.cpp          | 19 ++++----\n test/lab/i2c_reference/README.md                  | 20 ++++++++\n test/lab/i2c_reference/legacy/CMakeLists.txt      |  3 ++\n test/lab/i2c_reference/legacy/main/CMakeLists.txt |  1 +\n test/lab/i2c_reference/legacy/main/main.c         | 58 +++++++++++++++++++++++\n test/lab/i2c_reference/legacy/sdkconfig.defaults  |  1 +\n test/lab/i2c_reference/modern/CMakeLists.txt      |  3 ++\n test/lab/i2c_reference/modern/main/CMakeLists.txt |  1 +\n test/lab/i2c_reference/modern/main/main.c         | 58 +++++++++++++++++++++++\n test/lab/i2c_reference/modern/sdkconfig.defaults  |  1 +\n test/test_display_observer/test_main.cpp          | 13 ++++-\n test/test_display_presenter/test_main.cpp         | 35 ++++++++++++++\n 13 files changed, 207 insertions(+), 10 deletions(-)\ntrim trailing whitespace.................................................Passed\nfix end of files.........................................................Passed\ncheck for merge conflicts................................................Passed\ncheck yaml...........................................(no files to check)Skipped\ncheck json...........................................(no files to check)Skipped\ndetect private key.......................................................Passed\nruff.................................................(no files to check)Skipped\nruff-format..........................................(no files to check)Skipped\nclang-format.............................................................Passed\nenvironment schema (--check).........................(no files to check)Skipped\n[agent-work 3d8f5ce] fix(display): prefer fresh TP357 readings and retain I2C diagnostic lab\n 13 files changed, 207 insertions(+), 10 deletions(-)\n create mode 100644 test/lab/i2c_reference/README.md\n create mode 100644 test/lab/i2c_reference/legacy/CMakeLists.txt\n create mode 100644 test/lab/i2c_reference/legacy/main/CMakeLists.txt\n create mode 100644 test/lab/i2c_reference/legacy/main/main.c\n create mode 100644 test/lab/i2c_reference/legacy/sdkconfig.defaults\n create mode 100644 test/lab/i2c_reference/modern/CMakeLists.txt\n create mode 100644 test/lab/i2c_reference/modern/main/CMakeLists.txt\n create mode 100644 test/lab/i2c_reference/modern/main/main.c\n create mode 100644 test/lab/i2c_reference/modern/sdkconfig.defaults\nLOCAL_COMMIT 3d8f5ce287bb7e9538ebfd77a2b9a20b6e151528\nPRE_PUSH_GATE_VIA_INSTALLED_HOOK\nquality gate (pytest, host, idf build, clang-tidy).......................Passed\nTo https://github.com/MichalMatu/bloomml.git\n   4855a4e..3d8f5ce  HEAD -> main\nPRODUCT_CLEANUP_PUBLISHED 3d8f5ce287bb7e9538ebfd77a2b9a20b6e151528\nNO_FLASH_EXACT_PUBLISHED_IMAGE_BUILD_STILL_REQUIRED\nRADIO_EXPERIMENT_RESTORED\n",
+      "output_policy": "stream",
+      "output_truncated": false,
+      "peak_rss_mb": 513.06,
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1,
+      "timed_out": false
+    }
+  ],
+  "daemon_version": "4.20.16",
+  "edits": {},
+  "finished_at": "2026-12-05T14:32:29.970414+00:00",
+  "git_diff": {
+    "elapsed_seconds": 0.021,
+    "exit_code": 0,
+    "output": "diff --git a/src/climate/input/ble/BleClimateScanner.cpp b/src/climate/input/ble/BleClimateScanner.cpp\nindex 11d7329..28ac14f 100644\n--- a/src/climate/input/ble/BleClimateScanner.cpp\n+++ b/src/climate/input/ble/BleClimateScanner.cpp\n@@ -77,6 +77,13 @@ bool BleClimateScanner::startScan() noexcept {\n   params.filter_duplicates = 0U;\n   params.filter_policy = 0U;\n   params.limited = 0U;\n+#ifdef BLOOMML_LOCAL_HTTP\n+  // Local HTTP coexistence candidate: keep passive scanning continuous in\n+  // duration, but allow radio scheduling gaps. NimBLE units are 0.625 ms.\n+  // Do not change sensor validity, age limits or lamp-safety policy.\n+  params.itvl = BLE_GAP_SCAN_ITVL_MS(60);\n+  params.window = BLE_GAP_SCAN_WIN_MS(30);\n+#endif\n   const int error =\n       ble_gap_disc(own_address_type, BLE_HS_FOREVER, &params, &BleClimateScanner::gapEvent, this);\n   scanning_.store(error == 0, std::memory_order_relaxed);\ndiff --git a/src/climate/runtime/network/RuntimeWifiStation.cpp b/src/climate/runtime/network/RuntimeWifiStation.cpp\nindex af13e5d..1887dca 100644\n--- a/src/climate/runtime/network/RuntimeWifiStation.cpp\n+++ b/src/climate/runtime/network/RuntimeWifiStation.cpp\n@@ -41,18 +41,7 @@ bool RuntimeWifiStation::initialize(bool with_ap) noexcept {\n #endif\n   wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();\n   init.nvs_enable = 0;\n-#ifdef BLOOMML_LOCAL_HTTP\n-  if (with_ap) {\n-    // Low-throughput, two-client HTTP panel. Release permanently reserved\n-    // RX DMA buffers for association, DHCP and the concurrent BLE/display.\n-    // Keep a finite dynamic RX queue and a compatible Block Ack window.\n-#ifndef BLOOMML_LOCAL_HTTP\n-    init.static_rx_buf_num = 8;\n-    init.dynamic_rx_buf_num = 16;\n-    init.rx_ba_win = 6;\n-#endif\n-  }\n-#endif\n+  // Preserve the effective SDK RX/TX defaults; no buffer-size override.\n   if (esp_wifi_init(&init) != ESP_OK || esp_wifi_set_storage(WIFI_STORAGE_RAM) != ESP_OK)\n     return false;\n   initialized_ = esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, onEvent, this,\n@@ -194,7 +183,32 @@ void RuntimeWifiStation::reportLocalAp() noexcept {\n   const int auth = config_rc == ESP_OK ? static_cast<int>(config.ap.authmode) : -1;\n   const unsigned beacon = config_rc == ESP_OK ? config.ap.beacon_interval : 0U;\n   const unsigned channel = config_rc == ESP_OK ? config.ap.channel : 0U;\n+  const int hidden = config_rc == ESP_OK ? config.ap.ssid_hidden : -1;\n+  const unsigned ssid_length = config_rc == ESP_OK ? config.ap.ssid_len : 0U;\n   wipe(&config, sizeof(config));\n+  wifi_mode_t mode{};\n+  wifi_bandwidth_t bandwidth{};\n+  wifi_second_chan_t secondary{};\n+  std::uint8_t primary = 0U;\n+  std::uint8_t protocol = 0U;\n+  std::int8_t tx_power = 0;\n+  wifi_ps_type_t ps{};\n+  const auto mode_rc = esp_wifi_get_mode(&mode);\n+  const auto bw_rc = esp_wifi_get_bandwidth(WIFI_IF_AP, &bandwidth);\n+  const auto channel_rc = esp_wifi_get_channel(&primary, &secondary);\n+  const auto protocol_rc = esp_wifi_get_protocol(WIFI_IF_AP, &protocol);\n+  const auto power_rc = esp_wifi_get_max_tx_power(&tx_power);\n+  const auto ps_rc = esp_wifi_get_ps(&ps);\n+  ESP_LOGW(\"LocalAp\",\n+           \"AP_RADIO mode=%d bw=%d primary=%d secondary=%d protocol=%d \"\n+           \"tx_qdbm=%d ps=%d hidden=%d ssid_len=%u\",\n+           mode_rc == ESP_OK ? static_cast<int>(mode) : -1,\n+           bw_rc == ESP_OK ? static_cast<int>(bandwidth) : -1,\n+           channel_rc == ESP_OK ? static_cast<int>(primary) : -1,\n+           channel_rc == ESP_OK ? static_cast<int>(secondary) : -1,\n+           protocol_rc == ESP_OK ? static_cast<int>(protocol) : -1,\n+           power_rc == ESP_OK ? static_cast<int>(tx_power) : -1,\n+           ps_rc == ESP_OK ? static_cast<int>(ps) : -1, hidden, ssid_length);\n   wifi_sta_list_t clients{};\n   const auto client_rc = esp_wifi_ap_get_sta_list(&clients);\n   esp_netif_dhcp_status_t dhcp{};\n"
+  },
+  "git_status": {
+    "elapsed_seconds": 0.096,
+    "exit_code": 0,
+    "output": " M src/climate/input/ble/BleClimateScanner.cpp\n M src/climate/runtime/network/RuntimeWifiStation.cpp\n"
+  },
+  "id": "la-bloomml-ble-cleanup-publish-20261205-v1",
+  "idle_timeout": 600,
+  "memory_limit_mb": 4096,
+  "mode": "commands",
+  "publication_note": "unpublished workspace changes; publish or explicitly discard before reuse",
+  "stages": [
+    {
+      "elapsed_seconds": 252.42,
+      "outcome": "passed",
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1
+    }
+  ],
+  "started_at": "2026-12-05T14:28:16.444703+00:00",
+  "status": "done",
+  "task_digest": "52b499a4eccfe420f9ca279c9d1c7cf69f070fc92bd1b35a6f680221e64c0230",
+  "task_timeout": 4200,
+  "verification": [],
+  "work_branch": "main",
+  "workspace_preserved_in_place": true,
+  "workspace_publication_pending": true
+}

@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "la-bloomml-locked-http-observation-publish-exact-20261205-v1",
+  "task_digest": "2c505da64dfde448211a55e3ef13dffd3389842d992dcfc22acaa417b7e4af54",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-05T15:05:26.390541+00:00",
+  "attempt_id": "39bbf627571bdf1057ed2d81",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 9657,
+  "updated_at": "2026-12-05T15:05:26.433029+00:00",
+  "pid": 9657
+}

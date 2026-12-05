@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "la-bloomml-w2-radio-coex-install-exact-20261205-v1",
+  "task_digest": "6a78e2b40a901ef4bc3914d19a26de1c44af1ea2b4622b0ed3304723dd0a6e7a",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-05T16:22:21.102121+00:00",
+  "attempt_id": "c7b9da4bc939617757f0b836",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 18686,
+  "updated_at": "2026-12-05T16:22:22.127917+00:00",
+  "pid": 18686
+}

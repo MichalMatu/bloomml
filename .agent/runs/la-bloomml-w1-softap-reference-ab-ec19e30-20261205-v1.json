@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "la-bloomml-w1-softap-reference-ab-ec19e30-20261205-v1",
+  "task_digest": "204c405a59a5b56f20d73dc0652c1d36f401ed355f2472014a264caeb5d6b26c",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-05T15:58:13.779451+00:00",
+  "attempt_id": "5f9b75e8d81f9f0e23472e79",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 72899,
+  "updated_at": "2026-12-05T15:58:13.915396+00:00",
+  "pid": 72899
+}

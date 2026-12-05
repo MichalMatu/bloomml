@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "la-bloomml-restore-ble-presentation-cleanup-20261205-v1",
+  "task_digest": "39f6da1f1a96d55515a1e42b564a90cf1997e9a2707403e5a7682e944d86c8d7",
+  "status": "failed",
+  "failure_reason": "command_failed",
+  "finished_at": "2026-12-05T14:19:29.807938+00:00",
+  "attempt_id": "5b443e97f05035cb56f11e77",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 34144,
+  "updated_at": "2026-12-05T14:19:29.844040+00:00",
+  "pid": 34144
+}

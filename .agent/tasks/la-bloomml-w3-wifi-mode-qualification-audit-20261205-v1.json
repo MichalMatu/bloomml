@@ -1,0 +1,18 @@
+{
+  "id": "la-bloomml-w3-wifi-mode-qualification-audit-20261205-v1",
+  "dedupe_key": "la-bloomml-w3-wifi-mode-qualification-audit-20261205-v1",
+  "dedupe_revision": 1,
+  "agent_binding": "815cf40f-8d2a-4e1f-b7cc-c0f4e37b6cb5",
+  "mode": "commands",
+  "work_branch": "main",
+  "allow_write": false,
+  "resources": [],
+  "output_policy": "stream",
+  "command_timeout": 180,
+  "idle_timeout": 120,
+  "task_timeout": 360,
+  "memory_limit_mb": 4096,
+  "commands": [
+    "bash <<'AUDIT'\nset -euo pipefail\nsha=81e0c17824deae341e7822df17407428b656e614\ntest \"$(git rev-parse HEAD)\" = \"$sha\"\ntest \"$(git ls-remote origin refs/heads/main | cut -f1)\" = \"$sha\"\ntest -z \"$(git status --porcelain)\"\ntest \"$(shasum -a 256 build/w2-radio-coex-exact-81e0c17/growbox_ml_controller.bin | cut -d' ' -f1)\" = f1a4dc230ae54a5e3de4835e4a57fd0668798b6aafc86cafa40949ae9547d11c\necho '=== Architecture and active documentation ==='\nfor f in docs/README.md docs/CURRENT_STATUS.md docs/CONFIGURATION_FLOW.md docs/PRODUCT_DIRECTION.md docs/ARCHITECTURE.md docs/PROJECT_ROADMAP.md docs/PROJECT_LAYOUT.md docs/NATIVE_ADMIN.md docs/TEST_LAB.md docs/NEXT_CHAT.md; do\n test -f \"$f\"\n echo \"DOC $f\"\n grep -inE 'AP\\+STA|ap_sta|STA-only|setup.AP|recovery.AP|local HTTP|network settings|wifi.*(mode|password|provision)' \"$f\" | head -45 || true\ndone\necho '=== Owner and event/readiness boundaries ==='\ngit grep -n -E 'submitLocal\\(|submitLocalApPassword\\(|configuredMode\\(|listenerReadiness\\(|apProtected\\(|matchesLocalStation\\(|finishLocalSta\\(|retryLocalSta\\(|effectiveLocalWifiMode\\(' -- src test | head -160\necho '=== HTTP admission and network UI paths ==='\ngit grep -n -i -E 'ap_sta|ap_protected|ap_password|configured_mode|wifi_mode|localBusy\\(|localResult\\(|requestLocalScan\\(' -- src/climate/runtime/admin web/src | head -160 || true\necho '=== Existing test inventory, no repeated suites ==='\ngit grep -n -i -E 'localwifiprofile|localwifimode|localwifinvsstore|decodelocalwifi|decodelocalappassword|setup.ap.only|ap_sta|ap\\+sta|recovery.ap' -- test tests web/src tools/check_local_network_browser.py | head -180 || true\necho '=== Physical recovery input ownership ==='\ngit grep -n -i -E 'button|recovery|setup.ap' -- src/climate/display/DisplayRuntime* src/climate/display/DisplayButtons* src/climate/runtime/network/RuntimeWifiProvisioningTask.h || true\necho '=== Existing build/test directories (inventory only) ==='\nfind build -maxdepth 3 -name CTestTestfile.cmake -print | head -35\necho '=== W3 constraints ==='\necho 'Preserve AP-only mutation boundary and require protected AP before admitting station credentials. No actual credentials, no NVS reads, no USB, no flashing, no source changes.'\ntest -z \"$(git status --porcelain)\"\ntest \"$(git rev-parse HEAD)\" = \"$sha\"\necho W3_QUALIFICATION_INVENTORY_COMPLETE_NO_HARDWARE_CHANGE\nAUDIT"
+  ]
+}

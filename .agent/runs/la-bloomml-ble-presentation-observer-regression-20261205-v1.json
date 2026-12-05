@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "la-bloomml-ble-presentation-observer-regression-20261205-v1",
+  "task_digest": "a59985e6d7387962a3dcc0a6d3e64d69ec756b3b38d206afb8dbb33fe72663bc",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-05T14:21:58.454319+00:00",
+  "attempt_id": "32c4d6cd33e9a5fa0a57d5af",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 37546,
+  "updated_at": "2026-12-05T14:21:58.495669+00:00",
+  "pid": 37546
+}

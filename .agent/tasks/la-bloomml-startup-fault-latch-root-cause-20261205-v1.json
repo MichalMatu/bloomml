@@ -1,0 +1,18 @@
+{
+  "id": "la-bloomml-startup-fault-latch-root-cause-20261205-v1",
+  "dedupe_key": "la-bloomml-startup-fault-latch-root-cause-20261205-v1",
+  "dedupe_revision": 1,
+  "agent_binding": "815cf40f-8d2a-4e1f-b7cc-c0f4e37b6cb5",
+  "mode": "commands",
+  "work_branch": "main",
+  "allow_write": true,
+  "resources": [],
+  "output_policy": "stream",
+  "command_timeout": 180,
+  "idle_timeout": 120,
+  "task_timeout": 300,
+  "memory_limit_mb": 4096,
+  "commands": [
+    "bash <<'AUDIT'\nset -euo pipefail\ntest \"$(git rev-parse HEAD)\" = 3d8f5ce287bb7e9538ebfd77a2b9a20b6e151528\ntest \"$(git ls-remote origin refs/heads/main | cut -f1)\" = \"$(git rev-parse HEAD)\"\ntest \"$(git diff --name-only)\" = \"$(printf '%s\\n' src/climate/input/ble/BleClimateScanner.cpp src/climate/runtime/network/RuntimeWifiStation.cpp)\"\nbefore=\"$(git diff | shasum -a 256)\"\necho '=== Existing fail-closed semantics and startup transport ==='\ngit grep -n -E 'class .*SupervisorTransport|RuntimeExecutionStatus|ActuatorFaultLatched|ClimateFaultObservation::Enabled|TemperatureUnavailable' HEAD -- src/climate/runtime src/climate/output lib/environment_control/src/climate | cut -c1-300 | head -180 || true\ngit grep -n -E 'ActuatorFaultLatched|ClimateFaultObservation|TemperatureUnavailable|fake.locked|transport_available = false' HEAD -- test/host test/lab test/test_* | cut -c1-260 | head -160 || true\necho '=== Relevant historical changes ==='\ngit log -15 --format='%h %ad %s' --date=short -- lib/environment_control/src/climate/ClimateControlLoop.cpp src/climate/output/supervisor/ClimateOutputSupervisorSink.cpp src/climate/runtime/core/RealInputRuntimeCoordinator.cpp\necho '=== Runtime transport owner ==='\ngit ls-files '*Transport*' '*ExecutionStatus*' | grep -E 'src/climate|test/host' | head -100\ngit grep -n -E 'supervisor_transport_|execution_status.*transport_available|real_outputs_requested|LockedFakeRoleDriver' HEAD -- src/climate | cut -c1-300 | head -120 || true\necho '=== Existing host test inventory ==='\nctest --test-dir build/host-tests -N | head -120\necho '=== Current build and display/console projection ==='\ngit grep -n -E 'loop_result\\.input_sampled|climate_sampled|lastSelections\\(' HEAD -- src/climate/telemetry src/climate/display src/climate/runtime | cut -c1-300 | head -100 || true\ntest \"$(git diff | shasum -a 256)\" = \"$before\"\necho READ_ONLY_STARTUP_FAULT_AUDIT_COMPLETE_NO_SERIAL_NO_RESET_NO_FLASH\nAUDIT"
+  ]
+}

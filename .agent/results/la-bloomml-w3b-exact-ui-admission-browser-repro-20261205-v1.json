@@ -1,0 +1,60 @@
+{
+  "allow_write": false,
+  "attempt_id": "5d5ec4f702c4790c2553fc27",
+  "command_timeout": 150,
+  "commands": [
+    {
+      "background_process_leak": false,
+      "captured_output_chars": 1103,
+      "command": "bash <<'AUDIT'\nset -euo pipefail\ntest \"$(git rev-parse HEAD)\" = 81e0c17824deae341e7822df17407428b656e614\ntest -z \"$(git status --porcelain)\"\necho '=== Shared timeout and browser compatibility boundaries ==='\ngit grep -n -E 'AbortSignal\\.(any|timeout)|AbortController\\(|fetchWithTimeout' -- web/src | head -90\n.venv/bin/python - <<'PY'\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\nfrom http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer\nfrom functools import partial\nfrom threading import Thread\nfrom playwright.sync_api import sync_playwright\nimport re,gzip,hashlib\nimage=Path(\"build/w2-radio-coex-exact-81e0c17/growbox_ml_controller.bin\").read_bytes()\nassert hashlib.sha256(image).hexdigest()==\"f1a4dc230ae54a5e3de4835e4a57fd0668798b6aafc86cafa40949ae9547d11c\"\nsrc=Path(\"build/local-http-assets.fj1Jk0/assets.cpp\").read_text()\nclass Quiet(SimpleHTTPRequestHandler):\n def log_message(self,*_): pass\nwith TemporaryDirectory(prefix=\"w3b-exact-ui-\",dir=\"build\") as root:\n assets={}\n for m in re.finditer(r'constexpr char (asset_\\d+)\\[\\]\\s*=\\s*(.*?);',src,re.S):\n  data=bytes(int(x,16) for x in re.findall(r'\\\\x([0-9a-f]{2})',m.group(2)))\n  assert data in image\n  assets[m.group(1)]=gzip.decompress(data) if data.startswith(b\"\\x1f\\x8b\") else data\n for path,symbol in re.findall(r'\\{\"(/[^\"]+)\",\\s*\"[^\"]+\",\\s*(?:nullptr|\"gzip\"),\\s*(asset_\\d+),',src):\n  dest=Path(root)/path.lstrip(\"/\")\n  dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(assets.pop(symbol))\n assert not assets and (Path(root)/\"native-admin.html\").exists()\n server=ThreadingHTTPServer((\"127.0.0.1\",0),partial(Quiet,directory=root))\n Thread(target=server.serve_forever,daemon=True).start()\n try:\n  with sync_playwright() as pw:\n   chrome=Path(\"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome\")\n   browser=pw.chromium.launch(headless=True,**({\"executable_path\":str(chrome)} if chrome.is_file() else {}))\n   for name,admitted,disable in [(\"control\",True,\"\"),(\"denied_ap\",False,\"\"),(\"missing_any\",True,\"any\"),(\"missing_timeout\",True,\"timeout\")]:\n    ctx=browser.new_context(viewport={\"width\":390,\"height\":844})\n    if disable: ctx.add_init_script(\"Object.defineProperty(AbortSignal, '\"+disable+\"', {value:undefined,configurable:true})\")\n    page=ctx.new_page();counts={\"network\":0,\"post\":0}\n    def network(route):\n     if route.request.method!=\"GET\": counts[\"post\"]+=1;route.abort();return\n     counts[\"network\"]+=1\n     route.fulfill(json={\"schema_version\":1,\"configured_mode\":\"ap\",\"active_mode\":\"ap\",\"sta_ip\":None,\"ap_ip\":\"192.168.4.1\",\"configuration_available\":admitted,\"setup_access\":admitted,\"ap_protected\":False,\"operation\":\"idle\"})\n    page.route(\"**/api/v1/network\",network)\n    page.route(\"**/api/v1/network/scan\",lambda r:r.fulfill(json={\"state\":\"idle\",\"networks\":[]}))\n    page.route(\"**/api/v1/status\",lambda r:r.fulfill(status=503,body=\"Offline\"))\n    page.route(\"**/api/v1/network/config\",lambda r:r.abort())\n    page.goto(f\"http://127.0.0.1:{server.server_port}/native-admin.html\")\n    page.get_by_role(\"button\",name=\"Network\",exact=True).click(timeout=10000)\n    page.get_by_role(\"heading\",name=\"Network\",exact=True).wait_for(timeout=10000)\n    page.wait_for_timeout(2400)\n    visible=page.locator(\"#ap-password\").is_visible()\n    print(\"EXACT_UI_CASE\",name,\"network_requests\",counts[\"network\"],\"password_visible\",visible,\"unavailable\",page.get_by_text(\"Unavailable\",exact=True).count(),\"join_AP_hint\",page.get_by_text(\"Join the BloomML AP to change its password.\",exact=True).count(),flush=True)\n    if name==\"control\": assert visible and counts[\"network\"]>0\n    if name==\"denied_ap\": assert not visible and counts[\"network\"]>0\n    assert not counts[\"post\"]\n    ctx.close()\n   browser.close()\n finally: server.shutdown()\nPY\ntest -z \"$(git status --porcelain)\"\necho W3B_EXACT_UI_REPRO_COMPLETE_NO_HARDWARE_CHANGE\nAUDIT",
+      "current_rss_mb": 27.91,
+      "elapsed_seconds": 14.645,
+      "exit_code": 0,
+      "idle_timed_out": false,
+      "memory_limit_mb": 4096,
+      "memory_limited": false,
+      "output": "=== Shared timeout and browser compatibility boundaries ===\nweb/src/domain/native-local-status.ts:25:    signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),\nweb/src/domain/native-network.ts:165:    signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),\nweb/src/domain/native-network.ts:194:    signal: AbortSignal.timeout(5000),\nweb/src/domain/native-session.ts:22:    signal: AbortSignal.timeout(15000),\nweb/src/domain/native-sockets.ts:70:    signal: AbortSignal.timeout(15000),\nweb/src/pages/native-admin-preview.tsx:41:    const controller = new AbortController()\nweb/src/pages/native-network-page.tsx:59:    const controller = new AbortController()\nEXACT_UI_CASE control network_requests 2 password_visible True unavailable 1 join_AP_hint 0\nEXACT_UI_CASE denied_ap network_requests 2 password_visible False unavailable 1 join_AP_hint 1\nEXACT_UI_CASE missing_any network_requests 0 password_visible False unavailable 6 join_AP_hint 1\nEXACT_UI_CASE missing_timeout network_requests 0 password_visible False unavailable 6 join_AP_hint 1\nW3B_EXACT_UI_REPRO_COMPLETE_NO_HARDWARE_CHANGE\n",
+      "output_policy": "stream",
+      "output_truncated": false,
+      "peak_rss_mb": 98.64,
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1,
+      "timed_out": false
+    }
+  ],
+  "daemon_version": "4.20.16",
+  "edits": {},
+  "finished_at": "2026-12-05T16:58:24.800974+00:00",
+  "git_diff": {
+    "elapsed_seconds": 0.072,
+    "exit_code": 0,
+    "output": ""
+  },
+  "git_status": {
+    "elapsed_seconds": 0.085,
+    "exit_code": 0,
+    "output": ""
+  },
+  "id": "la-bloomml-w3b-exact-ui-admission-browser-repro-20261205-v1",
+  "idle_timeout": 120,
+  "memory_limit_mb": 4096,
+  "mode": "commands",
+  "stages": [
+    {
+      "elapsed_seconds": 14.645,
+      "outcome": "passed",
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1
+    }
+  ],
+  "started_at": "2026-12-05T16:58:08.976560+00:00",
+  "status": "done",
+  "task_digest": "35ad63cea000bc97e9228781b6869540b756e0a5e39f69564a0c8acf292f3c23",
+  "task_timeout": 300,
+  "verification": [],
+  "work_branch": "main"
+}

@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "la-bloomml-w3b-browser-timeout-compat-fix-20261205-v1",
+  "task_digest": "9d6c753ac3e07225dc82c65c9a3f1dcb0e4feadb0a52d77b063fa90c2f493811",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-05T17:01:29.744010+00:00",
+  "attempt_id": "bf9e97040e1978be32a23a8e",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 96520,
+  "updated_at": "2026-12-05T17:01:29.790992+00:00",
+  "pid": 96520
+}

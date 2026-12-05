@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "la-bloomml-startup-fault-latch-root-cause-20261205-v1",
+  "task_digest": "f77e71d0e30dd85583a78462db1d69a87dfb59e789321feae57374ca14eafac5",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-05T14:53:21.367406+00:00",
+  "attempt_id": "ff7f84aa4c82a799b78a137f",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 95888,
+  "updated_at": "2026-12-05T14:53:21.401682+00:00",
+  "pid": 95888
+}

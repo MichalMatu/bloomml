@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "la-bloomml-w3-wifi-mode-qualification-audit-20261205-v1",
+  "task_digest": "0f5841edcaccd4e44434e2295299e0d8ae2db7b7122511d96d00109b9f9acfd0",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-05T16:41:00.836326+00:00",
+  "attempt_id": "697a584810c14a58fc9fa09a",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 52174,
+  "updated_at": "2026-12-05T16:41:01.048313+00:00",
+  "pid": 52174
+}

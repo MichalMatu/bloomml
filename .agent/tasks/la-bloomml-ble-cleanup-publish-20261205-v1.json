@@ -1,0 +1,18 @@
+{
+  "id": "la-bloomml-ble-cleanup-publish-20261205-v1",
+  "dedupe_key": "la-bloomml-ble-cleanup-publish-20261205-v1",
+  "dedupe_revision": 1,
+  "agent_binding": "815cf40f-8d2a-4e1f-b7cc-c0f4e37b6cb5",
+  "mode": "commands",
+  "work_branch": "main",
+  "allow_write": true,
+  "resources": [],
+  "output_policy": "stream",
+  "command_timeout": 3600,
+  "idle_timeout": 600,
+  "task_timeout": 4200,
+  "memory_limit_mb": 4096,
+  "commands": [
+    "bash <<'PUBLISH'\nset -euo pipefail\nsha=4855a4eb3626c02c6c58164cbff898a28fd9e770\ntest \"$(git rev-parse HEAD)\" = \"$sha\"\ntest \"$(git ls-remote origin refs/heads/main | cut -f1)\" = \"$sha\"\ntest \"$(git diff --name-only)\" = \"$(printf '%s\\n' docs/TEST_LAB.md src/climate/display/DisplayPresenter.cpp src/climate/input/ble/BleClimateScanner.cpp src/climate/runtime/network/RuntimeWifiStation.cpp test/test_display_observer/test_main.cpp test/test_display_presenter/test_main.cpp)\"\ntest -z \"$(git diff --cached --name-only)\"\ntest \"$(git ls-files --others --exclude-standard | grep -v '^test/lab/i2c_reference/' || true)\" = \"\"\ntest -f test/lab/i2c_reference/README.md\na=src/climate/input/ble/BleClimateScanner.cpp\nb=src/climate/runtime/network/RuntimeWifiStation.cpp\nbackup=\"$PWD/build/ble-cleanup-radio-preserve-v1\"\ncmp \"$a\" \"$backup/BleClimateScanner.cpp\"\ncmp \"$b\" \"$backup/RuntimeWifiStation.cpp\"\ngit diff -- \"$a\" \"$b\" | cmp - \"$backup/radio-candidate.patch\"\ntest \"$(shasum -a 256 \"$backup/radio-experiment.bin\" | cut -d' ' -f1)\" = 66d27a1f2dd521ab9bc0ff1ce939e5ea80ff9f691e7ddd7b85198420a1fae929\ntest \"$(shasum -a 256 build/p9-original-4855a4e/growbox_ml_controller.bin | cut -d' ' -f1)\" = 3bd79aeb7e0fd56fa122f7527aa83b9793cbd07cff8a997549a0cd2142592ed2\nbefore=\"$(git diff -- \"$a\" \"$b\" | shasum -a 256)\"\nrestore() {\n  rc=$?\n  trap - EXIT\n  cp \"$backup/BleClimateScanner.cpp\" \"$a\" || exit 91\n  cp \"$backup/RuntimeWifiStation.cpp\" \"$b\" || exit 91\n  test \"$(git diff -- \"$a\" \"$b\" | shasum -a 256)\" = \"$before\" || exit 92\n  echo RADIO_EXPERIMENT_RESTORED\n  exit \"$rc\"\n}\ntrap restore EXIT\ngit show \"HEAD:$a\" > \"$a\"\ngit show \"HEAD:$b\" > \"$b\"\ngit diff --check\ngit add docs/TEST_LAB.md src/climate/display/DisplayPresenter.cpp test/test_display_observer/test_main.cpp test/test_display_presenter/test_main.cpp test/lab/i2c_reference\ntest \"$(git diff --cached --name-only | grep -vE '^(docs/TEST_LAB.md|src/climate/display/DisplayPresenter.cpp|test/test_display_(observer|presenter)/test_main.cpp|test/lab/i2c_reference/)' || true)\" = \"\"\ngit diff --cached --check\ngit diff --cached --stat\ngit commit -m \"fix(display): prefer fresh TP357 readings and retain I2C diagnostic lab\"\nnew=\"$(git rev-parse HEAD)\"\ntest -z \"$(git status --porcelain)\"\necho LOCAL_COMMIT \"$new\"\n# Never skip installed hooks. Run canonical push gate explicitly only if a\n# pre-push hook is absent; otherwise the installed pre-commit hook owns it.\nhook=\"$(git rev-parse --git-path hooks/pre-push)\"\ncustom=\"$(git config --get core.hooksPath || true)\"\nif [ -n \"$custom\" ]; then hook=\"$custom/pre-push\"; fi\nif test -x \"$hook\"; then\n  grep -q 'pre_commit' \"$hook\" || { echo UNKNOWN_PRE_PUSH_HOOK_NO_PUSH; exit 1; }\n  echo PRE_PUSH_GATE_VIA_INSTALLED_HOOK\nelse\n  echo PRE_PUSH_GATE_EXPLICIT_NO_INSTALLED_HOOK\n  bash scripts/quality_gate_push.sh\nfi\ntest \"$(git ls-remote origin refs/heads/main | cut -f1)\" = \"$sha\"\ngit push origin HEAD:refs/heads/main\ntest \"$(git ls-remote origin refs/heads/main | cut -f1)\" = \"$new\"\ntest -z \"$(git status --porcelain)\"\necho PRODUCT_CLEANUP_PUBLISHED \"$new\"\necho NO_FLASH_EXACT_PUBLISHED_IMAGE_BUILD_STILL_REQUIRED\nPUBLISH"
+  ]
+}

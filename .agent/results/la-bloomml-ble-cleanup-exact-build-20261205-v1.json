@@ -1,0 +1,63 @@
+{
+  "allow_write": true,
+  "attempt_id": "88522ec09b1c535a61029e52",
+  "command_timeout": 1200,
+  "commands": [
+    {
+      "background_process_leak": false,
+      "captured_output_chars": 2453,
+      "command": "bash <<'BUILD'\nset -euo pipefail\nsha=3d8f5ce287bb7e9538ebfd77a2b9a20b6e151528\ntest \"$(git rev-parse HEAD)\" = \"$sha\"\ntest \"$(git ls-remote origin refs/heads/main | cut -f1)\" = \"$sha\"\na=src/climate/input/ble/BleClimateScanner.cpp\nb=src/climate/runtime/network/RuntimeWifiStation.cpp\ntest \"$(git diff --name-only)\" = \"$(printf '%s\\n' \"$a\" \"$b\")\"\ntest -z \"$(git diff --cached --name-only)\"\ntest -z \"$(git ls-files --others --exclude-standard)\"\nbackup=\"$PWD/build/ble-cleanup-radio-preserve-v1\"\ncmp \"$a\" \"$backup/BleClimateScanner.cpp\"\ncmp \"$b\" \"$backup/RuntimeWifiStation.cpp\"\ngit diff -- \"$a\" \"$b\" | cmp - \"$backup/radio-candidate.patch\"\nbefore=\"$(git diff -- \"$a\" \"$b\" | shasum -a 256)\"\nnormal=build/p9-original-4855a4e/growbox_ml_controller.bin\ntest \"$(shasum -a 256 \"$normal\" | cut -d' ' -f1)\" = 3bd79aeb7e0fd56fa122f7527aa83b9793cbd07cff8a997549a0cd2142592ed2\nrestore() {\n  rc=$?\n  trap - EXIT\n  cp \"$backup/BleClimateScanner.cpp\" \"$a\" || exit 91\n  cp \"$backup/RuntimeWifiStation.cpp\" \"$b\" || exit 91\n  test \"$(git diff -- \"$a\" \"$b\" | shasum -a 256)\" = \"$before\" || exit 92\n  echo RADIO_EXPERIMENT_RESTORED\n  exit \"$rc\"\n}\ntrap restore EXIT\ngit show \"HEAD:$a\" > \"$a\"\ngit show \"HEAD:$b\" > \"$b\"\ntest -z \"$(git status --porcelain)\"\nout=\"$PWD/build/local-http-assets.fj1Jk0\"\nexport BLOOMML_LOCAL_HTTP=1 BLOOMML_LAB_SHELLY_READONLY=0 BLOOMML_LAB_NATIVE_HTTP_COMPILE=0 BLOOMML_LAB_NATIVE_HTTPS_COMPILE=0 BLOOMML_LAB_NATIVE_COMMISSIONING=0 BLOOMML_LAB_RF_SERVICE=0 GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED=0 GROWBOX_STAGE28_THERMAL_TEST_SEQUENCE_ENABLED=0 GROWBOX_RF433_LOOPBACK_ENABLED=0 GROWBOX_RF433_REMOTE_CAPTURE_ENABLED=0 GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED=1 GROWBOX_EINK_DISPLAY_ENABLED=1 STAGE27C_BUILD_DIR=build/idf-local-http-wifi\nexport BLOOMML_NATIVE_ADMIN_ASSET_CPP=\"$out/assets.cpp\"\ntest -f \"$BLOOMML_NATIVE_ADMIN_ASSET_CPP\"\nbash scripts/stage27c_crowpanel.sh build > build/ble-cleanup-exact-idf.log 2>&1 || { tail -100 build/ble-cleanup-exact-idf.log; exit 1; }\ntail -25 build/ble-cleanup-exact-idf.log\ndest=\"$PWD/build/ble-cleanup-exact-3d8f5ce\"\ntest ! -e \"$dest\"\nmkdir -p \"$dest\"\n.venv/bin/python - \"$dest\" \"$sha\" <<'PY'\nfrom pathlib import Path\nimport hashlib,sys,shutil,json\nb=Path(\"build/idf-local-http-wifi\")\ndest=Path(sys.argv[1])\nsha=sys.argv[2]\nc=(b/\"CMakeCache.txt\").read_text().splitlines()\nfor name,expected in ((\"GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED\",\"0\"),(\"GROWBOX_STAGE28_THERMAL_TEST_SEQUENCE_ENABLED\",\"0\"),(\"GROWBOX_RF433_LOOPBACK_ENABLED\",\"0\"),(\"GROWBOX_RF433_REMOTE_CAPTURE_ENABLED\",\"0\"),(\"GROWBOX_EINK_DISPLAY_ENABLED\",\"1\")):\n    assert [l.split(\"=\",1)[1] for l in c if l.startswith(name+\":\")]==[expected],name\nsdk=set((b/\"sdkconfig\").read_text().splitlines())\nfor line in Path(\"config/idf/sdkconfig.defaults.local_http_psram\").read_text().splitlines():\n    if line.startswith(\"CONFIG_\"): assert line in sdk,line\nimage=(b/\"growbox_ml_controller.bin\").read_bytes()\nassert sha.encode() in image,\"exact published source SHA not present\"\npart=b/\"partition_table/partition-table.bin\"\nshutil.copy2(b/\"growbox_ml_controller.bin\",dest/\"growbox_ml_controller.bin\")\nshutil.copy2(part,dest/\"partition-table.bin\")\nmeta={\"source_sha\":sha,\"image_sha256\":hashlib.sha256(image).hexdigest(),\"size\":len(image),\"partition_sha256\":hashlib.sha256(part.read_bytes()).hexdigest(),\"physical_outputs\":False,\"rf\":False}\n(dest/\"manifest.json\").write_text(json.dumps(meta,indent=2)+\"\\n\")\nprint(\"EXACT_PUBLISHED_IMAGE\",json.dumps(meta))\nPY\ntest -z \"$(git status --porcelain)\"\necho EXACT_BUILD_PASS_NO_FLASH\nBUILD",
+      "current_rss_mb": 10.72,
+      "elapsed_seconds": 26.303,
+      "exit_code": 0,
+      "idle_timed_out": false,
+      "memory_limit_mb": 4096,
+      "memory_limited": false,
+      "output": "                 from /Users/michal/agent-workspace/repos/bloomml/work/src/climate/runtime/core/RealInputRuntimeComposition.h:22,\n                 from /Users/michal/agent-workspace/repos/bloomml/work/src/climate/ClimateV6RealInputRuntime.cpp:31:\n/Users/michal/esp/esp-idf/components/hal/include/hal/rmt_types.h:31:12: warning: ISO C++ prohibits anonymous structs [-Wpedantic]\n   31 |     struct {\n      |            ^\n[12/16] Linking C static library esp-idf/src/libsrc.a\n[13/16] Generating esp-idf/esp_system/ld/sections.ld\n[14/16] Linking CXX executable growbox_ml_controller.elf\n[15/16] Generating binary image from built executable\nesptool.py v4.12.0\nCreating esp32s3 image...\nMerged 2 ELF sections\nSuccessfully created esp32s3 image.\nGenerated /Users/michal/agent-workspace/repos/bloomml/work/build/idf-local-http-wifi/growbox_ml_controller.bin\n[16/16] cd /Users/michal/agent-workspace/repos/bloomml/work/build/idf-local-http-wifi/esp-idf/esptool_py && /Users/michal/.espressif/python_env/idf5.5_py3.13_env/bin/python /Users/michal/esp/esp-idf/components/partition_table/check_sizes.py --offset 0x8000 partition --type app /Users/michal/agent-workspace/repos/bloomml/work/build/idf-local-http-wifi/partition_table/partition-table.bin /Users/michal/agent-workspace/repos/bloomml/work/build/idf-local-http-wifi/growbox_ml_controller.bin\ngrowbox_ml_controller.bin binary size 0x18b190 bytes. Smallest app partition is 0x400000 bytes. 0x274e70 bytes (61%) free.\n\nProject build complete. To flash, run:\n idf.py flash\nor\n idf.py -p PORT flash\nor\n python -m esptool --chip esp32s3 -b 460800 --before default_reset --after hard_reset write_flash --flash_mode dio --flash_size 8MB --flash_freq 80m 0x0 build/idf-local-http-wifi/bootloader/bootloader.bin 0x8000 build/idf-local-http-wifi/partition_table/partition-table.bin 0x10000 build/idf-local-http-wifi/growbox_ml_controller.bin\nor from the \"/Users/michal/agent-workspace/repos/bloomml/work/build/idf-local-http-wifi\" directory\n python -m esptool --chip esp32s3 -b 460800 --before default_reset --after hard_reset write_flash \"@flash_args\"\nEXACT_PUBLISHED_IMAGE {\"source_sha\": \"3d8f5ce287bb7e9538ebfd77a2b9a20b6e151528\", \"image_sha256\": \"1949c26c374bf99f6d441c04fef0c0c67da5236c8991a57eb8124ff0c65113b4\", \"size\": 1618320, \"partition_sha256\": \"4f89f7fc63883cdc9374d1ffb2234981b3d0f198a9ea9ebfa77ca489c51ce46e\", \"physical_outputs\": false, \"rf\": false}\nEXACT_BUILD_PASS_NO_FLASH\nRADIO_EXPERIMENT_RESTORED\n",
+      "output_policy": "stream",
+      "output_truncated": false,
+      "peak_rss_mb": 147.61,
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1,
+      "timed_out": false
+    }
+  ],
+  "daemon_version": "4.20.16",
+  "edits": {},
+  "finished_at": "2026-12-05T14:34:41.689519+00:00",
+  "git_diff": {
+    "elapsed_seconds": 0.022,
+    "exit_code": 0,
+    "output": "diff --git a/src/climate/input/ble/BleClimateScanner.cpp b/src/climate/input/ble/BleClimateScanner.cpp\nindex 11d7329..28ac14f 100644\n--- a/src/climate/input/ble/BleClimateScanner.cpp\n+++ b/src/climate/input/ble/BleClimateScanner.cpp\n@@ -77,6 +77,13 @@ bool BleClimateScanner::startScan() noexcept {\n   params.filter_duplicates = 0U;\n   params.filter_policy = 0U;\n   params.limited = 0U;\n+#ifdef BLOOMML_LOCAL_HTTP\n+  // Local HTTP coexistence candidate: keep passive scanning continuous in\n+  // duration, but allow radio scheduling gaps. NimBLE units are 0.625 ms.\n+  // Do not change sensor validity, age limits or lamp-safety policy.\n+  params.itvl = BLE_GAP_SCAN_ITVL_MS(60);\n+  params.window = BLE_GAP_SCAN_WIN_MS(30);\n+#endif\n   const int error =\n       ble_gap_disc(own_address_type, BLE_HS_FOREVER, &params, &BleClimateScanner::gapEvent, this);\n   scanning_.store(error == 0, std::memory_order_relaxed);\ndiff --git a/src/climate/runtime/network/RuntimeWifiStation.cpp b/src/climate/runtime/network/RuntimeWifiStation.cpp\nindex af13e5d..1887dca 100644\n--- a/src/climate/runtime/network/RuntimeWifiStation.cpp\n+++ b/src/climate/runtime/network/RuntimeWifiStation.cpp\n@@ -41,18 +41,7 @@ bool RuntimeWifiStation::initialize(bool with_ap) noexcept {\n #endif\n   wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();\n   init.nvs_enable = 0;\n-#ifdef BLOOMML_LOCAL_HTTP\n-  if (with_ap) {\n-    // Low-throughput, two-client HTTP panel. Release permanently reserved\n-    // RX DMA buffers for association, DHCP and the concurrent BLE/display.\n-    // Keep a finite dynamic RX queue and a compatible Block Ack window.\n-#ifndef BLOOMML_LOCAL_HTTP\n-    init.static_rx_buf_num = 8;\n-    init.dynamic_rx_buf_num = 16;\n-    init.rx_ba_win = 6;\n-#endif\n-  }\n-#endif\n+  // Preserve the effective SDK RX/TX defaults; no buffer-size override.\n   if (esp_wifi_init(&init) != ESP_OK || esp_wifi_set_storage(WIFI_STORAGE_RAM) != ESP_OK)\n     return false;\n   initialized_ = esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, onEvent, this,\n@@ -194,7 +183,32 @@ void RuntimeWifiStation::reportLocalAp() noexcept {\n   const int auth = config_rc == ESP_OK ? static_cast<int>(config.ap.authmode) : -1;\n   const unsigned beacon = config_rc == ESP_OK ? config.ap.beacon_interval : 0U;\n   const unsigned channel = config_rc == ESP_OK ? config.ap.channel : 0U;\n+  const int hidden = config_rc == ESP_OK ? config.ap.ssid_hidden : -1;\n+  const unsigned ssid_length = config_rc == ESP_OK ? config.ap.ssid_len : 0U;\n   wipe(&config, sizeof(config));\n+  wifi_mode_t mode{};\n+  wifi_bandwidth_t bandwidth{};\n+  wifi_second_chan_t secondary{};\n+  std::uint8_t primary = 0U;\n+  std::uint8_t protocol = 0U;\n+  std::int8_t tx_power = 0;\n+  wifi_ps_type_t ps{};\n+  const auto mode_rc = esp_wifi_get_mode(&mode);\n+  const auto bw_rc = esp_wifi_get_bandwidth(WIFI_IF_AP, &bandwidth);\n+  const auto channel_rc = esp_wifi_get_channel(&primary, &secondary);\n+  const auto protocol_rc = esp_wifi_get_protocol(WIFI_IF_AP, &protocol);\n+  const auto power_rc = esp_wifi_get_max_tx_power(&tx_power);\n+  const auto ps_rc = esp_wifi_get_ps(&ps);\n+  ESP_LOGW(\"LocalAp\",\n+           \"AP_RADIO mode=%d bw=%d primary=%d secondary=%d protocol=%d \"\n+           \"tx_qdbm=%d ps=%d hidden=%d ssid_len=%u\",\n+           mode_rc == ESP_OK ? static_cast<int>(mode) : -1,\n+           bw_rc == ESP_OK ? static_cast<int>(bandwidth) : -1,\n+           channel_rc == ESP_OK ? static_cast<int>(primary) : -1,\n+           channel_rc == ESP_OK ? static_cast<int>(secondary) : -1,\n+           protocol_rc == ESP_OK ? static_cast<int>(protocol) : -1,\n+           power_rc == ESP_OK ? static_cast<int>(tx_power) : -1,\n+           ps_rc == ESP_OK ? static_cast<int>(ps) : -1, hidden, ssid_length);\n   wifi_sta_list_t clients{};\n   const auto client_rc = esp_wifi_ap_get_sta_list(&clients);\n   esp_netif_dhcp_status_t dhcp{};\n"
+  },
+  "git_status": {
+    "elapsed_seconds": 0.109,
+    "exit_code": 0,
+    "output": " M src/climate/input/ble/BleClimateScanner.cpp\n M src/climate/runtime/network/RuntimeWifiStation.cpp\n"
+  },
+  "id": "la-bloomml-ble-cleanup-exact-build-20261205-v1",
+  "idle_timeout": 240,
+  "memory_limit_mb": 4096,
+  "mode": "commands",
+  "publication_note": "unpublished workspace changes; publish or explicitly discard before reuse",
+  "stages": [
+    {
+      "elapsed_seconds": 26.303,
+      "outcome": "passed",
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1
+    }
+  ],
+  "started_at": "2026-12-05T14:34:14.127874+00:00",
+  "status": "done",
+  "task_digest": "d7d21d0d05edfbdf892801dc10dd74463b475d61fce8b9e021a749b4864aef5f",
+  "task_timeout": 1500,
+  "verification": [],
+  "work_branch": "main",
+  "workspace_preserved_in_place": true,
+  "workspace_publication_pending": true
+}

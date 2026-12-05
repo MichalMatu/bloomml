@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "la-bloomml-replaced-i2c-hardware-ble-display-audit-20261205-v1",
+  "task_digest": "e95061f16b1dd59a76c36bdb8ee038493d99fef2e9f7155219956194d0a9a6a6",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-05T14:15:47.477158+00:00",
+  "attempt_id": "674fa109551d6b201d74f248",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 27599,
+  "updated_at": "2026-12-05T14:15:47.538560+00:00",
+  "pid": 27599
+}

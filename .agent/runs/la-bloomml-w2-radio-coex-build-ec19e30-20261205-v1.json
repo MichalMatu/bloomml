@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "la-bloomml-w2-radio-coex-build-ec19e30-20261205-v1",
+  "task_digest": "70619dd3163ab3f53f3fcf7c91589db4b978737a16021001373ecc8e684ca5eb",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-05T16:00:24.239355+00:00",
+  "attempt_id": "b63b3663e13d5fb291f56d3d",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 90185,
+  "updated_at": "2026-12-05T16:00:24.277788+00:00",
+  "pid": 90185
+}

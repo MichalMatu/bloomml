@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "la-bloomml-w3b-exact-ui-admission-browser-repro-20261205-v1",
+  "task_digest": "35ad63cea000bc97e9228781b6869540b756e0a5e39f69564a0c8acf292f3c23",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-05T16:58:24.800974+00:00",
+  "attempt_id": "5d5ec4f702c4790c2553fc27",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 91373,
+  "updated_at": "2026-12-05T16:58:24.998915+00:00",
+  "pid": 91373
+}
