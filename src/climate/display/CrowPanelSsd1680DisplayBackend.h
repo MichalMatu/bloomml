@@ -32,12 +32,14 @@ struct CrowPanelSsd1680Config final {
 };
 
 // Native ESP-IDF backend for the on-board 2.9-inch CrowPanel SSD1680 e-paper.
-// It owns one fixed 296x128 1-bpp framebuffer and streams a rotated 128x296
-// view directly to controller RAM. No second framebuffer or dynamic application
-// allocation is used. The backend is intentionally not a runtime task owner.
+// It exclusively uses one caller-provided, lifetime-stable 296x128 1-bpp framebuffer
+// and streams a rotated 128x296 view to controller RAM. The composition owner
+// selects storage placement; there is no second framebuffer or dynamic allocation.
+// The backend is intentionally not a runtime task owner.
 class CrowPanelSsd1680DisplayBackend final {
 public:
-  explicit CrowPanelSsd1680DisplayBackend(CrowPanelSsd1680Config config) noexcept;
+  CrowPanelSsd1680DisplayBackend(CrowPanelSsd1680Config config,
+                                 DisplayMonochromeRaster::Buffer& framebuffer) noexcept;
   ~CrowPanelSsd1680DisplayBackend() noexcept;
 
   CrowPanelSsd1680DisplayBackend(const CrowPanelSsd1680DisplayBackend&) = delete;
@@ -114,7 +116,7 @@ private:
   void releaseHardware() noexcept;
 
   CrowPanelSsd1680Config config_{};
-  DisplayMonochromeRaster::Buffer framebuffer_{};
+  DisplayMonochromeRaster::Buffer& framebuffer_;
   DisplayMonochromeRaster raster_;
   spi_device_handle_t spi_device_{nullptr};
   DisplayRegion staged_transfer_region_{};

@@ -41,8 +41,8 @@ void delayMs(std::uint32_t milliseconds) noexcept {
 } // namespace
 
 CrowPanelSsd1680DisplayBackend::CrowPanelSsd1680DisplayBackend(
-    CrowPanelSsd1680Config config) noexcept
-    : config_(config), raster_(framebuffer_) {
+    CrowPanelSsd1680Config config, DisplayMonochromeRaster::Buffer& framebuffer) noexcept
+    : config_(config), framebuffer_(framebuffer), raster_(framebuffer_) {
   raster_.clearWhite();
 }
 

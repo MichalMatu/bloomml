@@ -229,3 +229,25 @@ candidate build passed; real association and memory cost require hardware
 measurement. Remaining framebuffer 4,736 B is CPU/SPI non-DMA candidate,
 not migrated yet. Explicit task-stack size reporting, dynamic allocation
 audit, IRAM/DMA ownership and concurrent stress remain open.
+
+### P4 — framebuffer placement
+
+Local HTTP 37ed490 hardware: default Wi-Fi RX policy consumed approximately
+13,444 B additional internal memory compared with clean-NVS f9f9121.
+Free internal 81,207–85,467 B; minimum 80,175 B; largest block 31,744 B.
+67 observed loop cycles, zero overruns; BLE, SD and display operational;
+AP/DHCP up, zero recorded associations. Both I2C addresses still TIMEOUT.
+A later passive observation recorded three startup sequences without panic;
+reset cause remains unclassified. Phone association and sensor cold-power
+check remain open.
+
+P4 candidate retains one statically allocated 4,736 B framebuffer at the
+composition owner, borrowed by the SSD1680 backend for its full lifetime.
+Only local HTTP places the buffer in EXT_RAM_BSS_ATTR; other profiles retain
+internal placement. Backend and SPI configuration remain unchanged except
+for explicit storage reference; 64-byte transfer chunks use non-DMA SPI.
+The linker placed the buffer at .ext_ram.bss, size 0x1280, while the
+backend remains .dram0.bss (0x64). Startup checks actual external placement
+before starting the display worker. Architecture and candidate build passed.
+Hardware full/partial refresh, concurrent flash/cache behavior, real HTTP
+traffic and net runtime heap delta remain to be qualified.

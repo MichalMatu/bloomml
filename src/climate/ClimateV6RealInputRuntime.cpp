@@ -1,4 +1,8 @@
 #include "climate/ClimateV6RealInputRuntime.h"
+#ifdef BLOOMML_LOCAL_HTTP
+#include <esp_attr.h>
+#include <esp_memory_utils.h>
+#endif
 #include "IpoBoardAdmission.h"
 
 #include "climate/application/ClimateApplication.h"
@@ -251,12 +255,21 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
         {stage28d::kExhaustFanEndpoint, stage28d::kScheduledLightEndpoint,
          stage28d::kHumidifierEndpoint},
         runtime_config::kFirmwareGitSha);
-    static display::CrowPanelSsd1680DisplayBackend display_backend(display::CrowPanelSsd1680Config{
-        {runtime_config::kEinkSclkGpio, runtime_config::kEinkMosiGpio, runtime_config::kEinkCsGpio,
-         runtime_config::kEinkDcGpio, runtime_config::kEinkRstGpio, runtime_config::kEinkBusyGpio,
-         runtime_config::kEinkPowerGpio},
-        display::Ssd1680Rotation::CounterClockwise90,
-    });
+    // CPU-only framebuffer; SSD1680 SPI transfers use a separate 64-byte
+    // chunk with DMA disabled. Preserve static lifetime and one-buffer ownership.
+#ifdef BLOOMML_LOCAL_HTTP
+    static EXT_RAM_BSS_ATTR display::DisplayMonochromeRaster::Buffer display_framebuffer{};
+#else
+    static display::DisplayMonochromeRaster::Buffer display_framebuffer{};
+#endif
+    static display::CrowPanelSsd1680DisplayBackend display_backend(
+        display::CrowPanelSsd1680Config{
+            {runtime_config::kEinkSclkGpio, runtime_config::kEinkMosiGpio,
+             runtime_config::kEinkCsGpio, runtime_config::kEinkDcGpio, runtime_config::kEinkRstGpio,
+             runtime_config::kEinkBusyGpio, runtime_config::kEinkPowerGpio},
+            display::Ssd1680Rotation::CounterClockwise90,
+        },
+        display_framebuffer);
     static display::CrowPanelDisplayService enabled_display_service(enabled_display_observer,
                                                                     display_backend);
     static display::CrowPanelButtonInput enabled_display_buttons({
@@ -264,7 +277,14 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
          runtime_config::kEinkKeyPreviousGpio, runtime_config::kEinkKeyNextGpio,
          runtime_config::kEinkKeyOkGpio},
     });
+#ifdef BLOOMML_LOCAL_HTTP
+    const bool framebuffer_in_psram = esp_ptr_external_ram(display_framebuffer.data());
+    ESP_LOGI(kTag, "MEMORY_PLACEMENT display_framebuffer_psram=%u bytes=%u",
+             framebuffer_in_psram ? 1U : 0U, static_cast<unsigned>(display_framebuffer.size()));
+    display_ready = framebuffer_in_psram && enabled_display_service.begin();
+#else
     display_ready = enabled_display_service.begin();
+#endif
     if (display_ready) {
       display_observer = &enabled_display_observer;
       display_service = &enabled_display_service;
