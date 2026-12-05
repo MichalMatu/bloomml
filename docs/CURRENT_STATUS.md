@@ -4,15 +4,21 @@
 
 **STATUS: H0 PASS / H1 PARTIAL / IPO ACTIVATION CLOSED.**
 
-**2026-12-05 — local HTTP observer candidate compiled; hardware not yet tested.**
-The operator replaced the HTTPS commissioning MVP with a simple LAN HTTP panel.
-Reuse the native web assets, status snapshot and private Wi-Fi provisioning.
-The browser polls GET /api/v1/status on port 80. The IPO editor stays draft-only;
-socket operations and output writes are not exposed in this profile. DHCP,
-no certificate, login or fixed IP. The independent HTTP/Wi-Fi build linked all
-8 assets (202225 bytes); image 1533200 bytes, 63% application partition free.
-These are software-only results; final source and hardware acceptance remain
-open. See [NEXT_CHAT.md](NEXT_CHAT.md).
+**2026-12-05 — extended local HTTP network MVP software-qualified; hardware acceptance open.**
+The existing native panel now includes a Network page with AP, STA and
+AP+STA configuration, scan/manual SSID, WPA2 setup AP, NVS persistence,
+association confirmation and recovery. Hardware status is still read-only;
+IPO remains a local draft. Configuration writes are restricted to the setup
+AP, with no credential readback. The physical e-ink System page presents
+the unique AP credentials; normal setup does not require USB. Ordinary
+NVS is not encrypted at rest. Existing React/shadcn UI and global theme
+remain the only styling system.
+Receipt la-bloomml-wifi-mvp-integration-20261205-v2: four browser simulations
+(mobile/desktop, light/dark), 24/24 native C++ suites, 24/24 Python tests,
+NVS and five architecture gates PASS. The preceding v1 receipt passed
+135/135 frontend tests. The linked candidate retains 63% app partition.
+No new physical tests or flash occurred. See [NEXT_CHAT.md](NEXT_CHAT.md)
+for exact-build and hardware acceptance instructions.
 
 **Historical 2026-12-04 — HTTPS software qualification (superseded MVP).**
 The isolated asset-equipped boot provider at 98efb76 linked all eight web assets

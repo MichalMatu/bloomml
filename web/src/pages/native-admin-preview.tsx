@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "react"
 
-import { AppNavigation, AppPage, AppPageHeader, AppStyled, AppMutedText } from "@/components/app-chrome"
+import {
+  AppNavigation,
+  AppPage,
+  AppPageHeader,
+  AppStyled,
+  AppMutedText,
+} from "@/components/app-chrome"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-} from "@/components/ui/card"
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
 import { NativeSocketsPage } from "@/pages/native-sockets-page"
+import { NativeNetworkPage } from "@/pages/native-network-page"
+import { useTheme } from "@/components/theme-provider"
 import { IpoSetupPage } from "@/pages/ipo-setup-page"
 import { projectNativeStatus } from "@/domain/native-status-view"
 import { readLocalStatus } from "@/domain/native-local-status"
@@ -17,13 +20,21 @@ import type { StatusSection } from "@/domain/native-status-view"
 import { Input } from "@/components/ui/input"
 import { nativeSession, validNativePassword } from "@/domain/native-session"
 
-function NativeAdminPanel({ onLogout, onSessionExpired }: {
+function NativeAdminPanel({
+  onLogout,
+  onSessionExpired,
+}: {
   onLogout?: () => void
   onSessionExpired?: () => void
 }) {
-  const [page, setPage] = useState<"status" | "sockets" | "ipo">("status")
+  const [page, setPage] = useState<"status" | "sockets" | "ipo" | "network">(
+    "status"
+  )
   const localHttp = window.location.protocol === "http:"
-  const [sections, setSections] = useState<StatusSection[]>(() => projectNativeStatus(null))
+  const { theme, setTheme } = useTheme()
+  const [sections, setSections] = useState<StatusSection[]>(() =>
+    projectNativeStatus(null)
+  )
   const [connected, setConnected] = useState(false)
   useEffect(() => {
     if (!localHttp || page !== "status") return
@@ -54,24 +65,70 @@ function NativeAdminPanel({ onLogout, onSessionExpired }: {
   return (
     <>
       <AppNavigation label="BloomML">
-        <Button type="button" variant={page === "status" ? "default" : "outline"}
-          aria-pressed={page === "status"} onClick={() => setPage("status")}>
-          Status
+        <Button
+          type="button"
+          variant={page === "status" ? "default" : "outline"}
+          aria-pressed={page === "status"}
+          onClick={() => setPage("status")}
+        >
+          Dashboard
         </Button>
-        {!localHttp && (<Button type="button" variant={page === "sockets" ? "default" : "outline"}
-          aria-pressed={page === "sockets"} onClick={() => setPage("sockets")}>
-          Sockets
-        </Button>)}
-        <Button type="button" variant={page === "ipo" ? "default" : "outline"}
-          aria-pressed={page === "ipo"} onClick={() => setPage("ipo")}>
+        {!localHttp && (
+          <Button
+            type="button"
+            variant={page === "sockets" ? "default" : "outline"}
+            aria-pressed={page === "sockets"}
+            onClick={() => setPage("sockets")}
+          >
+            Sockets
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant={page === "ipo" ? "default" : "outline"}
+          aria-pressed={page === "ipo"}
+          onClick={() => setPage("ipo")}
+        >
           IPO
         </Button>
-        {onLogout && <Button type="button" variant="outline" onClick={onLogout}>Log out</Button>}
+        {localHttp && (
+          <Button
+            type="button"
+            variant={page === "network" ? "default" : "outline"}
+            aria-pressed={page === "network"}
+            onClick={() => setPage("network")}
+          >
+            Network
+          </Button>
+        )}
+        {onLogout && (
+          <Button type="button" variant="outline" onClick={onLogout}>
+            Log out
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() =>
+            setTheme(
+              theme === "dark" ? "light" : theme === "light" ? "system" : "dark"
+            )
+          }
+          aria-label="Change theme"
+        >
+          Theme: {theme}
+        </Button>
       </AppNavigation>
       <div hidden={page !== "status"}>
         <AppPage>
-          <AppPageHeader title="BloomML"
-            badges={<Badge variant="outline">{connected ? "Connected" : "Offline"}</Badge>} />
+          <AppPageHeader
+            title="BloomML"
+            badges={
+              <Badge variant="outline">
+                {connected ? "Connected" : "Offline"}
+              </Badge>
+            }
+          />
           {sections.map((section) => (
             <Card key={section.title}>
               <CardHeader>
@@ -80,9 +137,14 @@ function NativeAdminPanel({ onLogout, onSessionExpired }: {
               <CardContent>
                 <dl>
                   {section.rows.map((field) => (
-                    <AppStyled layout="flexItemsCenterJustifyBetweenGap3" key={field.label}>
+                    <AppStyled
+                      layout="flexItemsCenterJustifyBetweenGap3"
+                      key={field.label}
+                    >
                       <dt>{field.label}</dt>
-                      <dd><AppMutedText>{field.value}</AppMutedText></dd>
+                      <dd>
+                        <AppMutedText>{field.value}</AppMutedText>
+                      </dd>
                     </AppStyled>
                   ))}
                 </dl>
@@ -96,6 +158,7 @@ function NativeAdminPanel({ onLogout, onSessionExpired }: {
           <NativeSocketsPage onSessionExpired={onSessionExpired} />
         </div>
       )}
+      {localHttp && page === "network" && <NativeNetworkPage />}
       <div hidden={page !== "ipo"}>
         <IpoSetupPage showResearchLinks={false} />
       </div>
@@ -147,27 +210,44 @@ export function NativeAdminPreview() {
   }
 
   if (window.location.protocol !== "https:") return <NativeAdminPanel />
-  if (authenticated) return <NativeAdminPanel onLogout={() => void logout()}
-    onSessionExpired={() => {
-      setAuthenticated(false)
-      setMessage("Session expired. Log in again.")
-    }} />
+  if (authenticated)
+    return (
+      <NativeAdminPanel
+        onLogout={() => void logout()}
+        onSessionExpired={() => {
+          setAuthenticated(false)
+          setMessage("Session expired. Log in again.")
+        }}
+      />
+    )
   return (
     <AppPage>
       <AppPageHeader title="BloomML" />
       <Card>
-        <CardHeader><CardTitle>Log in</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle>Log in</CardTitle>
+        </CardHeader>
         <CardContent>
-          <form onSubmit={event => {
-            event.preventDefault()
-            const form = event.currentTarget
-            const password = String(new FormData(form).get("password") ?? "")
-            form.reset()
-            void login(password)
-          }}>
-            <Input name="password" type="password" autoComplete="current-password"
-              aria-label="Controller password" required disabled={busy} />
-            <Button type="submit" disabled={busy}>{busy ? "Working…" : "Log in"}</Button>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              const form = event.currentTarget
+              const password = String(new FormData(form).get("password") ?? "")
+              form.reset()
+              void login(password)
+            }}
+          >
+            <Input
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              aria-label="Controller password"
+              required
+              disabled={busy}
+            />
+            <Button type="submit" disabled={busy}>
+              {busy ? "Working…" : "Log in"}
+            </Button>
           </form>
           {message && <p role="status">{message}</p>}
         </CardContent>

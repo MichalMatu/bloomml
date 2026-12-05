@@ -1,3 +1,5 @@
+#include "climate/runtime/network/LocalWifiConfigRequest.h"
+#include "climate/runtime/network/LocalWifiProfile.h"
 #include "climate/runtime/network/WifiReadinessState.h"
 
 #include <cstdlib>
@@ -13,6 +15,42 @@ void check(bool value) {
 } // namespace
 
 int main() {
+  LocalWifiProfile profile{};
+  check(validLocalWifiProfile(profile));
+  check(effectiveLocalWifiMode(profile, false) == LocalWifiMode::Ap);
+  profile.mode = LocalWifiMode::Sta;
+  check(!validLocalWifiProfile(profile));
+  check(effectiveLocalWifiMode(profile, false) == LocalWifiMode::Ap);
+  profile.station.ssid[0] = 'a';
+  profile.station.ssid_length = 1U;
+  profile.station.password.fill('x');
+  profile.station.password_length = 8U;
+  check(validLocalWifiProfile(profile));
+  check(!validLocalSetupAp(profile.station));
+  profile.station.password_length = 16U;
+  check(validLocalSetupAp(profile.station));
+  check(effectiveLocalWifiMode(profile, false) == LocalWifiMode::ApSta);
+  check(effectiveLocalWifiMode(profile, true) == LocalWifiMode::Sta);
+  profile.mode = LocalWifiMode::ApSta;
+  check(effectiveLocalWifiMode(profile, false) == LocalWifiMode::ApSta);
+  check(effectiveLocalWifiMode(profile, true) == LocalWifiMode::ApSta);
+  profile.mode = static_cast<LocalWifiMode>(0U);
+  check(!validLocalWifiProfile(profile));
+  check(effectiveLocalWifiMode(profile, true) == LocalWifiMode::Ap);
+  check(localWifiModeName(profile.mode) == nullptr);
+
+  check(decodeLocalWifiRequest("ap", profile));
+  check(profile.mode == LocalWifiMode::Ap && profile.station.password_length == 0U);
+  check(decodeLocalWifiRequest("sta 61 3132333435363738", profile));
+  check(profile.mode == LocalWifiMode::Sta && profile.station.ssid[0] == 'a');
+  check(decodeLocalWifiRequest("ap_sta 61 3132333435363738", profile));
+  check(profile.mode == LocalWifiMode::ApSta);
+  for (auto invalid : {"", "ap extra", "sta ", "sta 00 3132333435363738", "ap_sta 61 313233",
+                       "sta 61 3132333435363738 "}) {
+    check(!decodeLocalWifiRequest(invalid, profile));
+    check(profile.station.password_length == 0U && profile.mode == LocalWifiMode::Ap);
+  }
+
   WifiReadinessState state;
   check(!state.read().ready && state.read().generation == 0U);
   state.observe(false);

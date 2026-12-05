@@ -23,12 +23,39 @@ public:
     return station_.readiness();
   }
   const char* status() const noexcept;
+#ifdef BLOOMML_LOCAL_HTTP
+  WifiReadiness apReadiness() const noexcept {
+    return station_.apReadiness();
+  }
+  WifiReadiness listenerReadiness() const noexcept;
+  LocalWifiMode configuredMode() const noexcept;
+  bool submitLocal(const LocalWifiProfile& profile) noexcept;
+  bool localBusy() const noexcept;
+  bool requestLocalScan() noexcept;
+  LocalScanResult localScan() const noexcept;
+  const char* localResult() const noexcept;
+  // Only for the physical display. Never expose or log this data.
+  void readSetupDisplay(std::array<char, 28U>& ssid,
+                        std::array<char, 28U>& password) const noexcept;
+#endif
 
 private:
   enum class State { Idle, Queued, Running, Started, Failed };
   static void entry(void* context) noexcept;
   RuntimeWifiStation station_;
   RuntimeWifiConfig pending_{};
+#ifdef BLOOMML_LOCAL_HTTP
+  RuntimeWifiConfig setup_ap_{};
+  LocalWifiMode configured_mode_{LocalWifiMode::Ap};
+  LocalWifiProfile local_pending_{};
+  bool local_queued_{};
+  bool local_busy_{};
+  bool scan_queued_{};
+  LocalScanResult scan_result_{};
+  enum class LocalResult { Idle, Pending, Saved, Failed };
+  LocalResult local_result_{LocalResult::Idle};
+  void runLocal() noexcept;
+#endif
   mutable portMUX_TYPE lock_ = portMUX_INITIALIZER_UNLOCKED;
   State state_{State::Idle};
   TaskHandle_t task_{};

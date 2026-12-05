@@ -59,7 +59,16 @@ struct DisplayEndpointRoles {
       ::growbox::app::output::kInvalidOutputEndpoint};
 };
 
+struct DisplayLocalNetwork {
+  bool enabled{};
+  std::array<char, 28U> setup_ssid{};
+  std::array<char, 28U> setup_password{};
+  std::array<char, 16U> ap_ip{};
+  std::array<char, 16U> sta_ip{};
+};
+
 struct DisplaySnapshot {
+  DisplayLocalNetwork local_network{};
   static constexpr std::size_t kFirmwareShaChars = 10U;
 
   std::uint64_t uptime_ms{0U};

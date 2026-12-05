@@ -22,31 +22,42 @@
   [checkpoint](checkpoints/2026-12-05-repository-readiness.md) and terminal
   receipts. Fetch the current source SHA, not a hard-coded handoff SHA.
 
-## Next work: local HTTP panel
+## Next work: physical acceptance of the local network MVP
 
-The operator superseded the previous HTTPS commissioning direction on
-2026-12-05. Reuse the existing native panel assets, cycle snapshot and
-station provisioning. Serve the panel and GET /api/v1/status over HTTP
-on port 80 using DHCP, on a trusted LAN only. No fixed address, certificate,
-password/session or Shelly inventory is required for this observer slice.
-The IPO editor remains draft-only. No network output writes or automatic
-authority. Wi-Fi credentials remain operator-local and must not enter Git
-or task output. Previous HTTPS lab profiles and their guards remain intact.
+The operator approved AP, STA and AP+STA, persistent settings, scanning and
+browser setup. The previous USB-only/HTTPS commissioning plans are historical.
+Use the existing HTTP profile and React/shadcn Radix Nova design system.
+One Wi-Fi owner, one HTTP listener, read-only climate status, draft-only IPO.
+Network configuration is admitted only from the protected device AP.
 
-The isolated HTTP hardware acceptance uses the existing stage27c script:
-explicit BLOOMML_LOCAL_HTTP_HARDWARE_ACCEPTANCE=1, authorized PORT and
-BLOOMML_LOCAL_HTTP_IMAGE_SHA256 from an exact clean-source build receipt.
-The script rejects other profiles, wrong ports, dirty source or changed image.
-No implicit flash. After accepted installation, run
-.venv/bin/python -m tools.local_http_wifi interactively on the Mac.
-The helper asks for SSID and hidden WPA2 password, sends the existing private
-USB frame, and prints the DHCP panel URL only. Never run this helper through
-Local Agent; credentials are RAM-only and need re-entry on reboot. Use only the authorized ESP32-S3 serial port
-/dev/cu.usbserial-130; verify exclusive access and physical isolation.
-Do not use the historical HTTPS installation plan as a prerequisite.
-First physical acceptance: boot, DHCP, browser panel and live status,
-loss of connectivity, GET-only API, heap and control tick measurements.
-No maintenance entry, relay writes, RF TX, IPO activation or ML Active.
+First boot: use the physical e-ink System page to read the generated unique
+BloomML SSID and two password halves. Join that WPA2 network, open the AP
+IPv4 address shown on the display (normally http://192.168.4.1/), then use
+Network to scan or enter an SSID and password. AP+STA retains the setup AP;
+STA closes it after confirmed association and a result-readback window.
+On station loss it restores the setup AP and retries. The saved profile
+survives reboot; NVS at-rest encryption is not enabled. A working e-ink
+display is required for normal first setup. Do not copy passwords into task
+logs or browser-test artifacts. No terminal is required for normal setup.
+
+Software evidence: la-bloomml-wifi-mvp-integration-20261205-v1 and v2;
+135 web tests, 24 native C++ suites, 24 Python tests, NVS fault regression,
+five architecture gates and four synthetic browser configurations passed.
+The native HTTP firmware linked with 63% application partition remaining.
+These are not real-radio, runtime heap or physical display evidence.
+Reproduce browser qualification after the web build with
+.venv/bin/python tools/check_local_network_browser.py.
+
+Use the existing stage27c flash path only with explicit
+BLOOMML_LOCAL_HTTP_HARDWARE_ACCEPTANCE=1, authorized PORT=/dev/cu.usbserial-130,
+and BLOOMML_LOCAL_HTTP_IMAGE_SHA256 from an exact clean-source build receipt.
+Require physical isolation, exclusive port access, no RF TX or physical
+outputs. Do not use any other serial device or bypass the flash guards.
+Physical acceptance: boot, read the local display, AP/browser access,
+scan, valid and invalid STA association, saved-profile reboot, STA-only
+and AP+STA transitions, AP recovery, wrong-interface request rejection,
+BLE/SD/control timing and heap/stack evidence. Do not claim physical
+acceptance from a successful flash. No IPO activation or ML Active.
 
 ## Remaining independent qualification
 

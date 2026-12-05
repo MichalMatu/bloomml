@@ -102,6 +102,21 @@ export default defineConfig([
       "no-restricted-syntax": ["error", ...featureSurfaceRestrictedSyntax],
     },
   },
+  // Feature modules must not import their own stylesheets.
+  {
+    files: ["src/pages/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}"],
+    ignores: ["src/components/ui/**", "src/components/app-chrome.tsx", "src/components/app-chrome/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...featureSurfaceRestrictedSyntax,
+        {
+          selector: "ImportDeclaration[source.value=/[.](css|scss|sass|less)([?].*)?$/]",
+          message: "Use the shared theme and design-system components, never screen-specific stylesheets.",
+        },
+      ],
+    },
+  },
   // chamber-3d scene files: no freehand DOM className/style; colors via resolveChamberSceneColors
   {
     files: ["src/chamber-3d/**/*.{ts,tsx}"],

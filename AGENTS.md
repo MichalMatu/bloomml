@@ -220,7 +220,22 @@ Display UI Port Phases 4-6 are integrated. Phase 5 added growbox-owned native ES
 
 Do not replace the native SSD1680 backend, copy Arduino hardware ownership into production, or expose `Clay_*` types across the component boundary.
 
-## Panel UI layout rule
+## Native web UI — strict design-system rule (2026-12-05)
+
+Use the existing React / TypeScript / Vite, shadcn/ui Radix Nova,
+Tailwind CSS and Lucide stack. The existing app-chrome and global theme
+are the single layout and visual owners. All feature screens must compose
+these shared components with their default control styling. No page-specific
+CSS, inline styles, className overrides, custom control heights, duplicate
+themes or hand-drawn equivalents of standard controls. If a layout is
+genuinely missing, add one reusable shared component, not a local patch.
+Use ESLint as an enforced gate, not a discretionary design guideline.
+Do not add another CSS/UI framework. Preserve responsive and light/dark
+behavior. Test the actual UI at mobile and desktop widths before claiming
+visual acceptance. Do not fabricate live status or expose inactive controls
+as working functionality.
+
+## Panel UI layout rule (legacy host tool)
 
 Inside pot/actuator/target cards, related fields stay horizontal. Do not turn compact multi-field cards into vertical stacks or full-width mini-cells.
 

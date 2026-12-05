@@ -174,8 +174,12 @@ void Stage28ServiceConsole::processLine(std::uint64_t now_ms) noexcept {
     return;
   }
   if (std::strcmp(line_.data(), "wifi provision") == 0) {
+#ifdef BLOOMML_LOCAL_HTTP
+    writeText("wifi provisioning unavailable; use local setup AP\r\n");
+#else
     if (!wifi_provisioning_ || realOutputsActive() || !wifi_ingress_.arm(now_ms))
       writeText("wifi provisioning unavailable\r\n");
+#endif
     return;
   }
 #endif

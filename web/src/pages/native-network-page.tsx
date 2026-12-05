@@ -1,0 +1,346 @@
+import { useEffect, useRef, useState } from "react"
+import type { FormEvent } from "react"
+import {
+  AppActionRow,
+  AppCardBody,
+  AppFormField,
+  AppMutedText,
+  AppPage,
+  AppPageHeader,
+  AppSelectTrigger,
+  AppStyled,
+} from "@/components/app-chrome"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  isWifiMode,
+  readNetworkStatus,
+  readNetworkScan,
+  requestNetworkScan,
+  saveNetworkConfiguration,
+  wifiModeLabels,
+} from "@/domain/native-network"
+import type {
+  NetworkStatus,
+  NetworkScan,
+  WifiMode,
+} from "@/domain/native-network"
+
+export function NativeNetworkPage() {
+  const [status, setStatus] = useState<NetworkStatus | null>(null)
+  const [lastStatus, setLastStatus] = useState<NetworkStatus | null>(null)
+  const [scan, setScan] = useState<NetworkScan | null>(null)
+  const [mode, setMode] = useState<WifiMode>("ap_sta")
+  const [ssid, setSsid] = useState("")
+  const [selected, setSelected] = useState("manual")
+  const [password, setPassword] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState("")
+  const initialized = useRef(false)
+  const [refresh, setRefresh] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout>
+    async function poll() {
+      try {
+        const next = await readNetworkStatus(controller.signal)
+        if (controller.signal.aborted) return
+        setStatus(next)
+        setLastStatus(next)
+        if (!initialized.current) {
+          initialized.current = true
+          setMode(next.configured_mode)
+        }
+        if (next.setup_access) {
+          try {
+            const result = await readNetworkScan(controller.signal)
+            if (!controller.signal.aborted) setScan(result)
+          } catch {
+            if (!controller.signal.aborted) setScan(null)
+          }
+        } else {
+          setScan(null)
+        }
+      } catch {
+        if (!controller.signal.aborted) setStatus(null)
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(poll, 1200)
+      }
+    }
+    void poll()
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
+  }, [refresh])
+
+  async function performScan() {
+    if (!status?.configuration_available || busy) return
+    setBusy(true)
+    setMessage("")
+    try {
+      await requestNetworkScan()
+      setScan({ state: "pending", networks: [] })
+    } catch {
+      setMessage("Scan could not be started. Retry when the setup AP is ready.")
+    } finally {
+      setBusy(false)
+      setRefresh((n) => n + 1)
+    }
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (!status?.configuration_available || busy) return
+    if (
+      mode !== "ap" &&
+      selected !== "manual" &&
+      !scan?.networks.some(
+        (item) => item.ssid_hex === selected && item.supported
+      )
+    ) {
+      setMessage("Select a current scan result or enter SSID manually.")
+      return
+    }
+    setBusy(true)
+    setMessage("")
+    try {
+      await saveNetworkConfiguration(
+        mode,
+        ssid,
+        password,
+        selected === "manual" ? undefined : selected
+      )
+      setMessage(
+        "Connection trial requested. Wait for device confirmation before switching networks."
+      )
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Configuration could not be submitted."
+      )
+    } finally {
+      setPassword("")
+      setBusy(false)
+      setRefresh((n) => n + 1)
+    }
+  }
+
+  const rows = [
+    [
+      "Configured mode",
+      status ? wifiModeLabels[status.configured_mode] : "Unavailable",
+    ],
+    [
+      "Active mode",
+      status ? wifiModeLabels[status.active_mode] : "Unavailable",
+    ],
+    ["Station IP", status?.sta_ip ?? "Unavailable"],
+    ["Access point IP", status?.ap_ip ?? "Unavailable"],
+  ]
+  const disabled = busy || !status?.configuration_available
+  const previous = lastStatus?.operation === "saved" ? lastStatus.sta_ip : null
+  return (
+    <AppPage>
+      <AppPageHeader
+        title="Network"
+        badges={
+          <Badge variant="outline">
+            {status ? "Connected" : "Unavailable"}
+          </Badge>
+        }
+        description="Wireless connection and local access."
+      />
+      <Card>
+        <CardHeader>
+          <CardTitle>Wi-Fi status</CardTitle>
+          <CardDescription>Current device evidence</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <AppCardBody variant="stack">
+            <dl>
+              {rows.map(([label, value]) => (
+                <AppStyled
+                  layout="flexItemsCenterJustifyBetweenGap3"
+                  key={label}
+                >
+                  <dt>{label}</dt>
+                  <dd>
+                    <AppMutedText>{value}</AppMutedText>
+                  </dd>
+                </AppStyled>
+              ))}
+            </dl>
+            <AppActionRow>
+              <Button
+                variant="outline"
+                type="button"
+                onClick={() => setRefresh((n) => n + 1)}
+              >
+                Refresh
+              </Button>
+            </AppActionRow>
+            {previous && (
+              <AppMutedText>
+                Last confirmed station address:{" "}
+                <a href={"http://" + previous + "/"}>http://{previous}/</a>
+              </AppMutedText>
+            )}
+          </AppCardBody>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Wi-Fi configuration</CardTitle>
+          <CardDescription>
+            Join the protected BloomML access point shown on the physical
+            display to configure the network.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {status?.setup_access || lastStatus?.setup_access ? (
+            <form onSubmit={save} autoComplete="off">
+              <AppCardBody>
+                <AppFormField label="Wi-Fi mode" htmlFor="wifi-mode">
+                  <Select
+                    value={mode}
+                    disabled={disabled}
+                    onValueChange={(value) => {
+                      if (isWifiMode(value)) setMode(value)
+                    }}
+                  >
+                    <AppSelectTrigger id="wifi-mode">
+                      <SelectValue />
+                    </AppSelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ap">
+                        AP — local network only
+                      </SelectItem>
+                      <SelectItem value="sta">STA — home network</SelectItem>
+                      <SelectItem value="ap_sta">
+                        AP + STA — both networks
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </AppFormField>
+                {mode !== "ap" && (
+                  <>
+                    <AppActionRow>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={disabled}
+                        onClick={() => void performScan()}
+                      >
+                        Scan networks
+                      </Button>
+                    </AppActionRow>
+                    <AppMutedText>
+                      {scan?.state === "pending"
+                        ? "Scanning…"
+                        : scan?.state === "failed"
+                          ? "Scan failed. Enter SSID manually or retry."
+                          : scan?.state === "ready"
+                            ? "Select a compatible network or enter SSID manually."
+                            : "Scan or enter SSID manually."}
+                    </AppMutedText>
+                    <AppFormField label="Network" htmlFor="wifi-network">
+                      <Select
+                        value={selected}
+                        disabled={disabled}
+                        onValueChange={setSelected}
+                      >
+                        <AppSelectTrigger id="wifi-network">
+                          <SelectValue />
+                        </AppSelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="manual">
+                            Enter SSID manually
+                          </SelectItem>
+                          {(scan?.networks ?? []).map((item) => (
+                            <SelectItem
+                              key={item.ssid_hex}
+                              value={item.ssid_hex}
+                              disabled={!item.supported}
+                            >
+                              {item.ssid} · {item.rssi} dBm
+                              {item.supported ? "" : " · unsupported"}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </AppFormField>
+                    {selected === "manual" && (
+                      <AppFormField label="SSID" htmlFor="wifi-ssid">
+                        <Input
+                          id="wifi-ssid"
+                          value={ssid}
+                          disabled={disabled}
+                          onChange={(event) => setSsid(event.target.value)}
+                          required
+                          autoComplete="off"
+                        />
+                      </AppFormField>
+                    )}
+                    <AppFormField
+                      label="Wi-Fi password"
+                      htmlFor="wifi-password"
+                    >
+                      <Input
+                        id="wifi-password"
+                        type="password"
+                        value={password}
+                        disabled={disabled}
+                        onChange={(event) => setPassword(event.target.value)}
+                        required
+                        autoComplete="new-password"
+                      />
+                    </AppFormField>
+                  </>
+                )}
+                <AppMutedText>
+                  STA mode disconnects the setup AP after the home network is
+                  confirmed. The AP returns if the home network becomes
+                  unavailable.
+                </AppMutedText>
+                <AppActionRow>
+                  <Button type="submit" disabled={disabled}>
+                    Save &amp; Connect
+                  </Button>
+                </AppActionRow>
+                <div role="status" aria-live="polite">
+                  {status?.operation === "pending"
+                    ? "Connecting; settings are not saved yet."
+                    : status?.operation === "saved"
+                      ? "Configuration saved by the controller."
+                      : status?.operation === "failed"
+                        ? "Connection trial failed. Previous configuration retained; retry on the setup AP."
+                        : message}
+                </div>
+              </AppCardBody>
+            </form>
+          ) : (
+            <AppMutedText>
+              Network changes are available only from the protected device AP.
+            </AppMutedText>
+          )}
+        </CardContent>
+      </Card>
+    </AppPage>
+  )
+}

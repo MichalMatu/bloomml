@@ -16,6 +16,32 @@ draft and existing runtime owners; no parallel product, arbitrary RPC proxy,
 or physical authority is introduced. Previous browser USB commissioning
 instructions are superseded.
 
+## Extended local network MVP (2026-12-05)
+
+Operator approved AP, STA and AP+STA, Wi-Fi scanning and manual SSID entry,
+persistent configuration, automatic reconnect and AP recovery, with one
+responsive native panel (Dashboard, IPO, Network, System). Use the existing
+shadcn/Radix Nova design system; AGENTS.md is the strict frontend contract.
+Keep one native Wi-Fi owner and one HTTP listener. Do not build a parallel
+web app, Wi-Fi manager or custom theme. Do not require a terminal for
+normal provisioning. First boot and STA recovery use a WPA2-protected
+device AP; unique AP access material must be obtainable at the physical
+device, not hardcoded or exposed by the LAN API. Network writes are admitted
+only on the protected AP interface, with exact Host and Origin checks,
+bounded request bodies and no secret readback. The STA-facing panel remains
+read-only for hardware; network configuration does not imply IPO activation.
+Keep the AP reachable until a new STA connection is verified, persist only
+validated configuration, distinguish configured and effective modes, and
+recover on a failed association. No HTTPS, captive portal, cloud, MQTT or
+physical outputs in this milestone. Flash only the qualified locked profile.
+The staged driver implementation shares the station owner. Do not activate
+the setup AP until the per-device credential acquisition path and persisted
+profile lifecycle are qualified. The existing physical e-ink System view is
+the intended local-only display of a unique generated setup AP secret.
+Do not put that secret in logs, SD telemetry, HTTP responses or agent receipts.
+The ordinary NVS store is not encrypted at rest; do not claim otherwise. No default shared AP password.
+
+
 ## IPO v2 evolution (2026-11-07)
 
 The operator homepage now edits a bounded, draft-only **DeviceProfile v2**, with device/driver instances, prioritized signals, typable processing, output roles and many-to-one links. Fixed v1 is preserved at `/lab/profile-v1`; v5 research at `/lab/v5`. Actual hardware still uses fixed Mint and three RF433 outputs. The typed transaction exists in firmware source and diagnostics show stored vs active, but production `ClosedIpoActivationGate` prevents apply. The offline draft is not active ML or hardware configuration. Details and capability truth are in `CONFIGURATION_FLOW.md`.

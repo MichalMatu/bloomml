@@ -4,12 +4,18 @@
 
 #include "climate/runtime/network/WifiReadinessState.h"
 #include <esp_event.h>
+#ifdef BLOOMML_LOCAL_HTTP
+#include "climate/runtime/network/LocalWifiProfile.h"
+#include "climate/runtime/network/LocalWifiScan.h"
+#include <esp_netif.h>
+#endif
 
 namespace growbox::app::climate_io::runtime {
 
 // Sole station owner for a future explicitly enabled runtime composition.
 // begin() is boot-time only, never on a climate tick. Firmware lifetime;
-// no teardown/reinit, implicit reconnect, credential persistence or AP mode.
+// legacy station begin remains one-shot. The local HTTP profile additionally
+// exposes owner-task-only mode operations; no second driver/event loop.
 class RuntimeWifiStation final {
 public:
   RuntimeWifiStation() = default;
@@ -17,6 +23,20 @@ public:
   RuntimeWifiStation& operator=(const RuntimeWifiStation&) = delete;
 
   bool begin(const RuntimeWifiConfig& config) noexcept;
+#ifdef BLOOMML_LOCAL_HTTP
+  // Only the provisioning owner task may call these, never an HTTP handler.
+  // Local startup always retains a WPA2 setup AP until STA is proven ready.
+  bool generateLocalSetupAp(RuntimeWifiConfig& config) noexcept;
+  bool beginLocal(const RuntimeWifiConfig& setup_ap, const LocalWifiProfile& profile) noexcept;
+  bool applyLocal(const LocalWifiProfile& profile) noexcept;
+  bool finishLocalSta() noexcept;
+  bool retryLocalSta() noexcept;
+  bool scanLocal(LocalScanResult& result) noexcept;
+  bool matchesLocalStation(const RuntimeWifiConfig& config) const noexcept;
+  WifiReadiness apReadiness() const noexcept {
+    return ap_readiness_.read();
+  }
+#endif
   bool ready() const noexcept {
     return readiness().ready;
   }
@@ -28,9 +48,19 @@ public:
   }
 
 private:
+  bool initialize(bool with_ap) noexcept;
+  bool configureStation(const RuntimeWifiConfig& config) noexcept;
+  bool startDriver() noexcept;
+#ifdef BLOOMML_LOCAL_HTTP
+  bool configureAp(const RuntimeWifiConfig& config) noexcept;
+  void observeAp(bool active) noexcept;
+  esp_netif_t* ap_netif_{};
+  WifiReadinessState ap_readiness_{};
+#endif
   static void onEvent(void* context, esp_event_base_t base, std::int32_t id,
                       void* event_data) noexcept;
   bool attempted_{};
+  bool initialized_{};
   bool started_{};
   WifiReadinessState readiness_{};
   esp_event_handler_instance_t wifi_handler_{};

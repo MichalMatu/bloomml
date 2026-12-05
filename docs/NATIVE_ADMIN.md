@@ -1273,3 +1273,24 @@ relay readbacks, rejected Set, runtime memory/stack and control timing.
 No maintenance entry, switching, RF TX, or ML/IPO activation. The existing
 installed firmware 594a703 has not been changed. Hardware acceptance,
 runtime resource margin and actual browser TLS remain unqualified.
+
+## Active local HTTP network MVP — 2026-12-05
+
+The HTTPS commissioning plan above is historical. The operator approved
+ordinary HTTP, AP/STA/AP+STA and browser provisioning. Use NEXT_CHAT.md
+for the active hardware procedure. No fixed station IP, certificate,
+Shelly inventory or local terminal provisioning is required. The locked
+profile exposes status and draft IPO, plus setup-AP-only network mutation.
+The display supplies the per-device setup AP credentials; do not log
+those credentials. NVS persistence is intentionally local and currently
+not encrypted at rest. STA mode shuts down the AP on confirmed connection;
+use AP+STA when ongoing access to network settings is required. A recovery
+AP returns on connection loss. Manual physical setup-AP activation while
+STA remains healthy is not yet implemented.
+
+Software qualification: 135 web tests, 24 native C++ suites, 24 Python
+tests, NVS fault regression, four headless browser checks on synthetic
+network data and five architecture gates. ESP32-S3 build passed with 63%
+app partition remaining. Receipts la-bloomml-wifi-mvp-integration-20261205-v1
+and v2. Actual radio association, display readability, request interface
+admission, reconnection and heap/tick behavior remain physical gates.

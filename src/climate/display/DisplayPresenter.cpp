@@ -291,6 +291,26 @@ void buildOutputsPage(const DisplaySnapshot& snapshot, DisplayPageModel& page) n
 void buildSystemPage(const DisplaySnapshot& snapshot, DisplayPageModel& page) noexcept {
   setText(page.title, "System");
   char value[28]{};
+  const auto& network = snapshot.local_network;
+  if (network.enabled) {
+    (void)appendLine(page, "STA IP", network.sta_ip[0] ? network.sta_ip.data() : "--");
+    (void)appendLine(page, "AP IP", network.ap_ip[0] ? network.ap_ip.data() : "--");
+    if (network.setup_ssid[0] && network.setup_password[0]) {
+      (void)appendLine(page, "AP SSID", network.setup_ssid.data());
+      std::snprintf(value, sizeof(value), "%.12s", network.setup_password.data());
+      (void)appendLine(page, "Key 1/2", value);
+      std::snprintf(value, sizeof(value), "%.12s", network.setup_password.data() + 12U);
+      (void)appendLine(page, "Key 2/2", value);
+    }
+    (void)appendLine(page, "Mode", modeName(snapshot.lifecycle_mode));
+    formatSafety(snapshot, value, sizeof(value));
+    (void)appendLine(page, "Safety", value);
+    (void)appendLine(page, "BLE", snapshot.ble_scanning ? "SCANNING" : "IDLE");
+    formatStorage(snapshot.storage, value, sizeof(value));
+    (void)appendLine(page, "Storage", value);
+    (void)appendLine(page, "FW", snapshot.firmware_sha.data());
+    return;
+  }
 
   (void)appendLine(page, "Mode", modeName(snapshot.lifecycle_mode));
   (void)appendLine(page, "Automation", snapshot.automation_requested ? "REQUESTED" : "OFF");

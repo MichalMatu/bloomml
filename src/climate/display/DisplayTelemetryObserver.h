@@ -32,6 +32,7 @@ public:
       return false;
     }
     projected.firmware_sha = firmware_sha_;
+    projected.local_network = local_network_;
 
     DisplayRuntimeFrame frame{};
     if (!runtime_.update(projected, telemetry_snapshot.uptime_ms, frame)) {
@@ -45,6 +46,10 @@ public:
     has_snapshot_ = true;
     has_frame_ = true;
     return true;
+  }
+
+  void setLocalNetwork(const DisplayLocalNetwork& network) noexcept {
+    local_network_ = network;
   }
 
   bool confirmRendered(const DisplayRuntimeFrame& frame, std::uint64_t rendered_at_ms) noexcept {
@@ -132,6 +137,7 @@ private:
   DisplayEndpointRoles roles_{};
   std::array<char, DisplaySnapshot::kFirmwareShaChars + 1U> firmware_sha_{};
   DisplayRuntimeController runtime_{};
+  DisplayLocalNetwork local_network_{};
   DisplaySnapshot last_snapshot_{};
   DisplayRuntimeFrame last_frame_{};
   std::uint64_t last_observed_ms_{0U};

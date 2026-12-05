@@ -40,6 +40,7 @@
 #include <freertos/task.h>
 
 #include <cstdint>
+#include <cstdio>
 
 namespace growbox::app::climate_io {
 namespace {
@@ -383,6 +384,21 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
         }
       }
     }
+#ifdef BLOOMML_LOCAL_HTTP
+    if (display_observer != nullptr) {
+      display::DisplayLocalNetwork network{};
+      network.enabled = wifi_provisioning_ready;
+      const auto formatIp = [](const runtime::WifiReadiness& ip, auto& text) {
+        if (ip.ready)
+          std::snprintf(text.data(), text.size(), "%u.%u.%u.%u", ip.ipv4[0], ip.ipv4[1], ip.ipv4[2],
+                        ip.ipv4[3]);
+      };
+      formatIp(wifi_provisioning.apReadiness(), network.ap_ip);
+      formatIp(wifi_provisioning.readiness(), network.sta_ip);
+      wifi_provisioning.readSetupDisplay(network.setup_ssid, network.setup_password);
+      display_observer->setLocalNetwork(network);
+    }
+#endif
     coordinator.tick(loop_started_us);
 #ifdef BLOOMML_LAB_NATIVE_COMMISSIONING
     if (native_admin_ready && !clock_confirmed) {

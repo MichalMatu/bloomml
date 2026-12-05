@@ -1,8 +1,14 @@
 #include "climate/runtime/admin/EspLocalHttpPanel.h"
 
+#include "climate/runtime/network/LocalWifiConfigRequest.h"
+#include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <esp_log.h>
 #include <esp_timer.h>
+#include <esp_wifi.h>
+#include <esp_wifi_ap_get_sta_list.h>
+#include <lwip/sockets.h>
 
 namespace growbox::app::climate_io::runtime::admin {
 namespace {
@@ -24,7 +30,7 @@ bool EspLocalHttpPanel::begin() noexcept {
 void EspLocalHttpPanel::entry(void* context) noexcept {
   auto& self = *static_cast<EspLocalHttpPanel*>(context);
   for (;;) {
-    self.owner_.service([] { return true; }, [&] { return self.wifi_.readiness(); }, self);
+    self.owner_.service([] { return true; }, [&] { return self.wifi_.listenerReadiness(); }, self);
     const auto ticks = pdMS_TO_TICKS(250U);
     vTaskDelay(ticks ? ticks : 1U);
   }
@@ -37,7 +43,7 @@ ServerStartResult EspLocalHttpPanel::start() noexcept {
   config.server_port = 80;
   config.stack_size = 8192;
   config.max_open_sockets = 3;
-  config.max_uri_handlers = 1;
+  config.max_uri_handlers = 3;
   config.backlog_conn = 3;
   config.recv_wait_timeout = 2;
   config.send_wait_timeout = 2;
@@ -55,7 +61,14 @@ ServerStartResult EspLocalHttpPanel::start() noexcept {
   route.user_ctx = this;
   if (httpd_register_uri_handler(handle_, &route) != ESP_OK)
     return stop() ? ServerStartResult::Absent : ServerStartResult::Uncertain;
-  const auto ip = wifi_.readiness().ipv4;
+  route.uri = "/api/v1/network/config";
+  route.method = HTTP_POST;
+  if (httpd_register_uri_handler(handle_, &route) != ESP_OK)
+    return stop() ? ServerStartResult::Absent : ServerStartResult::Uncertain;
+  route.uri = "/api/v1/network/scan";
+  if (httpd_register_uri_handler(handle_, &route) != ESP_OK)
+    return stop() ? ServerStartResult::Absent : ServerStartResult::Uncertain;
+  const auto ip = wifi_.listenerReadiness().ipv4;
   ESP_LOGI(kTag, "Panel: http://%u.%u.%u.%u/", ip[0], ip[1], ip[2], ip[3]);
   return ServerStartResult::Started;
 }
@@ -70,24 +83,64 @@ bool EspLocalHttpPanel::stop() noexcept {
 }
 
 bool EspLocalHttpPanel::hostMatches(httpd_req_t& request) const noexcept {
-  const auto ip = wifi_.readiness();
-  if (!ip.ready)
-    return false;
   char host[32]{};
   const auto len = httpd_req_get_hdr_value_len(&request, "Host");
   if (len == 0U || len >= sizeof(host) ||
       httpd_req_get_hdr_value_str(&request, "Host", host, sizeof(host)) != ESP_OK)
     return false;
-  char expected[24]{};
-  const auto size = std::snprintf(expected, sizeof(expected), "%u.%u.%u.%u", ip.ipv4[0], ip.ipv4[1],
-                                  ip.ipv4[2], ip.ipv4[3]);
-  if (size <= 0 || static_cast<std::size_t>(size) >= sizeof(expected))
-    return false;
   const std::string_view actual(host, len);
-  const std::string_view address(expected, static_cast<std::size_t>(size));
-  return actual == address ||
-         (actual.size() == address.size() + 3U && actual.substr(0, address.size()) == address &&
-          actual.substr(address.size()) == ":80");
+  const auto matches = [&](const WifiReadiness& ip) {
+    if (!ip.ready)
+      return false;
+    char expected[24]{};
+    const int size = std::snprintf(expected, sizeof(expected), "%u.%u.%u.%u", ip.ipv4[0],
+                                   ip.ipv4[1], ip.ipv4[2], ip.ipv4[3]);
+    if (size <= 0 || static_cast<std::size_t>(size) >= sizeof(expected))
+      return false;
+    const std::string_view address(expected, static_cast<std::size_t>(size));
+    return actual == address ||
+           (actual.size() == address.size() + 3U && actual.substr(0, address.size()) == address &&
+            actual.substr(address.size()) == ":80");
+  };
+  return matches(wifi_.apReadiness()) || matches(wifi_.readiness());
+}
+
+bool EspLocalHttpPanel::setupClient(httpd_req_t& request, bool require_origin) const noexcept {
+  const auto ap = wifi_.apReadiness();
+  const auto sta = wifi_.readiness();
+  if (!ap.ready ||
+      (sta.ready && std::equal(ap.ipv4.begin(), ap.ipv4.begin() + 3U, sta.ipv4.begin())))
+    return false;
+  char expected[24]{}, host[32]{}, origin[40]{}, actual_origin[40]{};
+  std::snprintf(expected, sizeof(expected), "%u.%u.%u.%u", ap.ipv4[0], ap.ipv4[1], ap.ipv4[2],
+                ap.ipv4[3]);
+  if (httpd_req_get_hdr_value_str(&request, "Host", host, sizeof(host)) != ESP_OK ||
+      std::string_view(host) != expected)
+    return false;
+  if (require_origin) {
+    std::snprintf(origin, sizeof(origin), "http://%s", expected);
+    if (httpd_req_get_hdr_value_str(&request, "Origin", actual_origin, sizeof(actual_origin)) !=
+            ESP_OK ||
+        std::string_view(actual_origin) != origin)
+      return false;
+  }
+  sockaddr_in local{}, peer{};
+  socklen_t local_size = sizeof(local), peer_size = sizeof(peer);
+  const int fd = httpd_req_to_sockfd(&request);
+  if (fd < 0 || getsockname(fd, reinterpret_cast<sockaddr*>(&local), &local_size) != 0 ||
+      getpeername(fd, reinterpret_cast<sockaddr*>(&peer), &peer_size) != 0 ||
+      local.sin_family != AF_INET || peer.sin_family != AF_INET ||
+      std::memcmp(&local.sin_addr.s_addr, ap.ipv4.data(), ap.ipv4.size()) != 0)
+    return false;
+  wifi_sta_list_t stations{};
+  wifi_sta_mac_ip_list_t clients{};
+  if (esp_wifi_ap_get_sta_list(&stations) != ESP_OK ||
+      esp_wifi_ap_get_sta_list_with_ip(&stations, &clients) != ESP_OK)
+    return false;
+  for (int i = 0; i < clients.num; ++i)
+    if (clients.sta[i].ip.addr != 0U && clients.sta[i].ip.addr == peer.sin_addr.s_addr)
+      return true;
+  return false;
 }
 
 const NativeAdminAsset* EspLocalHttpPanel::findAsset(std::string_view target) const noexcept {
@@ -104,11 +157,13 @@ const NativeAdminAsset* EspLocalHttpPanel::findAsset(std::string_view target) co
 }
 
 esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
-  if (!request || !request->user_ctx || request->method != HTTP_GET || request->content_len != 0U)
+  if (!request || !request->user_ctx ||
+      (request->method != HTTP_GET && request->method != HTTP_POST) ||
+      (request->method == HTTP_GET && request->content_len != 0U))
     return ESP_FAIL;
   auto& self = *static_cast<EspLocalHttpPanel*>(request->user_ctx);
   const auto admitted = [&] {
-    return self.owner_.healthGate().admission([&] { return self.wifi_.readiness(); });
+    return self.owner_.healthGate().admission([&] { return self.wifi_.listenerReadiness(); });
   };
   const auto service = admitted();
   if (service == 0U || !self.hostMatches(*request))
@@ -117,7 +172,130 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
       httpd_resp_set_hdr(request, "Connection", "close") != ESP_OK)
     return ESP_FAIL;
   const std::string_view target(request->uri);
-  if (target == "/api/v1/status") {
+  if (target == "/api/v1/network/scan") {
+    if (!self.setupClient(*request, request->method == HTTP_POST) || request->content_len != 0U ||
+        admitted() != service) {
+      (void)httpd_resp_send_err(request, HTTPD_403_FORBIDDEN, "Setup AP required");
+      return ESP_FAIL;
+    }
+    if (request->method == HTTP_POST) {
+      if (self.wifi_.requestLocalScan()) {
+        (void)httpd_resp_set_status(request, "202 Accepted");
+        (void)httpd_resp_sendstr(request, "Pending");
+      } else {
+        (void)httpd_resp_set_status(request, "409 Conflict");
+        (void)httpd_resp_sendstr(request, "Setup unavailable or busy");
+      }
+      return ESP_FAIL;
+    }
+    const auto scan = self.wifi_.localScan();
+    char json[2048]{};
+    auto offset = std::snprintf(json, sizeof(json), "{\"state\":\"%s\",\"networks\":[",
+                                localScanStateName(scan.state));
+    if (offset < 0 || static_cast<std::size_t>(offset) >= sizeof(json))
+      return ESP_FAIL;
+    constexpr char hex[] = "0123456789abcdef";
+    for (std::size_t i = 0; i < scan.count && i < scan.networks.size(); ++i) {
+      const auto& item = scan.networks[i];
+      if (!item.length || item.length > item.ssid.size())
+        return ESP_FAIL;
+      char name[65]{};
+      for (std::size_t j = 0; j < item.length; ++j) {
+        name[j * 2U] = hex[item.ssid[j] >> 4U];
+        name[j * 2U + 1U] = hex[item.ssid[j] & 15U];
+      }
+      const auto remaining = sizeof(json) - static_cast<std::size_t>(offset);
+      const auto n = std::snprintf(
+          json + offset, remaining, "%s{\"ssid_hex\":\"%s\",\"rssi\":%d,\"supported\":%s}",
+          i ? "," : "", name, static_cast<int>(item.rssi), item.supported ? "true" : "false");
+      if (n < 0 || static_cast<std::size_t>(n) >= remaining)
+        return ESP_FAIL;
+      offset += n;
+    }
+    if (static_cast<std::size_t>(offset) + 3U > sizeof(json))
+      return ESP_FAIL;
+    json[offset++] = ']';
+    json[offset++] = '}';
+    if (admitted() == service && self.setupClient(*request, false) &&
+        httpd_resp_set_type(request, "application/json") == ESP_OK)
+      (void)httpd_resp_send(request, json, offset);
+    return ESP_FAIL;
+  }
+  if (request->method == HTTP_POST) {
+    char content_type[48]{};
+    if (target != "/api/v1/network/config" || !self.setupClient(*request, true) ||
+        request->content_len == 0U || request->content_len > 198U ||
+        httpd_req_get_hdr_value_str(request, "Content-Type", content_type, sizeof(content_type)) !=
+            ESP_OK ||
+        std::string_view(content_type) != "application/octet-stream") {
+      (void)httpd_resp_send_err(request, HTTPD_403_FORBIDDEN, "Setup AP required");
+      return ESP_FAIL;
+    }
+    struct PrivateBody {
+      std::array<char, 198U> bytes{};
+      ~PrivateBody() {
+        auto* p = reinterpret_cast<volatile char*>(bytes.data());
+        for (std::size_t i = 0; i < bytes.size(); ++i)
+          p[i] = 0;
+      }
+    } body;
+    std::size_t offset = 0U;
+    while (offset < request->content_len) {
+      const auto n =
+          httpd_req_recv(request, body.bytes.data() + offset, request->content_len - offset);
+      if (n <= 0)
+        return ESP_FAIL;
+      offset += static_cast<std::size_t>(n);
+    }
+    LocalWifiProfile profile{};
+    const bool valid = decodeLocalWifiRequest(std::string_view(body.bytes.data(), offset), profile);
+    const bool accepted = valid && admitted() == service && self.setupClient(*request, true) &&
+                          self.wifi_.submitLocal(profile);
+    clearRuntimeWifiConfig(profile.station);
+    if (!valid) {
+      (void)httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Invalid Wi-Fi settings");
+    } else if (!accepted) {
+      (void)httpd_resp_set_status(request, "409 Conflict");
+      (void)httpd_resp_sendstr(request, "Setup unavailable or busy");
+    } else {
+      (void)httpd_resp_set_status(request, "202 Accepted");
+      (void)httpd_resp_sendstr(request, "Pending");
+    }
+    return ESP_FAIL;
+  }
+  if (target == "/api/v1/network") {
+    const auto station = self.wifi_.readiness();
+    const auto ap = self.wifi_.apReadiness();
+    const auto configured = self.wifi_.configuredMode();
+    const auto active =
+        ap.ready ? (configured == LocalWifiMode::Ap && !station.ready && !self.wifi_.localBusy()
+                        ? LocalWifiMode::Ap
+                        : LocalWifiMode::ApSta)
+                 : LocalWifiMode::Sta;
+    const auto formatIp = [](const WifiReadiness& ip, char* text, std::size_t capacity) {
+      if (!ip.ready)
+        return std::snprintf(text, capacity, "null");
+      return std::snprintf(text, capacity, "\"%u.%u.%u.%u\"", ip.ipv4[0], ip.ipv4[1], ip.ipv4[2],
+                           ip.ipv4[3]);
+    };
+    char sta_ip[24]{}, ap_ip[24]{}, json[384]{};
+    (void)formatIp(station, sta_ip, sizeof(sta_ip));
+    (void)formatIp(ap, ap_ip, sizeof(ap_ip));
+    const bool setup_access = self.setupClient(*request, false);
+    const int size =
+        std::snprintf(json, sizeof(json),
+                      "{\"schema_version\":1,\"configured_mode\":\"%s\","
+                      "\"active_mode\":\"%s\",\"sta_ip\":%s,"
+                      "\"ap_ip\":%s,\"configuration_available\":%s,"
+                      "\"setup_access\":%s,\"operation\":\"%s\"}",
+                      localWifiModeName(configured), localWifiModeName(active), sta_ip, ap_ip,
+                      setup_access && !self.wifi_.localBusy() ? "true" : "false",
+                      setup_access ? "true" : "false", self.wifi_.localResult());
+    if ((station.ready || ap.ready) && admitted() == service && size > 0 &&
+        static_cast<std::size_t>(size) < sizeof(json) &&
+        httpd_resp_set_type(request, "application/json") == ESP_OK)
+      (void)httpd_resp_send(request, json, size);
+  } else if (target == "/api/v1/status") {
     const auto result =
         readNativeStatus(self.status_, nowMs, 5000U, self.response_.data(), self.response_.size());
     if (admitted() != service)

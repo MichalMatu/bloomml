@@ -794,6 +794,7 @@ add_test(NAME ipo_activation_tests COMMAND ipo_activation_tests)
 add_executable(ipo_nvs_journal_tests
   "${PROJECT_ROOT}/test/test_ipo_nvs_journal/test_main.cpp"
   "${PROJECT_ROOT}/src/climate/runtime/profile/IpoProfileNvsJournal.cpp"
+  "${PROJECT_ROOT}/src/climate/runtime/network/LocalWifiNvsStore.cpp"
 )
 target_include_directories(ipo_nvs_journal_tests PRIVATE
   "${PROJECT_ROOT}/test/test_ipo_nvs_journal"

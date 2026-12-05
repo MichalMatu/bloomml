@@ -1,7 +1,8 @@
-#include "nvs.h"
 #include "IpoBoardAdmission.h"
+#include "climate/runtime/network/LocalWifiNvsStore.h"
 #include "climate/runtime/profile/IpoProfileNvsJournal.h"
 #include "climate/runtime/schedule/RuntimeScheduleProfile.h"
+#include "nvs.h"
 
 #include <cassert>
 #include <cstddef>
@@ -48,8 +49,10 @@ void failCommit(unsigned ordinal, bool after_persist) {
   fail_after_persist = after_persist;
 }
 void persist(const Handle& h) {
-  if (h.staged.empty()) persistent.erase(h.ns);
-  else persistent[h.ns] = h.staged;
+  if (h.staged.empty())
+    persistent.erase(h.ns);
+  else
+    persistent[h.ns] = h.staged;
 }
 bool hasKey(const char* ns, const char* key) {
   const auto it = persistent.find(ns);
@@ -63,39 +66,49 @@ void corrupt(const char* ns, const char* key) {
 } // namespace
 
 esp_err_t nvs_open(const char* ns, int mode, nvs_handle_t* handle) {
-  if (ns == nullptr || handle == nullptr) return ESP_FAIL;
+  if (ns == nullptr || handle == nullptr)
+    return ESP_FAIL;
   if (mode == NVS_READONLY && persistent.count(ns) == 0U)
     return ESP_ERR_NVS_NOT_FOUND;
   const auto id = next_handle++;
-  handles[id] = Handle{ns, persistent.count(ns) ? persistent.at(ns) : Keyspace{},
-                       mode == NVS_READWRITE};
+  handles[id] =
+      Handle{ns, persistent.count(ns) ? persistent.at(ns) : Keyspace{}, mode == NVS_READWRITE};
   *handle = id;
   return ESP_OK;
 }
-void nvs_close(nvs_handle_t handle) { handles.erase(handle); }
-esp_err_t nvs_get_blob(nvs_handle_t handle, const char* key,
-                       void* value, std::size_t* length) {
+void nvs_close(nvs_handle_t handle) {
+  handles.erase(handle);
+}
+esp_err_t nvs_get_blob(nvs_handle_t handle, const char* key, void* value, std::size_t* length) {
   const auto it = handles.find(handle);
-  if (it == handles.end() || key == nullptr || length == nullptr) return ESP_FAIL;
+  if (it == handles.end() || key == nullptr || length == nullptr)
+    return ESP_FAIL;
   const auto data = it->second.staged.find(key);
-  if (data == it->second.staged.end()) return ESP_ERR_NVS_NOT_FOUND;
-  if (value == nullptr) { *length = data->second.size(); return ESP_OK; }
-  if (*length < data->second.size()) return ESP_ERR_NVS_INVALID_LENGTH;
+  if (data == it->second.staged.end())
+    return ESP_ERR_NVS_NOT_FOUND;
+  if (value == nullptr) {
+    *length = data->second.size();
+    return ESP_OK;
+  }
+  if (*length < data->second.size())
+    return ESP_ERR_NVS_INVALID_LENGTH;
   std::memcpy(value, data->second.data(), data->second.size());
   *length = data->second.size();
   return ESP_OK;
 }
-esp_err_t nvs_set_blob(nvs_handle_t handle, const char* key,
-                       const void* value, std::size_t length) {
+esp_err_t nvs_set_blob(nvs_handle_t handle, const char* key, const void* value,
+                       std::size_t length) {
   const auto it = handles.find(handle);
-  if (it == handles.end() || !it->second.writable || key == nullptr ||
-      value == nullptr || length == 0U) return ESP_FAIL;
+  if (it == handles.end() || !it->second.writable || key == nullptr || value == nullptr ||
+      length == 0U)
+    return ESP_FAIL;
   const auto* bytes = static_cast<const std::uint8_t*>(value);
   it->second.staged[key] = Bytes(bytes, bytes + length);
   return ESP_OK;
 }
 esp_err_t nvs_get_u8(nvs_handle_t handle, const char* key, std::uint8_t* value) {
-  if (value == nullptr) return ESP_FAIL;
+  if (value == nullptr)
+    return ESP_FAIL;
   std::size_t length = sizeof(*value);
   const auto status = nvs_get_blob(handle, key, value, &length);
   return status == ESP_OK && length != 1U ? ESP_FAIL : status;
@@ -105,17 +118,19 @@ esp_err_t nvs_set_u8(nvs_handle_t handle, const char* key, std::uint8_t value) {
 }
 esp_err_t nvs_erase_all(nvs_handle_t handle) {
   const auto it = handles.find(handle);
-  if (it == handles.end() || !it->second.writable) return ESP_FAIL;
+  if (it == handles.end() || !it->second.writable)
+    return ESP_FAIL;
   it->second.staged.clear();
   return ESP_OK;
 }
 esp_err_t nvs_commit(nvs_handle_t handle) {
   const auto it = handles.find(handle);
-  if (it == handles.end() || !it->second.writable) return ESP_FAIL;
+  if (it == handles.end() || !it->second.writable)
+    return ESP_FAIL;
   ++commit_counter;
-  const bool fail = fail_commit_number != 0U &&
-                    commit_counter == fail_commit_number;
-  if (!fail || fail_after_persist) persist(it->second);
+  const bool fail = fail_commit_number != 0U && commit_counter == fail_commit_number;
+  if (!fail || fail_after_persist)
+    persist(it->second);
   return fail ? ESP_FAIL : ESP_OK;
 }
 
@@ -145,8 +160,7 @@ void testStoreRebootAndIsolatedRollback() {
   const auto saved = journal.load();
   assert(saved.stored && saved.stored_fingerprint_valid && !saved.selected_backup);
   profile::EncodedIpoProfile encoded{};
-  assert(profile::encodeIpoProfile(candidate(1), encoded) ==
-         profile::IpoProfileCodecStatus::Ok);
+  assert(profile::encodeIpoProfile(candidate(1), encoded) == profile::IpoProfileCodecStatus::Ok);
   assert(saved.stored_record_fingerprint ==
          profile::profileCrc32(encoded.bytes.data(), encoded.size));
   reboot();
@@ -224,7 +238,54 @@ void testConflictAndRollbackGuards() {
 }
 } // namespace
 
+static void testLocalWifiStore() {
+  using namespace growbox::app::climate_io::runtime;
+  reset();
+  persistent["gb_outstate"]["keep"] = Bytes{42U};
+  LocalWifiNvsStore store;
+  LocalWifiProfile saved{};
+  assert(store.loadProfile(saved) == LocalWifiStoreResult::Missing);
+  assert(saved.mode == LocalWifiMode::Ap);
+  RuntimeWifiConfig setup{};
+  assert(store.loadSetupAp(setup) == LocalWifiStoreResult::Missing);
+  setup.ssid[0] = 'a';
+  setup.ssid_length = 1U;
+  setup.password.fill('x');
+  setup.password_length = 8U;
+  assert(store.saveSetupAp(setup) == LocalWifiStoreResult::Invalid);
+  setup.password_length = 20U;
+  assert(store.saveSetupAp(setup) == LocalWifiStoreResult::Ok);
+  saved.mode = LocalWifiMode::Sta;
+  saved.station = setup;
+  assert(store.saveProfile(saved) == LocalWifiStoreResult::Ok);
+  reboot();
+  LocalWifiProfile loaded{};
+  assert(store.loadProfile(loaded) == LocalWifiStoreResult::Ok);
+  assert(loaded.mode == LocalWifiMode::Sta && loaded.station.password_length == 20U);
+  assert(store.loadSetupAp(setup) == LocalWifiStoreResult::Ok);
+  // A failed pre-persist commit leaves the previous profile intact.
+  saved.mode = LocalWifiMode::ApSta;
+  failCommit(1U, false);
+  assert(store.saveProfile(saved) == LocalWifiStoreResult::Unavailable);
+  reboot();
+  assert(store.loadProfile(loaded) == LocalWifiStoreResult::Ok &&
+         loaded.mode == LocalWifiMode::Sta);
+  // A post-persist failure is resolved from readback rather than guessed.
+  failCommit(1U, true);
+  assert(store.saveProfile(saved) == LocalWifiStoreResult::Ok);
+  reboot();
+  assert(store.loadProfile(loaded) == LocalWifiStoreResult::Ok &&
+         loaded.mode == LocalWifiMode::ApSta);
+  // Invalid records clear output credentials and are not rewritten on read.
+  persistent["gb_wifi"]["profile_v1"][0] = 9U;
+  assert(store.loadProfile(loaded) == LocalWifiStoreResult::Invalid);
+  assert(loaded.mode == LocalWifiMode::Ap && loaded.station.password_length == 0U);
+  assert(persistent["gb_wifi"]["profile_v1"][0] == 9U);
+  assert(persistent["gb_outstate"]["keep"] == Bytes{42U});
+}
+
 int main() {
+  testLocalWifiStore();
   testStoreRebootAndIsolatedRollback();
   testTwoPhaseBeforeFlipKeepsPrevious();
   testAfterFlipRequiresRollback();

@@ -14,8 +14,7 @@ namespace growbox::app::climate_io::runtime::admin {
 // No login, credential ingress, output requests or network I/O on the control tick.
 class EspLocalHttpPanel final {
 public:
-  EspLocalHttpPanel(const RuntimeWifiProvisioningTask& wifi,
-                    const CycleSnapshotMailbox& status) noexcept
+  EspLocalHttpPanel(RuntimeWifiProvisioningTask& wifi, const CycleSnapshotMailbox& status) noexcept
       : wifi_(wifi), status_(status) {}
   bool begin() noexcept;
   ServerStartResult start() noexcept;
@@ -25,9 +24,10 @@ private:
   static void entry(void* context) noexcept;
   static esp_err_t dispatch(httpd_req_t* request) noexcept;
   bool hostMatches(httpd_req_t& request) const noexcept;
+  bool setupClient(httpd_req_t& request, bool require_origin) const noexcept;
   const NativeAdminAsset* findAsset(std::string_view target) const noexcept;
 
-  const RuntimeWifiProvisioningTask& wifi_;
+  RuntimeWifiProvisioningTask& wifi_;
   const CycleSnapshotMailbox& status_;
   ServerOwner owner_{};
   httpd_handle_t handle_{};

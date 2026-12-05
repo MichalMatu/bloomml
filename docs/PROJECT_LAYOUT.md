@@ -76,13 +76,18 @@ Do not move climate policy into transport, direct configured-output writes into 
 
 ## Native administration boundary
 
-- EspLocalHttpPanel serves immutable assets and fresh status snapshots over
-  ordinary HTTP, using the existing ServerOwner and private Wi-Fi station.
-  The only live routes are GET status and exact embedded assets; no writes,
-  session state or second control owner. Existing snapshot and station owners
-  are shared, not duplicated. The dedicated lifecycle task uses a 4096-byte
-  stack and HTTP server task an 8192-byte stack; response buffer is 16 KiB.
-  Hardware heap and stack margins still require measurement.
+- EspLocalHttpPanel serves immutable assets, fresh status and network
+  evidence. The setup AP alone admits bounded Wi-Fi configuration and scan
+  requests; no output writes or second control owner. ServerOwner handles
+  listener lifecycle. The 4096-byte owner stack, 8192-byte HTTP task stack
+  and 16 KiB status response buffer remain; runtime margins require measurement.
+- RuntimeWifiStation is the sole driver/event owner; RuntimeWifiProvisioningTask
+  serializes boot, trial, retry, scan and NVS operations in the local HTTP
+  profile. LocalWifiNvsStore owns the versioned Wi-Fi-only records. The
+  historical one-shot station profile remains separate by build flag.
+- The e-ink observer receives only a local display projection of AP credentials,
+  never the telemetry log or LAN API. The web Network page composes the
+  existing shadcn controls and app-chrome; no page-local styling.
 
 - EspNativeAdmin composes server, session, API, mailbox and bridge; construction
   does not start work or grant physical authority.
