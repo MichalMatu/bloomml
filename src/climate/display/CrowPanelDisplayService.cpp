@@ -104,7 +104,7 @@ void CrowPanelDisplayService::tick(std::uint64_t now_ms) noexcept {
 CrowPanelDisplayServiceStatus CrowPanelDisplayService::status() const noexcept {
   CrowPanelDisplayServiceStatus result{};
   result.started = started_;
-  result.render_in_flight = transaction_.inFlight();
+  result.render_in_flight = presentation_.transaction.inFlight();
   result.clay_arena_in_psram = clay_arena_ != nullptr;
   result.clay_arena_required_bytes = static_cast<std::uint32_t>(clay_arena_required_bytes_);
   result.clay_arena_allocated_bytes = static_cast<std::uint32_t>(clay_arena_bytes_);
@@ -139,7 +139,7 @@ void CrowPanelDisplayService::taskLoop() noexcept {
     if (work_item.frame.refresh_kind == DisplayRefreshKind::Partial &&
         has_last_physical_page_model_) {
       ::growbox::clay_ui::PageDirtyRegion dirty{};
-      if (::growbox::clay_ui::planPageDirtyRegion(&last_physical_page_model_,
+      if (::growbox::clay_ui::planPageDirtyRegion(&presentation_.last_physical_page_model,
                                                   work_item.frame.page_model, dirty)) {
         transfer_region = {dirty.x_px, dirty.y_px, dirty.width_px, dirty.height_px};
       }
@@ -152,7 +152,7 @@ void CrowPanelDisplayService::taskLoop() noexcept {
     const std::uint32_t stack_min_free_bytes =
         stack_min_free_bytes_.load(std::memory_order_relaxed);
     if (success) {
-      last_physical_page_model_ = work_item.frame.page_model;
+      presentation_.last_physical_page_model = work_item.frame.page_model;
       has_last_physical_page_model_ = true;
       const std::uint32_t successes =
           render_successes_.fetch_add(1U, std::memory_order_relaxed) + 1U;
@@ -204,15 +204,15 @@ void CrowPanelDisplayService::taskLoop() noexcept {
 void CrowPanelDisplayService::drainCompletions(std::uint64_t now_ms) noexcept {
   DisplayRenderCompletion completion{};
   while (xQueueReceive(completion_queue_, &completion, 0U) == pdTRUE) {
-    if (!transaction_.matches(completion)) {
+    if (!presentation_.transaction.matches(completion)) {
       stale_completions_.fetch_add(1U, std::memory_order_relaxed);
       ESP_LOGW(kTag, "Ignoring stale completion generation=%llu",
                static_cast<unsigned long long>(completion.generation));
       continue;
     }
 
-    if (completion.success &&
-        !observer_.confirmRendered(transaction_.inFlightFrame(), completion.rendered_at_ms)) {
+    if (completion.success && !observer_.confirmRendered(presentation_.transaction.inFlightFrame(),
+                                                         completion.rendered_at_ms)) {
       confirm_failures_.fetch_add(1U, std::memory_order_relaxed);
       ESP_LOGE(kTag, "Display render confirmation failed generation=%llu",
                static_cast<unsigned long long>(completion.generation));
@@ -220,22 +220,22 @@ void CrowPanelDisplayService::drainCompletions(std::uint64_t now_ms) noexcept {
     if (!completion.success) {
       next_submit_ms_ = now_ms + retry_backoff_ms_;
     }
-    (void)transaction_.finish(completion);
+    (void)presentation_.transaction.finish(completion);
   }
 }
 
 void CrowPanelDisplayService::submitPending(std::uint64_t now_ms) noexcept {
-  if (transaction_.inFlight() || now_ms < next_submit_ms_ || !observer_.hasFrame() ||
+  if (presentation_.transaction.inFlight() || now_ms < next_submit_ms_ || !observer_.hasFrame() ||
       !observer_.hasPendingRefresh()) {
     return;
   }
 
   DisplayRenderWorkItem work_item{};
-  if (!transaction_.start(observer_.lastFrame(), work_item)) {
+  if (!presentation_.transaction.start(observer_.lastFrame(), work_item)) {
     return;
   }
   if (xQueueSend(render_queue_, &work_item, 0U) != pdTRUE) {
-    transaction_.abort();
+    presentation_.transaction.abort();
     const std::uint32_t failures = submit_failures_.fetch_add(1U, std::memory_order_relaxed) + 1U;
     ESP_LOGW(kTag, "Display queue submit failed failures=%lu",
              static_cast<unsigned long>(failures));

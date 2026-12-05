@@ -276,8 +276,13 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
             display::Ssd1680Rotation::CounterClockwise90,
         },
         display_framebuffer);
-    static display::CrowPanelDisplayService enabled_display_service(enabled_display_observer,
-                                                                    display_backend);
+#ifdef BLOOMML_LOCAL_HTTP
+    static EXT_RAM_BSS_ATTR display::DisplayServicePresentationState display_presentation{};
+#else
+    static display::DisplayServicePresentationState display_presentation{};
+#endif
+    static display::CrowPanelDisplayService enabled_display_service(
+        enabled_display_observer, display_backend, display_presentation);
     static display::CrowPanelButtonInput enabled_display_buttons({
         {runtime_config::kEinkKeyHomeGpio, runtime_config::kEinkKeyBackGpio,
          runtime_config::kEinkKeyPreviousGpio, runtime_config::kEinkKeyNextGpio,
@@ -290,7 +295,11 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
     const bool observer_in_psram = esp_ptr_external_ram(&enabled_display_observer);
     ESP_LOGI(kTag, "MEMORY_PLACEMENT display_observer_psram=%u bytes=%u",
              observer_in_psram ? 1U : 0U, static_cast<unsigned>(sizeof(enabled_display_observer)));
-    display_ready = framebuffer_in_psram && observer_in_psram && enabled_display_service.begin();
+    const bool presentation_in_psram = esp_ptr_external_ram(&display_presentation);
+    ESP_LOGI(kTag, "MEMORY_PLACEMENT display_presentation_psram=%u bytes=%u",
+             presentation_in_psram ? 1U : 0U, static_cast<unsigned>(sizeof(display_presentation)));
+    display_ready = framebuffer_in_psram && observer_in_psram && presentation_in_psram &&
+                    enabled_display_service.begin();
 #else
     display_ready = enabled_display_service.begin();
 #endif

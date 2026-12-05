@@ -330,3 +330,25 @@ state remain internal. Candidate linker confirms observer .ext_ram.bss
 Startup verifies external placement before enabling the display.
 Candidate compilation and architecture passed; hardware qualification
 and actual runtime heap delta remain pending. Wi-Fi RX/TX policy unchanged.
+
+### P8 hardware confirmation and presentation state split
+
+d7b90d7 installed and verified: observer external 3,640 B; framebuffer
+external 4,736 B; display stack external 6,144 B. Internal free
+89,575–93,831 B, minimum 88,543 B, largest 31,744 B. Matched AP
+observation gains 3,636 B versus e553e7a. 17/17 tasks captured,
+three physical display refreshes, no display errors/panic, 0/67 loop
+overruns. Raw BLE readings available, both I2C probes TIMEOUT, no
+AP associations. Output/RF authority remains locked.
+
+Next split moves DisplayAsyncTransaction and last physical page model
+into a separately owned 1,780 B static presentation aggregate.
+Main owns the transaction; display worker owns the last physical model.
+No new shared mutation, queue protocol, allocation, or output authority.
+Queue payload storage remains internal because FreeRTOS copies it within
+critical sections. TCB and queue controls remain internal. Candidate
+linker confirms service reduction 3,760 to 1,984 B (1,776 B recovered)
+and presentation .ext_ram.bss 0x6f4. Observer and framebuffer stay
+external. Runtime checks placement before enabling display.
+Candidate build and architecture gate passed; hardware verification
+and concurrent flash/HTTP load qualification remain pending.

@@ -31,6 +31,13 @@ struct CrowPanelDisplayServiceStatus final {
   std::uint32_t stack_min_free_bytes{0U};
 };
 
+// CPU-only presentation state. Main owns transaction; display worker owns
+// the last physical model. Queue payloads and controls remain separate.
+struct DisplayServicePresentationState final {
+  DisplayAsyncTransaction transaction{};
+  DisplayPageModel last_physical_page_model{};
+};
+
 // Low-priority asynchronous owner of the physical e-paper backend. tick() is
 // called only from the main runtime owner and performs non-blocking queue work;
 // all potentially multi-second SSD1680 BUSY waits stay on the worker task.
@@ -40,8 +47,10 @@ public:
 
   CrowPanelDisplayService(DisplayTelemetryObserver& observer,
                           CrowPanelSsd1680DisplayBackend& backend,
+                          DisplayServicePresentationState& presentation,
                           std::uint64_t retry_backoff_ms = 30'000U) noexcept
-      : observer_(observer), backend_(backend), retry_backoff_ms_(retry_backoff_ms) {}
+      : observer_(observer), backend_(backend), presentation_(presentation),
+        retry_backoff_ms_(retry_backoff_ms) {}
 
   CrowPanelDisplayService(const CrowPanelDisplayService&) = delete;
   CrowPanelDisplayService& operator=(const CrowPanelDisplayService&) = delete;
@@ -70,9 +79,9 @@ private:
 
   DisplayTelemetryObserver& observer_;
   CrowPanelSsd1680DisplayBackend& backend_;
+  DisplayServicePresentationState& presentation_;
   std::uint64_t retry_backoff_ms_{30'000U};
   std::uint64_t next_submit_ms_{0U};
-  DisplayAsyncTransaction transaction_{};
 
   StaticQueue_t render_queue_control_{};
   StaticQueue_t completion_queue_control_{};
@@ -90,7 +99,7 @@ private:
   std::uint8_t* clay_arena_{nullptr};
   std::size_t clay_arena_required_bytes_{0U};
   std::size_t clay_arena_bytes_{0U};
-  DisplayPageModel last_physical_page_model_{};
+
   bool has_last_physical_page_model_{false};
   bool started_{false};
 
