@@ -18,6 +18,7 @@
 #include <array>
 #include <cstring>
 #include <esp_heap_caps.h>
+#include <esp_memory_utils.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/idf_additions.h>
 #include <freertos/task.h>
@@ -306,6 +307,16 @@ void Stage28ServiceConsoleSystemCommands::printStatus(std::uint64_t now_ms) noex
         static_cast<unsigned long>(configured_stack_bytes),
         static_cast<unsigned long>(high_water_bytes), static_cast<unsigned long>(high_water_bytes),
         stackMarginSeverityName(severity));
+#ifdef BLOOMML_LOCAL_HTTP
+    // Classify the address in the captured task snapshot; no dereference
+    // of another task's stack, and preserve the existing diagnostic format.
+    const char* region = task.pxStackBase == nullptr              ? "unknown"
+                         : esp_ptr_external_ram(task.pxStackBase) ? "psram"
+                         : esp_ptr_internal(task.pxStackBase)     ? "internal"
+                                                                  : "unknown";
+    sink_.writeFormatted("task_memory task_no=%lu stack_region=%s\r\n",
+                         static_cast<unsigned long>(task.xTaskNumber), region);
+#endif
   }
   if (task_status != nullptr) {
     heap_caps_free(task_status);

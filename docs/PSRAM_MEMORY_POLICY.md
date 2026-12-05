@@ -67,3 +67,78 @@ settings and the architecture gate passed on the isolated build.
 No stack migration yet. Establish hardware baseline with P1/P2 before
 changing task stacks. Real AP association, DHCP, BLE, physical display,
 storage and concurrent flash/cache behavior remain to be verified.
+
+## P3 runtime baseline and first auxiliary stack candidate
+
+Installed 8eeb95e, 105-second passive observation, seven requested status
+samples, six complete status summaries. Internal free 87,855–92,147 B,
+minimum 86,859 B, largest 31,744 B. PSRAM free 8,054,648–8,055,612 B.
+17 tasks captured per status; parser recognized 16 distinct names.
+Do not classify the missing task without evidence.
+
+| Task | Configured bytes if known | Minimum free bytes | Disposition |
+|---|---:|---:|---|
+| main | 16384 | 2932 | internal; no shrink |
+| stage27_store | 6144 | 1996 | internal; SD/flash owner |
+| wifi_provision | 8192 | 4692 | internal; NVS owner |
+| eink_display | 6144 | 1764 | external stack candidate; preserve size |
+| local_http | 4096 | 1800 | keep pending listener call-chain audit |
+| httpd | 8192 | 7064 | keep until real HTTP load and callbacks tested |
+| nimble_host | 4096 | 1560 | internal until SDK path audit |
+| esp_timer | 3584 | 3132 | SDK internal; callback timing audit |
+| sys_evt | 2304 | 1596 | SDK internal |
+| tiT | 3072 | 1464 | SDK network task; retain |
+| IDLE0 / IDLE1 | SDK | 700 / 692 | retain |
+| ipc0 / ipc1 | SDK | 396 / 532 | retain |
+| btController | SDK | 1956 | retain |
+| wifi | SDK | 4116 | retain |
+| missing parser name | unknown | unknown | open |
+
+The 42 observed loop samples all exceeded the configured 1,000,000 us
+budget; maximum 1,472,525 us, control maximum 1,011,059 us, console
+maximum 269,566 us. Attribution and earlier baseline comparison are open;
+do not claim a PSRAM regression or timing pass. Eleven display refreshes,
+zero display failures or panics. AP joins and DHCP assignments remained
+zero; real client load not established.
+
+The first stack candidate moves only the 6,144 B e-ink stack in the isolated
+local HTTP profile, keeping its TCB, queues and backend internal. Non-DMA
+SPI and the renderer do not intentionally write NVS/flash; concurrent
+flash/cache behavior remains a hardware admission gate. Other profiles and
+stack sizes remain unchanged. Add stack region evidence to status by task
+number without altering existing task lines. No device restart in this task.
+
+## Concurrent Wi-Fi association investigation
+
+Installed P1/P2 firmware 8eeb95e: two user-reported phone attempts and
+120-second passive capture; zero AP joins, leaves or DHCP assignments.
+One Wi-Fi warning was counted, its text was not retained. No observed
+allocation failures or panics; internal heap 87,715–92,147 B.
+The active AP reports OPEN, channel 1, 100 ms beacon, netif up and DHCP
+started. This points to pre-DHCP investigation, not a confirmed root cause.
+
+ESP-IDF v5.5 coexistence guidance lists SoftAP connecting/connected with
+BLE as supported but unstable (C1). It recommends separate CPU cores
+for the Wi-Fi and Bluetooth protocol stacks. Existing runtime evidence:
+Wi-Fi, btController and nimble_host all on core 0; main also on core 0.
+The next isolated candidate sets Wi-Fi on core 1 while retaining BLE
+controller/host on core 0, BLE sensor sampling, coexistence, AP security
+and existing memory settings. No disabling BLE or changing output gates.
+Compare installed SDK SoftAP example and effective configuration.
+Do not declare association fixed before a real client joins and gets IP.
+The P3 display-stack candidate is preserved but not yet installed.
+Sources:
+- https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32s3/api-guides/coexist.html
+- ESP-IDF installed examples/wifi/getting_started/softAP/main/softap_example_main.c
+
+### P3 candidate build evidence
+
+P3 isolated build: internal BSS 42,904 B, internal DATA 26,232 B,
+external BSS 12,888 B. Additional static reduction 6,136 B from P2;
+cumulative reduction 35,336 B from AP diagnostic baseline. Actual
+external task stack allocation and concurrent flash/cache behavior
+remain hardware acceptance gates. ESP-IDF 5.5.4 example comparison
+and SDK core-1 Wi-Fi configuration build passed; BLE controller and
+host remain on core 0, coexistence enabled. This combined candidate
+cannot independently establish causation for any association improvement.
+No phone association success has been observed yet.

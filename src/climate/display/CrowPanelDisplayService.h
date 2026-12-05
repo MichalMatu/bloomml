@@ -79,7 +79,11 @@ private:
   std::array<std::uint8_t, sizeof(DisplayRenderWorkItem)> render_queue_storage_{};
   std::array<std::uint8_t, sizeof(DisplayRenderCompletion)> completion_queue_storage_{};
   StaticTask_t task_control_{};
+#ifdef BLOOMML_LOCAL_HTTP
+  StackType_t* task_stack_storage_{nullptr};
+#else
   std::array<StackType_t, kTaskStackElements> task_stack_storage_{};
+#endif
   QueueHandle_t render_queue_{nullptr};
   QueueHandle_t completion_queue_{nullptr};
   TaskHandle_t task_{nullptr};

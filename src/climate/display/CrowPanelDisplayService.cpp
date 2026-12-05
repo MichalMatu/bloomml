@@ -53,10 +53,27 @@ bool CrowPanelDisplayService::begin() noexcept {
   }
 
   stack_min_free_bytes_.store(taskStackBytes(), std::memory_order_relaxed);
+#ifdef BLOOMML_LOCAL_HTTP
+  // Isolated observer profile. Rendering uses non-DMA SPI and does not
+  // perform flash/NVS writes. Keep the TCB and queue controls internal.
+  // Hardware admission must include concurrent NVS/flash operations.
+  task_stack_storage_ = static_cast<StackType_t*>(heap_caps_malloc(
+      kTaskStackElements * sizeof(StackType_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  if (task_stack_storage_ != nullptr) {
+    task_ = xTaskCreateStatic(&CrowPanelDisplayService::taskEntry, "eink_display", taskStackBytes(),
+                              this, tskIDLE_PRIORITY + 1U, task_stack_storage_, &task_control_);
+  }
+#else
   task_ =
       xTaskCreateStatic(&CrowPanelDisplayService::taskEntry, "eink_display", taskStackBytes(), this,
                         tskIDLE_PRIORITY + 1U, task_stack_storage_.data(), &task_control_);
+#endif
   if (task_ == nullptr) {
+#ifdef BLOOMML_LOCAL_HTTP
+    if (task_stack_storage_ != nullptr)
+      heap_caps_free(task_stack_storage_);
+    task_stack_storage_ = nullptr;
+#endif
     vQueueDelete(render_queue_);
     vQueueDelete(completion_queue_);
     render_queue_ = nullptr;
@@ -67,6 +84,10 @@ bool CrowPanelDisplayService::begin() noexcept {
   }
 
   started_ = true;
+#ifdef BLOOMML_LOCAL_HTTP
+  ESP_LOGI(kTag, "MEMORY_PLACEMENT display_stack_psram=%u",
+           static_cast<unsigned>(taskStackBytes()));
+#endif
   ESP_LOGI(kTag, "Display worker started static_stack_bytes=%u clay_arena_psram_bytes=%lu",
            static_cast<unsigned>(taskStackBytes()), static_cast<unsigned long>(clay_arena_bytes_));
   return true;
