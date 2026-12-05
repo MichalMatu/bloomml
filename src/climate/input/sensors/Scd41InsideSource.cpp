@@ -81,6 +81,7 @@ bool Scd41InsideSource::begin(NativeI2cBus& bus) noexcept {
   started_ = available_;
   recovery_attempted_ = false;
   recovery_window_started_ = false;
+  has_polled_ = false;
   recovery_window_start_ms_ = 0U;
   recovery_attempt_count_ = 0U;
   return available_;
@@ -112,8 +113,8 @@ bool Scd41InsideSource::recoverPeriodicMeasurement() noexcept {
   return true;
 }
 
-bool Scd41InsideSource::fillCached(std::uint64_t monotonic_ms,
-                                   InsideEnvironmentSnapshot& output) const noexcept {
+bool Scd41InsideSource::cachedSample(std::uint64_t monotonic_ms,
+                                     InsideEnvironmentSnapshot& output) const noexcept {
   output = {};
   if (!has_measurement_) {
     return false;
@@ -133,6 +134,14 @@ bool Scd41InsideSource::sample(std::uint64_t monotonic_ms,
     return false;
   }
 
+  // A second consumer of the same runtime tick must not repeat I2C
+  // or recovery, including after a failed/no-data poll.
+  if (has_polled_ && last_poll_ms_ == monotonic_ms) {
+    return cachedSample(monotonic_ms, output);
+  }
+  has_polled_ = true;
+  last_poll_ms_ = monotonic_ms;
+
   if (!recovery_window_started_) {
     recovery_window_started_ = true;
     recovery_window_start_ms_ = monotonic_ms;
@@ -144,7 +153,7 @@ bool Scd41InsideSource::sample(std::uint64_t monotonic_ms,
   if (ready_error != 0) {
     ++read_error_count_;
     available_ = false;
-    return fillCached(monotonic_ms, output);
+    return cachedSample(monotonic_ms, output);
   }
   available_ = true;
   if (!data_ready) {
@@ -158,7 +167,7 @@ bool Scd41InsideSource::sample(std::uint64_t monotonic_ms,
       available_ = recoverPeriodicMeasurement();
       recovery_window_start_ms_ = monotonic_ms;
     }
-    return fillCached(monotonic_ms, output);
+    return cachedSample(monotonic_ms, output);
   }
 
   uint16_t co2 = 0U;
@@ -168,7 +177,7 @@ bool Scd41InsideSource::sample(std::uint64_t monotonic_ms,
   if (read_error != 0) {
     ++read_error_count_;
     available_ = false;
-    return fillCached(monotonic_ms, output);
+    return cachedSample(monotonic_ms, output);
   }
 
   const float temperature_c = static_cast<float>(temperature_mdeg_c) / 1000.0F;
@@ -176,7 +185,7 @@ bool Scd41InsideSource::sample(std::uint64_t monotonic_ms,
   const float co2_ppm = static_cast<float>(co2);
   if (!plausible(temperature_c, humidity_pct, co2_ppm)) {
     ++invalid_measurement_count_;
-    return fillCached(monotonic_ms, output);
+    return cachedSample(monotonic_ms, output);
   }
 
   temperature_c_ = temperature_c;
@@ -187,7 +196,7 @@ bool Scd41InsideSource::sample(std::uint64_t monotonic_ms,
   // One recovery per outage, not per boot. Rearm only after a valid new reading.
   recovery_attempted_ = false;
   ++successful_measurement_count_;
-  return fillCached(monotonic_ms, output);
+  return cachedSample(monotonic_ms, output);
 }
 
 } // namespace growbox::app::climate_io::native

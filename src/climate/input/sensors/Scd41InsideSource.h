@@ -15,6 +15,8 @@ public:
 
   bool begin(NativeI2cBus& bus) noexcept;
   bool sample(std::uint64_t monotonic_ms, InsideEnvironmentSnapshot& output) noexcept override;
+  // Observer-only read: preserves measurement age and never touches I2C.
+  bool cachedSample(std::uint64_t monotonic_ms, InsideEnvironmentSnapshot& output) const noexcept;
 
   bool available() const noexcept {
     return available_;
@@ -40,7 +42,6 @@ public:
 
 private:
   bool recoverPeriodicMeasurement() noexcept;
-  bool fillCached(std::uint64_t monotonic_ms, InsideEnvironmentSnapshot& output) const noexcept;
 
   i2c_master_dev_handle_t device_ = nullptr;
   bool started_ = false;
@@ -48,8 +49,10 @@ private:
   bool has_measurement_ = false;
   bool recovery_attempted_ = false;
   bool recovery_window_started_ = false;
+  bool has_polled_ = false;
   std::uint64_t recovery_window_start_ms_ = 0U;
   std::uint64_t last_measurement_ms_ = 0U;
+  std::uint64_t last_poll_ms_ = 0U;
   float temperature_c_ = 0.0F;
   float relative_humidity_pct_ = 0.0F;
   float co2_ppm_ = 0.0F;

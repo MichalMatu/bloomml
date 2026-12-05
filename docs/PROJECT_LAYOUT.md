@@ -108,6 +108,15 @@ is local to the observer; no new cache, task or output authority exists.
 A lock failure leaves both samples invalid and counters unavailable (zero
 in the existing wire format). The independent LampSafety path is unchanged.
 
+## SCD41 acquisition and observation
+
+The SCD41 driver owns acquisition, measurement freshness and recovery.
+Repeated active sampling with the same runtime tick reuses its existing
+measurement; failed and not-ready polls are also coalesced. The console
+observes the cache without I2C or recovery. Telemetry may request an active
+sample if the Process input path was skipped; the driver suppresses a
+second poll at the same timestamp. No new measurement buffer or task.
+
 ## Configuration boundary
 
 Board/runtime defaults live under `config/` and are resolved by CMake. Production C++ consumes generated typed `RuntimeBuildConfig.h`; do not add duplicate fallback tables in source files.

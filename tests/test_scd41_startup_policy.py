@@ -7,7 +7,7 @@ SOURCE = ROOT / "src/climate/input/sensors/Scd41InsideSource.cpp"
 def _begin_body() -> str:
     source = SOURCE.read_text()
     begin = source.index("bool Scd41InsideSource::begin")
-    end = source.index("bool Scd41InsideSource::fillCached", begin)
+    end = source.index("bool Scd41InsideSource::recoverPeriodicMeasurement", begin)
     return source[begin:end]
 
 

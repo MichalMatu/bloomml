@@ -20,6 +20,8 @@ std::int16_t ready_error = 0;
 std::int16_t read_error = 0;
 std::uint16_t co2_value = 800;
 unsigned starts = 0;
+unsigned polls = 0;
+unsigned reads = 0;
 } // namespace
 
 namespace growbox::app::climate_io::native {
@@ -54,10 +56,12 @@ int16_t scd4x_start_periodic_measurement() {
   return 0;
 }
 int16_t scd4x_get_data_ready_status(bool* output) {
+  ++polls;
   *output = ready;
   return ready_error;
 }
 int16_t scd4x_read_measurement(uint16_t* co2, int32_t* temperature, int32_t* humidity) {
+  ++reads;
   *co2 = co2_value;
   *temperature = 24000;
   *humidity = 58000;
@@ -71,9 +75,13 @@ int main() {
   InsideEnvironmentSnapshot output{};
   assert(source.begin(bus));
   assert(starts == 1U);
+  assert(!source.cachedSample(999U, output));
+  assert(polls == 0U && reads == 0U);
 
   // Initial outage, exact timeout, only one recovery before a good measurement.
   assert(!source.sample(1000U, output));
+  assert(!source.sample(1000U, output));
+  assert(polls == 1U && reads == 0U);
   assert(!source.sample(30999U, output));
   assert(starts == 1U);
   assert(!source.sample(31000U, output));
@@ -97,6 +105,19 @@ int main() {
   assert(source.sample(95000U, output));
   assert(output.co2_ppm.age_ms == 0U);
   assert(source.successfulMeasurementCount() == 1U);
+  const auto polls_before = polls;
+  const auto reads_before = reads;
+  co2_value = 900U;
+  assert(source.sample(95000U, output));
+  assert(output.co2_ppm.value == 800.0F);
+  assert(polls == polls_before && reads == reads_before);
+  assert(source.successfulMeasurementCount() == 1U);
+  assert(source.cachedSample(124999U, output));
+  assert(output.co2_ppm.age_ms == 29999U && output.co2_ppm.value == 800.0F);
+  assert(source.cachedSample(125000U, output));
+  assert(output.co2_ppm.age_ms == 30000U);
+  assert(polls == polls_before && reads == reads_before);
+  assert(starts == 2U && source.recoveryAttemptCount() == 1U);
   ready = false;
   assert(source.sample(124999U, output));
   assert(output.co2_ppm.age_ms == 29999U);
@@ -112,6 +133,12 @@ int main() {
   ready_error = -1;
   assert(source.sample(186000U, output));
   assert(output.co2_ppm.age_ms == 91000U);
+  const auto error_polls = polls;
+  const auto errors = source.readErrorCount();
+  assert(source.sample(186000U, output));
+  assert(polls == error_polls && source.readErrorCount() == errors);
+  assert(!source.available());
+
   ready_error = 0;
   ready = true;
   co2_value = 0U;

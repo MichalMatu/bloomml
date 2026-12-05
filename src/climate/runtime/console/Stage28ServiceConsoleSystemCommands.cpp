@@ -4,15 +4,15 @@
 #include "climate/input/rtc/Ds3231ClockSource.h"
 #include "climate/input/sensors/Scd41InsideSource.h"
 #include "climate/rf433/Rf433HardwareConfig.h"
+#include "climate/runtime/RuntimeAdapters.h"
 #include "climate/runtime/diagnostics/RfDiagnostics.h"
 #include "climate/runtime/diagnostics/Stage28ePlatformDiagnostics.h"
+#include "climate/runtime/profile/IpoProfileActivationTransaction.h"
+#include "climate/runtime/profile/IpoProfileDiagnosticNames.h"
+#include "climate/runtime/profile/IpoProfileNvsJournal.h"
+#include "climate/runtime/profile/IpoProfileReadback.h"
 #include "climate/runtime/schedule/EuropeWarsawTime.h"
 #include "climate/runtime/schedule/RuntimeScheduleProfile.h"
-#include "climate/runtime/profile/IpoProfileNvsJournal.h"
-#include "climate/runtime/profile/IpoProfileDiagnosticNames.h"
-#include "climate/runtime/profile/IpoProfileReadback.h"
-#include "climate/runtime/profile/IpoProfileActivationTransaction.h"
-#include "climate/runtime/RuntimeAdapters.h"
 #include "climate/storage/Stage27TelemetryLogger.h"
 
 #include <array>
@@ -155,30 +155,30 @@ void Stage28ServiceConsoleSystemCommands::printStatus(std::uint64_t now_ms) noex
   // unchanged for existing diagnostics parsers. Unknown sensor age must not
   // be mistaken for a confirmed fresh reading.
   const auto inside_health = config_.inside_source != nullptr
-      ? config_.inside_source->lastSelections()
-      : std::array<::growbox::ipo::SignalSelection, 3U>{};
+                                 ? config_.inside_source->lastSelections()
+                                 : std::array<::growbox::ipo::SignalSelection, 3U>{};
   const auto outside_health = config_.nearby_source != nullptr
-      ? config_.nearby_source->lastSelections()
-      : std::array<::growbox::ipo::SignalSelection, 2U>{};
-  const auto active_truth = config_.profile_activation != nullptr
-      ? config_.profile_activation->readback()
+                                  ? config_.nearby_source->lastSelections()
+                                  : std::array<::growbox::ipo::SignalSelection, 2U>{};
+  const auto active_truth =
+      config_.profile_activation != nullptr ? config_.profile_activation->readback()
       : config_.schedule_profile != nullptr && config_.profile_store != nullptr
-          ? profile::buildIpoProfileReadback(
-                *config_.schedule_profile, *config_.profile_store)
+          ? profile::buildIpoProfileReadback(*config_.schedule_profile, *config_.profile_store)
           : profile::IpoProfileReadback{};
-  const char* active_kind = active_truth.active_is_operator_v2 ? "operator_v2"
-      : active_truth.active_is_builtin_mint ? "builtin_mint" : "unqualified_ram";
-  sink_.writeFormatted(
-      "ipo_health inside_t=%s inside_rh=%s inside_co2=%s "
-      "outside_t=%s outside_rh=%s store=%s active=%s applied_v2=%d\r\n",
-      profile::signalSelectionStatusName(inside_health[0].status),
-      profile::signalSelectionStatusName(inside_health[1].status),
-      profile::signalSelectionStatusName(inside_health[2].status),
-      profile::signalSelectionStatusName(outside_health[0].status),
-      profile::signalSelectionStatusName(outside_health[1].status),
-      config_.profile_store != nullptr
-          ? profile::journalStatusName(config_.profile_store->status)
-          : "not_inspected", active_kind, active_truth.active_is_operator_v2);
+  const char* active_kind = active_truth.active_is_operator_v2    ? "operator_v2"
+                            : active_truth.active_is_builtin_mint ? "builtin_mint"
+                                                                  : "unqualified_ram";
+  sink_.writeFormatted("ipo_health inside_t=%s inside_rh=%s inside_co2=%s "
+                       "outside_t=%s outside_rh=%s store=%s active=%s applied_v2=%d\r\n",
+                       profile::signalSelectionStatusName(inside_health[0].status),
+                       profile::signalSelectionStatusName(inside_health[1].status),
+                       profile::signalSelectionStatusName(inside_health[2].status),
+                       profile::signalSelectionStatusName(outside_health[0].status),
+                       profile::signalSelectionStatusName(outside_health[1].status),
+                       config_.profile_store != nullptr
+                           ? profile::journalStatusName(config_.profile_store->status)
+                           : "not_inspected",
+                       active_kind, active_truth.active_is_operator_v2);
 
   // Source selection comes from the previous completed control sample. No
   // fabricated readings or implicit confirmation of a physical RF output.
@@ -212,29 +212,26 @@ void Stage28ServiceConsoleSystemCommands::printStatus(std::uint64_t now_ms) noex
   // acknowledgement and does not trigger any NVS writes or output commands.
   if (config_.schedule_profile != nullptr && config_.profile_store != nullptr) {
     const auto& truth = active_truth;
-    sink_.writeFormatted(
-        "ipo_readback active_kind=%s active_ram_generation=%lu "
-        "active_schedule_hash=%08lx stored_generation=%lu "
-        "stored_record_crc32=%08lx stored_crc_valid=%d backup=%d "
-        "store_status=%s operator_v2_applied=%d can_apply=0\r\n",
-        active_kind,
-        static_cast<unsigned long>(truth.active_ram_generation),
-        static_cast<unsigned long>(truth.active_schedule_hash),
-        static_cast<unsigned long>(truth.stored_generation),
-        static_cast<unsigned long>(truth.stored_record_fingerprint),
-        truth.stored_fingerprint_valid, truth.stored_is_backup,
-        profile::journalStatusName(truth.journal_status), truth.active_is_operator_v2);
+    sink_.writeFormatted("ipo_readback active_kind=%s active_ram_generation=%lu "
+                         "active_schedule_hash=%08lx stored_generation=%lu "
+                         "stored_record_crc32=%08lx stored_crc_valid=%d backup=%d "
+                         "store_status=%s operator_v2_applied=%d can_apply=0\r\n",
+                         active_kind, static_cast<unsigned long>(truth.active_ram_generation),
+                         static_cast<unsigned long>(truth.active_schedule_hash),
+                         static_cast<unsigned long>(truth.stored_generation),
+                         static_cast<unsigned long>(truth.stored_record_fingerprint),
+                         truth.stored_fingerprint_valid, truth.stored_is_backup,
+                         profile::journalStatusName(truth.journal_status),
+                         truth.active_is_operator_v2);
   }
   if (config_.profile_store != nullptr) {
     const auto& store = *config_.profile_store;
-    sink_.writeFormatted(
-        "ipo_store status=%u stored=%d backup=%d stored_generation=%lu "
-        "runtime_source=%s profile_v2_applied=%d\r\n",
-        static_cast<unsigned>(store.status), store.stored, store.selected_backup,
-        static_cast<unsigned long>(store.stored ? store.profile.generation : 0U),
-        active_kind, active_truth.active_is_operator_v2);
+    sink_.writeFormatted("ipo_store status=%u stored=%d backup=%d stored_generation=%lu "
+                         "runtime_source=%s profile_v2_applied=%d\r\n",
+                         static_cast<unsigned>(store.status), store.stored, store.selected_backup,
+                         static_cast<unsigned long>(store.stored ? store.profile.generation : 0U),
+                         active_kind, active_truth.active_is_operator_v2);
   }
-
 
   // Read-only active target/schedule evidence. This is an in-RAM profile
   // snapshot, not confirmation of a deployed v2 graph or NVS write.
@@ -259,19 +256,18 @@ void Stage28ServiceConsoleSystemCommands::printStatus(std::uint64_t now_ms) noex
         static_cast<double>(profile.day.air_vpd_kpa),
         static_cast<double>(profile.night.temperature_c),
         static_cast<double>(profile.night.relative_humidity_pct),
-        static_cast<double>(profile.night.air_vpd_kpa),
-        profile.exhaust_fan_available, profile.humidifier_available);
+        static_cast<double>(profile.night.air_vpd_kpa), profile.exhaust_fan_available,
+        profile.humidifier_available);
   }
 
   if (config_.profile_activation != nullptr) {
-    sink_.writeFormatted(
-        "ipo_activation result=%u failure=%u active=%s store_valid=%d "
-        "active_schedule_hash=%08lx applied_v2=%d gate=hardware_unqualified\r\n",
-        static_cast<unsigned>(config_.profile_activation->lastResult()),
-        static_cast<unsigned>(config_.profile_activation->lastFailure()),
-        active_kind, active_truth.stored_record_valid,
-        static_cast<unsigned long>(active_truth.active_schedule_hash),
-        active_truth.active_is_operator_v2);
+    sink_.writeFormatted("ipo_activation result=%u failure=%u active=%s store_valid=%d "
+                         "active_schedule_hash=%08lx applied_v2=%d gate=hardware_unqualified\r\n",
+                         static_cast<unsigned>(config_.profile_activation->lastResult()),
+                         static_cast<unsigned>(config_.profile_activation->lastFailure()),
+                         active_kind, active_truth.stored_record_valid,
+                         static_cast<unsigned long>(active_truth.active_schedule_hash),
+                         active_truth.active_is_operator_v2);
   }
 
   if (config_.timing_metrics != nullptr) {
@@ -318,7 +314,7 @@ void Stage28ServiceConsoleSystemCommands::printStatus(std::uint64_t now_ms) noex
 
 void Stage28ServiceConsoleSystemCommands::printSensors(std::uint64_t now_ms) noexcept {
   InsideEnvironmentSnapshot scd{};
-  const bool scd_sampled = scd41_.sample(now_ms, scd);
+  const bool scd_sampled = scd41_.cachedSample(now_ms, scd);
   native::BleClimateReading tp357{};
   const bool tp357_sampled = ble_.sampleTp357(now_ms, tp357);
   native::BleClimateReading xiaomi{};

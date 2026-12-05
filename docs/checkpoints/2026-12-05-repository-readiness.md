@@ -56,3 +56,25 @@ la-bloomml-ble-diagnostics-native-qualification-20261205-v1.
 SCD41 duplicate-poll regression reproduced separately; its incomplete
 changes are not included here. RTC Rule/schedule already share one read
 per cycle; preserve the independent lamp safety input. No device action.
+
+## SCD41 acquisition/observer separation
+
+The focused driver regression first failed on duplicate polling without
+data, then passed with exact-tick coalescing, including successful and
+failed reads (la-bloomml-scd41-cycle-idempotence-20261205-v1).
+The passive console observer uses the existing cache and preserves age;
+tests verify empty cache, old measurements and no recovery side effects
+(la-bloomml-scd41-passive-console-20261205-v2). The active telemetry
+fallback remains available when Process input sampling is skipped.
+Runtime boundary guard prevents direct active SCD41 console sampling.
+The native compile, full quality gate and publication are tracked by
+la-bloomml-scd41-integration-qualification-20261205-v1. No physical
+sensor fault or runtime latency qualification is implied.
+
+Initial integration compiled the full asset-equipped image and passed
+9/9 Lab, 14/14 replay and five architecture guards, but the pre-push
+gate rejected two Python startup-policy tests that located begin() using
+the renamed cache helper. Narrow the test boundary to the next function,
+recoverPeriodicMeasurement(), preserving all startup assertions.
+The final exact-source build and push gate are tracked by
+la-bloomml-scd41-startup-policy-qualification-20261205-v1.
