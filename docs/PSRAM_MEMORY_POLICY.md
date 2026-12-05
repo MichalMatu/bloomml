@@ -280,3 +280,27 @@ and storage owner constants, and reports SDK IPC, idle, timer and TCP/IP
 configured sizes. Closed-source Wi-Fi and BT controller sizes remain
 unknown. No stack size reduction; all 17 tasks were captured on 8967077.
 Runtime reporting and under-load margins require confirmation.
+
+### P5 — stack diagnostics hardware and isolated allocation tracking
+
+265f745 installed: 17/17 tasks captured, 15 configured sizes verified;
+Wi-Fi and BT controller remain unknown. Internal free 85,939–90,195 B,
+minimum 84,907 B, largest 31,744 B; no measurable heap regression.
+Main stack 16,384 B with 2,804 B HWM remains warning; do not reduce it.
+No panic, 0/67 loop overruns, three display refreshes. Association
+and I2C faults remain open; real HTTP load not yet qualified.
+
+Separate build/idf-local-http-heap-tracking compiled with
+CONFIG_HEAP_TASK_TRACKING=y and deleted task tracking disabled.
+No changes to other SDK settings, partition table, RF/output locks.
+Prepublication candidate size 1,621,824 B versus 1,618,160 B;
+IRAM text increased 1,764 B, internal BSS 104 B. Dynamic overhead
+not measured. Normal build excludes the diagnostic code entirely.
+SDK warns against allocation/free while scheduler suspended; a lab
+image must be qualified separately with exact rollback before flash.
+Snapshot allocation and collection are separate SDK calls; successful
+collection may truncate due to concurrent allocations. Report capacities,
+captured counts and unproven completeness; compare repeated snapshots.
+Attribution is to the allocating task, not necessarily logical owner;
+static buffers and SDK tracking bookkeeping are not included in totals.
+No diagnostic image installed at this point.

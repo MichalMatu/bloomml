@@ -28,6 +28,9 @@
 #include <freertos/idf_additions.h>
 #include <freertos/task.h>
 #include <sdkconfig.h>
+#if defined(BLOOMML_LOCAL_HTTP) && CONFIG_HEAP_TASK_TRACKING
+#include <esp_heap_task_info.h>
+#endif
 
 namespace growbox::app::climate_io::runtime {
 namespace {
@@ -352,6 +355,64 @@ void Stage28ServiceConsoleSystemCommands::printStatus(std::uint64_t now_ms) noex
   if (task_status != nullptr) {
     heap_caps_free(task_status);
   }
+#if defined(BLOOMML_LOCAL_HTTP) && CONFIG_HEAP_TASK_TRACKING
+  // Diagnostic build only. Report allocator-task attribution, not ownership
+  // of individual peripherals. Do not emit addresses or allocation contents.
+  heap_all_tasks_stat_t stats{};
+  const esp_err_t alloc_result = heap_caps_alloc_all_task_stat_arrays(&stats);
+  const std::size_t task_capacity = stats.task_count;
+  const std::size_t heap_capacity = stats.heap_count;
+  const std::size_t block_capacity = stats.alloc_count;
+  const esp_err_t collect_result =
+      alloc_result == ESP_OK ? heap_caps_get_all_task_stat(&stats) : alloc_result;
+  sink_.writeFormatted("heap_tracking alloc_result=%ld collect_result=%ld tasks=%lu\r\n",
+                       static_cast<long>(alloc_result), static_cast<long>(collect_result),
+                       static_cast<unsigned long>(stats.task_count));
+  if (collect_result == ESP_OK && stats.stat_arr != nullptr && stats.task_count <= 64U) {
+    for (std::size_t i = 0; i < stats.task_count; ++i) {
+      const auto& task = stats.stat_arr[i];
+      if (task.heap_count > stats.heap_count ||
+          (task.heap_count != 0U && task.heap_stat == nullptr)) {
+        sink_.writeText("heap_tracking invalid_snapshot\r\n");
+        break;
+      }
+      std::size_t internal = 0U;
+      std::size_t psram = 0U;
+      std::size_t other = 0U;
+      std::size_t allocations = 0U;
+      for (std::size_t j = 0; j < task.heap_count; ++j) {
+        const auto& heap = task.heap_stat[j];
+        if ((heap.caps & MALLOC_CAP_SPIRAM) != 0U)
+          psram += heap.current_usage;
+        else if ((heap.caps & MALLOC_CAP_INTERNAL) != 0U)
+          internal += heap.current_usage;
+        else
+          other += heap.current_usage;
+        allocations += heap.alloc_count;
+      }
+      sink_.writeFormatted(
+          "heap_task name=%.15s alive=%d current=%lu peak=%lu internal=%lu psram=%lu other=%lu "
+          "blocks=%lu\r\n",
+          task.name, task.is_alive, static_cast<unsigned long>(task.overall_current_usage),
+          static_cast<unsigned long>(task.overall_peak_usage), static_cast<unsigned long>(internal),
+          static_cast<unsigned long>(psram), static_cast<unsigned long>(other),
+          static_cast<unsigned long>(allocations));
+    }
+  } else {
+    sink_.writeText("heap_tracking snapshot_unavailable\r\n");
+  }
+  // The SDK sizes and fills arrays in separate locked calls. Concurrent
+  // allocations may truncate the result even when ESP_OK is returned.
+  // Never claim exhaustive attribution; compare repeated stable snapshots.
+  sink_.writeFormatted(
+      "heap_tracking_limits task_capacity=%lu heap_capacity=%lu block_capacity=%lu "
+      "captured_tasks=%lu captured_heaps=%lu captured_blocks=%lu completeness=unproven\r\n",
+      static_cast<unsigned long>(task_capacity), static_cast<unsigned long>(heap_capacity),
+      static_cast<unsigned long>(block_capacity), static_cast<unsigned long>(stats.task_count),
+      static_cast<unsigned long>(stats.heap_count), static_cast<unsigned long>(stats.alloc_count));
+  // Also release partial allocations when the SDK allocation helper fails.
+  heap_caps_free_all_task_stat_arrays(&stats);
+#endif
 }
 
 void Stage28ServiceConsoleSystemCommands::printSensors(std::uint64_t now_ms) noexcept {
