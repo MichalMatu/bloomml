@@ -7,8 +7,6 @@
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <esp_timer.h>
-#include <esp_wifi.h>
-#include <esp_wifi_ap_get_sta_list.h>
 #include <lwip/sockets.h>
 
 namespace growbox::app::climate_io::runtime::admin {
@@ -130,7 +128,10 @@ bool EspLocalHttpPanel::setupClient(httpd_req_t& request, bool require_origin) c
   std::snprintf(expected, sizeof(expected), "%u.%u.%u.%u", ap.ipv4[0], ap.ipv4[1], ap.ipv4[2],
                 ap.ipv4[3]);
   if (httpd_req_get_hdr_value_str(&request, "Host", host, sizeof(host)) != ESP_OK ||
-      std::string_view(host) != expected)
+      (std::string_view(host) != expected &&
+       !(std::string_view(host).size() == std::strlen(expected) + 3U &&
+         std::string_view(host).substr(0, std::strlen(expected)) == expected &&
+         std::string_view(host).substr(std::strlen(expected)) == ":80")))
     return false;
   if (require_origin) {
     std::snprintf(origin, sizeof(origin), "http://%s", expected);
@@ -139,22 +140,30 @@ bool EspLocalHttpPanel::setupClient(httpd_req_t& request, bool require_origin) c
         std::string_view(actual_origin) != origin)
       return false;
   }
-  sockaddr_in local{}, peer{};
-  socklen_t local_size = sizeof(local), peer_size = sizeof(peer);
+  // AP-only has no alternative network ingress. Do not require a DHCP
+  // lease, a MAC/IP lookup, or IPv4-only socket metadata to configure it.
+  if (!sta.ready)
+    return true;
+  // With both interfaces active, retain destination validation. The HTTP
+  // listener may return an IPv4-mapped IPv6 socket on a dual-stack build.
+  sockaddr_storage local{};
+  socklen_t local_size = sizeof(local);
   const int fd = httpd_req_to_sockfd(&request);
-  if (fd < 0 || getsockname(fd, reinterpret_cast<sockaddr*>(&local), &local_size) != 0 ||
-      getpeername(fd, reinterpret_cast<sockaddr*>(&peer), &peer_size) != 0 ||
-      local.sin_family != AF_INET || peer.sin_family != AF_INET ||
-      std::memcmp(&local.sin_addr.s_addr, ap.ipv4.data(), ap.ipv4.size()) != 0)
+  if (fd < 0 || getsockname(fd, reinterpret_cast<sockaddr*>(&local), &local_size) != 0)
     return false;
-  wifi_sta_list_t stations{};
-  wifi_sta_mac_ip_list_t clients{};
-  if (esp_wifi_ap_get_sta_list(&stations) != ESP_OK ||
-      esp_wifi_ap_get_sta_list_with_ip(&stations, &clients) != ESP_OK)
-    return false;
-  for (int i = 0; i < clients.num; ++i)
-    if (clients.sta[i].ip.addr != 0U && clients.sta[i].ip.addr == peer.sin_addr.s_addr)
-      return true;
+  if (local.ss_family == AF_INET && local_size >= sizeof(sockaddr_in)) {
+    const auto& address = reinterpret_cast<const sockaddr_in&>(local);
+    return std::memcmp(&address.sin_addr.s_addr, ap.ipv4.data(), ap.ipv4.size()) == 0;
+  }
+#if LWIP_IPV6
+  if (local.ss_family == AF_INET6 && local_size >= sizeof(sockaddr_in6)) {
+    const auto& address = reinterpret_cast<const sockaddr_in6&>(local);
+    const auto* bytes = reinterpret_cast<const std::uint8_t*>(&address.sin6_addr);
+    constexpr std::array<std::uint8_t, 12U> mapped{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255};
+    return std::memcmp(bytes, mapped.data(), mapped.size()) == 0 &&
+           std::memcmp(bytes + mapped.size(), ap.ipv4.data(), ap.ipv4.size()) == 0;
+  }
+#endif
   return false;
 }
 

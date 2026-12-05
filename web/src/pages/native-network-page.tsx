@@ -131,12 +131,6 @@ export function NativeNetworkPage() {
   async function save(event: FormEvent) {
     event.preventDefault()
     if (!status?.configuration_available || busy) return
-    if (mode !== "ap" && !status.ap_protected) {
-      setMessage(
-        "Protect the access point before entering home Wi-Fi credentials."
-      )
-      return
-    }
     if (
       mode !== "ap" &&
       selected !== "manual" &&
@@ -270,9 +264,8 @@ export function NativeNetworkPage() {
                   />
                 </AppFormField>
                 <AppMutedText>
-                  An open AP is accessible to nearby devices. Choose a unique
-                  password, then reconnect before entering home Wi-Fi
-                  credentials. Changing security disconnects clients.
+                  An open AP is accessible to nearby devices. Set a password if
+                  you want to protect it. Changing security disconnects clients.
                 </AppMutedText>
                 <AppActionRow>
                   <Button
@@ -340,11 +333,11 @@ export function NativeNetworkPage() {
                 </AppFormField>
                 {mode !== "ap" && !status?.ap_protected && (
                   <AppMutedText>
-                    Set an AP password and reconnect before entering home Wi-Fi
-                    credentials.
+                    An open AP does not encrypt Wi-Fi traffic. Use a protected
+                    AP if you want to keep home Wi-Fi credentials private.
                   </AppMutedText>
                 )}
-                {mode !== "ap" && status?.ap_protected && (
+                {mode !== "ap" && (
                   <>
                     <AppActionRow>
                       <Button
@@ -425,12 +418,7 @@ export function NativeNetworkPage() {
                   unavailable.
                 </AppMutedText>
                 <AppActionRow>
-                  <Button
-                    type="submit"
-                    disabled={
-                      disabled || (mode !== "ap" && !status?.ap_protected)
-                    }
-                  >
+                  <Button type="submit" disabled={disabled}>
                     Save &amp; Connect
                   </Button>
                 </AppActionRow>

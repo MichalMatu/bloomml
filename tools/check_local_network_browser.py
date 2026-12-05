@@ -93,8 +93,8 @@ try:
                 expect(page.locator("html")).to_have_class(theme)
                 page.locator("#wifi-mode").click()
                 page.get_by_role("option", name="AP + STA — both networks", exact=True).click()
-                expect(page.locator("#wifi-password")).to_have_count(0)
-                expect(page.get_by_role("button", name="Save & Connect")).to_be_disabled()
+                expect(page.locator("#wifi-password")).to_be_visible()
+                expect(page.get_by_role("button", name="Save & Connect")).to_be_enabled()
                 expect(page.get_by_role("button", name="Make open")).to_have_count(0)
                 page.locator("#ap-password").fill("synthetic-ap")
                 page.get_by_role("button", name="Save password").click()
@@ -127,9 +127,9 @@ try:
                     path=str(artifacts / f"network-{width}-{theme}.png"), full_page=True
                 )
                 page.get_by_role("button", name="Make open").click()
-                expect(page.locator("#wifi-password")).to_have_count(0, timeout=10000)
-                expect(page.get_by_role("button", name="Save & Connect")).to_be_disabled()
-                expect(page.get_by_role("button", name="Make open")).to_have_count(0)
+                expect(page.get_by_role("button", name="Make open")).to_have_count(0, timeout=10000)
+                expect(page.locator("#wifi-password")).to_be_visible()
+                expect(page.get_by_role("button", name="Save & Connect")).to_be_enabled()
                 assert posts[-1] == "ap_password"
                 # Change mode and verify hidden inputs, then simulate LAN access.
                 page.locator("#wifi-mode").click()

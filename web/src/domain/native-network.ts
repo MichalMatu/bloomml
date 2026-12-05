@@ -1,3 +1,5 @@
+import { withNativeRequestTimeout } from "./native-request-timeout"
+
 export type WifiMode = "ap" | "sta" | "ap_sta"
 export type NetworkOperation = "idle" | "pending" | "saved" | "failed"
 export type ScanState = "idle" | "pending" | "ready" | "failed"
@@ -158,19 +160,25 @@ export function encodeWifiRequest(
 }
 
 async function getJson(path: string, signal: AbortSignal): Promise<unknown> {
-  const response = await fetch(path, {
-    cache: "no-store",
-    credentials: "omit",
-    redirect: "error",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
-    headers: { Accept: "application/json" },
-  })
-  if (
-    !response.ok ||
-    !response.headers.get("content-type")?.includes("application/json")
+  return withNativeRequestTimeout(
+    4000,
+    async (requestSignal) => {
+      const response = await fetch(path, {
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
+        signal: requestSignal,
+        headers: { Accept: "application/json" },
+      })
+      if (
+        !response.ok ||
+        !response.headers.get("content-type")?.includes("application/json")
+      )
+        throw new Error("Controller unavailable")
+      return await response.json()
+    },
+    signal
   )
-    throw new Error("Controller unavailable")
-  return response.json()
 }
 
 export async function readNetworkStatus(
@@ -186,17 +194,19 @@ export async function readNetworkScan(
 }
 
 async function submit(path: string, body?: string): Promise<void> {
-  const response = await fetch(path, {
-    method: "POST",
-    cache: "no-store",
-    credentials: "omit",
-    redirect: "error",
-    signal: AbortSignal.timeout(5000),
-    ...(body === undefined
-      ? {}
-      : { body, headers: { "Content-Type": "application/octet-stream" } }),
+  await withNativeRequestTimeout(5000, async (signal) => {
+    const response = await fetch(path, {
+      method: "POST",
+      cache: "no-store",
+      credentials: "omit",
+      redirect: "error",
+      signal,
+      ...(body === undefined
+        ? {}
+        : { body, headers: { "Content-Type": "application/octet-stream" } }),
+    })
+    if (response.status !== 202) throw new Error("Setup unavailable or busy")
   })
-  if (response.status !== 202) throw new Error("Setup unavailable or busy")
 }
 
 export function requestNetworkScan(): Promise<void> {

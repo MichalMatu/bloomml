@@ -28,12 +28,15 @@ The operator approved AP, STA and AP+STA, persistent settings, scanning and
 browser setup. The previous USB-only/HTTPS commissioning plans are historical.
 Use the existing HTTP profile and React/shadcn Radix Nova design system.
 One Wi-Fi owner, one HTTP listener, read-only climate status, draft-only IPO.
-Network configuration is admitted only from the protected device AP.
+Network configuration is admitted from the device AP, open or password-protected.
+The operator explicitly removed mandatory AP protection and MAC/IP client-list admission;
+retain same-origin writes and local AP destination checks. Open AP traffic is not encrypted.
 
-First boot: use the physical e-ink System page to read the generated unique
-BloomML SSID and two password halves. Join that WPA2 network, open the AP
-IPv4 address shown on the display (normally http://192.168.4.1/), then use
-Network to scan or enter an SSID and password. AP+STA retains the setup AP;
+First boot: read the BloomML SSID from the e-ink System page. Join
+the open AP (or use the operator-set password if configured), open its
+IPv4 address (normally http://192.168.4.1/), then use Network to scan or
+enter an SSID and password. AP protection is optional; open AP traffic
+is not encrypted. AP+STA retains the setup AP;
 STA closes it after confirmed association and a result-readback window.
 On station loss it restores the setup AP and retries. The saved profile
 survives reboot; NVS at-rest encryption is not enabled. A working e-ink
@@ -91,7 +94,7 @@ setup_v2 record intentionally supersedes generated setup_v1 credentials once,
 without erasing the station profile or other NVS. A corrupt/unavailable v2
 record does not silently downgrade to open. Only associated AP clients may
 change AP security; open AP is unauthenticated and HTTP is not encrypted.
-Set a unique AP password and reconnect before submitting home Wi-Fi credentials.
+An AP password is optional; using it before sending home Wi-Fi credentials is recommended, not required.
 The System display shows AP password state, not the secret. No change to TLS,
 output authority, IPO, or other firmware profiles. Hardware acceptance pending.
 

@@ -93,8 +93,7 @@ LocalWifiMode RuntimeWifiProvisioningTask::configuredMode() const noexcept {
 }
 
 bool RuntimeWifiProvisioningTask::submitLocal(const LocalWifiProfile& profile) noexcept {
-  if (!validLocalWifiProfile(profile) || !apReadiness().ready ||
-      (profile.mode != LocalWifiMode::Ap && !apProtected()))
+  if (!validLocalWifiProfile(profile) || !apReadiness().ready)
     return false;
   portENTER_CRITICAL(&lock_);
   const bool accepted = state_ == State::Started && !local_busy_;

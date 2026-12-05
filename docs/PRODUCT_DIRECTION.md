@@ -24,20 +24,18 @@ responsive native panel (Dashboard, IPO, Network, System). Use the existing
 shadcn/Radix Nova design system; AGENTS.md is the strict frontend contract.
 Keep one native Wi-Fi owner and one HTTP listener. Do not build a parallel
 web app, Wi-Fi manager or custom theme. Do not require a terminal for
-normal provisioning. First boot and STA recovery use a WPA2-protected
-device AP; unique AP access material must be obtainable at the physical
-device, not hardcoded or exposed by the LAN API. Network writes are admitted
-only on the protected AP interface, with exact Host and Origin checks,
+normal provisioning. First boot uses an open device AP; STA recovery uses the saved AP
+security setting. The operator may optionally set a WPA2 password. Network writes are admitted
+only on the device AP (open or password-protected), with Host and Origin checks,
+without MAC/DHCP membership lookup or mandatory WPA2,
 bounded request bodies and no secret readback. The STA-facing panel remains
 read-only for hardware; network configuration does not imply IPO activation.
 Keep the AP reachable until a new STA connection is verified, persist only
 validated configuration, distinguish configured and effective modes, and
 recover on a failed association. No HTTPS, captive portal, cloud, MQTT or
 physical outputs in this milestone. Flash only the qualified locked profile.
-The staged driver implementation shares the station owner. Do not activate
-the setup AP until the per-device credential acquisition path and persisted
-profile lifecycle are qualified. The existing physical e-ink System view is
-the intended local-only display of a unique generated setup AP secret.
+The driver implementation shares the station owner. The physical e-ink
+System view displays the AP SSID and password state, not the secret.
 Do not put that secret in logs, SD telemetry, HTTP responses or agent receipts.
 The ordinary NVS store is not encrypted at rest; do not claim otherwise. No default shared AP password.
 
