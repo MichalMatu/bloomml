@@ -8,31 +8,41 @@ repos:
     rev: v5.0.0
     hooks:
       - id: trailing-whitespace
+        stages: [pre-commit]
       - id: end-of-file-fixer
+        stages: [pre-commit]
       - id: check-merge-conflict
+        stages: [pre-commit]
       - id: check-yaml
+        stages: [pre-commit]
       - id: check-json
+        stages: [pre-commit]
         # TypeScript config files are JSONC and may legally contain comments/trailing commas.
         exclude: ^web/tsconfig.*\.json$
       - id: detect-private-key
+        stages: [pre-commit]
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.11.2
     hooks:
       - id: ruff
+        stages: [pre-commit]
         args: [--fix]
       - id: ruff-format
+        stages: [pre-commit]
 
   - repo: https://github.com/pre-commit/mirrors-clang-format
     rev: v19.1.5
     hooks:
       - id: clang-format
+        stages: [pre-commit]
         files: ^(src/|lib/environment_control/src/|lib/growbox_clay_ui/(src|include|test|tools)/|test/)
         exclude: ^lib/environment_control/src/(generated/|EnvironmentSchema.*\.h|climate/ClimateContract\.h)
 
   - repo: local
     hooks:
       - id: environment-schema-check
+        stages: [pre-commit]
         name: environment schema (--check)
         entry: bash scripts/check_schema.sh
         language: system

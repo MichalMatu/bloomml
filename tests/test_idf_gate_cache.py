@@ -43,3 +43,14 @@ def test_cache_change_and_missing_metadata(tmp_path):
     sdk.write_text("a")
     cache.write_text("changed")
     assert first != gate.cache_state(tmp_path, sdk, "key")
+
+
+def test_sdk_archive_identity(tmp_path, monkeypatch):
+    monkeypatch.setattr(gate, "output", lambda *args: "GIT_DIR\nGIT_WORK_TREE")
+    source = tmp_path / "source.c"
+    source.write_text("first")
+    first = gate.sdk_identity(tmp_path)
+    assert first[0] == "installed-tree"
+    assert first == gate.sdk_identity(tmp_path)
+    source.write_text("different")
+    assert first != gate.sdk_identity(tmp_path)

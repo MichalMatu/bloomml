@@ -45,6 +45,48 @@ def checked_paths(raw, raw_sdk):
     return directory, sdk
 
 
+def sdk_identity(idf_root):
+    """Support git checkouts and installed SDK trees without repository metadata."""
+    env = os.environ.copy()
+    # Hooks may inherit GIT_DIR/GIT_WORK_TREE from the project repository.
+    local_vars = output("git", "rev-parse", "--local-env-vars").splitlines()
+    for name in local_vars:
+        env.pop(name, None)
+    if (idf_root / ".git").exists():
+        git = ["git", "-C", str(idf_root)]
+        revision = subprocess.check_output(git + ["rev-parse", "HEAD"], env=env, text=True).strip()
+        dirty = subprocess.check_output(
+            git + ["status", "--porcelain", "--untracked-files=normal"], env=env, text=True
+        ).strip()
+        if not dirty:
+            return ["git", revision]
+    # ESP-IDF also supports unpacked SDK installations. Fingerprint the installed
+    # source tree (file identities, metadata and link targets), not the project Git.
+    # This avoids re-reading every source byte on each warm gate.
+    state = hashlib.sha256()
+    for path, dirs, files in os.walk(idf_root, followlinks=False):
+        dirs[:] = sorted(d for d in dirs if d != ".git" and d != "__pycache__")
+        for name in sorted(dirs + files):
+            if name == ".git" or name.endswith(".pyc"):
+                continue
+            p = Path(path) / name
+            st = p.lstat()
+            entry = [
+                str(p.relative_to(idf_root)),
+                st.st_mode,
+                st.st_size,
+                st.st_mtime_ns,
+                st.st_ctime_ns,
+                os.readlink(p) if p.is_symlink() else "",
+            ]
+            state.update(json.dumps(entry).encode() + b"\n")
+    for name in ("tools/cmake/version.cmake", "tools/cmake/project.cmake", "tools/idf.py"):
+        p = idf_root / name
+        if p.is_file():
+            state.update(digest(p).encode())
+    return ["installed-tree", state.hexdigest()]
+
+
 def fingerprint(defaults, profile, mode):
     paths = output("git", "ls-files", "-z").split("\0")
     config = [
@@ -75,10 +117,7 @@ def fingerprint(defaults, profile, mode):
         if path:
             tools[tool] = [str(Path(path).resolve()), output(tool, "--version")]
     idf_root = Path(os.environ["IDF_PATH"]).resolve()
-    idf_revision = output("git", "-C", str(idf_root), "rev-parse", "HEAD")
-    # A locally modified SDK is not a trusted reusable toolchain.
-    if output("git", "-C", str(idf_root), "status", "--porcelain", "--untracked-files=no"):
-        raise ValueError("ESP-IDF tracked files are modified; gate cache identity is uncertain")
+    idf_revision = sdk_identity(idf_root)
     key = [
         profile,
         mode,
