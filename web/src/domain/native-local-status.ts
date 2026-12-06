@@ -1,4 +1,5 @@
 import { withNativeRequestTimeout } from "./native-request-timeout"
+import { readShellyMeters } from "./native-shelly-meters"
 import { projectNativeStatus } from "./native-status-view"
 import type { NativeStatusEvidence, StatusSection } from "./native-status-view"
 
@@ -47,4 +48,33 @@ export async function readLocalStatus(
     },
     signal
   )
+}
+
+// One read-only observation cycle: never overlap the two requests or
+// continue polling meters after the status transport has failed.
+export async function readLocalObservation(
+  signal: AbortSignal,
+  onStatus: (rows: StatusSection[] | null) => void,
+  onMeters: (rows: StatusSection[] | null) => void
+): Promise<void> {
+  if (signal.aborted) return
+  let status: StatusSection[]
+  try {
+    status = await readLocalStatus(signal)
+  } catch {
+    if (!signal.aborted) {
+      onStatus(null)
+      onMeters(null)
+    }
+    return
+  }
+  if (signal.aborted) return
+  onStatus(status)
+  if (signal.aborted) return
+  try {
+    const meters = await readShellyMeters(signal)
+    if (!signal.aborted) onMeters(meters)
+  } catch {
+    if (!signal.aborted) onMeters(null)
+  }
 }

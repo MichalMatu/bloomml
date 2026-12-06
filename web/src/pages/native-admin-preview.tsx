@@ -21,11 +21,8 @@ import {
   projectDeviceSections,
   projectNativeStatus,
 } from "@/domain/native-status-view"
-import { readLocalStatus } from "@/domain/native-local-status"
-import {
-  readShellyMeters,
-  unavailableShellyMeters,
-} from "@/domain/native-shelly-meters"
+import { readLocalObservation } from "@/domain/native-local-status"
+import { unavailableShellyMeters } from "@/domain/native-shelly-meters"
 import type { StatusSection } from "@/domain/native-status-view"
 import { Input } from "@/components/ui/input"
 import { nativeSession, validNativePassword } from "@/domain/native-session"
@@ -83,41 +80,22 @@ function NativeAdminPanel({
     let timer: ReturnType<typeof setTimeout>
     async function refresh() {
       try {
-        const rows = await readLocalStatus(controller.signal)
-        if (!controller.signal.aborted) {
-          setSections(rows)
-          setConnected(true)
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setSections(projectNativeStatus(null))
-          setConnected(false)
-        }
+        await readLocalObservation(
+          controller.signal,
+          (rows) => {
+            setSections(rows ?? projectNativeStatus(null))
+            setConnected(rows !== null)
+          },
+          (rows) => {
+            if (rows === null) setMeters(unavailableShellyMeters)
+            else setMeters(rows)
+          }
+        )
       } finally {
         if (!controller.signal.aborted) timer = setTimeout(refresh, 2000)
       }
     }
     void refresh()
-    return () => {
-      controller.abort()
-      clearTimeout(timer)
-    }
-  }, [observe])
-  useEffect(() => {
-    if (!observe) return
-    const controller = new AbortController()
-    let timer: ReturnType<typeof setTimeout>
-    async function refreshMeters() {
-      try {
-        const rows = await readShellyMeters(controller.signal)
-        if (!controller.signal.aborted) setMeters(rows)
-      } catch {
-        if (!controller.signal.aborted) setMeters(unavailableShellyMeters)
-      } finally {
-        if (!controller.signal.aborted) timer = setTimeout(refreshMeters, 2000)
-      }
-    }
-    void refreshMeters()
     return () => {
       controller.abort()
       clearTimeout(timer)
