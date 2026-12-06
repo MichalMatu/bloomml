@@ -51,6 +51,32 @@ describe("offline native-status presentation", () => {
     expect(sections[1].rows[1].value).toBe("Rule · ok")
   })
 
+  it("compares only actual safe proposals and never treats Shadow as execution", () => {
+    const evidence = sample()
+    const decision = evidence.cycle.decision!
+    decision.rule_safe = { exhaust_fan: 0, humidifier: 1 }
+    decision.ml_safe = { exhaust_fan: 0.42, humidifier: 0.5 }
+    const process = () => projectNativeStatus(evidence)[1].rows
+    const value = (label: string) => process().find(r => r.label === label)?.value
+    expect(value("ML Shadow")).toBe("Obserwacja · bez sterowania")
+    expect(value("Wyciąg (Rule / Shadow)")).toBe("0% / 42%")
+    expect(value("Nawilżanie (Rule / Shadow)")).toBe("100% / 50%")
+    expect(value("Grzanie (Rule / Shadow)")).toBe("Niedostępne")
+    decision.ml_safe.exhaust_fan = NaN
+    expect(value("Wyciąg (Rule / Shadow)")).toBe("0% / Niedostępne")
+    decision.runtime_status = "ml_inference_failed"
+    expect(value("Nawilżanie (Rule / Shadow)")).toBe("100% / Niedostępne")
+    decision.runtime_status = "ok"
+    decision.mode = "rule"
+    expect(value("ML Shadow")).toBe("Nieaktywny")
+    expect(value("Nawilżanie (Rule / Shadow)")).toBe("100% / Niedostępne")
+    decision.mode = "ml_shadow"
+    decision.ml_safe = null
+    expect(value("ML Shadow")).toBe("Niedostępne")
+    evidence.cycle.decision = null
+    expect(value("Nawilżanie (Rule / Shadow)")).toBe("Niedostępne")
+  })
+
   it("never promotes command history or non-independent readback into physical evidence", () => {
     const evidence = sample()
     const rows = projectNativeStatus(evidence)[2].rows

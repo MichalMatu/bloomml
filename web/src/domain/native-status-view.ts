@@ -16,6 +16,8 @@ type Endpoint = {
   physical_observation: { state: SwitchState; independent: boolean } | null
 }
 
+type PolicyLevels = Partial<Record<"heater" | "cooler" | "exhaust_fan" | "humidifier" | "dehumidifier" | "co2_doser", number | null>>
+
 export type NativeStatusEvidence = {
   cycle: {
     input: { measurements: {
@@ -23,7 +25,7 @@ export type NativeStatusEvidence = {
       relative_humidity_pct: Measurement
       co2_ppm: Measurement
     } } | null
-    decision: { mode: "rule" | "ml_shadow" | "ml_active"; authoritative_ml: boolean; runtime_status: string } | null
+    decision: { mode: "rule" | "ml_shadow" | "ml_active"; authoritative_ml: boolean; runtime_status: string; rule_safe?: PolicyLevels | null; ml_safe?: PolicyLevels | null } | null
     io_status: string
   }
   supervisor: { mode: string; output_ready: boolean }
@@ -59,6 +61,16 @@ function measurement(value: Measurement | undefined, unit: string): string {
   if (value.value === null || !Number.isFinite(value.value)) return unavailable
   return value.value.toLocaleString("pl-PL", { maximumFractionDigits: 2 }) + " " + unit +
     (value.status === "stale" ? " · nieaktualny" : "")
+}
+
+const policyRoles = [
+  ["heater", "Grzanie"], ["cooler", "Chłodzenie"], ["exhaust_fan", "Wyciąg"],
+  ["humidifier", "Nawilżanie"], ["dehumidifier", "Osuszanie"], ["co2_doser", "Dozowanie CO₂"],
+] as const
+
+function policyLevel(value: unknown): string {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1
+    ? (value * 100).toFixed(0) + "%" : unavailable
 }
 
 function endpointSection(endpoint: Endpoint): StatusSection {
@@ -98,6 +110,16 @@ export function projectNativeStatus(evidence: NativeStatusEvidence | null): Stat
       row("Tryb", decision?.mode),
       row("Decyzja", decision ? (decision.authoritative_ml ? "ML" : "Rule") + " · " + decision.runtime_status : unavailable),
       row("Stan zabezpieczeń", evidence ? evidence.supervisor.mode + " · " + evidence.cycle.io_status : unavailable),
+      row("ML Shadow", decision ? decision.mode !== "ml_shadow" ? "Nieaktywny" :
+        decision.authoritative_ml ? "Niespójne dane" : decision.runtime_status !== "ok" ? "Brak wyniku · " + decision.runtime_status :
+          decision.ml_safe && policyRoles.some(([role]) => policyLevel(decision.ml_safe?.[role]) !== unavailable)
+            ? "Obserwacja · bez sterowania" : unavailable : unavailable),
+      ...policyRoles.map(([role, label]) => {
+        const rule = policyLevel(decision?.rule_safe?.[role])
+        const shadow = decision?.mode === "ml_shadow" && !decision.authoritative_ml && decision.runtime_status === "ok"
+          ? policyLevel(decision.ml_safe?.[role]) : unavailable
+        return row(label + " (Rule / Shadow)", rule === unavailable && shadow === unavailable ? unavailable : rule + " / " + shadow)
+      }),
     ] },
     ...(endpoints?.length ? endpoints.map(endpointSection) : [{ kind: "output" as const, title: "Wyjścia", rows: [
       row("Żądanie"), row("Wykonanie"), row("Odczyt fizyczny"),

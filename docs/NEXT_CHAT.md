@@ -2,6 +2,11 @@
 
 ## Active H1 continuation — 2026-12-06
 
+### ML Shadow observer presentation checkpoint
+
+Existing native status JSON already carries rule_safe and ml_safe. The shared Process status card now displays the six safe proposal levels separately for Rule and non-authoritative Shadow, with missing, invalid or failed inference shown as unavailable. No new UI page, style, worker, control path or status endpoint. Focused web tests 8/8, TypeScript and scoped ESLint PASS; native-admin web build PASS before publication. Receipt: la-bloomml-mvp-shadow-status-projection-host-20261206-v1. This is presentation-only; the current installed firmware is unchanged. The existing Stage13 model remains explicit opt-in and its combined current HTTP profile has not yet been built or qualified. No ML Active, IPO activation or physical authority. Next: verify current model artifact and build-only compatibility of existing locked HTTP profile with Stage13 Shadow. IPO HTTP validation remains open.
+
+
 ### IPO decoder resource checkpoint
 
 Host cJSON baseline peak requested memory: 12840 B reference, 1048578 B invalid flat array. Allocation-free preflight retains 32768 B limit, depth 8 and structure 1024. Over-budget inputs allocate zero cJSON memory in host tests. Borrowing tree-owned immutable identifiers reduces the ESP compiler decoder frame from 4352 to 1984 B. Focused IPO host tests PASS (0.44 s), including duplicate identifiers and escaped labels. Receipts: la-bloomml-mvp-ipo-decoder-resource-audit-20261206-v1, la-bloomml-mvp-ipo-json-resource-guard-host-20261206-v1, la-bloomml-mvp-ipo-decoder-stack-budget-host-20261206-v1. Host allocation and static stack measurements are not live ESP qualification. HTTP validation not implemented; no flash, persistence, RF or activation. H1 PARTIAL, H2/H3 not admitted, IPO activation CLOSED.
