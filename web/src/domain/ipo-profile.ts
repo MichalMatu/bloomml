@@ -374,6 +374,21 @@ export function migrateV1ToV2(value: LegacyV1Profile): IpoProfileV2 {
   return result
 }
 
+// Browser-only import limit, deliberately larger than the compact firmware
+// limit so formatted v1/v2 drafts can still be imported and edited offline.
+export const MAX_IPO_IMPORT_FILE_BYTES = 128 * 1024
+
+export async function readIpoDraftFile(file: Pick<File, "size" | "text">): Promise<IpoParseResult> {
+  if (file.size > MAX_IPO_IMPORT_FILE_BYTES)
+    return { success: false, errors: ["Plik szkicu przekracza limit importu 128 KiB."] }
+  try {
+    const raw = await file.text()
+    return parseIpoJson(raw)
+  } catch {
+    return { success: false, errors: ["Nie udało się odczytać pliku szkicu."] }
+  }
+}
+
 export function parseIpoJson(raw: string): IpoParseResult {
   let data: unknown
   try { data = JSON.parse(raw) as unknown }

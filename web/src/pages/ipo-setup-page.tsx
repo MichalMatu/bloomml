@@ -16,7 +16,7 @@ import {
 import type { DriverId, OutputRole, ProcessKind, SignalRole } from "@/domain/ipo-catalog"
 import {
   assessIpoProfile, createDefaultIpoProfile, createIpoDevice, DRIVER_IDS, inputChannels,
-  outputChannels, parseIpoJson, validateIpoProfile,
+  outputChannels, readIpoDraftFile, validateIpoProfile,
 } from "@/domain/ipo-profile"
 import type { Actuator, Device, IpoProfileV2, Process, ProcessLink, Targets } from "@/domain/ipo-profile"
 import { assessCrowPanelProfile } from "@/domain/ipo-board-readiness"
@@ -224,7 +224,7 @@ export function IpoSetupPage({ showResearchLinks = true }: { showResearchLinks?:
     setMessage(null)
   }
   async function importFile(file: File) {
-    const imported = parseIpoJson(await file.text())
+    const imported = await readIpoDraftFile(file)
     if (!imported.success) {
       setImportErrors(imported.errors)
       setMessage("Import odrzucony. Obsługiwane są wyłącznie profile v2 i jawna migracja v1.")
