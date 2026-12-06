@@ -85,6 +85,10 @@ public:
     return changed;
   }
 
+  bool takeRfApproval(std::uint64_t now_ms, DisplayRfApproval& out) noexcept {
+    return runtime_.takeRfApproval(now_ms, out);
+  }
+
   bool handleButton(DisplayButton button) noexcept {
     return runtime_.handleButton(button);
   }

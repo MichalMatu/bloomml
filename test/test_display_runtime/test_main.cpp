@@ -343,9 +343,74 @@ void testInvalidGeometryFailsClosedWithoutRefresh() {
   assert(!runtime.confirmRendered(frame, 0U));
 }
 
+void testLabRfApprovalRequiresMatchingRenderedSelectionAndFreshPhysicalPress() {
+  using B = display::DisplayButton;
+  using G = display::DisplayButtonGesture;
+  display::DisplayRuntimeConfig config{};
+  config.lab_rf_approval_enabled = true;
+  display::DisplayRuntimeController runtime{config};
+  auto snapshot = nominalSnapshot();
+  snapshot.safety_latched = true;
+  snapshot.safety_reason_code =
+      static_cast<std::uint32_t>(stage28d::LampSafetyReason::OverTemperature);
+  display::DisplayRuntimeFrame frame{};
+  display::DisplayRfApproval approval{};
+  assert(runtime.handleButton(B::Next));
+  assert(runtime.update(snapshot, 100U, frame));
+  assert(runtime.confirmRendered(frame, 100U));
+  assert(runtime.handleButtonEvent({B::Back, G::LongPress, 1000U}));
+  assert(runtime.update(snapshot, 1001U, frame));
+  assert(frame.view_mode == display::DisplayViewMode::RfApproval);
+  assert(frame.page_model.warning);
+  assert(!runtime.handleButtonEvent({B::Ok, G::Press, 1002U}));
+  assert(!runtime.takeRfApproval(1002U, approval));
+  const auto stale = frame;
+  assert(runtime.handleButtonEvent({B::Next, G::Press, 1003U}));
+  assert(runtime.handleButtonEvent({B::Previous, G::Press, 1004U}));
+  assert(runtime.update(snapshot, 1005U, frame));
+  assert(!runtime.confirmRendered(stale, 1006U)); // A -> B -> A cannot reuse old ACK
+  assert(runtime.confirmRendered(frame, 1007U));
+  assert(!runtime.handleButtonEvent({B::Ok, G::LongPress, 1008U}));
+  assert(!runtime.takeRfApproval(1008U, approval));
+  assert(runtime.handleButtonEvent({B::Ok, G::Press, 1009U}));
+  assert(runtime.takeRfApproval(1010U, approval));
+  assert(approval.socket == 1U && !approval.on);
+  assert(!runtime.takeRfApproval(1011U, approval));
+  assert(runtime.handleButtonEvent({B::Back, G::LongPress, 2000U}));
+  assert(runtime.handleButtonEvent({B::Previous, G::Press, 2001U}));
+  assert(runtime.update(snapshot, 2002U, frame));
+  assert(runtime.confirmRendered(frame, 2003U));
+  assert(runtime.handleButtonEvent({B::Ok, G::Press, 2004U}));
+  assert(runtime.takeRfApproval(2005U, approval));
+  assert(approval.socket == 3U && approval.on);
+  assert(runtime.handleButtonEvent({B::Back, G::LongPress, 3000U}));
+  assert(runtime.update(snapshot, 3001U, frame));
+  assert(runtime.confirmRendered(frame, 3002U));
+  assert(!runtime.handleButtonEvent({B::Ok, G::Press, 33002U}));
+  assert(!runtime.takeRfApproval(33002U, approval));
+  assert(runtime.handleButtonEvent({B::Back, G::Press, 33003U}));
+  assert(runtime.viewMode() == display::DisplayViewMode::Page);
+  assert(runtime.handleButtonEvent({B::Back, G::LongPress, 34000U}));
+  assert(runtime.update(snapshot, 34001U, frame));
+  assert(runtime.confirmRendered(frame, 34002U));
+  assert(runtime.handleButtonEvent({B::Ok, G::Press, 34003U}));
+  assert(!runtime.takeRfApproval(36004U, approval));
+  assert(runtime.handleButtonEvent({B::Back, G::LongPress, 40000U}));
+  assert(runtime.update(snapshot, 100000U, frame));
+  assert(runtime.viewMode() == display::DisplayViewMode::Page);
+  assert(!runtime.takeRfApproval(100000U, approval));
+
+  display::DisplayRuntimeController disabled{};
+  assert(disabled.handleButton(B::Next));
+  assert(!disabled.handleButtonEvent({B::Back, G::LongPress, 1000U}));
+  assert(disabled.viewMode() == display::DisplayViewMode::Page);
+  assert(!disabled.takeRfApproval(1001U, approval));
+}
+
 } // namespace
 
 int main() {
+  testLabRfApprovalRequiresMatchingRenderedSelectionAndFreshPhysicalPress();
   testInitialRefreshRetriesUntilRenderedAndRoutineChangesCoalesce();
   testNavigationRefreshBypassesRoutineInterval();
   testLongPressOkOpensReadOnlyPageChooser();

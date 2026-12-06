@@ -55,6 +55,35 @@ bool EspLocalHttpPanel::armRfCommand(output::OutputEndpointId endpoint,
          rf_admission_.arm(endpoint, state, liveService(), clockMs());
 }
 
+std::uint64_t EspLocalHttpPanel::preparePhysicalRfApproval(output::OutputMaintenanceControl& owner,
+                                                           output::OutputEndpointId endpoint,
+                                                           output::BinaryOutputState state,
+                                                           bool rf_ready) noexcept {
+  const auto service = liveService();
+  if (!rf_service_ || !rf_ready || !service || liveRfEpoch() || !owner.valid() ||
+      !owner.maintenanceOnly() || owner.transitionActive() ||
+      (endpoint != rf433::kRemoteSocket1ClimateEndpoint &&
+       endpoint != rf433::kRemoteSocket2ClimateEndpoint &&
+       endpoint != rf433::kRemoteSocket3ClimateEndpoint) ||
+      (state != output::BinaryOutputState::On && state != output::BinaryOutputState::Off))
+    return 0U;
+  if (owner.mode() == output::SupervisorMode::BootLocked) {
+    if (!owner.requestEnter())
+      return 0U;
+  } else if (!rf_service_->canArm()) {
+    return 0U;
+  }
+  return liveService() == service ? service : 0U;
+}
+
+bool EspLocalHttpPanel::completePhysicalRfApproval(std::uint64_t service,
+                                                   output::OutputEndpointId endpoint,
+                                                   output::BinaryOutputState state,
+                                                   bool rf_ready) noexcept {
+  return service && rf_ready && rf_service_ && rf_service_->canArm() && liveService() == service &&
+         !liveRfEpoch() && rf_admission_.arm(endpoint, state, service, clockMs());
+}
+
 void EspLocalHttpPanel::revokeRfCommand() noexcept {
   rf_admission_.revoke();
 }

@@ -31,6 +31,12 @@ public:
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
   bool bindRfService(LocalRfSocketService& service) noexcept;
   bool armRfCommand(output::OutputEndpointId endpoint, output::BinaryOutputState state) noexcept;
+  // Main-owner physical approval only; no HTTP ingress calls these methods.
+  std::uint64_t preparePhysicalRfApproval(output::OutputMaintenanceControl& owner,
+                                          output::OutputEndpointId endpoint,
+                                          output::BinaryOutputState state, bool rf_ready) noexcept;
+  bool completePhysicalRfApproval(std::uint64_t service, output::OutputEndpointId endpoint,
+                                  output::BinaryOutputState state, bool rf_ready) noexcept;
   void revokeRfCommand() noexcept;
   void beforeMaintenanceTick(bool rf_ready) noexcept;
   void afterMaintenanceTick(bool rf_ready) noexcept;

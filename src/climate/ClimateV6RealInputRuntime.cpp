@@ -255,6 +255,10 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   bool display_ready = false;
   bool display_buttons_ready = false;
   if constexpr (runtime_config::kEinkDisplayEnabled) {
+    display::DisplayRuntimeConfig display_config{};
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+    display_config.lab_rf_approval_enabled = true;
+#endif
     // Main-owner presentation state only. The worker receives frame copies;
     // ISR/queue controls, output authority and storage owners stay internal.
 #ifdef BLOOMML_LOCAL_HTTP
@@ -264,7 +268,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
 #endif
         {stage28d::kExhaustFanEndpoint, stage28d::kScheduledLightEndpoint,
          stage28d::kHumidifierEndpoint},
-        runtime_config::kFirmwareGitSha);
+        runtime_config::kFirmwareGitSha, display_config);
     // CPU-only framebuffer; SSD1680 SPI transfers use a separate 64-byte
     // chunk with DMA disabled. Preserve static lifetime and one-buffer ownership.
 #ifdef BLOOMML_LOCAL_HTTP
@@ -436,12 +440,33 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
 #endif
 #endif
 
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+  std::uint32_t last_button_drops = 0U;
+#endif
   while (true) {
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+    display::DisplayRfApproval approval{};
+    bool approval_selected = false;
+    bool approval_interrupted = false;
+    std::uint64_t approval_selected_ms = 0U;
+    std::uint64_t approval_service = 0U;
+#endif
     const std::uint64_t loop_started_us = static_cast<std::uint64_t>(esp_timer_get_time());
     if (display_buttons != nullptr && display_observer != nullptr) {
       display::DisplayButtonEvent event{};
       while (display_buttons->poll(event)) {
         const bool display_changed = display_observer->handleButtonEvent(event);
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+        if (approval_selected)
+          approval_interrupted = true;
+        const auto now = static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U;
+        display::DisplayRfApproval selected{};
+        if (display_observer->takeRfApproval(now, selected)) {
+          approval = selected;
+          approval_selected = true;
+          approval_selected_ms = event.timestamp_ms;
+        }
+#endif
         if (event.gesture == display::DisplayButtonGesture::Press) {
           ESP_LOGI(kTag, "E-ink button press button=%u display_changed=%d page=%u menu=%d",
                    static_cast<unsigned>(event.button), display_changed,
@@ -471,7 +496,33 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
       display_observer->setLocalNetwork(network);
     }
 #endif
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+    if (display_buttons != nullptr) {
+      const auto drops = display_buttons->status().queue_drops;
+      approval_interrupted = approval_interrupted || drops != last_button_drops;
+      last_button_drops = drops;
+    }
+    const auto approval_endpoint = static_cast<output::OutputEndpointId>(approval.socket);
+    const auto approval_state =
+        approval.on ? output::BinaryOutputState::On : output::BinaryOutputState::Off;
+    if (approval_selected && !approval_interrupted && display_service != nullptr)
+      approval_service = local_panel.preparePhysicalRfApproval(output_owner.maintenanceControl(),
+                                                               approval_endpoint, approval_state,
+                                                               rf_diagnostics.ready());
+#endif
     coordinator.tick(loop_started_us);
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+    if (approval_selected) {
+      const auto now = static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U;
+      const bool accepted =
+          approval_service && now >= approval_selected_ms && now - approval_selected_ms <= 2000U &&
+          display_buttons->status().queue_drops == last_button_drops &&
+          local_panel.completePhysicalRfApproval(approval_service, approval_endpoint,
+                                                 approval_state, rf_diagnostics.ready());
+      ESP_LOGI(kTag, "Physical RF approval socket=%u state=%s armed=%d",
+               static_cast<unsigned>(approval.socket), approval.on ? "on" : "off", accepted);
+    }
+#endif
 #ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
     if (wifi_provisioning_ready)
       local_shelly.tick(loop_started_us / 1000U, wifi_provisioning.readiness());

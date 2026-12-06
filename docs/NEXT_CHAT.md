@@ -2,6 +2,52 @@
 
 ## Active H1 continuation — 2026-12-06
 
+### Current MVP checkpoint — terminal-free exact RF approval, physical test pending
+
+Isolated combined RF maintenance profile only: on Outputs page long Back
+opens RF approval, previous/next select one of six endpoint/state pairs,
+short OK after matching physical-render acknowledgement requests one exact
+web command. Back/Home cancel selector; default RF433-1 OFF. The selector
+does not send RF. Main owner consumes one fresh selection, checks queue
+drops, live listener and RF readiness, enters existing maintenance owner
+if BootLocked, completes admission only after coordinator tick with same
+listener generation and fresh selection. Existing 15 s exact command
+grant, maintenance safety envelope and no automatic outputs retained.
+No new task, registry, generic network write authority, TLS or login.
+This remains a lab workflow, not product authentication. Default display
+config disables selector. Existing web panel needs manual refresh to show
+grant; physical button interaction and positive HTTP command not yet
+qualified on hardware. Do not infer either from the build or idle smoke.
+Host display runtime/observer/async and host-lab output maintenance/native
+socket suites PASS. ESP-IDF build and exact installed image qualification:
+build/h1-mvp-terminal-free-approval-v1, base 747ac11,
+tracked diff SHA256 c3e67dbbfcf06ed2f3eda5478ec14c61dd891ac61a81829d2f254c66954abc5f,
+app SHA256 27324f923f150c1cae5d7ca891b57bf3887352281aca2fcc34e2791e4e5ae7f1,
+1771648 B (+2208 B), 58% free. Partition and packaged web assets unchanged.
+100 s locked boot observation: no spontaneous physical approval, no TX,
+no relay writes, no panic, 0 loop overruns, 20 SCD samples, 90 RTC read
+delta, 11 SD records, six display refreshes, all five late IPO signals valid,
+both meter channels recurring (11 and 10 good samples, one transient
+channel-1 failure 6 recovered). All live assets matched, three consecutive
+JS transfers 395/7933/2999 ms, locked GET and two POSTs 403.
+Publication formatter diff audited: line wrapping and adjacent cstdio/cstring
+include ordering only; DisplayRuntime host regression PASS (3.17 s).
+Installed image remains the pre-format candidate; exact qualified patch retained.
+Final free internal 70107 B, PSRAM 8011064 B. Intermittent LAN latency
+remains open; no repeat flashing solely to chase it.
+Rollback image build/h1-mvp-manual-control-ui-asset-transport-v1, SHA256
+de8919e39583e5ab3903d29fe546a8e38b0a3b06403d2a16a7b3919e763b9da2.
+Receipts: la-bloomml-h1-mvp-terminal-free-approval-selector-host-20261206-v1,
+la-bloomml-h1-mvp-terminal-free-approval-integration-build-20261206-v2,
+la-bloomml-h1-mvp-terminal-free-approval-install-20261206-v1.
+Next: operator physical button acceptance without sending RF (choose
+RF433-1 OFF, refresh browser, inspect exact enabled action, let grant
+expire). Physical receiver/load evidence still open; both meters 0 W.
+Continue independent draft-only IPO configuration work while awaiting
+operator interaction, preserve existing owners and no activation. H1 partial,
+H2/H3 not admitted, IPO activation closed. No unrelated UI polish.
+
+
 ### Current MVP checkpoint — local manual RF UI installed, exact grant qualified
 
 Local Sockets reuses the shared cards and theme, projects the exact single
