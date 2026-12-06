@@ -62,7 +62,16 @@ def _decode(raw: bytes) -> dict[str, Any]:
     def reject_constant(token: str) -> None:
         raise ValueError(f"invalid JSON constant {token}")
 
-    row = json.loads(raw, parse_constant=reject_constant)
+    def unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON key: {key}")
+            result[key] = value
+        return result
+
+    # A capture is evidence, not a last-key-wins configuration file.
+    row = json.loads(raw, parse_constant=reject_constant, object_pairs_hook=unique_object)
     if not isinstance(row, dict):
         raise ValueError("record must be an object")
     return row

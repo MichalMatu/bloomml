@@ -208,3 +208,38 @@ def test_crosscheck_rejects_unproven_firmware_identity(tmp_path, identity):
     q = write_rows(tmp_path / "serial.ndjson", [c])
     with pytest.raises(ValueError, match="firmware identity"):
         crosscheck_sd_console(p, q)
+
+
+def test_replay_rejects_duplicate_session_identity(tmp_path):
+    p = write_rows(tmp_path / "s.JL", [header(), sample(10000, [1, 24.0, 60.0, 100])])
+    raw = p.read_text()
+    raw = raw.replace('"sid": "synthetic"', '"sid": "other", "sid": "synthetic"', 1)
+    p.write_text(raw)
+    with pytest.raises(ValueError, match="duplicate JSON key: sid"):
+        prepare_sd_capture(p)
+
+
+def test_replay_rejects_duplicate_nested_output_evidence(tmp_path):
+    p = write_rows(tmp_path / "s.JL", [header(), sample(10000, [1, 24.0, 60.0, 100])])
+    raw = p.read_text()
+    raw = raw.replace('"ta": 0', '"ta": 1, "ta": 0', 1)
+    p.write_text(raw)
+    with pytest.raises(ValueError, match="duplicate JSON key: ta"):
+        prepare_sd_capture(p)
+
+
+def test_meter_rejects_duplicate_measurement(tmp_path):
+    p = tmp_path / "meter.ndjson"
+    p.write_text('{"unix_ms": 1000, "apower": 900, "apower": 0}\n')
+    with pytest.raises(ValueError, match="duplicate JSON key: apower"):
+        prepare_meter_capture(p)
+
+
+def test_crosscheck_rejects_duplicate_serial_evidence(tmp_path):
+    p = write_rows(tmp_path / "s.JL", [header(), sample(10000, [1, 24.0, 60.0, 100])])
+    q = write_rows(tmp_path / "serial.ndjson", [console_sample(10000)])
+    raw = q.read_text()
+    raw = raw.replace('"io_status": 3', '"io_status": 0, "io_status": 3', 1)
+    q.write_text(raw)
+    with pytest.raises(ValueError, match="duplicate JSON key: io_status"):
+        crosscheck_sd_console(p, q)
