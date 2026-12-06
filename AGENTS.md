@@ -197,6 +197,12 @@ Do not use `/dev/cu.usbserial-1120` without explicit authorization.
 
 For unattended qualification keep physical outputs disabled unless the operator explicitly changes that instruction.
 
+### Standing operator authorization — MVP FAST FLOW (2026-12-06)
+
+The operator explicitly reconfirmed standing authorization for the already approved BloomML MVP and designated isolated lab. Continue the approved work autonomously through analysis, implementation, focused tests, builds, publication and bounded hardware qualification, including installing qualified images and restoring the exact verified rollback on the authorized `/dev/cu.usbserial-130`. The existing operator-approved isolation and test scope remain in force unless changed or contradicted by new evidence. Do not request repeated approval or repeated verbal confirmation of unchanged lab conditions for each iteration. A status-poll message means check the terminal receipt and fresh GitHub/daemon state, then continue if the next step stays within that scope; it is not a request to stop after reporting status. Carry this rule across chat handoffs.
+
+Before hardware work, verify the registered target, exclusive access, exact candidate and rollback hashes, current source provenance and applicable safety preconditions. Stop only for an actual new blocker, contradictory evidence, a changed target or isolation condition, or work outside standing authorization. Do not invent a fresh operator-confirmation gate merely because a new candidate or chat exists. Keep unattended outputs locked, Rule authoritative, ML Shadow only, LampSafety and existing interlocks intact, IPO activation closed, and unknown Shelly roles read-only. This authorization does not waive safety checks, authorize new physical actuation, permit unapproved devices, or override a real tool restriction. Do not bypass blocked tools. Prefer FAST FLOW and do not repeat already-qualified tests without a material regression reason.
+
 ## Frozen ownership/safety rules
 
 - production Rule control remains authoritative;
