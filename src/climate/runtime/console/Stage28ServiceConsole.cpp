@@ -1,6 +1,9 @@
 #include "climate/runtime/console/Stage28ServiceConsole.h"
 
 #include "climate/runtime/console/Stage28ServiceConsoleRouter.h"
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+#include "climate/runtime/admin/EspLocalHttpPanel.h"
+#endif
 
 #include <array>
 #include <cstring>
@@ -166,6 +169,28 @@ void Stage28ServiceConsole::poll(std::uint64_t now_ms) noexcept {
 }
 
 void Stage28ServiceConsole::processLine(std::uint64_t now_ms) noexcept {
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+  const std::string_view line(line_.data(), length_);
+  if (line == "http rf revoke") {
+    if (local_rf_panel_)
+      local_rf_panel_->revokeRfCommand();
+    writeText("http_rf revoked\r\n");
+    return;
+  }
+  constexpr std::string_view prefix = "http rf ";
+  if (line.substr(0, prefix.size()) == prefix) {
+    const auto args = line.substr(prefix.size());
+    const bool valid = args.size() >= 4U && args[0] >= '1' && args[0] <= '3' && args[1] == ' ' &&
+                       (args.substr(2) == "on" || args.substr(2) == "off");
+    const bool accepted =
+        valid && local_rf_panel_ &&
+        local_rf_panel_->armRfCommand(static_cast<output::OutputEndpointId>(args[0] - '0'),
+                                      args.substr(2) == "on" ? output::BinaryOutputState::On
+                                                             : output::BinaryOutputState::Off);
+    writeFormatted("http_rf armed=%d lifetime_ms=15000 exact_command_only=1\r\n", accepted);
+    return;
+  }
+#endif
 #ifdef BLOOMML_WIFI_PROVISIONING
   if (std::strcmp(line_.data(), "wifi status") == 0) {
     writeFormatted("wifi state=%s ready=%d\r\n",
@@ -231,6 +256,10 @@ void Stage28ServiceConsole::printHelp() noexcept {
   writeText("  output humidifier on|off         supervised manual humidifier command\r\n");
   writeText("  rf <device> on|off               compatibility alias for output command\r\n");
   writeText("  rf raw <device> on|off           maintenance-only raw RF diagnostic TX\r\n");
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+  writeText("  http rf <1|2|3> on|off           arm one exact lab HTTP command for 15 s\r\n");
+  writeText("  http rf revoke                   revoke lab HTTP command admission\r\n");
+#endif
   writeText("  socket status                    maintenance and identification status\r\n");
   writeText("  socket set <device> on|off       maintenance-only socket command\r\n");
   writeText("  socket identify <device>         4 ON/OFF cycles, unloaded sockets only\r\n");

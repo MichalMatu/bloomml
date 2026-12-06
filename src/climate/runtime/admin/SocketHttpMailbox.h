@@ -8,6 +8,7 @@
 namespace growbox::app::climate_io::runtime::admin {
 
 enum class SocketHttpResult : std::uint8_t { Pending, Ready, Rejected };
+using SocketHttpResponseBuffer = std::array<char, SocketApi::kResponseBytes>;
 
 // One serialized HTTP producer/reader and one existing commissioning owner.
 // Only state is shared atomically. Payload ownership transfers with state;
@@ -15,6 +16,9 @@ enum class SocketHttpResult : std::uint8_t { Pending, Ready, Rejected };
 // No blocking, allocation or transport call in the mailbox itself.
 class SocketHttpMailbox final {
 public:
+  // Response storage must outlive the mailbox and be exclusively owned by it.
+  // Separate CPU-only bulk data from the atomic synchronization metadata.
+  explicit SocketHttpMailbox(SocketHttpResponseBuffer& response) noexcept : response_(response) {}
   bool submit(bool post, std::string_view body, std::uint64_t admission, std::uint64_t now,
               std::uint64_t deadline) noexcept {
     if (admission == 0U || now >= deadline || body.size() > body_.size() ||
@@ -82,7 +86,7 @@ private:
   enum class State : std::uint8_t { Idle, Queued, Running, Done };
   std::atomic<State> state_{State::Idle};
   std::array<char, SocketApi::kBodyBytes> body_{};
-  std::array<char, SocketApi::kResponseBytes> response_{};
+  SocketHttpResponseBuffer& response_;
   std::size_t body_size_{};
   std::uint64_t admission_{};
   std::uint64_t deadline_{};

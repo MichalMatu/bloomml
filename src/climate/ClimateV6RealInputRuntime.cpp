@@ -368,6 +368,18 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
 #else
   static runtime::admin::EspLocalHttpPanel local_panel(wifi_provisioning, cycle_observer);
 #endif
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+  static EXT_RAM_BSS_ATTR runtime::admin::SocketApi local_rf_inventory{};
+  static EXT_RAM_BSS_ATTR runtime::admin::SocketHttpResponseBuffer local_rf_response{};
+  static runtime::admin::LocalRfSocketService local_rf_service(
+      output_owner.maintenanceControl(), local_rf_inventory, local_rf_response);
+  const bool local_rf_psram =
+      esp_ptr_external_ram(&local_rf_inventory) && esp_ptr_external_ram(local_rf_response.data());
+  ESP_LOGI(kTag, "MEMORY_PLACEMENT local_rf_bulk_psram=%d bytes=%u", local_rf_psram,
+           static_cast<unsigned>(sizeof(local_rf_inventory) + sizeof(local_rf_response)));
+  if (local_rf_psram && local_rf_service.valid() && local_panel.bindRfService(local_rf_service))
+    service_console.bindLocalRfPanel(local_panel);
+#endif
   if (wifi_provisioning_ready && !local_panel.begin())
     ESP_LOGE(kTag, "Local HTTP panel task unavailable");
 #endif
@@ -410,6 +422,9 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
 #endif
       },
   };
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+  services.support.local_rf_panel = &local_panel;
+#endif
   runtime::RealInputRuntimeCoordinator coordinator(services);
 #ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
   static_assert(!runtime_config::kRealOutputsEnabled &&

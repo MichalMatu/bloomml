@@ -337,6 +337,9 @@ if("$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1")
       message(FATAL_ERROR "Local RF maintenance requires explicit maintenance-only RF service")
     endif()
     target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LOCAL_RF_MAINTENANCE=1)
+    target_sources(${COMPONENT_LIB} PRIVATE
+      "climate/runtime/admin/SocketApi.cpp"
+      "climate/runtime/admin/EspLocalRfSocketRequest.cpp")
   elseif("$ENV{BLOOMML_LAB_RF_SERVICE}" STREQUAL "1" OR GROWBOX_RF433_LOOPBACK_ENABLED)
     message(FATAL_ERROR "Ordinary local HTTP profile must remain RF locked")
   endif()

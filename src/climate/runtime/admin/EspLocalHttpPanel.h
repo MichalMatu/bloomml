@@ -1,6 +1,10 @@
 #pragma once
 
 #include "climate/runtime/admin/NativeAdminAssets.h"
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+#include "climate/runtime/admin/LocalRfCommandAdmission.h"
+#include "climate/runtime/admin/LocalRfSocketService.h"
+#endif
 #include "climate/runtime/admin/NativeStatusRead.h"
 #include "climate/runtime/admin/ServerOwner.h"
 #include "climate/runtime/admin/ShellyMeterSnapshot.h"
@@ -24,6 +28,13 @@ public:
   static constexpr std::uint32_t serverStackBytes() noexcept {
     return 8192U;
   }
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+  bool bindRfService(LocalRfSocketService& service) noexcept;
+  bool armRfCommand(output::OutputEndpointId endpoint, output::BinaryOutputState state) noexcept;
+  void revokeRfCommand() noexcept;
+  void beforeMaintenanceTick(bool rf_ready) noexcept;
+  void afterMaintenanceTick(bool rf_ready) noexcept;
+#endif
   bool begin() noexcept;
   ServerStartResult start() noexcept;
   bool stop() noexcept;
@@ -31,6 +42,13 @@ public:
 private:
   static void entry(void* context) noexcept;
   static esp_err_t dispatch(httpd_req_t* request) noexcept;
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+  std::uint64_t liveService() const noexcept;
+  std::uint64_t liveRfEpoch() const noexcept;
+  esp_err_t rfSocketRequest(httpd_req_t& request, std::uint64_t service) noexcept;
+  LocalRfSocketService* rf_service_{};
+  LocalRfCommandAdmission rf_admission_{};
+#endif
   bool hostMatches(httpd_req_t& request) const noexcept;
   bool setupClient(httpd_req_t& request, bool require_origin) const noexcept;
   const NativeAdminAsset* findAsset(std::string_view target) const noexcept;

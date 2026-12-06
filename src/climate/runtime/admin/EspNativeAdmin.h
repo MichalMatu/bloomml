@@ -61,7 +61,8 @@ private:
   ServerOwner server_owner_;
   LocalSessionCrypto crypto_;
   SessionAdmissionMailbox sessions_{};
-  SocketHttpMailbox http_{};
+  SocketHttpResponseBuffer socket_response_{};
+  SocketHttpMailbox http_{socket_response_};
   SocketApi inventory_{};
   SocketMaintenanceBridge bridge_;
   EspAdminHandler handler_;

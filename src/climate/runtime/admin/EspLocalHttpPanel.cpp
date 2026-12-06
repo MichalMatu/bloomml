@@ -57,6 +57,10 @@ ServerStartResult EspLocalHttpPanel::start() noexcept {
   config.stack_size = serverStackBytes();
   config.max_open_sockets = 3;
   config.max_uri_handlers = 3;
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+  if (rf_service_)
+    ++config.max_uri_handlers;
+#endif
   config.backlog_conn = 3;
   config.recv_wait_timeout = 2;
   config.send_wait_timeout = 2;
@@ -81,12 +85,22 @@ ServerStartResult EspLocalHttpPanel::start() noexcept {
   route.uri = "/api/v1/network/scan";
   if (httpd_register_uri_handler(handle_, &route) != ESP_OK)
     return stop() ? ServerStartResult::Absent : ServerStartResult::Uncertain;
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+  if (rf_service_) {
+    route.uri = "/api/v1/sockets";
+    if (httpd_register_uri_handler(handle_, &route) != ESP_OK)
+      return stop() ? ServerStartResult::Absent : ServerStartResult::Uncertain;
+  }
+#endif
   const auto ip = wifi_.listenerReadiness().ipv4;
   ESP_LOGI(kTag, "Panel: http://%u.%u.%u.%u/", ip[0], ip[1], ip[2], ip[3]);
   return ServerStartResult::Started;
 }
 
 bool EspLocalHttpPanel::stop() noexcept {
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+  revokeRfCommand();
+#endif
   if (!handle_)
     return true;
   if (httpd_stop(handle_) != ESP_OK)
@@ -196,6 +210,12 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
       httpd_resp_set_hdr(request, "Connection", "close") != ESP_OK)
     return ESP_FAIL;
   const std::string_view target(request->uri);
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+  if (target == "/api/v1/sockets") {
+    (void)self.rfSocketRequest(*request, service);
+    return ESP_FAIL; // close connection like the existing local routes
+  }
+#endif
   if (target == "/api/v1/network/scan") {
     if (!self.setupClient(*request, request->method == HTTP_POST) || request->content_len != 0U ||
         admitted() != service) {

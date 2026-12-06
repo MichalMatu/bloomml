@@ -15,6 +15,9 @@
 #include "climate/output/persistence/OutputPersistenceCoordinator.h"
 #include "climate/output/supervisor/ClimateOutputSupervisorSink.h"
 #include "climate/runtime/admin/CycleSnapshotMailbox.h"
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+#include "climate/runtime/admin/EspLocalHttpPanel.h"
+#endif
 #ifdef BLOOMML_LAB_NATIVE_HTTPS_COMPILE
 #include "climate/runtime/admin/EspNativeAdmin.h"
 #endif
@@ -143,8 +146,18 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
                                                             rtc_sampled);
     }
 #endif
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+    if (services_.support.local_rf_panel)
+      services_.support.local_rf_panel->beforeMaintenanceTick(
+          services_.support.rf_diagnostics.ready());
+#endif
     const auto maintenance_report =
         services_.outputs.maintenance_control.tick(now_ms, safety_snapshot.envelope);
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+    if (services_.support.local_rf_panel)
+      services_.support.local_rf_panel->afterMaintenanceTick(
+          services_.support.rf_diagnostics.ready());
+#endif
 #ifdef BLOOMML_LAB_NATIVE_HTTPS_COMPILE
     if (services_.support.native_admin != nullptr) {
       services_.support.native_admin->afterMaintenanceTick(services_.support.socket_ready);

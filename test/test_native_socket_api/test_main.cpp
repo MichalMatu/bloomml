@@ -141,7 +141,8 @@ int main() {
   assert(api.complete(request, true, Physical::On));
   assert(handle("GET") == Result::Ok);
   assert(!std::strstr(json.data(), "\"reported_state\":\"on\""));
-  a::SocketHttpMailbox mailbox;
+  a::SocketHttpResponseBuffer mailbox_response{};
+  a::SocketHttpMailbox mailbox(mailbox_response);
   Result result = Result::Invalid;
   constexpr auto set = R"({"id":"rf433-1","action":"set","state":"off"})";
   assert(mailbox.submit(true, set, 1U, 100U, 200U));

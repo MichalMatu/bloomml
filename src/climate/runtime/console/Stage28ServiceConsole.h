@@ -30,6 +30,9 @@ class Ds3231ClockSource;
 } // namespace growbox::app::climate_io::native
 namespace growbox::app::climate_io::runtime {
 class RfDiagnostics;
+namespace admin {
+class EspLocalHttpPanel;
+}
 class RuntimeScheduleProfileOwner;
 class RuntimeInsideSource;
 class RuntimeNearbySource;
@@ -62,6 +65,11 @@ public:
   Stage28ServiceConsole(Config config, native::BleClimateScanner& ble,
                         native::Scd41InsideSource& scd41, native::Ds3231ClockSource& clock,
                         RfDiagnostics& rf_diagnostics) noexcept;
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+  void bindLocalRfPanel(admin::EspLocalHttpPanel& panel) noexcept {
+    local_rf_panel_ = &panel;
+  }
+#endif
   bool begin() noexcept;
   void poll(std::uint64_t now_ms) noexcept;
   bool ready() const noexcept {
@@ -86,6 +94,9 @@ private:
   std::size_t length_{0U};
   bool discarding_{false};
   bool ready_{false};
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+  admin::EspLocalHttpPanel* local_rf_panel_{};
+#endif
 #ifdef BLOOMML_WIFI_PROVISIONING
   RuntimeWifiProvisioningTask* wifi_provisioning_{};
   RuntimeWifiPrivateIngress wifi_ingress_{};

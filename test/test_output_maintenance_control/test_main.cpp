@@ -1,6 +1,9 @@
 #include "climate/output/control/OutputMaintenanceControl.h"
 
 #ifdef BLOOMML_TEST_SOCKET_BRIDGE
+#include "climate/runtime/admin/LocalRfCommandAdmission.h"
+#include "climate/runtime/admin/LocalRfSocketService.h"
+#include "climate/runtime/admin/SessionAdmissionMailbox.h"
 #include "climate/runtime/admin/SocketMaintenanceBridge.h"
 #include <cstring>
 #endif
@@ -446,7 +449,8 @@ void testSocketHttpOwnerCycle() {
   f.async_transport.enabled = true;
   f.async_transport.commissioning = true;
   admin::SocketApi api;
-  admin::SocketHttpMailbox http;
+  admin::SocketHttpResponseBuffer http_response{};
+  admin::SocketHttpMailbox http(http_response);
   admin::SocketMaintenanceBridge bridge(api, f.maintenance);
   assert(api.add(10U, "shelly", admin::SocketTransport::Shelly));
   const auto ready = [](auto, auto) { return true; };
@@ -473,6 +477,188 @@ void testSocketHttpOwnerCycle() {
   f.maintenance.tick(105U, {});
   bridge.serviceAfterTick(closed, ready);
   assert(f.async_transport.cancels == 1U && f.async_transport.polls == 0U);
+}
+
+void testLocalRfCommandAdmission() {
+  namespace admin = growbox::app::climate_io::runtime::admin;
+  using State = output::BinaryOutputState;
+  using Result = admin::SocketApiResult;
+  admin::LocalRfCommandAdmission admission;
+  constexpr auto on = R"({"id":"rf433-1","action":"set","state":"on"})";
+  constexpr auto off = R"({"id":"rf433-1","action":"set","state":"off"})";
+  constexpr auto other = R"({"id":"rf433-2","action":"set","state":"on"})";
+  constexpr auto shelly = R"({"id":"shelly-1","action":"set","state":"on"})";
+  assert(admission.read(7U, 100U) == 0U);
+  assert(admission.reserve(on, 7U, 100U) == 0U);
+  assert(!admission.arm(10U, State::On, 7U, 100U));
+  assert(!admission.arm(1U, State::On, 0U, 100U));
+  assert(!admission.arm(1U, static_cast<State>(99U), 7U, 100U));
+  assert(admission.arm(1U, State::On, 7U, 100U));
+  const auto first = admission.read(7U, 100U);
+  assert(first != 0U);
+  assert(!admission.arm(2U, State::On, 7U, 101U));
+  for (auto body : {off, other, shelly})
+    assert(admission.reserve(body, 7U, 101U) == 0U);
+  assert(admission.reserve(on, 8U, 101U) == 0U);
+  assert(admission.reserve(on, 7U, 99U) == 0U);
+  assert(admission.reserve(on, 7U, 101U) == first);
+  assert(admission.reserve(on, 7U, 102U) == 0U);
+  assert(admission.read(7U, 102U) == first);
+  assert(admission.read(8U, 102U) == 0U);
+  assert(admission.read(7U, 15100U) == 0U);
+  admission.revoke();
+  assert(admission.read(7U, 103U) == 0U);
+
+  Fixture f(output::OutputStartupMode::MaintenanceOnly);
+  f.raw_transport.commissioning_endpoint = 1U;
+  f.enterMaintenance();
+  admin::SocketApi inventory;
+  admin::SocketHttpResponseBuffer response{};
+  admin::LocalRfSocketService service(f.maintenance, inventory, response);
+  auto& http = service.mailbox();
+  std::uint64_t now = 200U;
+  std::uint64_t listener = 9U;
+  auto epoch = [&] { return admission.read(listener, now); };
+  auto ready = [] { return true; };
+  auto tick = [&] {
+    service.beforeMaintenanceTick(now, epoch, ready);
+    f.maintenance.tick(now, {});
+    service.afterMaintenanceTick(epoch, ready);
+  };
+  assert(admission.arm(1U, State::On, listener, now));
+  auto reserved = admission.reserve(on, listener, now);
+  assert(reserved > first);
+  assert(http.submit(true, on, reserved, now, now + 2000U));
+  ++listener; // revoke before dispatch by listener replacement
+  tick();
+  std::array<char, admin::SocketApi::kResponseBytes> json{};
+  Result result{};
+  assert(http.collect(epoch(), now, json.data(), json.size(), result) ==
+         admin::SocketHttpResult::Rejected);
+  assert(f.raw_transport.count == 0U);
+  ++now;
+  assert(admission.arm(1U, State::Off, listener, now));
+  reserved = admission.reserve(off, listener, now);
+  assert(reserved != 0U);
+  assert(http.submit(true, off, reserved, now, now + 2000U));
+  tick();
+  assert(http.collect(epoch(), now, json.data(), json.size(), result) ==
+         admin::SocketHttpResult::Ready);
+  assert(result == Result::Accepted && f.raw_transport.count == 1U);
+  assert(f.raw_transport.last.state == State::Off);
+  assert(admission.reserve(off, listener, now) == 0U);
+  assert(admission.reserve(on, listener, now) == 0U);
+  admission.revoke();
+  assert(epoch() == 0U && !f.automation.requestEnabled(true));
+}
+
+void testLocalRfSocketService() {
+  namespace admin = growbox::app::climate_io::runtime::admin;
+  using Result = admin::SocketApiResult;
+  using State = output::BinaryOutputState;
+  using Physical = output::PhysicalOutputState;
+  Fixture normal;
+  admin::SocketApi denied_inventory;
+  admin::SocketHttpResponseBuffer denied_response{};
+  admin::LocalRfSocketService denied(normal.maintenance, denied_inventory, denied_response);
+  assert(!denied.valid());
+
+  Fixture f(output::OutputStartupMode::MaintenanceOnly);
+  f.raw_transport.commissioning_endpoint = 1U;
+  admin::SocketApi inventory;
+  admin::SocketHttpResponseBuffer response{};
+  admin::LocalRfSocketService service(f.maintenance, inventory, response);
+  static_assert(sizeof(admin::SocketHttpMailbox) < 1024U);
+  static_assert(sizeof(admin::LocalRfSocketService) < 2048U);
+  assert(service.valid());
+  auto& http = service.mailbox();
+  admin::SessionAdmissionMailbox grant;
+  std::uint64_t now = 100U;
+  std::uint64_t listener = 7U;
+  bool radio = true;
+  auto epoch = [&] { return grant.read(listener, now); };
+  auto ready = [&] { return radio; };
+  auto tick = [&](output::SafetyEnvelope safety = {}) {
+    service.beforeMaintenanceTick(now, epoch, ready);
+    f.maintenance.tick(now, safety);
+    service.afterMaintenanceTick(epoch, ready);
+  };
+  std::array<char, admin::SocketApi::kResponseBytes> json{};
+  Result result{};
+  auto collect = [&] { return http.collect(epoch(), now, json.data(), json.size(), result); };
+  constexpr auto on = R"({"id":"rf433-1","action":"set","state":"on"})";
+  constexpr auto off = R"({"id":"rf433-1","action":"set","state":"off"})";
+  constexpr auto unknown = R"({"id":"shelly-1","action":"set","state":"on"})";
+  assert(!http.submit(true, on, epoch(), now, 200U));
+  grant.publish({1U, listener, 500U}); // simulated explicit external admission
+  assert(http.submit(true, on, epoch(), now, 200U));
+  tick();
+  assert(collect() == admin::SocketHttpResult::Ready && result == Result::NotReady);
+  assert(f.raw_transport.count == 0U); // no implicit maintenance entry
+  assert(f.maintenance.mode() == output::SupervisorMode::BootLocked);
+
+  f.enterMaintenance();
+  now = 120U;
+  assert(http.submit(false, {}, epoch(), now, 200U));
+  tick();
+  assert(collect() == admin::SocketHttpResult::Ready && result == Result::Ok);
+  for (const auto* id : {"rf433-1", "rf433-2", "rf433-3"})
+    assert(std::strstr(json.data(), id));
+  assert(!std::strstr(json.data(), "shelly"));
+  assert(http.submit(true, unknown, epoch(), now, 200U));
+  tick();
+  assert(collect() == admin::SocketHttpResult::Ready && result == Result::Invalid);
+
+  assert(http.submit(true, on, epoch(), now, 200U));
+  ++listener; // changed listener before owner consumes request
+  ++now;
+  tick();
+  assert(collect() == admin::SocketHttpResult::Rejected);
+  assert(f.raw_transport.count == 0U);
+
+  grant.publish({2U, listener, 150U});
+  assert(http.submit(true, on, epoch(), now, 200U));
+  now = 150U; // expired before dispatch
+  tick();
+  assert(collect() == admin::SocketHttpResult::Rejected);
+  assert(f.raw_transport.count == 0U);
+
+  grant.publish({3U, listener, 500U});
+  radio = false;
+  assert(http.submit(true, on, epoch(), now, 200U));
+  tick();
+  assert(collect() == admin::SocketHttpResult::Ready && result == Result::NotReady);
+  radio = true;
+  assert(http.submit(true, on, epoch(), now, 200U));
+  assert(!http.submit(true, off, epoch(), now, 200U)); // single mailbox
+  tick();
+  assert(collect() == admin::SocketHttpResult::Ready && result == Result::Accepted);
+  assert(f.raw_transport.count == 1U && f.raw_transport.last.endpoint == 1U);
+  assert(f.raw_transport.last.state == State::On);
+  assert(f.state.find(1U)->physical.state == Physical::Unknown);
+  ++now;
+  assert(http.submit(false, {}, epoch(), now, 200U));
+  tick();
+  assert(collect() == admin::SocketHttpResult::Ready && result == Result::Ok);
+  assert(std::strstr(json.data(), "\"signal\":\"sent\""));
+  assert(std::strstr(json.data(), "\"operation\":\"completed\""));
+  assert(!std::strstr(json.data(), "\"reported_state\":\"on\""));
+
+  output::SafetyEnvelope safety{};
+  assert(output::setSafetyConstraint(safety.endpoints[0], 1U, output::SafetyConstraint::ForceOn,
+                                     output::OutputReason::ThermalSafety));
+  assert(http.submit(true, off, epoch(), now, 200U));
+  tick(safety);
+  assert(collect() == admin::SocketHttpResult::Ready && result == Result::Accepted);
+  assert(f.raw_transport.count == 1U);
+  assert(f.maintenance.report().status == output::OutputMaintenanceStatus::SafetyVeto);
+  ++now;
+  assert(http.submit(false, {}, epoch(), now, 200U));
+  tick(safety);
+  assert(collect() == admin::SocketHttpResult::Ready && result == Result::Ok);
+  assert(std::strstr(json.data(), "\"operation\":\"failed\""));
+  assert(!f.automation.requestEnabled(true));
+  assert(f.lifecycle_transport.count == 0U);
 }
 
 void testSocketReadinessProjection() {
@@ -696,6 +882,8 @@ int main() {
   testSocketMaintenanceBridge();
   testSocketReadinessProjection();
   testSocketHttpOwnerCycle();
+  testLocalRfSocketService();
+  testLocalRfCommandAdmission();
 #endif
   testRawDeniedOutsideMaintenance();
   testSafeEntryCompletesBeforeMaintenanceAndClearsPhysicalTruth();

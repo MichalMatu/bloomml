@@ -2,6 +2,53 @@
 
 ## Active H1 continuation — 2026-12-06
 
+### Current MVP checkpoint — RF HTTP lab path installed, locked-state qualified
+
+Explicit combined local HTTP + RF maintenance build now composes the existing
+SocketApi, SocketHttpMailbox and SocketMaintenanceBridge on the existing
+single maintenance tick. Three fixed RF endpoints, no generic network write
+authority, no new task, no TLS/login, no automatic maintenance entry, no
+Shelly actuator promotion. Laboratory console may arm one exact endpoint/state
+for 15 seconds, bound to live listener admission; HTTP cannot arm it. This is
+not product authentication or a finished phone workflow. Operator-admitted
+positive native HTTP command path has not yet been hardware-qualified.
+RF TX completion is not independent physical receiver confirmation.
+Socket response buffer and inventory (20840 B) verified in PSRAM, synchronization
+metadata internal. Existing HTTPS adapter retains separate response storage.
+Host suites output_maintenance_control_tests and native_socket_api_tests PASS.
+Build-only v3 succeeded; first install failed on connection reset during
+denied POST and exact rollback verified. v4 bounded body-read fix retains
+initial grant check before and after read. Corrected exact candidate installed
+and verified in install v2:
+build/h1-mvp-manual-rf-http-v2, base c8df4b5,
+tracked diff SHA256 067702dac310e1e70fc32e73fff26e9c55d4a901be14587944251adf101018bf,
+app SHA256 f3c3ef45097dff85823e3a4bf1be6a91aafe711d8c40760c5dbb44ff86d6ff1f,
+1767984 B, 58% free. Partition unchanged. 45 s smoke: no panic, 0 loop
+overruns, RF boot locked, no transmission or relay writes, both meters
+readable, all five IPO inputs valid by late status, SD/e-ink operational.
+Free internal heap 69975 B, PSRAM 8010756 B. AP+STA and exact live web assets
+verified, inventory endpoints 1/2/3. GET and two denied POSTs returned 403.
+Publication pre-commit reformatted seven C++ files; token equivalence
+against the exact tested source was checked before re-staging. No rebuild or
+reflash is implied by formatting-only publication.
+Network GET needed two retries (TimeoutError, URLError); intermittent HTTP
+transport issue is still open, not a long soak claim.
+Rollback: build/h1-mvp-local-device-panel-v1, app SHA256
+8a98bed15058621313a65f4ae04b0d4672ebeb70e5ae334874a93aca0f2b990e.
+Receipts: la-bloomml-h1-mvp-manual-rf-service-host-20261206-v1,
+la-bloomml-h1-mvp-manual-rf-memory-admission-host-20261206-v1,
+la-bloomml-h1-mvp-manual-rf-http-build-20261206-v4,
+la-bloomml-h1-mvp-manual-rf-http-install-20261206-v2.
+Next: qualify explicit grant and positive native route through existing owner,
+including exact wrong-body/replay/expiry negative controls, without expanding
+physical tests beyond known safe roles. Then design usable local phone
+manual-control UX with explicit physical operator admission; preserve shared
+theme, do not require HTTPS or permanent USB terminal. Shelly load identities
+still unverified; meter read-only config is not write authority. Keep H1
+partial, H2/H3 not admitted and IPO activation closed. No unrelated polish.
+
+
+
 ### Current MVP checkpoint — local device inventory installed
 
 Local HTTP Sockets tab reuses the existing meter and output status projections,
