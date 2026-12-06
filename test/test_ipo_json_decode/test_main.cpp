@@ -1,6 +1,7 @@
 #include "climate/runtime/profile/IpoProfileJsonDecode.h"
 #include <cJSON.h>
 #include <cassert>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -38,6 +39,57 @@ static void assertRejected(const profile::IpoJsonDecodeResult& result) {
   assert(!result.admitted && result.status != profile::IpoJsonStatus::Ok);
 }
 
+// Isolated host-only hooks prove the decoder rejects before allocating.
+static std::size_t resourceAllocations = 0U;
+static void* countAllocation(std::size_t size) {
+  ++resourceAllocations;
+  return std::malloc(size);
+}
+
+static void testResourceBudget(const std::string& fixture) {
+  cJSON_Hooks hooks{countAllocation, std::free};
+  cJSON_InitHooks(&hooks);
+  const auto rejectWithoutAllocation = [](const std::string& input) {
+    resourceAllocations = 0U;
+    const auto result = decode(input);
+    assert(result.status == profile::IpoJsonStatus::ResourceLimit && !result.admitted);
+    assert(resourceAllocations == 0U);
+  };
+  const auto flat = [](std::size_t count) {
+    std::string json = "[";
+    for (std::size_t i = 0; i < count; ++i) {
+      if (i)
+        json += ',';
+      json += '0';
+    }
+    return json + ']';
+  };
+  const auto nested = [](std::size_t depth) {
+    return std::string(depth, '[') + "0" + std::string(depth, ']');
+  };
+  rejectWithoutAllocation(flat(16383U));
+  rejectWithoutAllocation(flat(profile::kMaximumIpoJsonStructure + 1U));
+  rejectWithoutAllocation(nested(profile::kMaximumIpoJsonDepth + 1U));
+  rejectWithoutAllocation(nested(512U));
+  resourceAllocations = 0U;
+  assertRejected(decode(flat(profile::kMaximumIpoJsonStructure)));
+  assert(resourceAllocations > 0U);
+  resourceAllocations = 0U;
+  assertRejected(decode(nested(profile::kMaximumIpoJsonDepth)));
+  assert(resourceAllocations > 0U);
+  assert(decode(fixture).admitted);
+  assert(fixture.size() <= profile::kMaximumIpoProfileJsonBytes);
+  assert(decode(fixture + std::string(profile::kMaximumIpoProfileJsonBytes - fixture.size(), ' '))
+             .admitted);
+  {
+    auto root = parse(fixture);
+    auto* label = member(cJSON_GetArrayItem(member(root.get(), "devices"), 0), "label");
+    assert(cJSON_SetValuestring(label, "escaped \" quote \\ [ { , ] }"));
+    assert(decodeTree(root.get()).admitted);
+  }
+  cJSON_InitHooks(nullptr);
+}
+
 void testProfileVerticalHost(const profile::DurableIpoProfile& decoded);
 
 int main(int argc, char** argv) {
@@ -45,6 +97,7 @@ int main(int argc, char** argv) {
   std::ifstream input(argv[1]);
   assert(input);
   const std::string fixture((std::istreambuf_iterator<char>(input)), {});
+  testResourceBudget(fixture);
   const auto decoded = decode(fixture);
   assert(decoded.admitted && decoded.status == profile::IpoJsonStatus::Ok);
   assert(decoded.profile.graph.actuator_count == 3U);
@@ -76,9 +129,19 @@ int main(int argc, char** argv) {
 
   root = parse(fixture);
   auto* devices = member(root.get(), "devices");
-  auto* extra = cJSON_Parse(R"({"id":"meter_1","label":"Meter","driver":"shelly.meter","locator":"shelly:meter_1","enabled":false})");
+  auto* extra = cJSON_Parse(
+      R"({"id":"meter_1","label":"Meter","driver":"shelly.meter","locator":"shelly:meter_1","enabled":false})");
   assert(extra && cJSON_AddItemToArray(devices, extra));
   assertRejected(decodeTree(root.get()));
+
+  root = parse(fixture);
+  {
+    auto* rows = member(root.get(), "devices");
+    auto* first = member(cJSON_GetArrayItem(rows, 0), "id");
+    auto* second = member(cJSON_GetArrayItem(rows, 1), "id");
+    assert(cJSON_SetValuestring(second, first->valuestring));
+    assertRejected(decodeTree(root.get()));
+  }
 
   root = parse(fixture);
   auto* signals = member(root.get(), "signals");
@@ -94,5 +157,6 @@ int main(int argc, char** argv) {
   assertRejected(decodeTree(root.get()));
   assertRejected(decode(fixture + " garbage"));
   assertRejected(decode(std::string(profile::kMaximumIpoProfileJsonBytes + 1U, ' ')));
-  assertRejected(decode(std::string("{\"kind\":\"duplicate\",") + fixture.substr(fixture.find('{') + 1U)));
+  assertRejected(
+      decode(std::string("{\"kind\":\"duplicate\",") + fixture.substr(fixture.find('{') + 1U)));
 }

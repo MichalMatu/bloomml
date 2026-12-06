@@ -2,6 +2,11 @@
 
 ## Active H1 continuation — 2026-12-06
 
+### IPO decoder resource checkpoint
+
+Host cJSON baseline peak requested memory: 12840 B reference, 1048578 B invalid flat array. Allocation-free preflight retains 32768 B limit, depth 8 and structure 1024. Over-budget inputs allocate zero cJSON memory in host tests. Borrowing tree-owned immutable identifiers reduces the ESP compiler decoder frame from 4352 to 1984 B. Focused IPO host tests PASS (0.44 s), including duplicate identifiers and escaped labels. Receipts: la-bloomml-mvp-ipo-decoder-resource-audit-20261206-v1, la-bloomml-mvp-ipo-json-resource-guard-host-20261206-v1, la-bloomml-mvp-ipo-decoder-stack-budget-host-20261206-v1. Host allocation and static stack measurements are not live ESP qualification. HTTP validation not implemented; no flash, persistence, RF or activation. H1 PARTIAL, H2/H3 not admitted, IPO activation CLOSED.
+
+
 ### Current MVP checkpoint — terminal-free exact RF approval, physical test pending
 
 Isolated combined RF maintenance profile only: on Outputs page long Back
