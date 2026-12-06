@@ -1,4 +1,4 @@
-"""Maintained offline IPO browser regression against a verified native-admin package."""
+"""Maintained offline native-admin browser regressions against a verified native-admin package."""
 
 import argparse
 import gzip
@@ -160,6 +160,236 @@ def run_ipo(browser, assets):
             context.close()
 
 
+def synthetic_payloads():
+    status = {
+        "kind": "bloomml.native-status",
+        "schema_version": 1,
+        "generation": 1,
+        "cycle": {
+            "input": {
+                "measurements": {
+                    "air_temperature_c": {"status": "fresh", "value": 24, "age_ms": 0},
+                    "relative_humidity_pct": {"status": "fresh", "value": 55, "age_ms": 0},
+                    "co2_ppm": {"status": "fresh", "value": 600, "age_ms": 0},
+                }
+            },
+            "decision": {"mode": "ml_shadow", "authoritative_ml": False, "runtime_status": "ok"},
+            "io_status": "fault",
+        },
+        "supervisor": {"mode": "boot_locked", "output_ready": False},
+        "outputs": {
+            "endpoints": [
+                {
+                    "endpoint_id": i,
+                    "requested": {"level": 0, "source": "climate"},
+                    "resolved": "off",
+                    "attempt": None,
+                    "last_successful_command": {"state": "on", "provenance": "restored"},
+                    "physical_observation": None,
+                }
+                for i in [1, 2, 3]
+            ]
+        },
+        "health": {"wifi": {"state": "ip_ready"}, "storage": None, "profile": None},
+    }
+    meters = {
+        "kind": "bloomml.shelly-meters",
+        "schema_version": 1,
+        "channels": [
+            {
+                "channel": i,
+                "available": True,
+                "age_ms": 500,
+                "output": i == 0,
+                "power_w": 0,
+                "voltage_v": 245,
+                "current_a": 0,
+                "energy_wh": 151,
+                "temperature_c": 42,
+            }
+            for i in [0, 1]
+        ],
+    }
+    network = {
+        "schema_version": 1,
+        "configured_mode": "ap_sta",
+        "active_mode": "ap_sta",
+        "sta_ip": "192.168.1.20",
+        "ap_ip": "192.168.4.1",
+        "configuration_available": True,
+        "setup_access": True,
+        "ap_protected": False,
+        "operation": "idle",
+    }
+    scan = {
+        "state": "ready",
+        "networks": [{"ssid_hex": "546573742d57694669", "rssi": -45, "supported": True}],
+    }
+    status["local_clock"] = {"valid": True, "unix_time_s": 1796592996, "last_ntp_sync_unix_s": None}
+    return {
+        "/api/v1/status": status,
+        "/api/v1/shelly": meters,
+        "/api/v1/network": network,
+        "/api/v1/network/scan": scan,
+    }
+
+
+def run_inventory(browser, assets):
+    for name, viewport in VIEWPORTS.items():
+        context = browser.new_context(viewport=viewport, locale="pl-PL", service_workers="block")
+        try:
+            payloads = synthetic_payloads()
+            phase = "healthy"
+            observed = set()
+
+            def response(path):
+                observed.add((phase, path))
+                if phase == "offline" or (phase == "meter_failure" and path.endswith("/shelly")):
+                    return None
+                return payloads[path]
+
+            routes = OfflineRoutes(
+                assets,
+                {
+                    path: lambda path=path: response(path)
+                    for path in ("/api/v1/status", "/api/v1/shelly")
+                },
+            )
+            context.route("**/*", routes.handle)
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(ORIGIN + "/", wait_until="domcontentloaded")
+            page.get_by_role("button", name="Sockets", exact=True).click()
+
+            def card(title):
+                return page.locator('[data-slot="card"]:visible').filter(
+                    has=page.locator('[data-slot="card-title"]').get_by_text(title, exact=True)
+                )
+
+            def row(title, label):
+                return card(title).get_by_text(label, exact=True).locator("..").locator("dd")
+
+            def available():
+                for i in [1, 2]:
+                    expect(row(f"Shelly {i}", "Moc")).to_have_text("0 W", timeout=12000)
+                    expect(row(f"Shelly {i}", "Przekaźnik")).to_have_text("ON" if i == 1 else "OFF")
+                    expect(row(f"Shelly {i}", "Napięcie")).to_have_text("245 V")
+                for i in [1, 2, 3]:
+                    expect(row(f"Wyjście {i}", "Odczyt fizyczny")).to_have_text("Niedostępne")
+                    expect(row(f"Wyjście {i}", "Ostatnia komenda")).to_have_text("ON · odtworzona")
+                expect(page.get_by_role("button", name="Refresh RF permission")).to_be_enabled()
+
+            available()
+            phase = "meter_failure"
+            expect(row("Shelly 1", "Moc")).to_have_text("Niedostępne", timeout=12000)
+            expect(row("Shelly 2", "Przekaźnik")).to_have_text("Niedostępne")
+            expect(row("Wyjście 1", "Rozstrzygnięcie")).to_have_text("OFF")
+            phase = "offline"
+            expect(page.get_by_role("button", name="Refresh RF permission")).to_be_disabled(
+                timeout=12000
+            )
+            expect(card("Wyjścia")).to_be_visible()
+            expect(card("Wyjście 1")).to_have_count(0)
+            for i in [1, 2]:
+                expect(row(f"Shelly {i}", "Moc")).to_have_text("Niedostępne")
+            phase = "recovered"
+            available()
+            assert {
+                ("meter_failure", "/api/v1/shelly"),
+                ("offline", "/api/v1/status"),
+                ("recovered", "/api/v1/status"),
+                ("recovered", "/api/v1/shelly"),
+            } <= observed, observed
+            routes.verify(errors)
+            print("OFFLINE_INVENTORY_PASS", name, sorted(observed), flush=True)
+        finally:
+            context.close()
+
+
+LAYOUT_MEASURE = """() => {
+    const root = document.documentElement;
+    const visible = e => e.getClientRects().length > 0 &&
+        getComputedStyle(e).visibility !== 'hidden';
+    const clip = [];
+    for (const e of document.querySelectorAll(
+        'button,input,select,[role=combobox],dt,dd,[data-slot=card-title]'
+    )) {
+        if (!visible(e)) continue;
+        const r = e.getBoundingClientRect();
+        if (r.width < 1) continue;
+        const c = e.closest('[data-slot=card]')?.getBoundingClientRect();
+        if (r.left < -2 || r.right > root.clientWidth + 2 ||
+            (c && (r.left < c.left - 2 || r.right > c.right + 2))) {
+            clip.push({tag:e.tagName,text:(e.getAttribute('aria-label') ||
+                e.textContent || e.id || '').trim().slice(0,100),
+                left:Math.round(r.left),right:Math.round(r.right),
+                cardRight:c ? Math.round(c.right) : null});
+        }
+    }
+    return {clientWidth:root.clientWidth,scrollWidth:root.scrollWidth,
+        clip:clip.slice(0,20),clippedCount:clip.length};
+}"""
+
+
+def run_layout(browser, assets):
+    cases = 0
+    issues = []
+    for viewport in VIEWPORTS.values():
+        for theme in ("light", "dark"):
+            context = browser.new_context(
+                viewport=viewport, locale="pl-PL", color_scheme=theme, service_workers="block"
+            )
+            try:
+                payloads = synthetic_payloads()
+                routes = OfflineRoutes(
+                    assets, {path: lambda path=path: payloads[path] for path in payloads}
+                )
+                context.route("**/*", routes.handle)
+                page = context.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.goto(ORIGIN + "/", wait_until="domcontentloaded")
+                for _ in range(3):
+                    if page.locator("html").evaluate("(e,t)=>e.classList.contains(t)", theme):
+                        break
+                    page.get_by_role("button", name="Change theme").click()
+                expect(page.locator("html")).to_have_class(re.compile(r"\b" + theme + r"\b"))
+                for tab, marker in [
+                    ("Dashboard", "Zegar RTC"),
+                    ("Sockets", "Manual RF control (lab)"),
+                    ("IPO", "Szkic offline · bez apply"),
+                    ("Network", "Wi-Fi status"),
+                ]:
+                    page.get_by_role("button", name=tab, exact=True).click()
+                    expect(
+                        page.get_by_text(marker, exact=True).and_(page.locator(":visible"))
+                    ).to_be_visible(timeout=12000)
+                    if tab in ("Dashboard", "Sockets"):
+                        expect(
+                            page.get_by_text("Shelly 1", exact=True).and_(page.locator(":visible"))
+                        ).to_be_visible(timeout=12000)
+                    if tab == "Network":
+                        expect(page.get_by_text("192.168.1.20", exact=True)).to_be_visible(
+                            timeout=12000
+                        )
+                    page.evaluate("document.fonts.ready")
+                    measured = page.evaluate(LAYOUT_MEASURE)
+                    cases += 1
+                    print("LAYOUT_AUDIT", viewport["width"], theme, tab, measured, flush=True)
+                    if (
+                        measured["scrollWidth"] > measured["clientWidth"] + 2
+                        or measured["clippedCount"]
+                    ):
+                        issues.append((viewport["width"], theme, tab, measured))
+                routes.verify(errors)
+            finally:
+                context.close()
+    assert cases == 16, cases
+    assert not issues, issues
+    print("LAYOUT_AUDIT_PASS", cases, flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", type=Path, required=True)
@@ -167,6 +397,12 @@ def main():
         "--source-sha", required=True, help="Caller-supplied bundle source provenance"
     )
     parser.add_argument("--manifest-sha256", required=True)
+    parser.add_argument(
+        "--scenario",
+        action="append",
+        choices=("ipo", "inventory", "layout"),
+        help="Repeat to select focused scenarios; default runs all.",
+    )
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", args.source_sha):
         parser.error("--source-sha must be a full Git SHA")
@@ -177,10 +413,12 @@ def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True)
         try:
-            run_ipo(browser, assets)
+            scenarios = {"ipo": run_ipo, "inventory": run_inventory, "layout": run_layout}
+            for name in dict.fromkeys(args.scenario or scenarios):
+                scenarios[name](browser, assets)
         finally:
             browser.close()
-    print("IPO_OFFLINE_REGRESSION_PASS_NO_DEVICE_CONTACT_NO_ACTIVATION")
+    print("NATIVE_ADMIN_OFFLINE_REGRESSION_PASS_NO_DEVICE_CONTACT_NO_ACTIVATION")
 
 
 if __name__ == "__main__":

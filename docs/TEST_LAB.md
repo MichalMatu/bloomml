@@ -21,7 +21,11 @@ obtain the expected manifest digest from the build receipt. The runner verifies
 the manifest and each asset, intercepts every browser request on an isolated
 origin, rejects unexpected requests, and uses no live API. IPO edit/navigation,
 export/import, reset and malformed-import preservation are covered at desktop
-and mobile. No firmware or hardware acceptance is implied. Existing
+and mobile. The same runner covers inventory partial meter failure, full
+disconnect and recovery without inferred physical acknowledgement, and 16
+layout cases (four tabs, desktop/mobile, light/dark). Use repeated
+`--scenario ipo`, `--scenario inventory` or `--scenario layout` to select
+focused checks; the default runs all three. No firmware or hardware acceptance is implied. Existing
 `tools/check_local_network_browser.py` remains the separate network simulation.
 
 ## TL01 inventory
