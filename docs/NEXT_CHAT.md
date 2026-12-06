@@ -2,6 +2,42 @@
 
 ## Active H1 continuation — 2026-12-06
 
+### Current MVP checkpoint — local device inventory installed
+
+Local HTTP Sockets tab reuses the existing meter and output status projections,
+shared cards and existing polling; no new firmware owner, task or API write.
+Both Shelly and configured RF endpoints 1/2/3 are visible. Command history
+remains distinct from independent physical feedback. Dashboard/Sockets
+navigation retains the observer loop; HTTPS historical path is unchanged.
+Manual switching remains unavailable in local HTTP.
+11 focused web tests, lint, typecheck, synthetic mobile browser and ESP-IDF
+build passed. Exact installed candidate build/h1-mvp-local-device-panel-v1,
+base 93ad466, tracked diff SHA256
+96b969bba04dd0291df4d7464d731925d84220f7230c5a98b1fb22e0c15d6aa3,
+app SHA256 8a98bed15058621313a65f4ae04b0d4672ebeb70e5ae334874a93aca0f2b990e.
+1745056 B (+160 B), 58% partition free. Verified exact flash and unchanged
+partition. 45 s smoke: no panic/overruns, RF boot locked, no transmission
+or relay writes, both meters readable, all five IPO inputs valid by late
+status, SD/e-ink operational. Final free internal heap 70699 B,
+PSRAM 8031612 B. One network GET timeout recovered on retry; underlying
+intermittent HTTP timeout is not resolved. All live assets matched, mobile
+Sockets and Dashboard browser smoke passed. No full soak claimed.
+Rollback: build/h1-mvp-meter-panel-v1, app SHA256
+4745c906d06dc0fb0ed37d3f9093fc7f6fe86ec10ae09a95cd3c2e87d98ec2a0.
+Receipts: la-bloomml-h1-mvp-local-device-panel-build-20261206-v2,
+la-bloomml-h1-mvp-local-device-panel-firmware-20261206-v1,
+la-bloomml-h1-mvp-local-device-panel-install-20261206-v1.
+Next: assess minimal typed manual request integration through existing
+SocketApi, SocketHttpMailbox, SocketMaintenanceBridge and maintenance owner.
+Do not add raw HTTP proxy, duplicate owner, unauthenticated physical writes
+or automatic maintenance entry. Separate local HTTP read access from explicit
+bounded operator-present admission. Shelly actuator roles remain unverified;
+read-only target config is not actuation admission. Host-test first; keep
+H1 partial, H2/H3 not admitted and IPO activation closed. Continue the
+MVP skeleton rather than adding unrelated UI polish.
+
+
+
 ### Current MVP checkpoint — Shelly dashboard installed
 
 The local HTTP dashboard presents both meter channels with relay readback,

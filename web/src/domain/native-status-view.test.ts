@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { projectNativeStatus } from "./native-status-view"
+import { projectDeviceSections, projectNativeStatus } from "./native-status-view"
 import type { NativeStatusEvidence } from "./native-status-view"
 
 function sample(): NativeStatusEvidence {
@@ -31,6 +31,15 @@ function sample(): NativeStatusEvidence {
 }
 
 describe("offline native-status presentation", () => {
+  it("uses only actual meter and output evidence in the local device inventory", () => {
+    const meter = { title: "Shelly 1", rows: [{ label: "Moc", value: "0 W" }] }
+    const devices = projectDeviceSections(projectNativeStatus(sample()), [meter])
+    expect(devices.map(s => s.title)).toEqual(["Shelly 1", "Wyjście 1"])
+    expect(devices[1].rows.at(-1)?.value).toBe("Niedostępne")
+    const offline = projectDeviceSections(projectNativeStatus(null), [])
+    expect(offline.map(s => s.title)).toEqual(["Wyjścia"])
+    expect(offline.flatMap(s => s.rows).every(r => r.value === "Niedostępne")).toBe(true)
+  })
   it("uses unavailable rather than synthetic zero on missing evidence", () => {
     const sections = projectNativeStatus(null)
     expect(sections.flatMap(s => s.rows).every(r => r.value === "Niedostępne")).toBe(true)

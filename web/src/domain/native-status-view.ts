@@ -36,8 +36,16 @@ export type NativeStatusEvidence = {
 }
 
 export type StatusSection = {
+  kind?: "output"
   title: string
   rows: { label: string; value: string }[]
+}
+
+export function projectDeviceSections(
+  status: StatusSection[],
+  meters: StatusSection[]
+): StatusSection[] {
+  return [...meters, ...status.filter(section => section.kind === "output")]
 }
 
 const unavailable = "Niedostępne"
@@ -59,6 +67,7 @@ function endpointSection(endpoint: Endpoint): StatusSection {
   const last = endpoint.last_successful_command
   const physical = endpoint.physical_observation
   return {
+    kind: "output",
     title: "Wyjście " + endpoint.endpoint_id,
     rows: [
       row("Żądanie", request ? (request.level * 100).toFixed(0) + "% · " + request.source : unavailable),
@@ -90,7 +99,7 @@ export function projectNativeStatus(evidence: NativeStatusEvidence | null): Stat
       row("Decyzja", decision ? (decision.authoritative_ml ? "ML" : "Rule") + " · " + decision.runtime_status : unavailable),
       row("Stan zabezpieczeń", evidence ? evidence.supervisor.mode + " · " + evidence.cycle.io_status : unavailable),
     ] },
-    ...(endpoints?.length ? endpoints.map(endpointSection) : [{ title: "Wyjścia", rows: [
+    ...(endpoints?.length ? endpoints.map(endpointSection) : [{ kind: "output" as const, title: "Wyjścia", rows: [
       row("Żądanie"), row("Wykonanie"), row("Odczyt fizyczny"),
     ] }]),
     { title: "Urządzenie", rows: [

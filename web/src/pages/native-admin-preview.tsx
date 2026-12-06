@@ -14,7 +14,10 @@ import { NativeSocketsPage } from "@/pages/native-sockets-page"
 import { NativeNetworkPage } from "@/pages/native-network-page"
 import { useTheme } from "@/components/theme-provider"
 import { IpoSetupPage } from "@/pages/ipo-setup-page"
-import { projectNativeStatus } from "@/domain/native-status-view"
+import {
+  projectDeviceSections,
+  projectNativeStatus,
+} from "@/domain/native-status-view"
 import { readLocalStatus } from "@/domain/native-local-status"
 import {
   readShellyMeters,
@@ -23,6 +26,35 @@ import {
 import type { StatusSection } from "@/domain/native-status-view"
 import { Input } from "@/components/ui/input"
 import { nativeSession, validNativePassword } from "@/domain/native-session"
+
+function NativeStatusCards({ sections }: { sections: StatusSection[] }) {
+  return (
+    <>
+      {sections.map((section) => (
+        <Card key={section.title}>
+          <CardHeader>
+            <CardTitle>{section.title}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl>
+              {section.rows.map((field) => (
+                <AppStyled
+                  layout="flexItemsCenterJustifyBetweenGap3"
+                  key={field.label}
+                >
+                  <dt>{field.label}</dt>
+                  <dd>
+                    <AppMutedText>{field.value}</AppMutedText>
+                  </dd>
+                </AppStyled>
+              ))}
+            </dl>
+          </CardContent>
+        </Card>
+      ))}
+    </>
+  )
+}
 
 function NativeAdminPanel({
   onLogout,
@@ -35,6 +67,7 @@ function NativeAdminPanel({
     "status"
   )
   const localHttp = window.location.protocol === "http:"
+  const observe = localHttp && (page === "status" || page === "sockets")
   const { theme, setTheme } = useTheme()
   const [sections, setSections] = useState<StatusSection[]>(() =>
     projectNativeStatus(null)
@@ -42,7 +75,7 @@ function NativeAdminPanel({
   const [connected, setConnected] = useState(false)
   const [meters, setMeters] = useState<StatusSection[]>([])
   useEffect(() => {
-    if (!localHttp || page !== "status") return
+    if (!observe) return
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     async function refresh() {
@@ -66,9 +99,9 @@ function NativeAdminPanel({
       controller.abort()
       clearTimeout(timer)
     }
-  }, [localHttp, page])
+  }, [observe])
   useEffect(() => {
-    if (!localHttp || page !== "status") return
+    if (!observe) return
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     async function refreshMeters() {
@@ -86,7 +119,16 @@ function NativeAdminPanel({
       controller.abort()
       clearTimeout(timer)
     }
-  }, [localHttp, page])
+  }, [observe])
+  const currentMeters = connected ? meters : unavailableShellyMeters(meters)
+  function navigate(next: typeof page) {
+    if (!observe && localHttp && (next === "status" || next === "sockets")) {
+      setConnected(false)
+      setSections(projectNativeStatus(null))
+      setMeters(unavailableShellyMeters)
+    }
+    setPage(next)
+  }
   return (
     <>
       <AppNavigation label="BloomML">
@@ -94,23 +136,18 @@ function NativeAdminPanel({
           type="button"
           variant={page === "status" ? "default" : "outline"}
           aria-pressed={page === "status"}
-          onClick={() => {
-            if (page !== "status") setMeters(unavailableShellyMeters)
-            setPage("status")
-          }}
+          onClick={() => navigate("status")}
         >
           Dashboard
         </Button>
-        {!localHttp && (
-          <Button
-            type="button"
-            variant={page === "sockets" ? "default" : "outline"}
-            aria-pressed={page === "sockets"}
-            onClick={() => setPage("sockets")}
-          >
-            Sockets
-          </Button>
-        )}
+        <Button
+          type="button"
+          variant={page === "sockets" ? "default" : "outline"}
+          aria-pressed={page === "sockets"}
+          onClick={() => navigate("sockets")}
+        >
+          Sockets
+        </Button>
         <Button
           type="button"
           variant={page === "ipo" ? "default" : "outline"}
@@ -157,33 +194,25 @@ function NativeAdminPanel({
               </Badge>
             }
           />
-          {[
-            ...sections,
-            ...(connected ? meters : unavailableShellyMeters(meters)),
-          ].map((section) => (
-            <Card key={section.title}>
-              <CardHeader>
-                <CardTitle>{section.title}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <dl>
-                  {section.rows.map((field) => (
-                    <AppStyled
-                      layout="flexItemsCenterJustifyBetweenGap3"
-                      key={field.label}
-                    >
-                      <dt>{field.label}</dt>
-                      <dd>
-                        <AppMutedText>{field.value}</AppMutedText>
-                      </dd>
-                    </AppStyled>
-                  ))}
-                </dl>
-              </CardContent>
-            </Card>
-          ))}
+          <NativeStatusCards sections={[...sections, ...currentMeters]} />
         </AppPage>
       </div>
+      {localHttp && page === "sockets" && (
+        <AppPage>
+          <AppPageHeader
+            title="Sockets"
+            description="Meter readings and configured output evidence. Manual switching is not enabled in the local HTTP panel."
+            badges={
+              <Badge variant="outline">
+                {connected ? "Connected" : "Offline"}
+              </Badge>
+            }
+          />
+          <NativeStatusCards
+            sections={projectDeviceSections(sections, currentMeters)}
+          />
+        </AppPage>
+      )}
       {!localHttp && (
         <div hidden={page !== "sockets"}>
           <NativeSocketsPage onSessionExpired={onSessionExpired} />
