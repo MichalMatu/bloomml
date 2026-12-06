@@ -1023,6 +1023,13 @@ target_compile_features(native_admin_clock_trust_tests PRIVATE cxx_std_17)
 target_compile_options(native_admin_clock_trust_tests PRIVATE -Wall -Wextra -Wpedantic)
 add_test(NAME native_admin_clock_trust_tests COMMAND native_admin_clock_trust_tests)
 
+add_executable(network_clock_sample_tests
+  "${PROJECT_ROOT}/test/test_network_clock_sample/test_main.cpp")
+target_include_directories(network_clock_sample_tests PRIVATE "${PROJECT_ROOT}/src")
+target_compile_features(network_clock_sample_tests PRIVATE cxx_std_17)
+target_compile_options(network_clock_sample_tests PRIVATE -Wall -Wextra -Wpedantic)
+add_test(NAME network_clock_sample_tests COMMAND network_clock_sample_tests)
+
 add_executable(native_admin_clock_evidence_tests
   "${PROJECT_ROOT}/test/test_native_admin_clock_evidence/test_main.cpp")
 target_include_directories(native_admin_clock_evidence_tests PRIVATE

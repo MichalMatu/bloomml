@@ -62,6 +62,11 @@ private:
   enum class LocalResult { Idle, Pending, Saved, Failed };
   LocalResult local_result_{LocalResult::Idle};
   void runLocal() noexcept;
+  void observeNetworkClock(const WifiReadiness& sta) noexcept;
+  void stopNetworkClock() noexcept;
+  bool network_clock_started_{};
+  std::uint32_t network_clock_started_generation_{};
+  std::uint64_t network_clock_retry_ms_{};
 #endif
   mutable portMUX_TYPE lock_ = portMUX_INITIALIZER_UNLOCKED;
   State state_{State::Idle};
