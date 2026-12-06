@@ -174,7 +174,7 @@ def synthetic_payloads():
                 }
             },
             "decision": {"mode": "ml_shadow", "authoritative_ml": False, "runtime_status": "ok"},
-            "io_status": "fault",
+            "io_status": "actuator_fault_latched",
         },
         "supervisor": {"mode": "boot_locked", "output_ready": False},
         "outputs": {
@@ -246,6 +246,13 @@ def run_inventory(browser, assets):
                 observed.add((phase, path))
                 if phase == "offline" or (phase == "meter_failure" and path.endswith("/shelly")):
                     return None
+                if phase == "malformed" and path.endswith("/status"):
+                    invalid = json.loads(json.dumps(payloads[path]))
+                    invalid["outputs"]["endpoints"][0]["physical_observation"] = {
+                        "state": "on",
+                        "independent": "false",
+                    }
+                    return invalid
                 return payloads[path]
 
             routes = OfflineRoutes(
@@ -295,6 +302,16 @@ def run_inventory(browser, assets):
                 expect(row(f"Shelly {i}", "Moc")).to_have_text("Niedostępne")
             phase = "recovered"
             available()
+            phase = "malformed"
+            expect(page.get_by_role("button", name="Refresh RF permission")).to_be_disabled(
+                timeout=12000
+            )
+            expect(card("Wyjście 1")).to_have_count(0)
+            for i in [1, 2]:
+                expect(row(f"Shelly {i}", "Moc")).to_have_text("Niedostępne")
+            phase = "recovered"
+            available()
+            assert ("malformed", "/api/v1/status") in observed
             assert {
                 ("meter_failure", "/api/v1/shelly"),
                 ("offline", "/api/v1/status"),

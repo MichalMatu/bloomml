@@ -105,3 +105,66 @@ describe("serialized local observation", () => {
     expect(meters).not.toHaveBeenCalled()
   })
 })
+
+describe("local status projection wire boundary", () => {
+  function frame() {
+    return {
+      kind: "bloomml.native-status", schema_version: 1, generation: 1,
+      cycle: {
+        input: { measurements: {
+          air_temperature_c: { status: "fresh", value: 0, age_ms: 0 },
+          relative_humidity_pct: { status: "stale", value: 55, age_ms: 31000 },
+          co2_ppm: { status: "invalid", value: null, age_ms: 1 },
+        } },
+        decision: { mode: "ml_shadow", authoritative_ml: false, runtime_status: "ok",
+          rule_safe: { exhaust_fan: 0 }, ml_safe: { exhaust_fan: 0.5 } },
+        io_status: "actuator_fault_latched",
+      },
+      supervisor: { mode: "boot_locked", output_ready: false },
+      outputs: { endpoints: [{
+        endpoint_id: 1, requested: { level: 0, source: "climate" }, resolved: "off",
+        attempt: null, last_successful_command: { state: "on", provenance: "restored" },
+        physical_observation: { state: "on", independent: false },
+      }] },
+      health: { wifi: { state: "ip_ready" },
+        storage: { backend: "sd", sd_mounted: false, write_errors: 0, queue_drops: 0 },
+        profile: { active_origin: "builtin_mint", active_generation: 0, stored_generation: 4 } },
+      local_clock: { valid: false, unix_time_s: null, last_ntp_sync_unix_s: null },
+    }
+  }
+
+  it("preserves valid zero, stale/invalid, restored history and separate profile generations", () => {
+    const rows = decodeLocalStatus(frame())
+    expect(rows[0].rows.map(r => r.value)).toEqual(["0 °C", "55 % · nieaktualny", "Nieprawidłowy"])
+    expect(rows[2].rows.at(-1)?.value).toBe("Niedostępne")
+    expect(rows[2].rows[3].value).toBe("ON · odtworzona")
+    expect(rows.at(-1)?.rows[2].value).toContain("aktywny: 0 · zapisany: 4")
+  })
+
+  it.each([
+    ["truthy physical flag", (f: ReturnType<typeof frame>) => Object.assign(f.outputs.endpoints[0].physical_observation, { independent: "false" })],
+    ["duplicate output", (f: ReturnType<typeof frame>) => f.outputs.endpoints.push({...f.outputs.endpoints[0]})],
+    ["invalid output ID", (f: ReturnType<typeof frame>) => { f.outputs.endpoints[0].endpoint_id = 65535 }],
+    ["unbounded output request", (f: ReturnType<typeof frame>) => { f.outputs.endpoints[0].requested.level = 1.5 }],
+    ["unknown provenance", (f: ReturnType<typeof frame>) => { f.outputs.endpoints[0].last_successful_command.provenance = "unknown" }],
+    ["unknown measurement state", (f: ReturnType<typeof frame>) => { f.cycle.input.measurements.air_temperature_c.status = "mystery" }],
+    ["nonfinite measurement", (f: ReturnType<typeof frame>) => { f.cycle.input.measurements.air_temperature_c.value = Infinity }],
+    ["negative measurement age", (f: ReturnType<typeof frame>) => { f.cycle.input.measurements.air_temperature_c.age_ms = -1 }],
+    ["truthy ML authority", (f: ReturnType<typeof frame>) => Object.assign(f.cycle.decision, { authoritative_ml: "false" })],
+    ["contradictory Shadow authority", (f: ReturnType<typeof frame>) => { f.cycle.decision.authoritative_ml = true }],
+    ["truthy storage flag", (f: ReturnType<typeof frame>) => Object.assign(f.health.storage, { sd_mounted: "false" })],
+    ["invalid profile generation", (f: ReturnType<typeof frame>) => { f.health.profile.active_generation = -1 }],
+    ["invalid clock flag", (f: ReturnType<typeof frame>) => Object.assign(f.local_clock, { valid: "false" })],
+    ["invalid clock time", (f: ReturnType<typeof frame>) => Object.assign(f.local_clock, { valid: true, unix_time_s: 1 })],
+  ] as const)("rejects %s instead of displaying malformed evidence", (_name, mutate) => {
+    const input = frame()
+    mutate(input)
+    expect(() => decodeLocalStatus(input)).toThrow()
+  })
+
+  it("accepts independent physical evidence only with a real boolean true", () => {
+    const input = frame()
+    input.outputs.endpoints[0].physical_observation.independent = true
+    expect(decodeLocalStatus(input)[2].rows.at(-1)?.value).toBe("ON · niezależny")
+  })
+})
