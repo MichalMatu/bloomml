@@ -252,6 +252,10 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   if (observer != nullptr) {
     auto evidence = admin::makeCycleEvidence(step_observation, loop_result, decision);
     evidence.rtc = rtc_sampled ? rtc_snapshot : ClimateWallClockSnapshot{};
+    if (services_.support.last_ntp_sync_unix_s != nullptr) {
+      evidence.local_clock_visible = true;
+      evidence.last_ntp_sync_unix_s = *services_.support.last_ntp_sync_unix_s;
+    }
     evidence.supervisor = {true, services_.outputs.lifecycle.mode(),
                            services_.outputs.execution_status.transport_available,
                            services_.outputs.execution_status.output_ready};

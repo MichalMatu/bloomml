@@ -404,6 +404,9 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
       native_admin_ready = &*native_admin;
   }
 #endif
+#ifdef BLOOMML_LOCAL_HTTP
+  std::uint64_t last_ntp_sync_unix_s = 0U;
+#endif
   runtime::RealInputRuntimeServices services{
       {lamp_temperature, configured_clock, profile_owner},
       application,
@@ -429,6 +432,9 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   };
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
   services.support.local_rf_panel = &local_panel;
+#endif
+#ifdef BLOOMML_LOCAL_HTTP
+  services.support.last_ntp_sync_unix_s = &last_ntp_sync_unix_s;
 #endif
   runtime::RealInputRuntimeCoordinator coordinator(services);
 #ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
@@ -538,6 +544,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
         if (ok) {
           network_rtc_corrected = true;
           network_rtc_corrected_ms = rtc_now_ms;
+          last_ntp_sync_unix_s = network_utc_s;
         }
         ESP_LOGI("LocalNtp",
                  "RTC_SYNC source=ntp ok=%d utc_s=%llu elapsed_us=%llu locked_profile=1", ok,

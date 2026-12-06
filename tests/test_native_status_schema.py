@@ -109,6 +109,25 @@ def test_unavailable_measurement_cannot_claim_numeric_value(value):
     assert not VALIDATOR.is_valid(data)
 
 
+def test_local_clock_optional_and_explicit_validity():
+    data = frame()
+    VALIDATOR.validate(data)
+    data["local_clock"] = {
+        "valid": True,
+        "unix_time_s": 1796588733,
+        "last_ntp_sync_unix_s": 1796588730,
+    }
+    VALIDATOR.validate(data)
+    data["local_clock"]["valid"] = False
+    assert not VALIDATOR.is_valid(data)
+    data["local_clock"]["unix_time_s"] = None
+    VALIDATOR.validate(data)
+    data["local_clock"]["last_ntp_sync_unix_s"] = None
+    VALIDATOR.validate(data)
+    data["local_clock"]["last_ntp_sync_unix_s"] = 1
+    assert not VALIDATOR.is_valid(data)
+
+
 def test_unavailable_transport_cannot_be_ready():
     data = frame()
     data["supervisor"]["output_ready"] = True

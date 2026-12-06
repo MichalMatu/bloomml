@@ -41,8 +41,11 @@ struct CycleEvidence {
   SupervisorEvidence supervisor{};
   OutputHistory outputs{};
   HealthEvidence health{};
-  // Internal schedule-clock evidence only; not serialized or operator trust.
+  // Same schedule-clock evidence, never a new read or operator admission.
   ClimateWallClockSnapshot rtc{};
+  // Read-only local HTTP diagnostic, absent in other profiles.
+  bool local_clock_visible = false;
+  std::uint64_t last_ntp_sync_unix_s = 0U;
 };
 
 // Project only evidence from this cycle. Failed or diagnostic-only execution

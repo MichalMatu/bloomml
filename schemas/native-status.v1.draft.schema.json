@@ -213,6 +213,66 @@
         }
       ]
     },
+    "local_clock": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional local HTTP schedule-clock observation only. Unix UTC seconds are sampled RTC time; last_ntp_sync_unix_s is a historical successful automatic write during this boot, not source authentication, battery health, or commissioning admission.",
+      "required": [
+        "valid",
+        "unix_time_s",
+        "last_ntp_sync_unix_s"
+      ],
+      "properties": {
+        "valid": {
+          "type": "boolean"
+        },
+        "unix_time_s": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 946684800,
+              "maximum": 7258118399
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_ntp_sync_unix_s": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1577836800,
+              "maximum": 4102444799
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "valid": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "unix_time_s": {
+            "type": "integer"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "unix_time_s": {
+            "type": "null"
+          }
+        }
+      }
+    },
     "health": {
       "type": "object",
       "additionalProperties": false,

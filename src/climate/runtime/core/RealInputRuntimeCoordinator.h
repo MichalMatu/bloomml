@@ -86,6 +86,8 @@ struct RealInputRuntimeSupportServices final {
   admin::EspNativeAdmin* native_admin{nullptr};
   bool (*socket_ready)(output::OutputEndpointId, admin::SocketTransport) noexcept = nullptr;
   admin::EspLocalHttpPanel* local_rf_panel{nullptr};
+  // Main runtime owner only; nullptr outside the local HTTP profile.
+  const std::uint64_t* last_ntp_sync_unix_s{nullptr};
 };
 
 struct RealInputRuntimeServices final {

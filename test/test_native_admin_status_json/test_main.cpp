@@ -115,6 +115,26 @@ int main(int argc, char** argv) {
     std::puts(buffer);
   check(encodeNativeStatus(snapshot, buffer, size) == 0U && buffer[0] == '\0');
   check(encodeNativeStatus(snapshot, buffer, size + 1U) == size);
+  check(std::strstr(buffer, "\"local_clock\"") == nullptr);
+  e.local_clock_visible = true;
+  e.rtc = {true, 1796588733U};
+  e.last_ntp_sync_unix_s = 1796588730U;
+  check(encodeNativeStatus(snapshot, buffer, sizeof(buffer)) > 0U);
+  check(std::strstr(buffer, "\"local_clock\":{\"valid\":true,\"unix_time_s\":1796588733,\"last_ntp_"
+                            "sync_unix_s\":1796588730}") != nullptr);
+  e.rtc = {};
+  check(encodeNativeStatus(snapshot, buffer, sizeof(buffer)) > 0U);
+  check(std::strstr(buffer, "\"local_clock\":{\"valid\":false,\"unix_time_s\":null,\"last_ntp_sync_"
+                            "unix_s\":1796588730}") != nullptr);
+  e.last_ntp_sync_unix_s = 0U;
+  check(encodeNativeStatus(snapshot, buffer, sizeof(buffer)) > 0U);
+  check(std::strstr(buffer, "\"last_ntp_sync_unix_s\":null") != nullptr);
+  e.rtc = {true, 0U};
+  check(encodeNativeStatus(snapshot, buffer, sizeof(buffer)) == 0U && buffer[0] == '\0');
+  e.rtc = {};
+  e.last_ntp_sync_unix_s = 1U;
+  check(encodeNativeStatus(snapshot, buffer, sizeof(buffer)) == 0U && buffer[0] == '\0');
+  e.last_ntp_sync_unix_s = 0U;
   e.outputs.entries[1].endpoint = e.outputs.entries[0].endpoint;
   check(encodeNativeStatus(snapshot, buffer, sizeof(buffer)) == 0U);
 }

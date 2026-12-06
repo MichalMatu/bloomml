@@ -88,6 +88,31 @@ describe("offline native-status presentation", () => {
     expect(projectNativeStatus(evidence)[2].rows[4].value).toBe("ON · niezależny")
   })
 
+  it("shows only observed RTC time and historical NTP sync in Warsaw time", () => {
+    const evidence = sample()
+    const value = (label: string, input: NativeStatusEvidence | null = evidence) =>
+      projectNativeStatus(input).at(-1)?.rows.find(r => r.label === label)?.value
+    const rtc = "Zegar RTC"
+    const ntp = "Ostatnia synchronizacja NTP (od rozruchu)"
+    expect(value(rtc)).toBe("Niedostępne")
+    expect(value(ntp)).toBe("Niedostępne")
+    const utc = Date.UTC(2026, 11, 6, 20, 0, 0) / 1000
+    evidence.local_clock = { valid: true, unix_time_s: utc, last_ntp_sync_unix_s: utc - 60 }
+    expect(value(rtc)).toContain("21:00:00 · Warszawa")
+    expect(value(ntp)).toContain("20:59:00 · Warszawa")
+    evidence.local_clock.valid = false
+    evidence.local_clock.unix_time_s = null
+    expect(value(rtc)).toBe("Nieprawidłowy")
+    expect(value(ntp)).toContain("20:59:00 · Warszawa")
+    evidence.local_clock.valid = true
+    evidence.local_clock.unix_time_s = NaN
+    evidence.local_clock.last_ntp_sync_unix_s = 0
+    expect(value(rtc)).toBe("Niedostępne")
+    expect(value(ntp)).toBe("Niedostępne")
+    expect(value(rtc, null)).toBe("Niedostępne")
+    expect(value(ntp, null)).toBe("Niedostępne")
+  })
+
   it("retains stored and active generations separately and clears on unavailable frame", () => {
     const evidence = sample()
     expect(projectNativeStatus(evidence).at(-1)?.rows[2].value).toContain("aktywny: 0 · zapisany: 4")

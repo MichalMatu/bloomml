@@ -28,6 +28,8 @@ export type NativeStatusEvidence = {
     decision: { mode: "rule" | "ml_shadow" | "ml_active"; authoritative_ml: boolean; runtime_status: string; rule_safe?: PolicyLevels | null; ml_safe?: PolicyLevels | null } | null
     io_status: string
   }
+  // Optional local HTTP diagnostics; historical NTP sync is not clock admission.
+  local_clock?: { valid: boolean; unix_time_s: number | null; last_ntp_sync_unix_s: number | null }
   supervisor: { mode: string; output_ready: boolean }
   outputs: { endpoints: Endpoint[] } | null
   health: {
@@ -71,6 +73,15 @@ const policyRoles = [
 function policyLevel(value: unknown): string {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1
     ? (value * 100).toFixed(0) + "%" : unavailable
+}
+
+const warsawClock = new Intl.DateTimeFormat("pl-PL", {
+  timeZone: "Europe/Warsaw", dateStyle: "short", timeStyle: "medium",
+})
+
+function clockTime(value: unknown, min: number, max: number): string {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max
+    ? warsawClock.format(new Date(value * 1000)) + " · Warszawa" : unavailable
 }
 
 function endpointSection(endpoint: Endpoint): StatusSection {
@@ -128,6 +139,11 @@ export function projectNativeStatus(evidence: NativeStatusEvidence | null): Stat
       row("Wi-Fi", wifi === "ip_ready" ? "Adres IP uzyskany" : wifi === "disconnected" ? "Rozłączone" : unavailable),
       row("SD", storage ? (storage.sd_mounted ? "Zamontowana" : "Niezamontowana") + " · " + storage.backend + " · błędy: " + storage.write_errors + " · utracone: " + storage.queue_drops : unavailable),
       row("Aktywny profil", profile ? profile.active_origin + " · aktywny: " + (profile.active_generation ?? "—") + " · zapisany: " + (profile.stored_generation ?? "—") : unavailable),
+      row("Zegar RTC", evidence?.local_clock?.valid === true
+        ? clockTime(evidence.local_clock.unix_time_s, 946684800, 7258118399)
+        : evidence?.local_clock?.valid === false ? "Nieprawidłowy" : unavailable),
+      row("Ostatnia synchronizacja NTP (od rozruchu)",
+        clockTime(evidence?.local_clock?.last_ntp_sync_unix_s, 1577836800, 4102444799)),
     ] },
   ]
 }

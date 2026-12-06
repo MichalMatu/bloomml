@@ -426,6 +426,29 @@ inline std::size_t encodeNativeStatus(const CycleSnapshot& s, char* buffer,
   w.raw(",");
   w.key("health");
   writeHealth(w, s.evidence.health, s.captured_ms);
+  if (s.evidence.local_clock_visible) {
+    const auto& rtc = s.evidence.rtc;
+    const auto last_sync = s.evidence.last_ntp_sync_unix_s;
+    // DS3231 supports 2000–2199; network recovery accepts only 2020–2099.
+    if ((rtc.valid && (rtc.unix_time_s < 946684800ULL || rtc.unix_time_s > 7258118399ULL)) ||
+        (!rtc.valid && rtc.unix_time_s != 0U) ||
+        (last_sync != 0U && (last_sync < 1577836800ULL || last_sync > 4102444799ULL))) {
+      w.reject();
+      return 0U;
+    }
+    w.raw(",");
+    w.key("local_clock");
+    w.raw("{");
+    w.key("valid");
+    w.boolean(rtc.valid);
+    w.raw(",");
+    w.key("unix_time_s");
+    rtc.valid ? w.integer(rtc.unix_time_s) : w.null();
+    w.raw(",");
+    w.key("last_ntp_sync_unix_s");
+    last_sync != 0U ? w.integer(last_sync) : w.null();
+    w.raw("}");
+  }
   w.raw("}");
   return w.size();
 }
