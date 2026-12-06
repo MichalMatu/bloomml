@@ -1030,6 +1030,17 @@ target_compile_features(network_clock_sample_tests PRIVATE cxx_std_17)
 target_compile_options(network_clock_sample_tests PRIVATE -Wall -Wextra -Wpedantic)
 add_test(NAME network_clock_sample_tests COMMAND network_clock_sample_tests)
 
+add_executable(ds3231_recovery_tests
+  "${PROJECT_ROOT}/test/test_ds3231_recovery/test_main.cpp"
+  "${PROJECT_ROOT}/src/climate/input/rtc/Ds3231ClockSource.cpp"
+  "${PROJECT_ROOT}/src/climate/input/rtc/Ds3231Codec.cpp")
+target_include_directories(ds3231_recovery_tests PRIVATE
+  "${PROJECT_ROOT}/test/test_ds3231_recovery/stubs"
+  "${PROJECT_ROOT}/src" "${PROJECT_ROOT}/lib/environment_control/src")
+target_compile_features(ds3231_recovery_tests PRIVATE cxx_std_17)
+target_compile_options(ds3231_recovery_tests PRIVATE -Wall -Wextra -Wpedantic)
+add_test(NAME ds3231_recovery_tests COMMAND ds3231_recovery_tests)
+
 add_executable(native_admin_clock_evidence_tests
   "${PROJECT_ROOT}/test/test_native_admin_clock_evidence/test_main.cpp")
 target_include_directories(native_admin_clock_evidence_tests PRIVATE

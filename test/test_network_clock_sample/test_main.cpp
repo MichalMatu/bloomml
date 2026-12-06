@@ -39,4 +39,27 @@ int main() {
         result == kNetworkClockMinUtc);
   check(networkClockAtCapture({kNetworkClockMaxUtc, 1000U, 7U}, true, 7U, 1000U, result) &&
         result == kNetworkClockMaxUtc);
+
+  using C = NetworkClockCorrection;
+  check(networkClockCorrection(utc, 1000U, true, false, 1U, 1000U, 0U, false, 0U) == C::Recover);
+  check(networkClockCorrection(utc, 1000U, false, false, 1U, 1000U, 0U, false, 0U) == C::NotReady);
+  check(networkClockCorrection(utc, 1000U, true, false, 0U, 1000U, 0U, false, 0U) == C::NotReady);
+  check(networkClockCorrection(utc, 4001U, true, false, 1U, 1000U, 0U, false, 0U) == C::NotReady);
+  check(networkClockCorrection(utc, 999U, true, true, 1U, 1000U, utc, false, 0U) == C::NotReady);
+  check(networkClockCorrection(utc, 2000U, true, true, 1U, 1000U, utc - 1U, false, 0U) ==
+        C::InSync);
+  check(networkClockCorrection(utc, 1000U, true, true, 1U, 1000U, utc + 2U, false, 0U) ==
+        C::InSync);
+  check(networkClockCorrection(utc, 1000U, true, true, 1U, 1000U, utc + 3U, false, 0U) ==
+        C::Correct);
+  check(networkClockCorrection(utc, 1000U, true, true, 1U, 1000U, utc - 300U, false, 0U) ==
+        C::Correct);
+  check(networkClockCorrection(utc, 1000U, true, true, 1U, 1000U, utc + 301U, false, 0U) ==
+        C::LargeSkew);
+  check(networkClockCorrection(utc, 1000U, true, true, 1U, 1000U, 0U, false, 0U) == C::LargeSkew);
+  check(networkClockCorrection(utc, 1000U, true, true, 1U, 1000U, utc + 3U, true, 999U) ==
+        C::RateLimited);
+  check(networkClockCorrection(utc, 86401000U, true, true, 1U, 86401000U, utc + 3U, true, 1000U) ==
+        C::Correct);
+  check(networkClockCorrection(utc, 1000U, true, false, 1U, 1000U, 0U, true, 999U) == C::Recover);
 }

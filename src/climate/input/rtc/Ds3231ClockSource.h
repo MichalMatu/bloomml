@@ -16,6 +16,7 @@ public:
   bool begin(NativeI2cBus& bus) noexcept;
   bool sample(std::uint64_t monotonic_ms, ClimateWallClockSnapshot& output) noexcept override;
   bool setUnixTimeUtc(std::uint64_t unix_time_s) noexcept;
+  bool synchronizeUnixTimeUtc(std::uint64_t unix_time_s, std::uint64_t monotonic_ms) noexcept;
 
   bool available() const noexcept {
     return available_;
@@ -49,6 +50,8 @@ public:
   }
 
 private:
+  bool writeUnixTimeUtc(std::uint64_t unix_time_s, int timeout_ms) noexcept;
+  bool synchronization_failed_ = false;
   i2c_master_dev_handle_t device_ = nullptr;
   bool available_ = false;
   bool trusted_ = false;

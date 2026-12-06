@@ -68,7 +68,7 @@ bool Ds3231ClockSource::sample(std::uint64_t monotonic_ms,
   last_successful_read_ms_ = monotonic_ms;
   available_ = true;
   Ds3231DecodedTime decoded{};
-  trusted_ = decodeDs3231Time(registers, status, decoded);
+  trusted_ = decodeDs3231Time(registers, status, decoded) && !synchronization_failed_;
   if (trusted_) {
     last_trusted_read_ms_ = monotonic_ms;
     last_trusted_unix_time_s_ = decoded.unix_time_s;
@@ -81,6 +81,30 @@ bool Ds3231ClockSource::sample(std::uint64_t monotonic_ms,
 }
 
 bool Ds3231ClockSource::setUnixTimeUtc(std::uint64_t unix_time_s) noexcept {
+  return writeUnixTimeUtc(unix_time_s, kTimeoutMs);
+}
+
+bool Ds3231ClockSource::synchronizeUnixTimeUtc(std::uint64_t unix_time_s,
+                                               std::uint64_t monotonic_ms) noexcept {
+  // Bound automatic transactions; unlike the explicit service operation,
+  // this path must share the ordinary climate-cycle time budget.
+  if (!writeUnixTimeUtc(unix_time_s, kReadTimeoutMs)) {
+    synchronization_failed_ = true;
+    trusted_ = false;
+    return false;
+  }
+  ClimateWallClockSnapshot readback{};
+  if (!sample(monotonic_ms, readback) || !readback.valid ||
+      (readback.unix_time_s > unix_time_s ? readback.unix_time_s - unix_time_s
+                                          : unix_time_s - readback.unix_time_s) > 1U) {
+    synchronization_failed_ = true;
+    trusted_ = false;
+    return false;
+  }
+  return true;
+}
+
+bool Ds3231ClockSource::writeUnixTimeUtc(std::uint64_t unix_time_s, int timeout_ms) noexcept {
   if (device_ == nullptr) {
     ++write_error_count_;
     available_ = false;
@@ -99,7 +123,7 @@ bool Ds3231ClockSource::setUnixTimeUtc(std::uint64_t unix_time_s) noexcept {
   for (std::size_t index = 0U; index < registers.size(); ++index) {
     write_buffer[index + 1U] = registers[index];
   }
-  if (i2c_master_transmit(device_, write_buffer.data(), write_buffer.size(), kTimeoutMs) !=
+  if (i2c_master_transmit(device_, write_buffer.data(), write_buffer.size(), timeout_ms) !=
       ESP_OK) {
     ++write_error_count_;
     available_ = false;
@@ -109,7 +133,7 @@ bool Ds3231ClockSource::setUnixTimeUtc(std::uint64_t unix_time_s) noexcept {
 
   std::uint8_t status = 0U;
   const std::uint8_t status_register = kStatusRegister;
-  if (i2c_master_transmit_receive(device_, &status_register, 1U, &status, 1U, kTimeoutMs) !=
+  if (i2c_master_transmit_receive(device_, &status_register, 1U, &status, 1U, timeout_ms) !=
       ESP_OK) {
     ++write_error_count_;
     available_ = false;
@@ -122,7 +146,7 @@ bool Ds3231ClockSource::setUnixTimeUtc(std::uint64_t unix_time_s) noexcept {
         kStatusRegister,
         static_cast<std::uint8_t>(status & static_cast<std::uint8_t>(~kOscillatorStopFlag)),
     }};
-    if (i2c_master_transmit(device_, status_write.data(), status_write.size(), kTimeoutMs) !=
+    if (i2c_master_transmit(device_, status_write.data(), status_write.size(), timeout_ms) !=
         ESP_OK) {
       ++write_error_count_;
       available_ = false;
@@ -132,6 +156,7 @@ bool Ds3231ClockSource::setUnixTimeUtc(std::uint64_t unix_time_s) noexcept {
   }
 
   ++successful_write_count_;
+  synchronization_failed_ = false;
   available_ = true;
   trusted_ = false;
   return true;

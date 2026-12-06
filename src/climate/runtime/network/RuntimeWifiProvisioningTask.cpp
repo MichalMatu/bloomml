@@ -204,6 +204,7 @@ namespace {
 // never access the RTC, schedule, outputs, or network owner from the callback.
 portMUX_TYPE network_clock_lock = portMUX_INITIALIZER_UNLOCKED;
 NetworkClockSample network_clock_sample{};
+NetworkClockSample network_clock_candidate{};
 std::uint32_t network_clock_generation{};
 bool network_clock_pending{};
 
@@ -227,6 +228,7 @@ void RuntimeWifiProvisioningTask::stopNetworkClock() noexcept {
   portENTER_CRITICAL(&network_clock_lock);
   network_clock_generation = 0U;
   network_clock_sample = {};
+  network_clock_candidate = {};
   network_clock_pending = false;
   portEXIT_CRITICAL(&network_clock_lock);
   if (network_clock_started_) {
@@ -282,13 +284,30 @@ void RuntimeWifiProvisioningTask::observeNetworkClock(const WifiReadiness& sta) 
     const auto current = readiness();
     const auto now_ms = static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U;
     std::uint64_t utc_s{};
-    if (networkClockAtCapture(sample, current.ready, current.generation, now_ms, utc_s))
+    if (networkClockAtCapture(sample, current.ready, current.generation, now_ms, utc_s)) {
+      portENTER_CRITICAL(&network_clock_lock);
+      if (network_clock_generation == sample.station_generation)
+        network_clock_candidate = sample;
+      portEXIT_CRITICAL(&network_clock_lock);
       ESP_LOGI("LocalNtp", "SNTP observation valid generation=%lu utc_s=%llu rtc_write=0",
                static_cast<unsigned long>(current.generation),
                static_cast<unsigned long long>(utc_s));
-    else
+    } else
       ESP_LOGW("LocalNtp", "SNTP observation discarded rtc_write=0");
   }
+}
+
+bool RuntimeWifiProvisioningTask::takeNetworkClock(std::uint64_t now_ms,
+                                                   std::uint64_t& utc_s) noexcept {
+  NetworkClockSample sample{};
+  portENTER_CRITICAL(&network_clock_lock);
+  sample = network_clock_candidate;
+  network_clock_candidate = {};
+  portEXIT_CRITICAL(&network_clock_lock);
+  const auto sta = readiness();
+  return networkClockAtCapture(sample,
+                               sta.ready && configuredMode() != LocalWifiMode::Ap && !localBusy(),
+                               sta.generation, now_ms, utc_s);
 }
 
 void RuntimeWifiProvisioningTask::runLocal() noexcept {

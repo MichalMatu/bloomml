@@ -20,6 +20,7 @@
 #include "climate/runtime/RuntimeBuildConfig.h"
 #include "climate/runtime/admin/CycleSnapshotMailbox.h"
 #ifdef BLOOMML_LOCAL_HTTP
+#include "climate/input/rtc/NetworkClockSample.h"
 #include "climate/runtime/admin/EspLocalHttpPanel.h"
 #endif
 #ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
@@ -443,6 +444,10 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
   std::uint32_t last_button_drops = 0U;
 #endif
+#ifdef BLOOMML_LOCAL_HTTP
+  bool network_rtc_corrected = false;
+  std::uint64_t network_rtc_corrected_ms = 0U;
+#endif
   while (true) {
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
     display::DisplayRfApproval approval{};
@@ -509,6 +514,40 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
       approval_service = local_panel.preparePhysicalRfApproval(output_owner.maintenanceControl(),
                                                                approval_endpoint, approval_state,
                                                                rf_diagnostics.ready());
+#endif
+#ifdef BLOOMML_LOCAL_HTTP
+    // CMake already rejects real-output and commissioning builds for this
+    // profile. Do not extend unauthenticated SNTP to an admitted output profile.
+    static_assert(!runtime_config::kRealOutputsEnabled &&
+                  !runtime_config::kThermalTestSequenceEnabled &&
+                  !runtime_config::kRf433RemoteCaptureEnabled);
+    const auto rtc_now_ms = static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U;
+    std::uint64_t network_utc_s{};
+    if (wifi_provisioning_ready && clock.available() && clock.successfulReadCount() != 0U &&
+        rtc_now_ms >= clock.lastSuccessfulReadMs() &&
+        rtc_now_ms - clock.lastSuccessfulReadMs() <= runtime::kNetworkClockRtcMaxAgeMs &&
+        wifi_provisioning.takeNetworkClock(rtc_now_ms, network_utc_s)) {
+      const auto action = runtime::networkClockCorrection(
+          network_utc_s, rtc_now_ms, clock.available(), clock.trusted(),
+          clock.successfulReadCount(), clock.lastSuccessfulReadMs(), clock.lastTrustedUnixTimeS(),
+          network_rtc_corrected, network_rtc_corrected_ms);
+      using Correction = runtime::NetworkClockCorrection;
+      if (action == Correction::Recover || action == Correction::Correct) {
+        const auto started = static_cast<std::uint64_t>(esp_timer_get_time());
+        const bool ok = clock.synchronizeUnixTimeUtc(network_utc_s, rtc_now_ms);
+        if (ok) {
+          network_rtc_corrected = true;
+          network_rtc_corrected_ms = rtc_now_ms;
+        }
+        ESP_LOGI("LocalNtp",
+                 "RTC_SYNC source=ntp ok=%d utc_s=%llu elapsed_us=%llu locked_profile=1", ok,
+                 static_cast<unsigned long long>(network_utc_s),
+                 static_cast<unsigned long long>(esp_timer_get_time() - started));
+      } else {
+        ESP_LOGI("LocalNtp", "RTC_SYNC skipped reason=%u locked_profile=1",
+                 static_cast<unsigned>(action));
+      }
+    }
 #endif
     coordinator.tick(loop_started_us);
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
