@@ -3,6 +3,7 @@
 #include "climate/runtime/admin/NativeAdminAssets.h"
 #include "climate/runtime/admin/NativeStatusRead.h"
 #include "climate/runtime/admin/ServerOwner.h"
+#include "climate/runtime/admin/ShellyMeterSnapshot.h"
 #include "climate/runtime/network/RuntimeWifiProvisioningTask.h"
 
 #include <array>
@@ -14,8 +15,9 @@ namespace growbox::app::climate_io::runtime::admin {
 // No login, credential ingress, output requests or network I/O on the control tick.
 class EspLocalHttpPanel final {
 public:
-  EspLocalHttpPanel(RuntimeWifiProvisioningTask& wifi, const CycleSnapshotMailbox& status) noexcept
-      : wifi_(wifi), status_(status) {}
+  EspLocalHttpPanel(RuntimeWifiProvisioningTask& wifi, const CycleSnapshotMailbox& status,
+                    const ShellyMeterSnapshot* meters = nullptr) noexcept
+      : wifi_(wifi), status_(status), meters_(meters) {}
   static constexpr std::uint32_t taskStackBytes() noexcept {
     return 4096U;
   }
@@ -35,6 +37,7 @@ private:
 
   RuntimeWifiProvisioningTask& wifi_;
   const CycleSnapshotMailbox& status_;
+  const ShellyMeterSnapshot* const meters_;
   ServerOwner owner_{};
   httpd_handle_t handle_{};
   TaskHandle_t task_{};

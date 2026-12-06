@@ -2,6 +2,42 @@
 
 ## Active H1 continuation — 2026-12-06
 
+### Current MVP checkpoint — Shelly dashboard installed
+
+The local HTTP dashboard presents both meter channels with relay readback,
+power, voltage, current, energy and temperature. GET /api/v1/shelly exposes
+bounded read-only observations, age and availability through the existing
+listener; no private target identity or new output authority. Shared UI
+cards and theme, no new CSS or worker. Missing data is distinct from zero.
+Targeted C++/web tests, TypeScript, lint and combined build passed.
+Installed exact candidate build/h1-mvp-meter-panel-v1, base 2e0198a,
+tracked diff SHA256
+879aef78918b427009013278691fe3e87ea402567f642a62b2b5364071737e7e,
+app SHA256 4745c906d06dc0fb0ed37d3f9093fc7f6fe86ec10ae09a95cd3c2e87d98ec2a0.
+Manifest includes three new-file hashes; 1744896 B, 58% app partition free.
+Rollback: build/h1-shelly-recurring-meter-v1, app SHA256
+99791b5a56106f6dcb3786fa712b5800304bcc7814071a964d814c3aadbafe30.
+No reflash for publication alone. Physical qualification v1 verified
+65 s runtime, 14 full meter samples and live API/assets, but browser
+used the wrong CardTitle selector. Corrected offline browser passed v2,
+which rolled back after an HTTP timeout. v3 exact reinstall passed
+45 s runtime smoke, live AP+STA, all assets, fresh API cycles (7/6 valid
+samples), and actual mobile dashboard. Intermittent timeout cause not
+established; no long soak or complete network mode qualification claimed.
+Settled free internal heap 71083 B, PSRAM 8031980 B at final soak sample,
+no loop overruns/panic, RF boot locked, no RF TX or relay writes.
+Receipts: la-bloomml-h1-mvp-meter-panel-build-20261206-v1,
+la-bloomml-h1-mvp-meter-panel-install-20261206-v1/v2/v3.
+Operator priority: complete MVP skeleton before polish. Next review the
+existing device inventory and supervised maintenance request path for
+local HTTP device panel, then IPO draft/configuration and climate/ML
+integration. Do not expose direct raw RPC proxy or duplicate owners.
+Physical meter-to-load mapping and RF receiver confirmation remain
+unverified; do not assume relay role or enable automatic outputs/IPO.
+H1 remains PARTIAL. H2/H3 not admitted.
+
+
+
 ### Latest H1 checkpoint — recurring Shelly measurements
 
 Existing single read-only worker now supports explicit repeated passes;

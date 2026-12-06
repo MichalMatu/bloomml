@@ -361,7 +361,13 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   // Same boot identity as existing diagnostics. No second hardware sample or network listener.
   static runtime::admin::CycleSnapshotMailbox cycle_observer(boot_identity.boot_id);
 #ifdef BLOOMML_LOCAL_HTTP
+#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
+  static runtime::LocalShellyDiagnostic local_shelly(runtime::localShellyDiagnosticTargets());
+  static runtime::admin::EspLocalHttpPanel local_panel(wifi_provisioning, cycle_observer,
+                                                       &local_shelly.meters());
+#else
   static runtime::admin::EspLocalHttpPanel local_panel(wifi_provisioning, cycle_observer);
+#endif
   if (wifi_provisioning_ready && !local_panel.begin())
     ESP_LOGE(kTag, "Local HTTP panel task unavailable");
 #endif
@@ -413,7 +419,6 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
 #else
   static_assert(!runtime_config::kRf433LoopbackEnabled);
 #endif
-  static runtime::LocalShellyDiagnostic local_shelly(runtime::localShellyDiagnosticTargets());
 #endif
 
   while (true) {

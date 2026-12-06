@@ -1,4 +1,6 @@
+#include "climate/runtime/admin/ShellyMeterSnapshot.h"
 #include "climate/runtime/network/ShellyDiagnosticPass.h"
+#include <cstring>
 
 #include <cassert>
 
@@ -62,6 +64,37 @@ r::ShellyReadOnlyTargets targets() {
 } // namespace
 
 int main() {
+  r::admin::ShellyMeterSnapshot meters(2U);
+  o::ShellySwitchReadback measurement{};
+  measurement.available = true;
+  measurement.output = true;
+  measurement.has_power = true;
+  measurement.power_w = 0.0F;
+  measurement.voltage_v = {true, 245.5F};
+  measurement.current_a = {true, 0.0F};
+  measurement.energy_wh = {true, 151.0F};
+  measurement.temperature_c = {true, 41.5F};
+  meters.publish(0U, 102U, {true, 1U}, 100U, measurement);
+  auto frame = meters.read(103U, {true, 1U});
+  assert(frame.count == 2U && frame.channels[0].status.available &&
+         !frame.channels[1].status.available);
+  char json[2048]{};
+  assert(r::admin::encodeShellyMeters(frame, 103U, json, sizeof(json)));
+  assert(std::strstr(json, "\"age_ms\":3") && std::strstr(json, "\"power_w\":0") &&
+         std::strstr(json, "\"voltage_v\":245.5") && std::strstr(json, "\"output\":null"));
+  assert(!std::strstr(json, "mac") && !std::strstr(json, "ipv4"));
+  assert(!r::admin::encodeShellyMeters(frame, 103U, json, 8U));
+  assert(meters.read(10099U, {true, 1U}).channels[0].status.available);
+  assert(!meters.read(10100U, {true, 1U}).channels[0].status.available);
+  assert(!meters.read(103U, {false, 1U}).channels[0].status.available);
+  assert(!meters.read(103U, {true, 2U}).channels[0].status.available);
+  assert(!meters.read(99U, {true, 1U}).channels[0].status.available);
+  assert(r::admin::encodeShellyMeters(frame, 10100U, json, sizeof(json)));
+  assert(!std::strstr(json, "245.5") && std::strstr(json, "\"power_w\":null"));
+  meters.publish(0U, 104U, {true, 1U}, 0U, {});
+  assert(!meters.read(104U, {true, 1U}).channels[0].status.available);
+  assert(r::admin::encodeShellyMeters({}, 104U, json, sizeof(json)));
+  assert(std::strstr(json, "\"channels\":[]"));
   using State = r::ShellyProbeState;
   using Failure = r::ShellyProbeFailure;
   using Pass = r::ShellyDiagnosticPass<FakeWorker>;

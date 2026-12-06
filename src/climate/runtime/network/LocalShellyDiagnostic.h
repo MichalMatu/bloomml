@@ -1,5 +1,6 @@
 #pragma once
 
+#include "climate/runtime/admin/ShellyMeterSnapshot.h"
 #include "climate/runtime/network/ShellyDiagnosticPass.h"
 #include "climate/runtime/network/ShellyReadOnlyWorker.h"
 
@@ -11,7 +12,11 @@ namespace growbox::app::climate_io::runtime {
 class LocalShellyDiagnostic final {
 public:
   explicit LocalShellyDiagnostic(ShellyReadOnlyTargets targets) noexcept
-      : pass_(targets), count_(targets.count) {}
+      : pass_(targets), count_(targets.count), meters_(targets.valid() ? targets.count : 0U) {}
+
+  const admin::ShellyMeterSnapshot& meters() const noexcept {
+    return meters_;
+  }
 
   void tick(std::uint64_t now, WifiReadiness wifi) noexcept {
     if (!started_) {
@@ -22,18 +27,17 @@ public:
       last_attempt_ = now;
     }
     pass_.tick(now, wifi);
-    if (!pass_.active() && wifi.ready && now >= last_attempt_ && now - last_attempt_ >= kPeriodMs) {
-      last_attempt_ = now;
-      if (pass_.restart(now, wifi)) {
-        reported_ = {};
-      }
-    }
     for (std::size_t i = 0; i < count_ && i < reported_.size(); ++i) {
       ShellyDiagnosticPass<ShellyReadOnlyWorker>::ChannelResult result{};
-      if (reported_[i] || !pass_.readResult(i, now, wifi, result))
+      if (!pass_.readResult(i, now, wifi, result))
         continue;
       if (result.state != ShellyProbeState::Completed && result.state != ShellyProbeState::Failed &&
           result.state != ShellyProbeState::Expired)
+        continue;
+      // Publish terminal evidence before starting the next pass. Read-time
+      // age and generation checks remain mandatory while a pass is pending.
+      meters_.publish(i, now, wifi, result.observed_ms, result.status);
+      if (reported_[i])
         continue;
       reported_[i] = true;
       const auto& s = result.status;
@@ -50,11 +54,17 @@ public:
                static_cast<double>(s.energy_wh.value), s.temperature_c.available,
                static_cast<double>(s.temperature_c.value));
     }
+    if (!pass_.active() && wifi.ready && now >= last_attempt_ && now - last_attempt_ >= kPeriodMs) {
+      last_attempt_ = now;
+      if (pass_.restart(now, wifi))
+        reported_ = {};
+    }
   }
 
 private:
   ShellyDiagnosticPass<ShellyReadOnlyWorker> pass_;
   const std::size_t count_;
+  admin::ShellyMeterSnapshot meters_;
   std::array<bool, ShellyReadOnlyTargets::kCapacity> reported_{};
   static constexpr std::uint64_t kPeriodMs = 8000U;
   std::uint64_t last_attempt_{};

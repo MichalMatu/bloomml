@@ -325,6 +325,26 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
         static_cast<std::size_t>(size) < sizeof(json) &&
         httpd_resp_set_type(request, "application/json") == ESP_OK)
       (void)httpd_resp_send(request, json, size);
+  } else if (target == "/api/v1/shelly") {
+    const auto wifi = self.wifi_.readiness();
+    const auto now = nowMs();
+    const auto frame = self.meters_ ? self.meters_->read(now, wifi) : ShellyMeterFrame{};
+    const auto size = encodeShellyMeters(frame, now, self.response_, kResponseBytes);
+    const auto after = nowMs();
+    const auto current = self.wifi_.readiness();
+    bool fresh =
+        after >= now && current.generation == wifi.generation && current.ready == wifi.ready;
+    for (const auto& channel : frame.channels)
+      if (channel.status.available &&
+          (after < channel.observed_ms || after - channel.observed_ms >= kShellyMeterLifetimeMs))
+        fresh = false;
+    if (admitted() != service)
+      return ESP_FAIL;
+    if (!size || !fresh) {
+      if (httpd_resp_set_status(request, "503 Service Unavailable") == ESP_OK)
+        (void)httpd_resp_sendstr(request, "Meter data unavailable");
+    } else if (httpd_resp_set_type(request, "application/json") == ESP_OK)
+      (void)httpd_resp_send(request, self.response_, size);
   } else if (target == "/api/v1/status") {
     const auto result =
         readNativeStatus(self.status_, nowMs, 5000U, self.response_, kResponseBytes);

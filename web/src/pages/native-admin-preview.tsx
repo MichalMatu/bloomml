@@ -16,6 +16,10 @@ import { useTheme } from "@/components/theme-provider"
 import { IpoSetupPage } from "@/pages/ipo-setup-page"
 import { projectNativeStatus } from "@/domain/native-status-view"
 import { readLocalStatus } from "@/domain/native-local-status"
+import {
+  readShellyMeters,
+  unavailableShellyMeters,
+} from "@/domain/native-shelly-meters"
 import type { StatusSection } from "@/domain/native-status-view"
 import { Input } from "@/components/ui/input"
 import { nativeSession, validNativePassword } from "@/domain/native-session"
@@ -36,6 +40,7 @@ function NativeAdminPanel({
     projectNativeStatus(null)
   )
   const [connected, setConnected] = useState(false)
+  const [meters, setMeters] = useState<StatusSection[]>([])
   useEffect(() => {
     if (!localHttp || page !== "status") return
     const controller = new AbortController()
@@ -62,6 +67,26 @@ function NativeAdminPanel({
       clearTimeout(timer)
     }
   }, [localHttp, page])
+  useEffect(() => {
+    if (!localHttp || page !== "status") return
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout>
+    async function refreshMeters() {
+      try {
+        const rows = await readShellyMeters(controller.signal)
+        if (!controller.signal.aborted) setMeters(rows)
+      } catch {
+        if (!controller.signal.aborted) setMeters(unavailableShellyMeters)
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(refreshMeters, 2000)
+      }
+    }
+    void refreshMeters()
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
+  }, [localHttp, page])
   return (
     <>
       <AppNavigation label="BloomML">
@@ -69,7 +94,10 @@ function NativeAdminPanel({
           type="button"
           variant={page === "status" ? "default" : "outline"}
           aria-pressed={page === "status"}
-          onClick={() => setPage("status")}
+          onClick={() => {
+            if (page !== "status") setMeters(unavailableShellyMeters)
+            setPage("status")
+          }}
         >
           Dashboard
         </Button>
@@ -129,7 +157,10 @@ function NativeAdminPanel({
               </Badge>
             }
           />
-          {sections.map((section) => (
+          {[
+            ...sections,
+            ...(connected ? meters : unavailableShellyMeters(meters)),
+          ].map((section) => (
             <Card key={section.title}>
               <CardHeader>
                 <CardTitle>{section.title}</CardTitle>
