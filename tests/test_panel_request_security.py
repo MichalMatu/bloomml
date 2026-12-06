@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import threading
 import urllib.error
@@ -49,7 +50,9 @@ def command_server(monkeypatch):
 def post_command(base: str, *, headers=None, raw=None, path="/api/command"):
     payload = raw if raw is not None else json.dumps({"command": "pause"}).encode("utf-8")
     req = urllib.request.Request(
-        f"{base}{path}", data=payload, method="POST",
+        f"{base}{path}",
+        data=payload,
+        method="POST",
         headers={"Content-Type": "application/json", **(headers or {})},
     )
     try:
@@ -94,11 +97,24 @@ def test_rejects_simple_form_content_type(command_server):
 
 def test_rejects_oversized_body_before_forwarding_command(command_server):
     bridge, base = command_server
-    large = b" " * (server.MAX_JSON_BODY_BYTES + 1)
-    status, payload = post_command(base, raw=large)
-    assert status == 400
-    assert "size" in payload["error"]
-    assert bridge.commands == []
+    # Send only the headers: the size limit must reject before any body read.
+    # Uploading all bytes races the early TCP close on some platforms.
+    connection = http.client.HTTPConnection("127.0.0.1", int(base.rsplit(":", 1)[1]), timeout=3)
+    try:
+        connection.request(
+            "POST",
+            "/api/command",
+            headers={
+                "Content-Type": "application/json",
+                "Content-Length": str(server.MAX_JSON_BODY_BYTES + 1),
+            },
+        )
+        response = connection.getresponse()
+        assert response.status == 400
+        assert "size" in json.loads(response.read())["error"]
+        assert bridge.commands == []
+    finally:
+        connection.close()
 
 
 def test_rejects_dns_rebinding_host_header(command_server):
@@ -121,10 +137,13 @@ def test_diagnostics_get_cannot_send_serial_refresh(command_server):
     assert bridge.diagnostic_refreshes == 0
 
 
-@pytest.mark.parametrize("headers", [
-    {"Origin": "https://evil.example"},
-    {"Sec-Fetch-Site": "cross-site"},
-])
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Origin": "https://evil.example"},
+        {"Sec-Fetch-Site": "cross-site"},
+    ],
+)
 def test_rejects_cross_site_diagnostics_refresh(command_server, headers):
     bridge, base = command_server
     status, payload = post_command(base, path="/api/diagnostics/refresh", headers=headers)
