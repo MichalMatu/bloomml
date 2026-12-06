@@ -7,7 +7,7 @@
 
 namespace growbox::app::climate_io::runtime {
 
-// One explicit observation pass. No output authority or blocking HTTP on the control tick.
+// Bounded recurring observations on the existing worker. No output authority or blocking HTTP.
 class LocalShellyDiagnostic final {
 public:
   explicit LocalShellyDiagnostic(ShellyReadOnlyTargets targets) noexcept
@@ -19,8 +19,15 @@ public:
         return;
       started_ = true;
       (void)pass_.start(now, wifi);
+      last_attempt_ = now;
     }
     pass_.tick(now, wifi);
+    if (!pass_.active() && wifi.ready && now >= last_attempt_ && now - last_attempt_ >= kPeriodMs) {
+      last_attempt_ = now;
+      if (pass_.restart(now, wifi)) {
+        reported_ = {};
+      }
+    }
     for (std::size_t i = 0; i < count_ && i < reported_.size(); ++i) {
       ShellyDiagnosticPass<ShellyReadOnlyWorker>::ChannelResult result{};
       if (reported_[i] || !pass_.readResult(i, now, wifi, result))
@@ -29,12 +36,19 @@ public:
           result.state != ShellyProbeState::Expired)
         continue;
       reported_[i] = true;
+      const auto& s = result.status;
       ESP_LOGI("shelly_diag",
-               "channel=%u state=%u available=%u output=%u has_power=%u power_w=%.3f failure=%u",
-               static_cast<unsigned>(i), static_cast<unsigned>(result.state),
-               result.status.available, result.status.output, result.status.has_power,
-               static_cast<double>(result.status.power_w),
-               static_cast<unsigned>(result.diagnostic.failure));
+               "channel=%u state=%u available=%u output=%u has_power=%u power_w=%.3f failure=%u "
+               "observed_ms=%llu has_voltage=%u voltage_v=%.3f has_current=%u current_a=%.4f "
+               "has_energy=%u energy_wh=%.3f has_temperature=%u temperature_c=%.2f",
+               static_cast<unsigned>(i), static_cast<unsigned>(result.state), s.available, s.output,
+               s.has_power, static_cast<double>(s.power_w),
+               static_cast<unsigned>(result.diagnostic.failure),
+               static_cast<unsigned long long>(result.observed_ms), s.voltage_v.available,
+               static_cast<double>(s.voltage_v.value), s.current_a.available,
+               static_cast<double>(s.current_a.value), s.energy_wh.available,
+               static_cast<double>(s.energy_wh.value), s.temperature_c.available,
+               static_cast<double>(s.temperature_c.value));
     }
   }
 
@@ -42,6 +56,8 @@ private:
   ShellyDiagnosticPass<ShellyReadOnlyWorker> pass_;
   const std::size_t count_;
   std::array<bool, ShellyReadOnlyTargets::kCapacity> reported_{};
+  static constexpr std::uint64_t kPeriodMs = 8000U;
+  std::uint64_t last_attempt_{};
   bool started_{};
 };
 

@@ -5,8 +5,9 @@
 
 namespace growbox::app::climate_io::runtime {
 
-// One explicit diagnostic pass, no discovery, retry, or physical authority.
+// One explicit diagnostic pass at a time; no discovery or physical authority.
 // One firmware-lifetime worker owns the entire immutable allowlist.
+// The caller may explicitly restart only after the previous worker is drained.
 template <class Worker> class ShellyDiagnosticPass final {
 public:
   struct ChannelResult {
@@ -26,14 +27,23 @@ public:
     started_ = true;
     station_generation_ = wifi.generation;
     last_tick_ = now;
-    if (!worker_.begin()) {
+    worker_started_ = worker_.begin();
+    if (!worker_started_) {
       results_[0].state = ShellyProbeState::Failed;
       results_[0].diagnostic = {ShellyProbeFailure::WorkerStart, ShellyProbeState::Idle, {}};
       return false;
     }
-    active_ = true;
-    beginChannel(now);
-    return active_;
+    return beginPass(now, wifi);
+  }
+
+  // Never create another worker, reuse a token, or accept an outstanding reply.
+  bool restart(std::uint64_t now, WifiReadiness wifi) noexcept {
+    if (!started_ || !worker_started_ || active_ || !worker_.idle() || !wifi.ready ||
+        wifi.generation == 0U || now < last_tick_ ||
+        now > std::numeric_limits<std::uint64_t>::max() - kDeadlineMs ||
+        token_ > output::kShellyRpcMaxToken - targets_.count * 2U)
+      return false;
+    return beginPass(now, wifi);
   }
 
   void tick(std::uint64_t now, WifiReadiness wifi) noexcept {
@@ -125,6 +135,16 @@ public:
 private:
   static constexpr std::uint64_t kDeadlineMs = 10000U;
 
+  bool beginPass(std::uint64_t now, WifiReadiness wifi) noexcept {
+    results_ = {};
+    index_ = 0U;
+    station_generation_ = wifi.generation;
+    last_tick_ = now;
+    active_ = true;
+    beginChannel(now);
+    return active_;
+  }
+
   static void expire(ChannelResult& result, ShellyProbeFailure reason) noexcept {
     result.state = ShellyProbeState::Expired;
     result.status = {};
@@ -180,6 +200,7 @@ private:
   Worker worker_;
   std::array<ChannelResult, ShellyReadOnlyTargets::kCapacity> results_{};
   bool started_ = false;
+  bool worker_started_ = false;
   bool active_ = false;
   std::size_t index_ = 0U;
   std::uint32_t station_generation_ = 0U;

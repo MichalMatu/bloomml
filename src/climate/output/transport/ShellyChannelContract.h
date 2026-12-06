@@ -37,12 +37,21 @@ struct ShellyBinding {
   ShellyChannel channel{};
 };
 
+struct ShellyMeterValue {
+  bool available{};
+  float value{};
+};
+
 struct ShellySwitchReadback {
   ShellyChannel channel{};
   bool available{};
   bool output{};
   bool has_power{};
   float power_w{};
+  ShellyMeterValue voltage_v{};
+  ShellyMeterValue current_a{};
+  ShellyMeterValue energy_wh{};
+  ShellyMeterValue temperature_c{};
 };
 
 enum class ShellyAdmission : std::uint8_t {

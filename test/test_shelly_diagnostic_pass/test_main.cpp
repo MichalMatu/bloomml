@@ -94,6 +94,15 @@ int main() {
   assert(!read(pass, 0U, 200U, {true, 3U}).status.available);
   assert(read(pass, 5U, 200U, {true, 3U}).diagnostic.failure == Failure::Disconnected);
 
+  assert(!pass.restart(201U, {false, 0U}));
+  assert(pass.restart(201U, {true, 3U}));
+  assert(!pass.restart(202U, {true, 3U}));
+  assert(!read(pass, 0U, 201U, {true, 3U}).status.available);
+  for (unsigned i = 1U; i <= 12U; ++i)
+    pass.tick(201U + i, {true, 3U});
+  assert(!pass.active() && FakeWorker::starts == 1U && FakeWorker::submissions == 24U);
+  assert(read(pass, 5U, 213U, {true, 3U}).state == State::Completed);
+  assert(!pass.restart(212U, {true, 3U}));
   FakeWorker::submissions = 0U;
   FakeWorker::deny_first_identity = true;
   r::ShellyDiagnosticPass<FakeWorker> mixed(targets());

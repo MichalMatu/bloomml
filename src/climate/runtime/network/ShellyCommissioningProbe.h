@@ -121,6 +121,10 @@ public:
     item.status.output = relay == output::PhysicalOutputState::On;
     item.status.has_power = false;
     item.status.power_w = 0.0F;
+    item.status.voltage_v = {};
+    item.status.current_a = {};
+    item.status.energy_wh = {};
+    item.status.temperature_c = {};
   }
 
   void revoke() noexcept {

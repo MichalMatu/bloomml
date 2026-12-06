@@ -61,6 +61,25 @@ bool matchesSource(const char* src, const ShellyChannel& channel) noexcept {
   const char* suffix = std::strrchr(src, '-');
   return suffix && matchesMac(suffix + 1U, channel);
 }
+// Optional null/missing measurements are unavailable, never fabricated zero.
+bool optionalMeter(const cJSON* object, const char* key, ShellyMeterValue& value,
+                   bool nonnegative) noexcept {
+  const auto* node = field(object, key);
+  if (!node || cJSON_IsNull(node))
+    return true;
+  if (!cJSON_IsNumber(node) || !std::isfinite(node->valuedouble) ||
+      std::fabs(node->valuedouble) > std::numeric_limits<float>::max() ||
+      (nonnegative && node->valuedouble < 0))
+    return false;
+  value = {true, static_cast<float>(node->valuedouble)};
+  return true;
+}
+bool optionalNestedMeter(const cJSON* object, const char* key, const char* member,
+                         ShellyMeterValue& value, bool nonnegative) noexcept {
+  const auto* node = field(object, key);
+  return !node || cJSON_IsNull(node) ||
+         (uniqueObject(node) && optionalMeter(node, member, value, nonnegative));
+}
 bool validRequest(const ShellyRpcRequest& r) noexcept {
   return r.token != 0U && r.token <= kShellyRpcMaxToken && validShellyChannel(r.target) &&
          (r.method == ShellyRpcMethod::GetDeviceInfo || r.method == ShellyRpcMethod::GetStatus ||
@@ -153,6 +172,11 @@ bool decodeShellyRpc(const ShellyRpcRequest& r, const char* json, std::size_t si
       out.status.has_power = true;
       out.status.power_w = static_cast<float>(power->valuedouble);
     }
+    if (!optionalMeter(result, "voltage", out.status.voltage_v, true) ||
+        !optionalMeter(result, "current", out.status.current_a, true) ||
+        !optionalNestedMeter(result, "aenergy", "total", out.status.energy_wh, true) ||
+        !optionalNestedMeter(result, "temperature", "tC", out.status.temperature_c, false))
+      return false;
     break;
   }
   case ShellyRpcMethod::Set:

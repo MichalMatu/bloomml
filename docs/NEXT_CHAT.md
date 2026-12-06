@@ -2,6 +2,36 @@
 
 ## Active H1 continuation — 2026-12-06
 
+### Latest H1 checkpoint — recurring Shelly measurements
+
+Existing single read-only worker now supports explicit repeated passes;
+target identities and monotonically increasing request tokens remain pinned.
+Optional voltage/current/energy/temperature fields distinguish missing data
+from actual zero. Existing 10 s observation lifetime remains enforced.
+The 8 s nominal pass interval produced 11 full observations per channel
+over 84.56/84.57 s in the 100 s hardware acceptance window.
+No new worker/task, relay writes, RF transmission or automatic authority.
+Candidate base 8ac9c88, tracked diff SHA256
+8ea4708bf5e6c0dc2557cde44c94d6a79437c95f8d0d8d6be14fd097e2ea405e,
+app SHA256 99791b5a56106f6dcb3786fa712b5800304bcc7814071a964d814c3aadbafe30.
+Exact verified candidate remains installed, no reflash for publication alone.
+Rollback image: build/h1-local-http-rf-maintenance-v1, app SHA256
+64d3cac4f1b7b92b8a6b982d32ce970335f4ddc20aad0eb0b675fe90db088352.
+Settled free internal heap 71495 B, PSRAM 8031976–8031992 B, flat
+first-to-last settled samples, no overruns/panic, 20 SCD41 samples, RTC
+read delta 90, 11 SD writes, 6 display refreshes. AP+STA persisted.
+Both meter channels report 0 W; physical load mapping remains unknown.
+Evidence: la-bloomml-h1-shelly-recurring-meter-build-20261206-v3,
+la-bloomml-h1-shelly-recurring-meter-install-20261206-v1.
+Four targeted host suites passed across the original and corrected fixtures.
+Next: expose bounded read-only meter snapshot with explicit age/availability
+through existing local HTTP architecture and shared native UI components.
+Avoid new network clients, duplicate workers, private target identities in
+public assets, per-page CSS or actuation endpoints. Verify stale/unavailable
+rendering and cross-task snapshot ownership. No physical load qualification
+or IPO activation is implied; H1 remains partial.
+
+
 ### Latest H1 checkpoint — RF service transport qualified
 
 Explicit opt-in local HTTP + RF maintenance-only build reuses the existing

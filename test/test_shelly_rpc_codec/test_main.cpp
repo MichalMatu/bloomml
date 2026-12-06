@@ -48,6 +48,24 @@ int main() {
   assert(decode(prefix + R"({"id":3,"output":true,"apower":2.5,"voltage":230}})"));
   assert(response.status.available && response.status.output && response.status.has_power);
   assert(response.status.power_w == 2.5F);
+  assert(response.status.voltage_v.available && response.status.voltage_v.value == 230.0F);
+  assert(!response.status.current_a.available && !response.status.energy_wh.available &&
+         !response.status.temperature_c.available);
+  assert(decode(
+      prefix +
+      R"({"id":3,"output":true,"apower":0,"voltage":245.5,"current":0,"aenergy":{"total":151},"temperature":{"tC":41.5}}})"));
+  assert(response.status.current_a.available && response.status.current_a.value == 0.0F);
+  assert(response.status.energy_wh.available && response.status.energy_wh.value == 151.0F);
+  assert(response.status.temperature_c.available && response.status.temperature_c.value == 41.5F);
+  assert(decode(
+      prefix +
+      R"({"id":3,"output":false,"voltage":null,"aenergy":null,"temperature":{"tC":null}}})"));
+  assert(!response.status.voltage_v.available && !response.status.energy_wh.available &&
+         !response.status.temperature_c.available);
+  assert(!decode(prefix + R"({"id":3,"output":true,"current":-1}})"));
+  assert(!decode(prefix + R"({"id":3,"output":true,"voltage":"230"}})"));
+  assert(!decode(prefix + R"({"id":3,"output":true,"aenergy":{"total":1,"total":2}}})"));
+  assert(!decode(prefix + R"({"id":3,"output":true,"temperature":[]}})"));
   assert(!decode(prefix + R"({"id":2,"output":true}})"));
   assert(!decode(prefix + R"({"id":3,"output":1}})"));
   assert(!decode(prefix + R"({"id":3,"output":true,"apower":"5"}})"));
