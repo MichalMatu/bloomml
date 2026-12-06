@@ -79,7 +79,10 @@ export function NativeNetworkPage() {
           setScan(null)
         }
       } catch {
-        if (!controller.signal.aborted) setStatus(null)
+        if (!controller.signal.aborted) {
+          setStatus(null)
+          setScan(null)
+        }
       } finally {
         if (!controller.signal.aborted) timer = setTimeout(poll, 1200)
       }

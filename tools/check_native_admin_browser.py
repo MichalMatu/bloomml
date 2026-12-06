@@ -407,6 +407,57 @@ def run_layout(browser, assets):
     print("LAYOUT_AUDIT_PASS", cases, flush=True)
 
 
+def run_network(browser, assets):
+    for name, viewport in VIEWPORTS.items():
+        context = browser.new_context(viewport=viewport, locale="pl-PL", service_workers="block")
+        try:
+            payloads = synthetic_payloads()
+            phase = "healthy"
+            observed = set()
+
+            def response(path):
+                observed.add((phase, path))
+                if phase == "offline" and path.endswith("/network"):
+                    return None
+                if phase == "recovered" and path.endswith("/scan"):
+                    return {"state": "ready", "networks": []}
+                return payloads[path]
+
+            routes = OfflineRoutes(
+                assets, {path: lambda path=path: response(path) for path in payloads}
+            )
+            context.route("**/*", routes.handle)
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(ORIGIN + "/", wait_until="domcontentloaded")
+            page.get_by_role("button", name="Network", exact=True).click()
+            save = page.get_by_role("button", name="Save & Connect", exact=True)
+            expect(save).to_be_enabled(timeout=12000)
+            expect(
+                page.get_by_text("Select a compatible network or enter SSID manually.", exact=True)
+            ).to_be_visible(timeout=12000)
+            phase = "offline"
+            expect(save).to_be_disabled(timeout=12000)
+            assert page.get_by_text("Scan or enter SSID manually.", exact=True).is_visible(), (
+                "NETWORK_SCAN_STALE: old scan remained visible after status disconnect"
+            )
+            phase = "recovered"
+            expect(save).to_be_enabled(timeout=12000)
+            expect(
+                page.get_by_text("Select a compatible network or enter SSID manually.", exact=True)
+            ).to_be_visible(timeout=12000)
+            page.locator("#wifi-network").click()
+            expect(page.get_by_role("option", name="Test-WiFi · -45 dBm")).to_have_count(0)
+            page.keyboard.press("Escape")
+            assert ("offline", "/api/v1/network") in observed
+            assert ("recovered", "/api/v1/network/scan") in observed
+            routes.verify(errors)
+            print("OFFLINE_NETWORK_SCAN_RECOVERY_PASS", name, sorted(observed), flush=True)
+        finally:
+            context.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", type=Path, required=True)
@@ -417,7 +468,7 @@ def main():
     parser.add_argument(
         "--scenario",
         action="append",
-        choices=("ipo", "inventory", "layout"),
+        choices=("ipo", "inventory", "layout", "network"),
         help="Repeat to select focused scenarios; default runs all.",
     )
     args = parser.parse_args()
@@ -430,7 +481,12 @@ def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True)
         try:
-            scenarios = {"ipo": run_ipo, "inventory": run_inventory, "layout": run_layout}
+            scenarios = {
+                "ipo": run_ipo,
+                "inventory": run_inventory,
+                "layout": run_layout,
+                "network": run_network,
+            }
             for name in dict.fromkeys(args.scenario or scenarios):
                 scenarios[name](browser, assets)
         finally:
