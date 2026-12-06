@@ -2,6 +2,52 @@
 
 ## Active H1 continuation — 2026-12-06
 
+### Current MVP checkpoint — local manual RF UI installed, exact grant qualified
+
+Local Sockets reuses the shared cards and theme, projects the exact single
+operator grant from the existing RF maintenance admission, and enables only
+its matching action. No new owner, task, generic write authority, TLS/login
+or automatic maintenance entry. The current lab workflow still requires
+UART to arm one command for 15 s; this is not the final phone workflow.
+Host and web contract tests, lint, typecheck, synthetic mobile browser and
+firmware build passed. Exact installed candidate:
+build/h1-mvp-manual-control-ui-asset-transport-v1, base 9572e0a,
+tracked diff SHA256 d911cdc0dfce8f9bf5dacfc01fa48de5703b6d6fa7ecde0055d39b3453852d12,
+app SHA256 de8919e39583e5ab3903d29fe546a8e38b0a3b06403d2a16a7b3919e763b9da2,
+1769440 B, 58% free. Partition unchanged. Eight exact live assets including
+five consecutive complete JS transfers, 410–2736 ms, passed after extending
+only large static asset socket send timeout from 2 s to 5 s and adding error
+logging. Previous failures included LAN loss on baseline and a truncated
+correct JS prefix (67610/120495 B). Short observation does not establish
+long-term Wi-Fi stability or prove the underlying radio/network cause.
+100 s hardware observation: no panic, 0 loop overruns, 20 SCD samples,
+90 RTC read delta, 11 SD records, six display refreshes, all five late IPO
+signals valid, both meters 11/11 complete samples, no relay writes or RF TX.
+Final free internal 70239 B, PSRAM 8011144 B. Locked GET and two POSTs 403.
+Publication pre-commit reformatted EspLocalHttpPanel.cpp; exact staged
+build diff and C++ token equivalence checked before restaging. No rebuild or
+reflash is implied by formatting-only publication.
+Separate exact image verification and live admission test passed boot-lock
+denial, exact rf433-1 OFF grant projection, wrong-body rejection without
+consuming grant, revocation and expiry, restored boot lock and LAN/meter
+inventory. Two transient LAN startup failures recovered. No actionable
+POST or physical transmission; positive command path and receiver/load
+confirmation remain open. Both Shelly meters reported 0 W, load roles
+unverified; do not infer actuator authorization.
+Rollback build/h1-mvp-manual-rf-http-v2, SHA256
+f3c3ef45097dff85823e3a4bf1be6a91aafe711d8c40760c5dbb44ff86d6ff1f.
+Receipts: la-bloomml-h1-mvp-manual-control-contract-host-20261206-v1,
+la-bloomml-h1-mvp-manual-control-ui-build-20261206-v1,
+la-bloomml-h1-mvp-manual-control-ui-asset-transport-build-20261206-v1,
+la-bloomml-h1-mvp-manual-control-ui-asset-transport-install-20261206-v1,
+la-bloomml-h1-mvp-manual-control-ui-grant-live-20261206-v1.
+Next: terminal-free explicit local operator admission using the existing
+physical UI and maintenance owner; review button/menu semantics first.
+Keep H1 partial, H2/H3 not admitted, IPO activation closed. Continue MVP
+skeleton (manual control, IPO configuration, automation, ML Shadow) rather
+than repeat completed qualifications or unrelated polish.
+
+
 ### Current MVP checkpoint — RF HTTP lab path installed, locked-state qualified
 
 Explicit combined local HTTP + RF maintenance build now composes the existing

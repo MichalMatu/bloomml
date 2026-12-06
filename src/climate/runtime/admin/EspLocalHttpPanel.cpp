@@ -381,8 +381,23 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
     if (asset->content_encoding &&
         httpd_resp_set_hdr(request, "Content-Encoding", asset->content_encoding) != ESP_OK)
       return ESP_FAIL;
-    if (admitted() == service)
-      (void)httpd_resp_send(request, asset->data, asset->size);
+    if (admitted() == service) {
+      // Large immutable bundles may span several radio scheduling windows.
+      // Keep the existing short timeout on APIs and small assets. This socket
+      // is closed after the response; do not extend any command deadline.
+      if (asset->size >= 64U * 1024U) {
+        const int fd = httpd_req_to_sockfd(request);
+        const timeval timeout{5, 0};
+        if (fd < 0 || setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout)) != 0)
+          ESP_LOGW(kTag, "Static asset send timeout override unavailable");
+      }
+      const auto started = nowMs();
+      const auto rc = httpd_resp_send(request, asset->data, asset->size);
+      if (rc != ESP_OK)
+        ESP_LOGW(kTag, "Static asset send failed expected_bytes=%u elapsed_ms=%llu rc=%d",
+                 static_cast<unsigned>(asset->size),
+                 static_cast<unsigned long long>(nowMs() - started), static_cast<int>(rc));
+    }
   } else {
     (void)httpd_resp_send_err(request, HTTPD_404_NOT_FOUND, "Not found");
   }

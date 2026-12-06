@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { decodeSockets, socketEvidence } from "./native-sockets"
+import { decodeLocalRfInventory, decodeSockets, localRfCommandAvailable, socketEvidence } from "./native-sockets"
 
 const shelly = {
   id: "shelly-channel-1", name: "", transport: "shelly",
@@ -30,5 +30,29 @@ describe("native socket inventory", () => {
     expect(() => decodeSockets({ sockets: [{ ...shelly, switch_ready: "yes" }] })).toThrow()
     expect(() => decodeSockets({ sockets: [{ ...shelly, signal: "sent" }] })).toThrow()
     expect(() => decodeSockets({})).toThrow()
+  })
+})
+
+
+describe("local RF exact command projection", () => {
+  const sockets = [1, 2, 3].map(id => ({ ...rf, id: "rf433-" + id }))
+  const grant = { id: "rf433-1", action: "set", state: "off" }
+  it("only exposes the exact state and endpoint, not all transport-ready sockets", () => {
+    const view = decodeLocalRfInventory({ sockets, local_rf_grant: grant })
+    expect(localRfCommandAvailable(view, "rf433-1", "off")).toBe(true)
+    expect(localRfCommandAvailable(view, "rf433-1", "on")).toBe(false)
+    expect(localRfCommandAvailable(view, "rf433-2", "off")).toBe(false)
+    expect(localRfCommandAvailable(view, "rf433-3", "off")).toBe(false)
+  })
+  it("fails closed for missing, consumed, invalid and transport-not-ready grants", () => {
+    for (const local_rf_grant of [undefined, null]) {
+      const view = decodeLocalRfInventory({ sockets, local_rf_grant })
+      expect(localRfCommandAvailable(view, "rf433-1", "off")).toBe(false)
+    }
+    for (const local_rf_grant of [{ ...grant, id: "rf433-4" }, { ...grant, state: "toggle" }, { ...grant, action: "rename" }])
+      expect(() => decodeLocalRfInventory({ sockets, local_rf_grant })).toThrow()
+    expect(() => decodeLocalRfInventory({ sockets: [shelly], local_rf_grant: null })).toThrow()
+    const unavailable = decodeLocalRfInventory({ sockets: sockets.map(socket => ({ ...socket, switch_ready: false })), local_rf_grant: grant })
+    expect(localRfCommandAvailable(unavailable, "rf433-1", "off")).toBe(false)
   })
 })

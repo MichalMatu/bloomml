@@ -10,7 +10,10 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
-import { NativeSocketsPage } from "@/pages/native-sockets-page"
+import {
+  LocalRfSocketControls,
+  NativeSocketsPage,
+} from "@/pages/native-sockets-page"
 import { NativeNetworkPage } from "@/pages/native-network-page"
 import { useTheme } from "@/components/theme-provider"
 import { IpoSetupPage } from "@/pages/ipo-setup-page"
@@ -201,7 +204,7 @@ function NativeAdminPanel({
         <AppPage>
           <AppPageHeader
             title="Sockets"
-            description="Meter readings and configured output evidence. Manual switching is not enabled in the local HTTP panel."
+            description="Meter readings, output evidence and explicitly admitted manual RF commands."
             badges={
               <Badge variant="outline">
                 {connected ? "Connected" : "Offline"}
@@ -211,6 +214,7 @@ function NativeAdminPanel({
           <NativeStatusCards
             sections={projectDeviceSections(sections, currentMeters)}
           />
+          <LocalRfSocketControls connected={connected} />
         </AppPage>
       )}
       {!localHttp && (

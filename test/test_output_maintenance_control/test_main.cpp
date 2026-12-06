@@ -496,6 +496,18 @@ void testLocalRfCommandAdmission() {
   assert(admission.arm(1U, State::On, 7U, 100U));
   const auto first = admission.read(7U, 100U);
   assert(first != 0U);
+  assert(admission.availableCommand(7U, 100U, first) == on);
+  assert(admission.availableCommand(8U, 100U, first).empty());
+  assert(admission.availableCommand(7U, 99U, first).empty());
+  assert(admission.availableCommand(7U, 15100U, first).empty());
+  assert(admission.availableCommand(7U, 100U, first + 1U).empty());
+  char projection[128] = "{\"sockets\":[]}";
+  assert(admission.appendProjection(projection, sizeof(projection), 7U, 100U, first));
+  assert(std::string_view(projection) ==
+         R"({"sockets":[],"local_rf_grant":{"id":"rf433-1","action":"set","state":"on"}})");
+  char small[] = "{\"sockets\":[]}";
+  assert(!admission.appendProjection(small, sizeof(small), 7U, 100U, first));
+  assert(std::string_view(small) == R"({"sockets":[]})");
   assert(!admission.arm(2U, State::On, 7U, 101U));
   for (auto body : {off, other, shelly})
     assert(admission.reserve(body, 7U, 101U) == 0U);
@@ -504,6 +516,10 @@ void testLocalRfCommandAdmission() {
   assert(admission.reserve(on, 7U, 101U) == first);
   assert(admission.reserve(on, 7U, 102U) == 0U);
   assert(admission.read(7U, 102U) == first);
+  assert(admission.availableCommand(7U, 102U, first).empty());
+  char spent[64] = "{\"sockets\":[]}";
+  assert(admission.appendProjection(spent, sizeof(spent), 7U, 102U, first));
+  assert(std::string_view(spent) == R"({"sockets":[],"local_rf_grant":null})");
   assert(admission.read(8U, 102U) == 0U);
   assert(admission.read(7U, 15100U) == 0U);
   admission.revoke();

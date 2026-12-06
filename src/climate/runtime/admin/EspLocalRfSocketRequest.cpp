@@ -123,6 +123,9 @@ esp_err_t EspLocalHttpPanel::rfSocketRequest(httpd_req_t& request, std::uint64_t
     const auto state = mailbox.collect(live, current, response_, kResponseBytes, result);
     if (state == SocketHttpResult::Ready && live == epoch && liveRfEpoch() == epoch) {
       if (result == SocketApiResult::Ok || result == SocketApiResult::Accepted) {
+        if (!rf_admission_.appendProjection(response_, kResponseBytes, service, clockMs(), epoch) ||
+            liveRfEpoch() != epoch)
+          return failure(request, "503 Service Unavailable");
         if (httpd_resp_set_status(
                 &request, result == SocketApiResult::Ok ? "200 OK" : "202 Accepted") != ESP_OK ||
             httpd_resp_set_type(&request, "application/json") != ESP_OK)

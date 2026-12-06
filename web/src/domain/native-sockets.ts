@@ -1,4 +1,5 @@
 import { NativeSessionExpired } from "./native-session"
+import { withNativeRequestTimeout } from "./native-request-timeout"
 
 export type SocketState = "on" | "off"
 
@@ -49,6 +50,34 @@ export function decodeSockets(value: unknown): NativeSocket[] {
   })
 }
 
+// Local lab API reports the exact still-unused command separately from
+// transport readiness. Missing or malformed grant is never a permission.
+export type LocalRfInventory = {
+  sockets: NativeSocket[]
+  grant: Extract<SocketAction, { action: "set" }> | null
+}
+
+export function decodeLocalRfInventory(value: unknown): LocalRfInventory {
+  const sockets = decodeSockets(value)
+  if (sockets.some(socket => socket.transport !== "rf433" ||
+      !["rf433-1", "rf433-2", "rf433-3"].includes(socket.id)))
+    throw new Error("Invalid local RF inventory")
+  if (!object(value)) throw new Error("Invalid local RF inventory")
+  const grant = value.local_rf_grant
+  if (grant === null || grant === undefined) return { sockets, grant: null }
+  if (!object(grant) || Object.keys(grant).length !== 3 ||
+      grant.action !== "set" || (grant.state !== "on" && grant.state !== "off") ||
+      typeof grant.id !== "string" || !sockets.some(socket => socket.id === grant.id))
+    throw new Error("Invalid local RF command grant")
+  return { sockets, grant: { id: grant.id, action: "set", state: grant.state } }
+}
+
+export function localRfCommandAvailable(inventory: LocalRfInventory, id: string, state: SocketState): boolean {
+  const socket = inventory.sockets.find(entry => entry.id === id)
+  return socket?.switch_ready === true && socket.operation !== "pending" &&
+    inventory.grant?.id === id && inventory.grant.state === state
+}
+
 export function socketEvidence(socket: NativeSocket): string {
   if (socket.transport === "shelly")
     return socket.reported_state === null ? "Relay state unknown" :
@@ -75,4 +104,28 @@ export async function requestSockets(action?: SocketAction): Promise<NativeSocke
   if (!response.ok || !response.headers.get("content-type")?.includes("application/json"))
     throw new Error("Socket API unavailable")
   return decodeSockets(await response.json())
+}
+
+
+// Lab-only same-origin transport. The firmware remains the authority for
+// the exact command, even when a previously read grant is displayed.
+export async function requestLocalRfSockets(
+  signal: AbortSignal,
+  action?: Extract<SocketAction, { action: "set" }>,
+): Promise<LocalRfInventory> {
+  if (window.location.protocol !== "http:") throw new Error("Local HTTP required")
+  return withNativeRequestTimeout(4000, async requestSignal => {
+    const response = await fetch("/api/v1/sockets", {
+      method: action ? "POST" : "GET",
+      credentials: "omit",
+      redirect: "error",
+      cache: "no-store",
+      signal: requestSignal,
+      headers: action ? { "Content-Type": "application/json" } : { Accept: "application/json" },
+      body: action ? JSON.stringify({ id: action.id, action: "set", state: action.state }) : undefined,
+    })
+    if (!response.ok || !response.headers.get("content-type")?.includes("application/json"))
+      throw new Error("Local RF command unavailable")
+    return decodeLocalRfInventory(await response.json())
+  }, signal)
 }

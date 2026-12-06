@@ -3,6 +3,7 @@
 #include "climate/rf433/ClimateRf433EndpointRegistry.h"
 #include "climate/runtime/admin/SocketApi.h"
 
+#include <cstring>
 #include <limits>
 #include <string_view>
 
@@ -55,6 +56,38 @@ public:
   std::uint64_t read(std::uint64_t service, std::uint64_t now) const noexcept {
     Guard guard(lock_);
     return live(service, now) ? epoch_ : 0U;
+  }
+
+  // Read-only UI hint for the same independently issued lab grant. The
+  // command body is a static canonical literal, not a credential. Never
+  // infer authority from this projection; reserve() still decides writes.
+  std::string_view availableCommand(std::uint64_t service, std::uint64_t now,
+                                    std::uint64_t epoch) const noexcept {
+    Guard guard(lock_);
+    return !consumed_ && epoch == epoch_ && live(service, now) ? body_ : std::string_view{};
+  }
+
+  // Existing SocketApi produces a bounded JSON object. Add only a known
+  // static object or null, within that same response buffer.
+  bool appendProjection(char* response, std::size_t capacity, std::uint64_t service,
+                        std::uint64_t now, std::uint64_t epoch) const noexcept {
+    if (!response || capacity == 0U)
+      return false;
+    const auto* end = static_cast<const char*>(std::memchr(response, '\0', capacity));
+    if (!end || end == response || end[-1] != '}')
+      return false;
+    constexpr std::string_view key = ",\"local_rf_grant\":";
+    auto value = availableCommand(service, now, epoch);
+    if (value.empty())
+      value = "null";
+    const auto offset = static_cast<std::size_t>(end - response) - 1U;
+    if (capacity - offset < key.size() + value.size() + 2U)
+      return false;
+    std::memcpy(response + offset, key.data(), key.size());
+    std::memcpy(response + offset + key.size(), value.data(), value.size());
+    response[offset + key.size() + value.size()] = '}';
+    response[offset + key.size() + value.size() + 1U] = '\0';
+    return true;
   }
 
   void revoke() noexcept {
