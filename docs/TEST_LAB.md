@@ -7,6 +7,23 @@ software-only. TL06 remains scoped, TL07 inference-only CLOSED_SCOPED,
 H1 PARTIAL, H2/H3 NOT ADMITTED. Native hardware acceptance is HOLD.
 Historical initial baseline: c94141c.
 
+## Native admin offline browser regression
+
+Run the maintained IPO roundtrip against any current, packaged native-admin
+bundle using the existing local Chrome and Python Playwright, without downloads:
+
+```sh
+.venv/bin/python -m tools.check_native_admin_browser --package PATH_TO_PACKAGE --source-sha FULL_BUILD_SOURCE_SHA --manifest-sha256 EXPECTED_MANIFEST_SHA256
+```
+
+Record the exact build source separately (caller-supplied provenance), and
+obtain the expected manifest digest from the build receipt. The runner verifies
+the manifest and each asset, intercepts every browser request on an isolated
+origin, rejects unexpected requests, and uses no live API. IPO edit/navigation,
+export/import, reset and malformed-import preservation are covered at desktop
+and mobile. No firmware or hardware acceptance is implied. Existing
+`tools/check_local_network_browser.py` remains the separate network simulation.
+
 ## TL01 inventory
 - Virtual HIL (host): scripted input, virtual timestamps, shadow provider, role sink.
 - Deterministic fake runtime: existing timestamp-driven scenario generator.
