@@ -4,6 +4,9 @@
 
 **STATUS: H0 PASS / H1 PARTIAL / IPO ACTIVATION CLOSED.**
 
+**2026-12-06 — functional browser MVP and responsive layout scoped PASS.**
+Offline IPO roundtrip and inventory disconnect/recovery passed at desktop/mobile; layout measurements passed 16/16 across four tabs, two widths and both themes, with no measured overflow or clipping. Exact qualified packaged assets, synthetic fixtures, no device contact. No code change or reflash needed. See [NEXT_CHAT.md](NEXT_CHAT.md) for receipts and remaining operator-assisted AP/DHCP, visual and physical gates. H1 remains PARTIAL, IPO activation CLOSED.
+
 **2026-12-06 — local clock status installed and scoped hardware + live browser PASS.**
 Exact source 217a905e, installed SHA256 73dff13b7e9d3f96c97bfbd57a894935a3c0f5beb8839bbab2c36b010918679b. RTC valid and progressing; already-in-sync boot correctly skipped NTP write, null historical timestamp; desktop/mobile viewport DOM smoke PASS. All eight live assets exact, zero loop overruns or RTC read errors, 91 ML Shadow inferences without failures. See [NEXT_CHAT.md](NEXT_CHAT.md) for receipts, resource margins and rollback. Battery retention, SNTP reconnect/hourly behavior, phone association/DHCP and physical acceptance remain open. No full visual acceptance, no automatic output authority or IPO activation. This supersedes older installed-image statements below.
 
