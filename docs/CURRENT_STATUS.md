@@ -4,6 +4,10 @@
 
 **STATUS: H0 PASS / H1 PARTIAL / IPO ACTIVATION CLOSED.**
 
+**2026-12-06 — combined local HTTP + ML Shadow installed, short locked hardware qualification PASS.**
+Wi-Fi power-save disabled in local HTTP profile; exact image and rollback recorded in [NEXT_CHAT.md](NEXT_CHAT.md). All eight assets verified, three consecutive JS transfers, 91 inference calls without failures, numerical parity PASS, zero loop overruns, both Shelly channels recurring read-only. Residual network timeouts and AP association/DHCP remain open; physical button and receiver/load acceptance are not established. Rule authoritative, no automatic physical outputs, IPO activation closed. H1 PARTIAL. This supersedes older installed-image statements below.
+
+
 **2026-12-05 — extended local HTTP network MVP software-qualified; hardware acceptance open.**
 The existing native panel now includes a Network page with AP, STA and
 AP+STA configuration, scan/manual SSID, WPA2 setup AP, NVS persistence,

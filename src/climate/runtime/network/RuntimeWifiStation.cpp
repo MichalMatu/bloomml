@@ -143,6 +143,9 @@ bool RuntimeWifiStation::beginLocal(const RuntimeWifiConfig& setup_ap,
       !configureAp(setup_ap) || (mode != LocalWifiMode::Ap && !configureStation(profile.station)) ||
       !startDriver())
     return false;
+  // A continuously powered local panel favors predictable Wi-Fi latency.
+  const auto ps_status = esp_wifi_set_ps(WIFI_PS_NONE);
+  ESP_LOGI("LocalAp", "LOCAL_HTTP_WIFI_PS_NONE rc=%d", static_cast<int>(ps_status));
   // An immediate connection failure must leave the setup AP reachable.
   if (mode != LocalWifiMode::Ap)
     (void)esp_wifi_connect();
