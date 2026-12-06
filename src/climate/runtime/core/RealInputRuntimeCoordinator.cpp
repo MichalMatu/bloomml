@@ -181,7 +181,11 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   auto* const captured_step = observer != nullptr ? &step_observation : nullptr;
 #if defined(BLOOMML_LOCAL_HTTP)
   static_assert(!runtime_config::kRealOutputsEnabled);
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+  static_assert(runtime_config::kRf433LoopbackEnabled);
+#else
   static_assert(!runtime_config::kRf433LoopbackEnabled);
+#endif
   static_assert(!runtime_config::kRf433RemoteCaptureEnabled);
   static_assert(!runtime_config::kThermalTestSequenceEnabled);
 #endif

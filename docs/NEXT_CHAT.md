@@ -2,6 +2,32 @@
 
 ## Active H1 continuation — 2026-12-06
 
+### Latest H1 checkpoint — RF service transport qualified
+
+Explicit opt-in local HTTP + RF maintenance-only build reuses the existing
+OutputMaintenanceControl and maintenance-only startup; normal local HTTP
+remains RF locked. No HTTP output endpoint or new actuation owner. Hardware
+candidate base 37cc6ad, tracked diff SHA256
+03c9189f9580cf09b4b7dc186793dab3b9112245940cde234b1f86d363b5d531,
+app SHA256 64d3cac4f1b7b92b8a6b982d32ce970335f4ddc20aad0eb0b675fe90db088352.
+Exact candidate remains installed, no flash for publication alone.
+100 s hardware test: RF ready, explicit MaintenanceLocked entry, both
+Shelly read-only channels, AP+STA persisted, sensors/SD/display healthy,
+no overrun or panic. Settled internal free 71615–71735 B.
+Fan OFF/ON/OFF completed all three RF transport requests with tx_error=0.
+Both Shelly power readings stayed 0 W; .10 relay ON and .17 relay OFF
+throughout. Physical fan state and current meter-to-load topology remain
+UNCONFIRMED; final OFF is command evidence only. TP357 was fresh at 20.5 C.
+No Shelly relay writes, no automatic authority, no IPO activation.
+Prior stable exact Shelly diagnostic image retained as rollback.
+Evidence: la-bloomml-h1-local-http-rf-maintenance-build-20261206-v1,
+la-bloomml-h1-local-http-rf-maintenance-install-20261206-v1,
+la-bloomml-h1-rf-fan-bounded-physical-check-20261206-v2.
+Do not repeat fan RF TX or expand to lamp/humidifier just to chase a zero
+meter reading. Establish physical load and meter roles first. Continue
+software read-only telemetry independently. H1 remains PARTIAL.
+
+
 The operator authorizes controlled Shelly/RF433 hardware tests on the designated
 safe lab setup without repeated approval for the same scope. Existing Rule,
 LampSafety, maintenance interlocks, OutputSupervisor ownership and closed IPO

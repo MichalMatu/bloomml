@@ -406,8 +406,13 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   };
   runtime::RealInputRuntimeCoordinator coordinator(services);
 #ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
-  static_assert(!runtime_config::kRealOutputsEnabled && !runtime_config::kRf433LoopbackEnabled &&
+  static_assert(!runtime_config::kRealOutputsEnabled &&
                 !runtime_config::kRf433RemoteCaptureEnabled);
+#ifdef BLOOMML_LOCAL_RF_MAINTENANCE
+  static_assert(runtime_config::kRf433LoopbackEnabled);
+#else
+  static_assert(!runtime_config::kRf433LoopbackEnabled);
+#endif
   static runtime::LocalShellyDiagnostic local_shelly(runtime::localShellyDiagnosticTargets());
 #endif
 
