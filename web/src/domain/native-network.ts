@@ -75,7 +75,8 @@ export function decodeNetworkStatus(value: unknown): NetworkStatus {
   if (
     (data.active_mode === "ap" && data.sta_ip !== null) ||
     (data.active_mode === "sta" && data.ap_ip !== null) ||
-    (data.configuration_available && !data.setup_access)
+    (data.configuration_available && !data.setup_access) ||
+    (data.setup_access && data.ap_ip === null)
   )
     throw new Error("Inconsistent network status")
   return {
@@ -109,7 +110,8 @@ export function decodeNetworkScan(value: unknown): NetworkScan {
       data.state === "failed"
     ) ||
     !Array.isArray(data.networks) ||
-    data.networks.length > 12
+    data.networks.length > 12 ||
+    (data.state !== "ready" && data.networks.length !== 0)
   )
     throw new Error("Invalid scan")
   const networks: ScanNetwork[] = []

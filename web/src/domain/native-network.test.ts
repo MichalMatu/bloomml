@@ -89,3 +89,24 @@ describe("network status contract", () => {
     ).toThrow()
   })
 })
+
+describe("network observation consistency", () => {
+  it("rejects setup access with no active AP", () => {
+    expect(() => decodeNetworkStatus({ ...sta, setup_access: true })).toThrow()
+    expect(() => decodeNetworkStatus({
+      ...sta, setup_access: true, configuration_available: true,
+    })).toThrow()
+    expect(() => decodeNetworkStatus({
+      ...sta, active_mode: "ap_sta", setup_access: true, ap_ip: null,
+    })).toThrow()
+  })
+
+  it("does not accept stale scan entries during a non-ready scan", () => {
+    const item = { ssid_hex: "6162", rssi: -45, supported: true }
+    for (const state of ["idle", "pending", "failed"]) {
+      expect(() => decodeNetworkScan({ state, networks: [item] })).toThrow()
+      expect(decodeNetworkScan({ state, networks: [] })).toEqual({ state, networks: [] })
+    }
+    expect(decodeNetworkScan({ state: "ready", networks: [item] }).networks).toHaveLength(1)
+  })
+})
