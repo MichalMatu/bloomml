@@ -9,7 +9,7 @@ Historical initial baseline: c94141c.
 
 ## Native admin offline browser regression
 
-Run the maintained IPO roundtrip against any current, packaged native-admin
+Run the maintained offline regression against a compatible current packaged native-admin
 bundle using the existing local Chrome and Python Playwright, without downloads:
 
 ```sh
@@ -22,10 +22,12 @@ the manifest and each asset, intercepts every browser request on an isolated
 origin, rejects unexpected requests, and uses no live API. IPO edit/navigation,
 export/import, reset and malformed-import preservation are covered at desktop
 and mobile. The same runner covers inventory partial meter failure, full
-disconnect and recovery without inferred physical acknowledgement, and 16
-layout cases (four tabs, desktop/mobile, light/dark). Use repeated
-`--scenario ipo`, `--scenario inventory` or `--scenario layout` to select
-focused checks; the default runs all three. No firmware or hardware acceptance is implied. Existing
+disconnect, malformed status and recovery without inferred physical acknowledgement,
+16 layout cases (four tabs, desktop/mobile, light/dark), and Network scan
+invalidation on disconnect/recovery. Use repeated `--scenario ipo`,
+`--scenario inventory`, `--scenario layout` or `--scenario network` to select
+focused checks; the default runs all four. New negative cases require the
+corresponding corrected source bundle. No firmware or hardware acceptance is implied. Existing
 `tools/check_local_network_browser.py` remains the separate network simulation.
 
 ## TL01 inventory
@@ -55,7 +57,7 @@ Nine additional virtual thermal frames use the real LampSafety and configured su
 Exercise the real lifecycle executor, AutomationOff, runtime fault containment and resolver alongside the existing transaction with fake journal and test-only gate. Disabled can retain the scheduled lamp; deny until completed simulated OFF commands and explicit synthetic isolation. Rollback failure must quarantine, block normal commands after end(), and preserve independent safety priority. No claim of physical quiescence, real authentication, native NVS or production gate readiness. H1/H2/H3 physical gates remain unchanged.
 
 ## TL06 offline replay preparation
-The existing calibration importer intentionally drops stale samples; the Lab adapter instead preserves missing/stale input frames and original sample intervals. Reuse the existing output-v2 decoder. `python -m tools.test_lab_replay --sd copied.JL [--meter copied.ndjson]` exports versioned input evidence with SHA256. Meter input explicitly uses unix_ms and apower; it remains a separate aggregate stream, not endpoint ACK. No implicit clock alignment, gap interpolation, invented targets, full runtime replay or real model qualification. A copied real capture, profile identity and verified synchronization are still needed before the C++ scenario bridge and hardware comparison.
+The existing calibration importer intentionally drops stale samples; the Lab adapter instead preserves missing/stale input frames and original sample intervals. Reuse the existing output-v2 decoder. `python -m tools.test_lab_replay --sd copied.JL [--meter copied.ndjson]` exports versioned input evidence with SHA256. Meter input explicitly uses unix_ms and apower; it remains a separate aggregate stream, not endpoint ACK. Duplicate JSON keys are rejected at every nesting level in SD, meter and serial records to avoid silently overwritten evidence. No implicit clock alignment, gap interpolation, invented targets, full runtime replay or real model qualification. A copied real capture, profile identity and verified synchronization are still needed before the C++ scenario bridge and hardware comparison.
 
 ## TL07 Stage13 host inference
 Use the existing Stage13 Compat weights, not the legacy 128/15 EnvironmentModel. The current 44/6 contract matches its metadata; six added effective-action inputs were migrated with zero weights, not retrained. Generate an untracked C++ fixture from SHA-verified NPZ and validated canonical trace inputs. Compare real portable NumPy vs C++ inference on the 12 canonical vectors and verify real Process Rule/Shadow authority on four virtual ticks. No firmware or real HIL claim; integration with the full configured IPO trace and ESP32 timing/memory remain subsequent gates.

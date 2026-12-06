@@ -1,8 +1,11 @@
 # BloomML — aktualny stan
 
-**2026-12-06 · źródło: `MichalMatu/bloomml` / `main`**
+**2026-12-07 · źródło: `MichalMatu/bloomml` / `main`**
 
 **STATUS: H0 PASS / H1 PARTIAL / IPO ACTIVATION CLOSED.**
+
+**2026-12-07 — overnight software CLOSED_SCOPED / N3 HOLD.**
+Six source commits, 21 demonstrated negative cases corrected, current-bundle offline IPO/Inventory/Network desktop/mobile and layout 16/16 PASS. Exact software source `3f51acc1ce57f3935e970e1ab45ff8cc5df70759`, manifest SHA256 `4d530b8f30202072c8e90c06bb272587b27f114373c2becd8cc1443a693ac8bb`. N3 async import ordering remains blocked by tool policy; not implemented or tested. No new firmware installed; previous installed source 217a905e remains the last hardware-qualified image. H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED. See [NEXT_CHAT.md](NEXT_CHAT.md) for precise receipts, limitations and operator-assisted gates.
 
 **2026-12-06 — functional browser MVP and responsive layout scoped PASS.**
 Offline IPO roundtrip and inventory disconnect/recovery passed at desktop/mobile; layout measurements passed 16/16 across four tabs, two widths and both themes, with no measured overflow or clipping. Exact qualified packaged assets, synthetic fixtures, no device contact. No code change or reflash needed. See [NEXT_CHAT.md](NEXT_CHAT.md) for receipts and remaining operator-assisted AP/DHCP, visual and physical gates. H1 remains PARTIAL, IPO activation CLOSED.

@@ -1,4 +1,26 @@
-# BloomML — current handoff (2026-12-06)
+# BloomML — current handoff (2026-12-07)
+
+## Overnight software checkpoint — 2026-12-07
+
+**SOFTWARE CLOSED_SCOPED / N3 HOLD (tool block). H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED.** This section supersedes earlier source-state statements; installed hardware evidence below remains historical and unchanged.
+
+Exact qualified software source (before documentation-only closeout): `3f51acc1ce57f3935e970e1ab45ff8cc5df70759`. Native-admin packaged asset manifest SHA256: `4d530b8f30202072c8e90c06bb272587b27f114373c2becd8cc1443a693ac8bb`. Combined current-bundle offline browser runner: IPO 2/2, Inventory 2/2 including malformed HTTP status and recovery, layout 16/16, Network scan disconnect/recovery 2/2. All intercepted requests GET-only, no live device contact or activation. See receipt `la-bloomml-overnight-n6-integrated-closeout-20261207-v1`. This is not a full visual or hardware qualification. No new firmware image deployed.
+
+| Slice | Published source | Verified result / receipt on agent-control |
+|---|---|---|
+| N1.1 | e85339e9891c50317680fe9b5a6f2960b51d36f7 | IPO desktop/mobile PASS; la-bloomml-overnight-n1-ipo-browser-regression-20261206-v1 |
+| N1.2 | 4a0b98e87a451ebe3c632c6f13b5f42a6c4d797e | Inventory 2/2, layout 16/16, IPO 2/2 PASS; la-bloomml-overnight-n1-inventory-layout-regression-20261206-v1 |
+| N2.1 | 4cdab5f02436640cb6c7abcc56442a30e8fbb90e | 14 RED cases, 38 Vitest GREEN, inventory and layout PASS; la-bloomml-overnight-n2-status-wire-guard-20261206-v1 |
+| N3 | HOLD | asynchronous IPO import ordering finding, no implementation/test result; tool denied task submission; blocker .agent/handoffs/BLOOMML_2026-12-06_N3_BLOCKER.md at adf331d528f02264eba6dbbbf0cb5938802e094d. Do not retry or bypass. |
+| N4.1 | 7280a80d149c5e3944c49dbffc8673d79f5ee0bd | 2 RED, 12 Vitest GREEN, build PASS; la-bloomml-overnight-n4-network-evidence-20261206-v1 |
+| N5.1 | e71f7e55466310833b60b63c9d1eb008de5a6e45 | 4 RED, 18 pytest GREEN; la-bloomml-overnight-n5-replay-json-integrity-20261207-v1 |
+| N4.2 | 3f51acc1ce57f3935e970e1ab45ff8cc5df70759 | stale scan RED, desktop/mobile GREEN; la-bloomml-overnight-n4-scan-disconnect-20261207-v1 |
+
+All six implementation commits passed ordinary precommit and mandatory pre-push quality gates. 21 demonstrated negative cases corrected (14 + 2 + 4 + 1), plus maintained browser regressions. N2 guards the presentation subset, not a full commissioning-envelope validator. Existing Shelly decoder rejects malformed fresh observations and invalid channel indices, and suppresses unavailable values. SNTP policy already has host boundary tests; no new SDK lifecycle or physical SNTP evidence obtained. Existing Test Lab host/fake coverage was retained; no new complete real-data replay or meter correlation claimed.
+
+Installed source remains 217a905e4f5b6353a1874a2b76476dccfecfdb97, app SHA256 73dff13b7e9d3f96c97bfbd57a894935a3c0f5beb8839bbab2c36b010918679b, partition 4f89f7fc63883cdc9374d1ffb2234981b3d0f198a9ea9ebfa77ca489c51ce46e, installed asset manifest a869f28bc2faf44d421af0fe6d3268087a9e4f5fa3c2740501567f43a8cb0043. Preserve rollback images 438c5e9c676b6c3e1bba8cb9dfee7a46026a51a4f209d416c4b85e2a26d10846 and 9ed79e6cd86cc5e93c7cc47a5d3f75ff31732c6d4379e671850d39aba64c82c5. No physical access during overnight work; prior installed-image record, not a new on-device observation. Rule authoritative, ML Shadow only, LampSafety and OutputSupervisor unchanged, no IPO apply.
+
+Next operator-present priorities: resolve N3 tool restriction through normal supported authorization if available, actual phone AP association/DHCP and visual acceptance, exact-source candidate integration/rollback verification before any separately authorized deployment, battery powered-off retention, real SNTP reconnect/hourly behavior, physical receiver/load/button/fault/NVS gates. No physical work unattended. No repeating green tests solely to fill time. M01–M06 CLOSED_SCOPED unchanged.
 
 ## Active H1 continuation — 2026-12-06
 
