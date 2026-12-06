@@ -12,6 +12,16 @@ if("$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")
   set(BLOOMML_SHELLY_REQUIRES esp_wifi esp_event esp_netif esp_http_client)
 endif()
 
+# Explicit one-pass diagnostic using the local HTTP station and existing read-only worker.
+if(DEFINED ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR} AND NOT "$ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR}" STREQUAL "")
+  if(NOT "$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1"
+      OR NOT IS_ABSOLUTE "$ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR}"
+      OR NOT EXISTS "$ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR}/LocalShellyDiagnosticTargets.h")
+    message(FATAL_ERROR "Local Shelly diagnostic requires locked HTTP and local target material")
+  endif()
+  list(APPEND BLOOMML_SHELLY_REQUIRES esp_http_client)
+endif()
+
 # Local HTTP panel uses the existing station and observer, not HTTPS.
 if("$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1")
   list(APPEND BLOOMML_SHELLY_REQUIRES esp_wifi esp_event esp_netif esp_http_server)
@@ -331,4 +341,12 @@ if("$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1")
     "climate/runtime/network/LocalWifiNvsStore.cpp"
     "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}")
   target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LOCAL_HTTP=1)
+  if(DEFINED ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR} AND NOT "$ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR}" STREQUAL "")
+    target_sources(${COMPONENT_LIB} PRIVATE
+      "climate/runtime/network/ShellyReadOnlyHttp.cpp"
+      "climate/runtime/network/ShellyReadOnlyWorker.cpp"
+      "climate/output/transport/ShellyRpcCodec.cpp")
+    target_include_directories(${COMPONENT_LIB} PRIVATE "$ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR}")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LOCAL_SHELLY_DIAGNOSTIC=1)
+  endif()
 endif()

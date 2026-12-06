@@ -22,6 +22,10 @@
 #ifdef BLOOMML_LOCAL_HTTP
 #include "climate/runtime/admin/EspLocalHttpPanel.h"
 #endif
+#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
+#include "LocalShellyDiagnosticTargets.h"
+#include "climate/runtime/network/LocalShellyDiagnostic.h"
+#endif
 #ifdef BLOOMML_LAB_NATIVE_COMMISSIONING
 #include "climate/runtime/admin/NativeCommissioningMaterial.h"
 #include "climate/runtime/network/ShellyReadOnlyWorker.h"
@@ -401,6 +405,11 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
       },
   };
   runtime::RealInputRuntimeCoordinator coordinator(services);
+#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
+  static_assert(!runtime_config::kRealOutputsEnabled && !runtime_config::kRf433LoopbackEnabled &&
+                !runtime_config::kRf433RemoteCaptureEnabled);
+  static runtime::LocalShellyDiagnostic local_shelly(runtime::localShellyDiagnosticTargets());
+#endif
 
   while (true) {
     const std::uint64_t loop_started_us = static_cast<std::uint64_t>(esp_timer_get_time());
@@ -438,6 +447,10 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
     }
 #endif
     coordinator.tick(loop_started_us);
+#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
+    if (wifi_provisioning_ready)
+      local_shelly.tick(loop_started_us / 1000U, wifi_provisioning.readiness());
+#endif
 #ifdef BLOOMML_LAB_NATIVE_COMMISSIONING
     if (native_admin_ready && !clock_confirmed) {
       runtime::admin::CycleSnapshot sample{};

@@ -1,4 +1,43 @@
-# BloomML — current handoff (2026-12-05)
+# BloomML — current handoff (2026-12-06)
+
+## Active H1 continuation — 2026-12-06
+
+The operator authorizes controlled Shelly/RF433 hardware tests on the designated
+safe lab setup without repeated approval for the same scope. Existing Rule,
+LampSafety, maintenance interlocks, OutputSupervisor ownership and closed IPO
+activation remain unchanged. No unrelated device switching or ML actuation.
+
+AP+STA was verified from the home LAN and survives reboot. The installed
+local HTTP diagnostic candidate (base d922980, exact app SHA256
+a4d0de32fdb959a0e0e5d9ebe27ff391ae2ecdded56daa3091988a219cf0b484)
+adds one explicit read-only Shelly pass using the existing worker, Wi-Fi owner
+and local-only target header. Both Gen3 channels returned identity and status
+with power from ESP32. No relay write or RF TX. The diagnostic is one-shot,
+not a continuous meter or product Sockets UI. Target material remains local.
+The image includes uncommitted changes relative to the embedded base SHA;
+the hardware receipt and candidate manifest establish exact provenance.
+
+Receipts: la-bloomml-h1-shelly-discovery-runtime-audit-20261206-v1,
+la-bloomml-h1-local-http-shelly-diagnostic-build-20261206-v2,
+la-bloomml-h1-local-http-shelly-diagnostic-install-20261206-v1.
+Three focused host suites passed. App 1741024 B, unchanged partition table,
+100 s hardware observation: 19 SCD41 samples, 90 RTC read delta, 11 SD writes,
+6 display refreshes, four PSRAM placements, no loop overruns or I2C/SD errors.
+Settled free internal heap 72843 B, PSRAM 8031984–8032832 B.
+The one-shot worker consumes resources for its firmware lifetime; assess
+its stack and bounded buffers before adding recurring observations or RF.
+Retained exact rollback d922980 app SHA256
+7941ac32d98d1c5bfbe9e92adc42047138d5183a5710b59693b8d6bccaa4e407.
+
+Next: use the existing supervisor-owned maintenance path for RF433 and Shelly;
+establish device roles before writes, preserve independent meter evidence,
+test one controlled transition at a time and restore initial state. No
+direct raw HTTP proxy, duplicate network owner, or automatic output enable.
+H1 remains partial; physical thermal/fault/receiver qualification is not
+implied by successful communication. H2/H3 not admitted.
+
+The following older handoff sections are historical context where superseded.
+
 
 ## Resume here
 
