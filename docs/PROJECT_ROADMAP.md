@@ -26,7 +26,11 @@ M01 audyt, M02 separacja IPO, M03 wymienne wejścia, M04 wymienne wyjścia, M05 
 
 M06 — **CLOSED_SCOPED** ([checkpoint](checkpoints/2026-12-03-bloomml-m06-software-integration.md)): integracja profilu, istniejącego Rule, skonfigurowanego supervisora i obserwatora host/fake; draft offline, Mint i zamknięta aktywacja zachowane. Granice: [NEXT_CHAT.md](NEXT_CHAT.md).
 
-## Next native read-only acceptance (separate from H2/H3)
+## Current native local HTTP MVP (separate from H2/H3)
+
+Local HTTP product MVP and TL08 CLOSED_SCOPED, with deferred Wi-Fi physical matrix. Earlier HTTPS/bootstrap plan below is historical, not an active requirement. H1 latest safety/sensor fixes installed; intermittent TP357 freshness gap OPEN. See [CURRENT_STATUS.md](CURRENT_STATUS.md) and [NEXT_CHAT.md](NEXT_CHAT.md). No change to hardware qualification gates.
+
+### Historical native acceptance plan (superseded for local HTTP)
 
 The approved ESP32-hosted admin replaces the temporary Web Serial UI. Do not
 expand scope before native evidence: explicit operator-present flash approval,
