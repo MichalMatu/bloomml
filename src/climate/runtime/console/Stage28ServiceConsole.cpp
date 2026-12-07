@@ -1,6 +1,9 @@
 #include "climate/runtime/console/Stage28ServiceConsole.h"
 
 #include "climate/runtime/console/Stage28ServiceConsoleRouter.h"
+#if defined(BLOOMML_LOCAL_HTTP) && defined(BLOOMML_WIFI_PROVISIONING)
+#include "climate/runtime/network/LocalWifiConfigRequest.h"
+#endif
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
 #include "climate/runtime/admin/EspLocalHttpPanel.h"
 #endif
@@ -192,6 +195,27 @@ void Stage28ServiceConsole::processLine(std::uint64_t now_ms) noexcept {
   }
 #endif
 #ifdef BLOOMML_WIFI_PROVISIONING
+#ifdef BLOOMML_LOCAL_HTTP
+  // The already available physical UART is the service interface; never
+  // expose this command through HTTP. The Wi-Fi owner retains AP readiness,
+  // pending-operation admission, durable save and RTC sample sequencing.
+  if (std::strcmp(line_.data(), "wifi internet_time status") == 0) {
+    if (wifi_provisioning_ && real_outputs_active_ && !realOutputsActive())
+      writeFormatted("internet_time enabled=%d operation=%s\r\n",
+                     wifi_provisioning_->internetTimeEnabled(), wifi_provisioning_->localResult());
+    else
+      writeText("internet_time unavailable\r\n");
+    return;
+  }
+  bool requested_time = false;
+  if (decodeServiceInternetTimeRequest(std::string_view(line_.data(), length_),
+                                       real_outputs_active_, requested_time)) {
+    const bool accepted =
+        wifi_provisioning_ && wifi_provisioning_->submitInternetTime(requested_time);
+    writeText(accepted ? "internet_time queued\r\n" : "internet_time rejected\r\n");
+    return;
+  }
+#endif
   if (std::strcmp(line_.data(), "wifi status") == 0) {
     writeFormatted("wifi state=%s ready=%d\r\n",
                    wifi_provisioning_ ? wifi_provisioning_->status() : "unavailable",
@@ -250,6 +274,9 @@ void Stage28ServiceConsole::printHelp() noexcept {
   writeText("  automation on|off                request high-level automation mode\r\n");
   writeText("  maintenance [status]             show maintenance lock state\r\n");
   writeText("  maintenance enter|exit           safe enter / explicit re-arm exit\r\n");
+#if defined(BLOOMML_LOCAL_HTTP) && defined(BLOOMML_WIFI_PROVISIONING)
+  writeText("  wifi internet_time status|on|off  physical service, locked outputs only\r\n");
+#endif
   writeText("  rtc set-unix <epoch>             set DS3231 from UTC Unix seconds\r\n");
   writeText("  output lamp on|off               supervised manual lamp command\r\n");
   writeText("  output fan on|off                supervised manual fan command\r\n");

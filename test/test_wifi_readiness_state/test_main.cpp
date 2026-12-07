@@ -65,6 +65,26 @@ int main() {
     check(!decodeInternetTimeRequest(invalid, internet_time) && !internet_time);
   }
 
+  const bool outputs_locked = false;
+  const bool outputs_active = true;
+  check(
+      decodeServiceInternetTimeRequest("wifi internet_time off", &outputs_locked, internet_time) &&
+      !internet_time);
+  check(decodeServiceInternetTimeRequest("wifi internet_time on", &outputs_locked, internet_time) &&
+        internet_time);
+  for (const auto* output_state : {&outputs_active, static_cast<const bool*>(nullptr)}) {
+    internet_time = true;
+    check(
+        !decodeServiceInternetTimeRequest("wifi internet_time off", output_state, internet_time) &&
+        !internet_time);
+  }
+  for (auto invalid : {"internet_time off", "wifi internet_time off ", "wifi internet_time 0",
+                       "wifi internet_time status", "wifi provision", "wifi internet_time onx"}) {
+    internet_time = true;
+    check(!decodeServiceInternetTimeRequest(invalid, &outputs_locked, internet_time) &&
+          !internet_time);
+  }
+
   RuntimeWifiConfig ap_password{};
   check(decodeLocalApPassword("ap_password", ap_password));
   check(ap_password.password_length == 0U);

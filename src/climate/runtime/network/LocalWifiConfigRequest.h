@@ -37,6 +37,16 @@ inline bool decodeInternetTimeRequest(std::string_view body, bool& enabled) noex
   return true;
 }
 
+// Local physical service console only; explicit known locked outputs required.
+// Reuse the exact HTTP setting decoder, not a separate persistence mechanism.
+inline bool decodeServiceInternetTimeRequest(std::string_view line, const bool* outputs_active,
+                                             bool& enabled) noexcept {
+  enabled = false;
+  constexpr std::string_view prefix = "wifi ";
+  return outputs_active != nullptr && !*outputs_active && line.substr(0, prefix.size()) == prefix &&
+         decodeInternetTimeRequest(line.substr(prefix.size()), enabled);
+}
+
 // Small canonical body, not a URL/query string. No allocation, no logging.
 // AP or STA/APSTA plus the existing bounded private credential encoding.
 inline bool decodeLocalWifiRequest(std::string_view body, LocalWifiProfile& output) noexcept {
