@@ -26,6 +26,17 @@ inline bool decodeLocalApPassword(std::string_view body, RuntimeWifiConfig& outp
   return true;
 }
 
+// Independent exact setting; never interprets arbitrary text as enabled.
+inline bool decodeInternetTimeRequest(std::string_view body, bool& enabled) noexcept {
+  enabled = false;
+  if (body == "internet_time off")
+    return true;
+  if (body != "internet_time on")
+    return false;
+  enabled = true;
+  return true;
+}
+
 // Small canonical body, not a URL/query string. No allocation, no logging.
 // AP or STA/APSTA plus the existing bounded private credential encoding.
 inline bool decodeLocalWifiRequest(std::string_view body, LocalWifiProfile& output) noexcept {

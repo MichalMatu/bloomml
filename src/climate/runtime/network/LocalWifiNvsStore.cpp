@@ -8,6 +8,7 @@ namespace growbox::app::climate_io::runtime {
 namespace {
 constexpr char kNamespace[] = "gb_wifi";
 constexpr char kProfileKey[] = "profile_v1";
+constexpr char kInternetTimeKey[] = "time_v1";
 // Separate versioned key deliberately retires the old generated setup password.
 constexpr char kSetupKey[] = "setup_v2";
 using Record = std::array<std::uint8_t, 100U>;
@@ -113,6 +114,30 @@ LocalWifiStoreResult write(const char* key, const Record& bytes) noexcept {
   return LocalWifiStoreResult::Unavailable;
 }
 } // namespace
+
+LocalWifiStoreResult LocalWifiNvsStore::loadInternetTime(bool& enabled) noexcept {
+  enabled = false;
+  PrivateRecord record;
+  const auto result = read(kInternetTimeKey, record.bytes);
+  if (result == LocalWifiStoreResult::Missing) {
+    enabled = true; // legacy/default behavior; no write on boot
+    return result;
+  }
+  if (result != LocalWifiStoreResult::Ok)
+    return result;
+  if (record.bytes[0] != 1U || record.bytes[1] > 1U ||
+      !std::all_of(record.bytes.begin() + 2U, record.bytes.end(), [](auto c) { return c == 0U; }))
+    return LocalWifiStoreResult::Invalid;
+  enabled = record.bytes[1] != 0U;
+  return LocalWifiStoreResult::Ok;
+}
+
+LocalWifiStoreResult LocalWifiNvsStore::saveInternetTime(bool enabled) noexcept {
+  PrivateRecord record;
+  record.bytes[0] = 1U;
+  record.bytes[1] = enabled ? 1U : 0U;
+  return write(kInternetTimeKey, record.bytes);
+}
 
 LocalWifiStoreResult LocalWifiNvsStore::loadProfile(LocalWifiProfile& output) noexcept {
   clearRuntimeWifiConfig(output.station);

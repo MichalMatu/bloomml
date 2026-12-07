@@ -39,6 +39,9 @@ public:
   bool requestLocalScan() noexcept;
   LocalScanResult localScan() const noexcept;
   const char* localResult() const noexcept;
+  bool internetTimeEnabled() const noexcept;
+  bool submitInternetTime(bool enabled) noexcept;
+  void completeNetworkClock() noexcept;
   bool takeNetworkClock(std::uint64_t now_ms, std::uint64_t& utc_s) noexcept;
   // Physical display receives SSID and password state, never the secret.
   void readSetupDisplay(std::array<char, 28U>& ssid,
@@ -65,6 +68,10 @@ private:
   void runLocal() noexcept;
   void observeNetworkClock(const WifiReadiness& sta) noexcept;
   void stopNetworkClock() noexcept;
+  bool internet_time_enabled_{};
+  bool internet_time_queued_{};
+  bool internet_time_pending_{};
+  bool network_clock_inflight_{};
   bool network_clock_started_{};
   std::uint32_t network_clock_started_generation_{};
   std::uint64_t network_clock_retry_ms_{};

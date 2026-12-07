@@ -554,6 +554,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
         ESP_LOGI("LocalNtp", "RTC_SYNC skipped reason=%u locked_profile=1",
                  static_cast<unsigned>(action));
       }
+      wifi_provisioning.completeNetworkClock();
     }
 #endif
     coordinator.tick(loop_started_us);

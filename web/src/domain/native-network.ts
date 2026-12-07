@@ -12,6 +12,8 @@ export interface NetworkStatus {
   configuration_available: boolean
   setup_access: boolean
   ap_protected: boolean
+  // null means older firmware does not expose this capability.
+  internet_time_enabled: boolean | null
   operation: NetworkOperation
 }
 
@@ -64,6 +66,8 @@ export function decodeNetworkStatus(value: unknown): NetworkStatus {
     typeof data.configuration_available !== "boolean" ||
     typeof data.setup_access !== "boolean" ||
     typeof data.ap_protected !== "boolean" ||
+    (data.internet_time_enabled !== undefined &&
+      typeof data.internet_time_enabled !== "boolean") ||
     !(
       data.operation === "idle" ||
       data.operation === "pending" ||
@@ -87,6 +91,8 @@ export function decodeNetworkStatus(value: unknown): NetworkStatus {
     configuration_available: data.configuration_available,
     setup_access: data.setup_access,
     ap_protected: data.ap_protected,
+    internet_time_enabled: typeof data.internet_time_enabled === "boolean"
+      ? data.internet_time_enabled : null,
     operation: data.operation,
   }
 }
@@ -220,6 +226,15 @@ export function encodeApPassword(password: string): string {
   if (!/^[ -~]{8,63}$/.test(password))
     throw new Error("Use 8–63 printable ASCII characters.")
   return "ap_password " + password
+}
+
+export function encodeInternetTime(enabled: boolean): string {
+  if (typeof enabled !== "boolean") throw new Error("Invalid internet time setting")
+  return enabled ? "internet_time on" : "internet_time off"
+}
+
+export function saveInternetTime(enabled: boolean): Promise<void> {
+  return submit("/api/v1/network/config", encodeInternetTime(enabled))
 }
 
 export function saveApPassword(password: string): Promise<void> {

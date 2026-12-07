@@ -1,5 +1,15 @@
 # BloomML — current handoff (2026-12-07)
 
+## Internet time preference — 2026-12-07
+
+Owner requested a permanent automatic Internet time setting instead of interrupting household connectivity. Network / Internet time: default enabled on missing record; persistent independent versioned Wi-Fi-owner record; invalid/unreadable record defaults disabled, no automatic rewrite. Existing setup AP admission and exact same-origin config POST remain required. STA/LAN readback only. No Wi-Fi reassociation or output authority added. On accepted configuration operation, new RTC samples are not admitted; the existing RTC owner completes any admitted correction before the Wi-Fi owner stops SNTP, clears pending/candidate samples and attempts durable write/readback. Failed save retains the previous runtime preference. RTC remains clock source; SDK hourly cadence and existing correction policy unchanged. No new task, heap allocation or blocking I/O added to the control tick.
+
+Scoped software evidence: la-bloomml-mvp-sntp-toggle-contract-ui-20261207-v1 (10 Vitest, TypeScript, ESLint PASS); la-bloomml-mvp-sntp-toggle-backend-20261207-v1 (3 targeted host suites PASS including simulated NVS); la-bloomml-mvp-sntp-toggle-focused-integration-20261207-v1 (desktop/mobile synthetic browser confirmation/failure/read-only LAN and 4 actual ESP32 translation units compile PASS). Tested asset manifest SHA256 9fab866a4ba1c6592ae16d39c7f13e025fc059ed184559835be59fd2ed400799. Retained exact synthetic browser regression: from repository root run `.venv/bin/python tools/check_native_admin_internet_time.py <packaged-assets-dir>`. It allows only exact simulated internet_time POSTs to bloomml.invalid; no live device contact. No claim of actual SDK lifecycle, physical NVS or real hardware acceptance.
+
+Battery retention attempt: owner-confirmed USB power removal, changed boot ID, RTC valid but successful SNTP RTC write in new boot; retention INCONCLUSIVE. Receipts and limits in agent-control:.agent/handoffs/BLOOMML_2026-12-07_RTC_RETENTION_ATTEMPT.md. Do not disconnect the household router. After exact image qualification and supported deployment, owner disables Internet time from setup AP, verifies saved OFF, then power-cycles USB and verifies OFF, valid RTC, new boot ID, no successful NTP write, and independent UTC comparison. Re-enable afterwards and observe actual SNTP lifecycle. Current installed image unchanged; full image build and authorized supported deployment still pending. No bypass of RF build-only guard, native NVS historical block or N3.
+
+H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED. Rule authoritative, ML Shadow only, output locks unchanged.
+
 ## Overnight software checkpoint — 2026-12-07
 
 **SOFTWARE CLOSED_SCOPED / N3 HOLD (tool block). H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED.** This section supersedes earlier source-state statements; installed hardware evidence below remains historical and unchanged.

@@ -299,7 +299,34 @@ static void testLocalWifiStore() {
   assert(persistent["gb_outstate"]["keep"] == Bytes{42U});
 }
 
+static void testInternetTimeStore() {
+  using namespace growbox::app::climate_io::runtime;
+  reset();
+  LocalWifiNvsStore store;
+  bool enabled = false;
+  assert(store.loadInternetTime(enabled) == LocalWifiStoreResult::Missing && enabled);
+  assert(!hasKey("gb_wifi", "time_v1"));
+  persistent["gb_wifi"]["profile_v1"] = Bytes(100U, 7U);
+  persistent["gb_wifi"]["setup_v2"] = Bytes(100U, 8U);
+  assert(store.saveInternetTime(false) == LocalWifiStoreResult::Ok);
+  reboot();
+  assert(store.loadInternetTime(enabled) == LocalWifiStoreResult::Ok && !enabled);
+  failCommit(1U, false);
+  assert(store.saveInternetTime(true) == LocalWifiStoreResult::Unavailable);
+  reboot();
+  assert(store.loadInternetTime(enabled) == LocalWifiStoreResult::Ok && !enabled);
+  failCommit(1U, true);
+  assert(store.saveInternetTime(true) == LocalWifiStoreResult::Ok);
+  reboot();
+  assert(store.loadInternetTime(enabled) == LocalWifiStoreResult::Ok && enabled);
+  persistent["gb_wifi"]["time_v1"][1] = 2U;
+  assert(store.loadInternetTime(enabled) == LocalWifiStoreResult::Invalid && !enabled);
+  assert(persistent["gb_wifi"]["profile_v1"] == Bytes(100U, 7U));
+  assert(persistent["gb_wifi"]["setup_v2"] == Bytes(100U, 8U));
+}
+
 int main() {
+  testInternetTimeStore();
   testLocalWifiStore();
   testStoreRebootAndIsolatedRollback();
   testTwoPhaseBeforeFlipKeepsPrevious();

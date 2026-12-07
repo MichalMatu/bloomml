@@ -295,11 +295,15 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
     LocalWifiProfile profile{};
     RuntimeWifiConfig ap_password{};
     const bool ap_change = payload.substr(0, 11U) == "ap_password";
-    const bool valid = ap_change ? decodeLocalApPassword(payload, ap_password)
-                                 : decodeLocalWifiRequest(payload, profile);
+    const bool time_change = payload.substr(0, 13U) == "internet_time";
+    bool internet_time = false;
+    const bool valid = time_change ? decodeInternetTimeRequest(payload, internet_time)
+                       : ap_change ? decodeLocalApPassword(payload, ap_password)
+                                   : decodeLocalWifiRequest(payload, profile);
     const bool accepted = valid && admitted() == service && self.setupClient(*request, true) &&
-                          (ap_change ? self.wifi_.submitLocalApPassword(ap_password)
-                                     : self.wifi_.submitLocal(profile));
+                          (time_change ? self.wifi_.submitInternetTime(internet_time)
+                           : ap_change ? self.wifi_.submitLocalApPassword(ap_password)
+                                       : self.wifi_.submitLocal(profile));
     clearRuntimeWifiConfig(ap_password);
     clearRuntimeWifiConfig(profile.station);
     if (!valid) {
@@ -337,10 +341,12 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
         "{\"schema_version\":1,\"configured_mode\":\"%s\","
         "\"active_mode\":\"%s\",\"sta_ip\":%s,"
         "\"ap_ip\":%s,\"configuration_available\":%s,"
-        "\"setup_access\":%s,\"ap_protected\":%s,\"operation\":\"%s\"}",
+        "\"setup_access\":%s,\"ap_protected\":%s,\"internet_time_enabled\":%s,\"operation\":\"%"
+        "s\"}",
         localWifiModeName(configured), localWifiModeName(active), sta_ip, ap_ip,
         setup_access && !self.wifi_.localBusy() ? "true" : "false", setup_access ? "true" : "false",
-        self.wifi_.apProtected() ? "true" : "false", self.wifi_.localResult());
+        self.wifi_.apProtected() ? "true" : "false",
+        self.wifi_.internetTimeEnabled() ? "true" : "false", self.wifi_.localResult());
     if ((station.ready || ap.ready) && admitted() == service && size > 0 &&
         static_cast<std::size_t>(size) < sizeof(json) &&
         httpd_resp_set_type(request, "application/json") == ESP_OK)

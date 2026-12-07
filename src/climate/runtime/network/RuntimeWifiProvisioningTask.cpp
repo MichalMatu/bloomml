@@ -111,6 +111,28 @@ bool RuntimeWifiProvisioningTask::submitLocal(const LocalWifiProfile& profile) n
   return accepted;
 }
 
+bool RuntimeWifiProvisioningTask::internetTimeEnabled() const noexcept {
+  portENTER_CRITICAL(&lock_);
+  const bool enabled = internet_time_enabled_;
+  portEXIT_CRITICAL(&lock_);
+  return enabled;
+}
+
+bool RuntimeWifiProvisioningTask::submitInternetTime(bool enabled) noexcept {
+  if (!apReadiness().ready)
+    return false;
+  portENTER_CRITICAL(&lock_);
+  const bool accepted = state_ == State::Started && !local_busy_;
+  if (accepted) {
+    internet_time_pending_ = enabled;
+    internet_time_queued_ = true;
+    local_busy_ = true;
+    local_result_ = LocalResult::Pending;
+  }
+  portEXIT_CRITICAL(&lock_);
+  return accepted;
+}
+
 bool RuntimeWifiProvisioningTask::apProtected() const noexcept {
   portENTER_CRITICAL(&lock_);
   const bool protected_ap = setup_ap_.password_length != 0U;
@@ -239,6 +261,10 @@ void RuntimeWifiProvisioningTask::stopNetworkClock() noexcept {
 }
 
 void RuntimeWifiProvisioningTask::observeNetworkClock(const WifiReadiness& sta) noexcept {
+  if (!internetTimeEnabled()) {
+    stopNetworkClock();
+    return;
+  }
   if (!sta.ready || sta.generation == 0U ||
       (network_clock_started_ && network_clock_started_generation_ != sta.generation))
     stopNetworkClock();
@@ -305,9 +331,22 @@ bool RuntimeWifiProvisioningTask::takeNetworkClock(std::uint64_t now_ms,
   network_clock_candidate = {};
   portEXIT_CRITICAL(&network_clock_lock);
   const auto sta = readiness();
-  return networkClockAtCapture(sample,
-                               sta.ready && configuredMode() != LocalWifiMode::Ap && !localBusy(),
-                               sta.generation, now_ms, utc_s);
+  portENTER_CRITICAL(&lock_);
+  const bool accepted = internet_time_enabled_ && !local_busy_ && !network_clock_inflight_ &&
+                        configured_mode_ != LocalWifiMode::Ap &&
+                        networkClockAtCapture(sample, sta.ready, sta.generation, now_ms, utc_s);
+  if (accepted)
+    network_clock_inflight_ = true;
+  else
+    utc_s = 0U;
+  portEXIT_CRITICAL(&lock_);
+  return accepted;
+}
+
+void RuntimeWifiProvisioningTask::completeNetworkClock() noexcept {
+  portENTER_CRITICAL(&lock_);
+  network_clock_inflight_ = false;
+  portEXIT_CRITICAL(&lock_);
 }
 
 void RuntimeWifiProvisioningTask::runLocal() noexcept {
@@ -326,11 +365,14 @@ void RuntimeWifiProvisioningTask::runLocal() noexcept {
                        store.saveSetupAp(setup) == LocalWifiStoreResult::Ok;
   // Missing/corrupt station profile means AP recovery, not erase.
   (void)store.loadProfile(profile);
+  bool internet_time = false;
+  (void)store.loadInternetTime(internet_time);
   const bool ok = (existing || created) && station_.beginLocal(setup, profile);
   portENTER_CRITICAL(&lock_);
   if (ok) {
     setup_ap_ = setup;
     configured_mode_ = profile.mode;
+    internet_time_enabled_ = internet_time;
   }
   state_ = ok ? State::Started : State::Failed;
   portEXIT_CRITICAL(&lock_);
@@ -351,6 +393,13 @@ void RuntimeWifiProvisioningTask::runLocal() noexcept {
     LocalWifiProfile candidate{};
     RuntimeWifiConfig ap_candidate{};
     portENTER_CRITICAL(&lock_);
+    // Only the owner applies and persists settings. A previously admitted
+    // RTC correction must finish before the new setting can be acknowledged.
+    const bool time_change = internet_time_queued_ && !network_clock_inflight_;
+    const bool requested_time = internet_time_pending_;
+    if (time_change)
+      internet_time_queued_ = false;
+    const bool waiting_time = internet_time_queued_;
     const bool ap_change = ap_queued_;
     if (ap_change) {
       ap_candidate = ap_pending_;
@@ -367,6 +416,22 @@ void RuntimeWifiProvisioningTask::runLocal() noexcept {
       local_queued_ = false;
     }
     portEXIT_CRITICAL(&lock_);
+    if (waiting_time)
+      continue;
+    if (time_change) {
+      stopNetworkClock();
+      const bool saved = store.saveInternetTime(requested_time) == LocalWifiStoreResult::Ok;
+      portENTER_CRITICAL(&lock_);
+      if (saved)
+        internet_time_enabled_ = requested_time;
+      local_result_ = saved ? LocalResult::Saved : LocalResult::Failed;
+      local_busy_ = false;
+      portEXIT_CRITICAL(&lock_);
+      network_clock_retry_ms_ = 0U;
+      ESP_LOGI("LocalNtp", "Internet time setting saved=%d enabled=%d", saved,
+               internetTimeEnabled());
+      continue;
+    }
     if (ap_change) {
       stopNetworkClock();
       // Let the accepted HTTP response leave before changing AP association.

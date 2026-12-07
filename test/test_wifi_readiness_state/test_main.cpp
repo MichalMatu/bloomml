@@ -56,6 +56,15 @@ int main() {
     check(profile.station.password_length == 0U && profile.mode == LocalWifiMode::Ap);
   }
 
+  bool internet_time = false;
+  check(decodeInternetTimeRequest("internet_time on", internet_time) && internet_time);
+  check(decodeInternetTimeRequest("internet_time off", internet_time) && !internet_time);
+  for (auto invalid : {"internet_time", "internet_time true", "internet_time on ",
+                       "internet_time offx", "internet_time 1", "internet_time on\n"}) {
+    internet_time = true;
+    check(!decodeInternetTimeRequest(invalid, internet_time) && !internet_time);
+  }
+
   RuntimeWifiConfig ap_password{};
   check(decodeLocalApPassword("ap_password", ap_password));
   check(ap_password.password_length == 0U);

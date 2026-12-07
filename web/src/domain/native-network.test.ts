@@ -4,6 +4,7 @@ import {
   decodeNetworkScan,
   encodeWifiRequest,
   encodeApPassword,
+  encodeInternetTime,
 } from "./native-network"
 
 const sta = {
@@ -87,6 +88,23 @@ describe("network status contract", () => {
         networks: [{ ...item, ssid_hex: "00" }],
       })
     ).toThrow()
+  })
+})
+
+describe("internet time configuration contract", () => {
+  it("reports explicit device evidence, never guesses on older firmware", () => {
+    expect(decodeNetworkStatus(sta).internet_time_enabled).toBeNull()
+    for (const enabled of [true, false]) {
+      expect(decodeNetworkStatus({ ...sta, internet_time_enabled: enabled }).internet_time_enabled).toBe(enabled)
+    }
+    for (const invalid of ["false", 0, null, {}]) {
+      expect(() => decodeNetworkStatus({ ...sta, internet_time_enabled: invalid })).toThrow()
+    }
+  })
+  it("encodes only exact on/off settings", () => {
+    expect(encodeInternetTime(true)).toBe("internet_time on")
+    expect(encodeInternetTime(false)).toBe("internet_time off")
+    expect(() => encodeInternetTime("off" as unknown as boolean)).toThrow()
   })
 })
 

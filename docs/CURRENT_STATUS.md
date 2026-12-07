@@ -4,6 +4,8 @@
 
 **STATUS: H0 PASS / H1 PARTIAL / IPO ACTIVATION CLOSED.**
 
+**2026-12-07 — Internet time preference, scoped software PASS.** Network setting default ON, durable independent preference, OFF blocks SNTP without changing Wi-Fi; existing AP configuration admission retained. 10 Vitest, 3 host CTest suites, desktop/mobile synthetic browser checks, 4 ESP32 target compilation units PASS. No complete linked new image or deployment yet. RTC retention remains INCONCLUSIVE due to observed NTP correction after USB restart. See [NEXT_CHAT.md](NEXT_CHAT.md).
+
 **2026-12-07 — overnight software CLOSED_SCOPED / N3 HOLD.**
 Six source commits, 21 demonstrated negative cases corrected, current-bundle offline IPO/Inventory/Network desktop/mobile and layout 16/16 PASS. Exact software source `3f51acc1ce57f3935e970e1ab45ff8cc5df70759`, manifest SHA256 `4d530b8f30202072c8e90c06bb272587b27f114373c2becd8cc1443a693ac8bb`. N3 async import ordering remains blocked by tool policy; not implemented or tested. No new firmware installed; previous installed source 217a905e remains the last hardware-qualified image. H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED. See [NEXT_CHAT.md](NEXT_CHAT.md) for precise receipts, limitations and operator-assisted gates.
 

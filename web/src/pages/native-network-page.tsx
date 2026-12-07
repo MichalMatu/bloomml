@@ -33,6 +33,7 @@ import {
   requestNetworkScan,
   saveNetworkConfiguration,
   saveApPassword,
+  saveInternetTime,
   wifiModeLabels,
 } from "@/domain/native-network"
 import type {
@@ -51,12 +52,16 @@ export function NativeNetworkPage() {
   const [password, setPassword] = useState("")
   const [apPassword, setApPassword] = useState("")
   const [apMessage, setApMessage] = useState("")
+  const [timeMessage, setTimeMessage] = useState("")
+  const [timeRequested, setTimeRequested] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
   const initialized = useRef(false)
+  const pollController = useRef<AbortController | null>(null)
   const [refresh, setRefresh] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
+    pollController.current = controller
     let timer: ReturnType<typeof setTimeout>
     async function poll() {
       try {
@@ -64,6 +69,10 @@ export function NativeNetworkPage() {
         if (controller.signal.aborted) return
         setStatus(next)
         setLastStatus(next)
+        setTimeRequested((requested) =>
+          requested !== null && (next.operation === "failed" ||
+            next.internet_time_enabled === requested) ? null : requested
+        )
         if (!initialized.current) {
           initialized.current = true
           setMode(next.configured_mode)
@@ -90,12 +99,13 @@ export function NativeNetworkPage() {
     void poll()
     return () => {
       controller.abort()
+      if (pollController.current === controller) pollController.current = null
       clearTimeout(timer)
     }
   }, [refresh])
 
   async function performScan() {
-    if (!status?.configuration_available || busy) return
+    if (!status?.configuration_available || busy || timeRequested !== null) return
     setBusy(true)
     setMessage("")
     try {
@@ -109,8 +119,28 @@ export function NativeNetworkPage() {
     }
   }
 
+  async function changeInternetTime(enabled: boolean) {
+    if (!status?.configuration_available || busy ||
+        timeRequested !== null || status.internet_time_enabled === null) return
+    setBusy(true)
+    setTimeMessage("")
+    // Invalidate pre-submit reads before admitting a new operation. Only
+    // a fresh device read after the response can settle this request.
+    pollController.current?.abort()
+    try {
+      await saveInternetTime(enabled)
+      setTimeRequested(enabled)
+      setStatus(null)
+    } catch {
+      setTimeMessage("Time setting could not be submitted. Retry when the setup AP is ready.")
+    } finally {
+      setBusy(false)
+      setRefresh((n) => n + 1)
+    }
+  }
+
   async function changeApPassword(value: string) {
-    if (!status?.configuration_available || busy) return
+    if (!status?.configuration_available || busy || timeRequested !== null) return
     setBusy(true)
     setApMessage("")
     try {
@@ -133,7 +163,7 @@ export function NativeNetworkPage() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (!status?.configuration_available || busy) return
+    if (!status?.configuration_available || busy || timeRequested !== null) return
     if (
       mode !== "ap" &&
       selected !== "manual" &&
@@ -185,7 +215,9 @@ export function NativeNetworkPage() {
       status ? (status.ap_protected ? "WPA2" : "Open") : "Unavailable",
     ],
   ]
-  const disabled = busy || !status?.configuration_available
+  const disabled = busy || timeRequested !== null || !status?.configuration_available
+  const timeSupported = lastStatus?.internet_time_enabled != null
+  const timeState = status?.internet_time_enabled ?? null
   const previous = lastStatus?.operation === "saved" ? lastStatus.sta_ip : null
   return (
     <AppPage>
@@ -236,6 +268,40 @@ export function NativeNetworkPage() {
           </AppCardBody>
         </CardContent>
       </Card>
+      {timeSupported && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Internet time</CardTitle>
+            <CardDescription>
+              Allow automatic time synchronization from the internet. The local RTC remains the clock source.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <AppCardBody variant="stack">
+              <AppStyled layout="flexItemsCenterJustifyBetweenGap3">
+                <span>Automatic synchronization</span>
+                <Badge variant="outline">
+                  {timeState === null ? "Unavailable" : timeState ? "Enabled" : "Disabled"}
+                </Badge>
+              </AppStyled>
+              <AppActionRow>
+                <Button type="button" variant="outline"
+                  disabled={disabled || timeState === null}
+                  onClick={() => { if (timeState !== null) void changeInternetTime(!timeState) }}>
+                  {(timeState ?? lastStatus?.internet_time_enabled) === true ? "Disable internet time" : "Enable internet time"}
+                </Button>
+              </AppActionRow>
+              <AppMutedText>
+                {!status ? "Controller unavailable." :
+                  !status.setup_access ? "Join the BloomML AP to change this setting." :
+                  timeRequested !== null ? "Waiting for device confirmation." :
+                  timeMessage || (status.operation === "failed" ? "Previous setting retained if the change failed." :
+                    "Wi-Fi and the local panel remain available.")}
+              </AppMutedText>
+            </AppCardBody>
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Access point password</CardTitle>
