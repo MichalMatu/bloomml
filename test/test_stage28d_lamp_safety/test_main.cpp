@@ -84,6 +84,34 @@ void testRecoveryHoldResetsAbove26() {
   assert(recovered.effective_lamp_on);
 }
 
+// A regressed monotonic sample is not elapsed recovery time. Keep the
+// existing thermal latch and restart the full cool interval.
+void testRecoveryRestartsOnMonotonicRegression() {
+  LampSafetyController controller;
+  (void)controller.evaluate(input(1.0F, 29.0F, true, 0U, 0U));
+  (void)controller.evaluate(input(1.0F, 26.0F, true, 0U, 10'000U));
+  auto regressed = controller.evaluate(input(1.0F, 26.0F, true, 0U, 9'999U));
+  assert(!regressed.effective_lamp_on);
+  assert(regressed.thermal_latched && regressed.force_exhaust_on);
+  assert(regressed.recovery_running && regressed.recovery_started_ms == 9'999U);
+  auto almost = controller.evaluate(input(1.0F, 26.0F, true, 0U, 609'998U));
+  assert(almost.thermal_latched && !almost.effective_lamp_on);
+  auto recovered = controller.evaluate(input(1.0F, 26.0F, true, 0U, 609'999U));
+  assert(!recovered.thermal_latched && recovered.effective_lamp_on);
+}
+
+void testRecoveryRestartsWhenRegressionRemainsAboveStart() {
+  LampSafetyController controller;
+  (void)controller.evaluate(input(1.0F, 29.0F, true, 0U, 0U));
+  (void)controller.evaluate(input(1.0F, 26.0F, true, 0U, 10'000U));
+  (void)controller.evaluate(input(1.0F, 26.0F, true, 0U, 300'000U));
+  const auto regressed = controller.evaluate(input(1.0F, 26.0F, true, 0U, 200'000U));
+  assert(regressed.thermal_latched && !regressed.effective_lamp_on);
+  assert(regressed.recovery_running && regressed.recovery_started_ms == 200'000U);
+  assert(controller.evaluate(input(1.0F, 26.0F, true, 0U, 799'999U)).thermal_latched);
+  assert(controller.evaluate(input(1.0F, 26.0F, true, 0U, 800'000U)).effective_lamp_on);
+}
+
 void testStaleInvalidAndNonFiniteTemperatureFailClosed() {
   LampSafetyController stale_controller;
   auto stale = stale_controller.evaluate(input(1.0F, 24.0F, true, 30'001U, 1U));
@@ -247,19 +275,20 @@ void testOptionalEquipmentEnvelope() {
   const auto sample = input(1.0F, 29.0F, true, 0U, 1U);
   const auto decision = controller.evaluate(sample);
   LampSafetyEnvelopeSnapshot snapshot{};
-  assert(buildLampSafetyEnvelope(sample, decision, 1U, output::kInvalidOutputEndpoint,
-                                 72U, snapshot));
+  assert(
+      buildLampSafetyEnvelope(sample, decision, 1U, output::kInvalidOutputEndpoint, 72U, snapshot));
   assert(snapshot.envelope.endpoints[0].endpoint == 72U);
   assert(snapshot.envelope.endpoints[0].constraint == output::SafetyConstraint::ForceOn);
   assert(!output::safetyConstraintActive(snapshot.envelope.endpoints[1]));
-  assert(buildLampSafetyEnvelope(sample, decision, 2U, 71U,
-                                 output::kInvalidOutputEndpoint, snapshot));
+  assert(
+      buildLampSafetyEnvelope(sample, decision, 2U, 71U, output::kInvalidOutputEndpoint, snapshot));
   assert(snapshot.envelope.endpoints[0].endpoint == 71U);
   assert(snapshot.envelope.endpoints[0].constraint == output::SafetyConstraint::ForceOff);
   assert(!output::safetyConstraintActive(snapshot.envelope.endpoints[1]));
   assert(buildLampSafetyEnvelope(sample, decision, 3U, output::kInvalidOutputEndpoint,
                                  output::kInvalidOutputEndpoint, snapshot));
-  for (const auto& ep : snapshot.envelope.endpoints) assert(!output::safetyConstraintActive(ep));
+  for (const auto& ep : snapshot.envelope.endpoints)
+    assert(!output::safetyConstraintActive(ep));
   assert(!buildLampSafetyEnvelope(sample, decision, 4U, 71U, 71U, snapshot));
 }
 
@@ -282,6 +311,8 @@ int main() {
   testTripAt28ForcesLampOffAndFanOn();
   testRecoveryRequires26OrBelowForTenMinutes();
   testRecoveryHoldResetsAbove26();
+  testRecoveryRestartsOnMonotonicRegression();
+  testRecoveryRestartsWhenRegressionRemainsAboveStart();
   testStaleInvalidAndNonFiniteTemperatureFailClosed();
   testInitialTemperatureUnavailableDoesNotStartThermalRecovery();
   testTemperatureUnavailablePreservesRealOvertemperatureLatch();

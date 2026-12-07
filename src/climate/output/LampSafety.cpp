@@ -20,6 +20,7 @@ void LampSafetyController::reset() noexcept {
   thermal_latched_ = false;
   recovery_running_ = false;
   recovery_started_ms_ = 0U;
+  last_recovery_sample_ms_ = 0U;
 }
 
 LampSafetyDecision LampSafetyController::evaluate(const LampSafetyInput& input) noexcept {
@@ -61,10 +62,11 @@ LampSafetyDecision LampSafetyController::evaluate(const LampSafetyInput& input) 
 
   if (thermal_latched_) {
     if (temperature.value <= config_.recovery_temperature_c) {
-      if (!recovery_running_) {
+      if (!recovery_running_ || input.monotonic_ms < last_recovery_sample_ms_) {
         recovery_running_ = true;
         recovery_started_ms_ = input.monotonic_ms;
       }
+      last_recovery_sample_ms_ = input.monotonic_ms;
       if ((input.monotonic_ms - recovery_started_ms_) >= config_.recovery_hold_ms) {
         thermal_latched_ = false;
         recovery_running_ = false;
@@ -103,7 +105,8 @@ bool buildLampSafetyEnvelope(const LampSafetyInput& input, const LampSafetyDecis
                              output::OutputEndpointId exhaust,
                              LampSafetyEnvelopeSnapshot& output) noexcept {
   output = {};
-  if (lamp != ::growbox::app::output::kInvalidOutputEndpoint && lamp == exhaust) return false;
+  if (lamp != ::growbox::app::output::kInvalidOutputEndpoint && lamp == exhaust)
+    return false;
   output.reason = decision.reason;
   output.thermal_latched = decision.thermal_latched;
   output.recovery_running = decision.recovery_running;
@@ -131,9 +134,9 @@ bool buildLampSafetyEnvelope(const LampSafetyInput& input, const LampSafetyDecis
 
   if (decision.force_exhaust_on && ::growbox::app::output::isValidOutputEndpoint(exhaust) &&
       !::growbox::app::output::setSafetyConstraint(
-                                       output.envelope.endpoints[count], exhaust,
-                                       ::growbox::app::output::SafetyConstraint::ForceOn,
-                                       ::growbox::app::output::OutputReason::ThermalSafety)) {
+          output.envelope.endpoints[count], exhaust,
+          ::growbox::app::output::SafetyConstraint::ForceOn,
+          ::growbox::app::output::OutputReason::ThermalSafety)) {
     output = {};
     return false;
   }

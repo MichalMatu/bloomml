@@ -77,6 +77,7 @@ private:
   bool thermal_latched_{false};
   bool recovery_running_{false};
   std::uint64_t recovery_started_ms_{0U};
+  std::uint64_t last_recovery_sample_ms_{0U};
 };
 
 } // namespace growbox::app::climate_io::stage28d
