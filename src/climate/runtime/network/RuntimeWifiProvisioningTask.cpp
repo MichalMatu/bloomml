@@ -2,6 +2,7 @@
 #ifdef BLOOMML_LOCAL_HTTP
 #include "climate/input/rtc/NetworkClockSample.h"
 #include "climate/runtime/network/LocalWifiNvsStore.h"
+#include "climate/runtime/network/LocalWifiRestore.h"
 #include <cstring>
 #include <esp_log.h>
 #include <esp_netif_sntp.h>
@@ -332,8 +333,8 @@ bool RuntimeWifiProvisioningTask::takeNetworkClock(std::uint64_t now_ms,
   portEXIT_CRITICAL(&network_clock_lock);
   const auto sta = readiness();
   portENTER_CRITICAL(&lock_);
-  const bool accepted = internet_time_enabled_ && !local_busy_ && !network_clock_inflight_ &&
-                        configured_mode_ != LocalWifiMode::Ap &&
+  const bool accepted = internet_time_enabled_ && !local_busy_ && !local_restore_pending_ &&
+                        !network_clock_inflight_ && configured_mode_ != LocalWifiMode::Ap &&
                         networkClockAtCapture(sample, sta.ready, sta.generation, now_ms, utc_s);
   if (accepted)
     network_clock_inflight_ = true;
@@ -382,6 +383,7 @@ void RuntimeWifiProvisioningTask::runLocal() noexcept {
     return;
   }
 
+  LocalWifiRestore restore;
   unsigned retry_ticks = 0U;
   unsigned diagnostic_ticks = 14U;
   for (;;) {
@@ -469,8 +471,14 @@ void RuntimeWifiProvisioningTask::runLocal() noexcept {
     }
     if (scan) {
       LocalScanResult result{};
-      (void)station_.scanLocal(result);
+      bool mode_restore_failed = false;
+      (void)station_.scanLocal(result, mode_restore_failed);
+      if (mode_restore_failed) {
+        stopNetworkClock();
+        restore.begin();
+      }
       portENTER_CRITICAL(&lock_);
+      local_restore_pending_ = restore.pending();
       scan_result_ = result;
       local_busy_ = false;
       portEXIT_CRITICAL(&lock_);
@@ -500,19 +508,32 @@ void RuntimeWifiProvisioningTask::runLocal() noexcept {
       if (saved) {
         clearRuntimeWifiConfig(profile.station);
         profile = candidate;
+        restore.clear();
       } else {
-        // A failed association must leave the known-good profile and setup AP.
-        (void)station_.applyLocal(profile);
+        // Reinstall the known-good credentials/mode; an SDK connect request
+        // alone is not recovery. Keep AP configuration admission available.
+        restore.begin();
+        restore.step(station_, profile);
       }
       clearRuntimeWifiConfig(candidate.station);
       portENTER_CRITICAL(&lock_);
       configured_mode_ = profile.mode;
+      local_restore_pending_ = restore.pending();
       local_busy_ = false;
       local_result_ = saved ? LocalResult::Saved : LocalResult::Failed;
       portEXIT_CRITICAL(&lock_);
       retry_ticks = 0U;
       // Preserve a short result-readback window on the AP before STA-only.
       vTaskDelay(pdMS_TO_TICKS(10000U));
+      continue;
+    }
+    if (restore.pending()) {
+      stopNetworkClock();
+      restore.step(station_, profile);
+      portENTER_CRITICAL(&lock_);
+      local_restore_pending_ = restore.pending();
+      portEXIT_CRITICAL(&lock_);
+      // Skip regular retry/STA-only teardown until restoration is confirmed.
       continue;
     }
     if (profile.mode == LocalWifiMode::Ap) {

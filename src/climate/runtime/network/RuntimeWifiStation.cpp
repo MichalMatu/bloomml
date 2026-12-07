@@ -255,7 +255,8 @@ bool RuntimeWifiStation::matchesLocalStation(const RuntimeWifiConfig& config) co
          std::memcmp(&ip.ip.addr, observed.ipv4.data(), observed.ipv4.size()) == 0;
 }
 
-bool RuntimeWifiStation::scanLocal(LocalScanResult& result) noexcept {
+bool RuntimeWifiStation::scanLocal(LocalScanResult& result, bool& mode_restore_failed) noexcept {
+  mode_restore_failed = false;
   result = {};
   result.state = LocalScanState::Failed;
   if (!started_ || !apReadiness().ready)
@@ -295,8 +296,10 @@ bool RuntimeWifiStation::scanLocal(LocalScanResult& result) noexcept {
       (void)esp_wifi_clear_ap_list();
     }
   }
-  if (temporary_sta && esp_wifi_set_mode(WIFI_MODE_AP) != ESP_OK)
+  if (temporary_sta && esp_wifi_set_mode(WIFI_MODE_AP) != ESP_OK) {
+    mode_restore_failed = true;
     ok = false;
+  }
   result.state = ok ? LocalScanState::Ready : LocalScanState::Failed;
   if (!ok)
     result.count = 0U;

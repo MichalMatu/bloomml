@@ -61,6 +61,7 @@ private:
   LocalWifiProfile local_pending_{};
   bool local_queued_{};
   bool local_busy_{};
+  bool local_restore_pending_{}; // shared clock admission, guarded by lock_
   bool scan_queued_{};
   LocalScanResult scan_result_{};
   enum class LocalResult { Idle, Pending, Saved, Failed };

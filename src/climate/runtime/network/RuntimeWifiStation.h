@@ -34,7 +34,8 @@ public:
   void reportLocalAp() noexcept;
   bool finishLocalSta() noexcept;
   bool retryLocalSta() noexcept;
-  bool scanLocal(LocalScanResult& result) noexcept;
+  // Distinguish ordinary scan failure from failure to restore AP-only mode.
+  bool scanLocal(LocalScanResult& result, bool& mode_restore_failed) noexcept;
   bool matchesLocalStation(const RuntimeWifiConfig& config) const noexcept;
   WifiReadiness apReadiness() const noexcept {
     return ap_readiness_.read();
