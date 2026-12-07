@@ -195,3 +195,15 @@ Installed source `ead1895ea048f66f9c02e0a33c47786b16bfd58a`; app `build/h1-safet
 - Same-image passive USB/API diagnostic, boot 000000007a971b73: 13/13 API snapshots all five signals fresh; TP357 13 USB observations, 7 accepted additional packets, 0 rejected (59/59 lifetime), max observed age 18847 ms, reported battery 33%; Xiaomi 10 USB observations, 4 accepted/6 rejected additional packets, max observed age 15882 ms. No reset/network change. Original TP357 outage remains unresolved; short nominal observation is not continuous acceptance. No evidence for changing timeout, scan policy or sensor calibration. [Diagnostic](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/la-bloomml-h1-tp357-gap-diagnostics-20261207-v1.json).
 - Next safe work: offline Test Lab freshness-gap evidence/qualification tooling (existing sensor telemetry; preserve 30 s gate), distinguish raw receipt gaps from selection and unobserved intervals. Do not repeat nominal soaks merely to erase the failure. Physical stale/invalid stimulus, thermal trip/recovery, receiver evidence and native NVS remain open. No live fault injection, network changes, output commands, H2/H3 or IPO admission. Network MVP/TL08 previously CLOSED_SCOPED; final evidence audit done; deferred Wi-Fi backlog unchanged.
 
+
+### H1 offline freshness evidence
+Use `python -m tools.test_lab_freshness EVIDENCE.log` with the existing
+`H1_SENSOR_SAMPLE`, `H1_GAP_API` and `H1_GAP_USB` JSON evidence lines from
+one bounded observation. Use one receipt per analysis (no merging boots).
+The fixed 30 s freshness gate is unchanged; the optional capture-gap limit
+is an observation cadence threshold only. Missing/stale/invalid API evidence
+fails even if later samples recover; long observation gaps are insufficient
+coverage, not proof of sensor loss. Raw USB counters and ages are separate
+from selected API measurements; do not align their clocks or infer exact
+outage duration or causal attribution. Even a nominal result is observed
+samples only, not continuous acceptance. No serial/API access in this tool.
