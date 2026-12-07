@@ -8,6 +8,7 @@
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <esp_mac.h>
+#include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #endif
@@ -281,8 +282,21 @@ bool RuntimeWifiStation::scanLocal(LocalScanResult& result, bool& mode_restore_f
   wifi_scan_config_t config{};
   config.show_hidden = false;
   config.scan_type = WIFI_SCAN_TYPE_ACTIVE;
+  // Keep the shared AP/STA radio available to associated setup clients.
+  // Per-request settings only; do not modify SDK connection-scan defaults.
   config.scan_time.active.min = 30U;
-  config.scan_time.active.max = 100U;
+  config.scan_time.active.max = 60U;
+  config.home_chan_dwell_time = 100U;
+  config.coex_background_scan = true;
+  const auto start_us = esp_timer_get_time();
+  const auto leaves_before = ap_leaves_.load(std::memory_order_relaxed);
+  const auto sta_before = readiness();
+  const auto ap_before = apReadiness();
+  ESP_LOGI("LocalAp",
+           "LOCAL_SCAN_START mode=%d active_min_ms=%u active_max_ms=%u home_ms=%u coex=%d",
+           static_cast<int>(original), static_cast<unsigned>(config.scan_time.active.min),
+           static_cast<unsigned>(config.scan_time.active.max),
+           static_cast<unsigned>(config.home_chan_dwell_time), config.coex_background_scan);
   const auto scanned = esp_wifi_scan_start(&config, true);
   bool ok = scanned == ESP_OK;
   if (ok) {
@@ -314,6 +328,16 @@ bool RuntimeWifiStation::scanLocal(LocalScanResult& result, bool& mode_restore_f
   result.state = ok ? LocalScanState::Ready : LocalScanState::Failed;
   if (!ok)
     result.count = 0U;
+  ESP_LOGI("LocalAp",
+           "LOCAL_SCAN_END rc=%d ok=%d count=%u elapsed_ms=%lld leaves_delta=%lu "
+           "ap_gen_before=%lu ap_gen_after=%lu sta_gen_before=%lu sta_gen_after=%lu",
+           static_cast<int>(scanned), ok, static_cast<unsigned>(result.count),
+           static_cast<long long>((esp_timer_get_time() - start_us) / 1000),
+           static_cast<unsigned long>(ap_leaves_.load(std::memory_order_relaxed) - leaves_before),
+           static_cast<unsigned long>(ap_before.generation),
+           static_cast<unsigned long>(apReadiness().generation),
+           static_cast<unsigned long>(sta_before.generation),
+           static_cast<unsigned long>(readiness().generation));
   return ok;
 }
 
