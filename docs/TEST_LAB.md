@@ -172,3 +172,16 @@ fault stimulus. Keep a recoverable known-good fixture baseline; no change
 to production AP-only admission and no unrestricted USB provisioning command.
 Current Mac direct AP interface was absent at the prior check; absence is
 BLOCKED, not PASS. A mock transport test is not a physical result.
+
+## TL08 closeout — 2026-12-07 (CLOSED_SCOPED)
+
+Published host runner `ac368a6df17e152c6be75465971192e6f8fc653c`, 19/19 focused tests and standard pre-push gate PASS (receipt la-bloomml-testlab-wifi-runner-publish-resume-20261207-v2). First push timed out, resumed same commit successfully. Live read-only API receipt la-bloomml-testlab-wifi-live-api-observe-20261207-v1 PASS on boot 0000000099458889: AP+STA, protected AP, LAN setup admission false, locked outputs and ML Shadow. AP client interface absent. Independent USB rollback preflight receipt la-bloomml-mvp-wifi-rollback-preflight-20261207-v1 observed one protected AP client, one DHCP assignment, zero leaves after boot; no wrong-profile submission. Fixture inventory receipt la-bloomml-testlab-wifi-fixture-inventory-20261207-v1: en0 active and carries controller LAN route, Ethernet en3/en4 inactive, no independent Wi-Fi candidate.
+
+**Operator deferred backlog — do not reopen in current sprint:**
+
+- Actual wrong-SSID candidate rejection and recovery (runner software ready, live POST not exercised).
+- Actual AP-only / STA-only / AP+STA mode matrix and same-boot STA interruption/reconnect.
+- Independent AP bad-password rejection and broader scan continuity qualification.
+- Dedicated controllable isolated station fixture and independent AP client, automated stimulus and independent event-generation evidence. No Internet interruption, no host/router changes, no credentials export, no USB/LAN admission bypass.
+
+Keep these cases DEFERRED / NOT QUALIFIED, not PASS. No further manual Wi-Fi tests requested in this sprint. No firmware change. Continue unrelated MVP work. H1 PARTIAL; H2/H3 not admitted; IPO closed.
