@@ -129,7 +129,7 @@ BleClimateIngestResult BleClimateState::ingestNimbleAdvertisement(
 bool BleClimateState::sampleTarget(const TargetState& target, std::uint64_t monotonic_ms,
                                    BleClimateReading& output) noexcept {
   output = {};
-  if (!target.has_measurement) {
+  if (!target.has_measurement || monotonic_ms < target.last_measurement_ms) {
     return false;
   }
   output.temperature_c = target.temperature_c;
@@ -138,8 +138,7 @@ bool BleClimateState::sampleTarget(const TargetState& target, std::uint64_t mono
   output.has_battery = target.has_battery;
   output.packet_seen_ms = target.last_packet_seen_ms;
   output.valid_measurement_ms = target.last_measurement_ms;
-  output.age_ms =
-      monotonic_ms >= target.last_measurement_ms ? monotonic_ms - target.last_measurement_ms : 0U;
+  output.age_ms = monotonic_ms - target.last_measurement_ms;
   return true;
 }
 

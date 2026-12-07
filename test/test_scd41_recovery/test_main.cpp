@@ -105,6 +105,13 @@ int main() {
   assert(source.sample(95000U, output));
   assert(output.co2_ppm.age_ms == 0U);
   assert(source.successfulMeasurementCount() == 1U);
+  // Cache reads must not turn a future measurement into fresh evidence.
+  assert(!source.cachedSample(94999U, output));
+  assert(!output.co2_ppm.valid);
+  assert(!output.air_temperature_c.valid);
+  assert(!output.relative_humidity_pct.valid);
+  assert(source.cachedSample(95000U, output));
+  assert(output.co2_ppm.age_ms == 0U);
   const auto polls_before = polls;
   const auto reads_before = reads;
   co2_value = 900U;

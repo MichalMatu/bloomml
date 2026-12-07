@@ -78,6 +78,12 @@ void testExactIdentityRoutesBothSensors() {
   assert(xiaomi.packet_seen_ms == 3000U);
   assert(xiaomi.valid_measurement_ms == 3000U);
   assert(xiaomi.age_ms == 400U);
+  // An asynchronous measurement newer than the caller's capture time is
+  // not a zero-age observation of that earlier capture.
+  assert(!state.sampleTp357(999U, tp357));
+  assert(!state.sampleXiaomi(2999U, xiaomi));
+  assert(state.sampleTp357(1000U, tp357) && tp357.age_ms == 0U);
+  assert(state.sampleXiaomi(3000U, xiaomi) && xiaomi.age_ms == 0U);
   assert(state.xiaomiPacketCount() == 1U);
   assert(state.xiaomiAcceptedCount() == 1U);
   assert(state.xiaomiRejectedCount() == 0U);

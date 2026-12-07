@@ -116,7 +116,7 @@ bool Scd41InsideSource::recoverPeriodicMeasurement() noexcept {
 bool Scd41InsideSource::cachedSample(std::uint64_t monotonic_ms,
                                      InsideEnvironmentSnapshot& output) const noexcept {
   output = {};
-  if (!has_measurement_) {
+  if (!has_measurement_ || monotonic_ms < last_measurement_ms_) {
     return false;
   }
   const std::uint64_t age_ms = ageSince(monotonic_ms, last_measurement_ms_);
