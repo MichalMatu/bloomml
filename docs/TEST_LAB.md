@@ -207,3 +207,11 @@ coverage, not proof of sensor loss. Raw USB counters and ages are separate
 from selected API measurements; do not align their clocks or infer exact
 outage duration or causal attribution. Even a nominal result is observed
 samples only, not continuous acceptance. No serial/API access in this tool.
+
+### TL06 bounded local status/meter acquisition
+Retained capture inventory receipt la-bloomml-testlab-tl06-retained-evidence-inventory-20261207-v1 found no copied SD .JL or independent aggregate meter data in project-local build/reports; one historical replay fixture only. Earlier 843 comparisons remain scoped PASS, do not repeat.
+The new host-only acquisition command:
+```sh
+python -m tools.test_lab_meter_capture --address 192.168.0.19 --expected-boot CURRENT_BOOT --output NEW_CAPTURE.ndjson --samples 3 --interval-s 10
+```
+Only existing GET status and Shelly meter endpoints; same-boot bracket, locked output and Shadow gates, host receipt windows, per-channel freshness, null distinct from zero. Exclusive new output file; partial capture on failure is not a full run. No raw target identity, POST, physical switching, role inference, channel summation, independent aggregate claim, or verified clock alignment. Keep SD copy and independent meter/timebase qualification open; do not activate outputs to manufacture data. H1 PARTIAL.
