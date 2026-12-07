@@ -61,12 +61,14 @@ private:
   LocalWifiProfile local_pending_{};
   bool local_queued_{};
   bool local_busy_{};
-  bool local_restore_pending_{}; // shared clock admission, guarded by lock_
+  bool local_restore_pending_{};   // shared clock admission, guarded by lock_
+  bool local_persistence_fault_{}; // terminal uncertainty, guarded by lock_
   bool scan_queued_{};
   LocalScanResult scan_result_{};
   enum class LocalResult { Idle, Pending, Saved, Failed };
   LocalResult local_result_{LocalResult::Idle};
   void runLocal() noexcept;
+  void holdLocalPersistence() noexcept;
   void observeNetworkClock(const WifiReadiness& sta) noexcept;
   void stopNetworkClock() noexcept;
   bool internet_time_enabled_{};

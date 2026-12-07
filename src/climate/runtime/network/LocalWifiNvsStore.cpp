@@ -107,11 +107,22 @@ LocalWifiStoreResult write(const char* key, const Record& bytes) noexcept {
   if (error == ESP_OK)
     error = nvs_commit(handle);
   nvs_close(handle);
+  // Even a reported commit failure may have persisted the bytes. A transient
+  // verification fault warrants bounded read-only retry, never another write.
+  // Three attempts on the existing owner task, no additional tasks or heap.
   PrivateRecord verified;
-  // Even a reported commit failure may have persisted the bytes.
-  if (read(key, verified.bytes) == LocalWifiStoreResult::Ok && verified.bytes == bytes)
-    return LocalWifiStoreResult::Ok;
-  return LocalWifiStoreResult::Unavailable;
+  for (unsigned attempt = 0; attempt < 3U; ++attempt) {
+    const auto observed = read(key, verified.bytes);
+    if (observed == LocalWifiStoreResult::Ok && verified.bytes == bytes)
+      return LocalWifiStoreResult::Ok;
+    if ((prior == LocalWifiStoreResult::Ok && observed == LocalWifiStoreResult::Ok &&
+         verified.bytes == previous.bytes) ||
+        (prior == LocalWifiStoreResult::Missing && observed == LocalWifiStoreResult::Missing))
+      return LocalWifiStoreResult::Unavailable;
+    if (observed != LocalWifiStoreResult::Unavailable)
+      return LocalWifiStoreResult::Indeterminate;
+  }
+  return LocalWifiStoreResult::Indeterminate;
 }
 } // namespace
 

@@ -2,6 +2,7 @@
 #ifdef BLOOMML_LOCAL_HTTP
 #include "climate/input/rtc/NetworkClockSample.h"
 #include "climate/runtime/network/LocalWifiNvsStore.h"
+#include "climate/runtime/network/LocalWifiPersistenceDecision.h"
 #include "climate/runtime/network/LocalWifiRestore.h"
 #include <cstring>
 #include <esp_log.h>
@@ -83,6 +84,11 @@ void RuntimeWifiProvisioningTask::entry(void* context) noexcept {
 
 #ifdef BLOOMML_LOCAL_HTTP
 WifiReadiness RuntimeWifiProvisioningTask::listenerReadiness() const noexcept {
+  portENTER_CRITICAL(&lock_);
+  const bool fault = local_persistence_fault_;
+  portEXIT_CRITICAL(&lock_);
+  if (fault)
+    return {};
   const auto ap = apReadiness();
   const auto sta = readiness();
   // Both independent event counters are monotonic and individually bounded
@@ -214,7 +220,7 @@ void RuntimeWifiProvisioningTask::readSetupDisplay(std::array<char, 28U>& ssid,
   if (!apReadiness().ready)
     return;
   portENTER_CRITICAL(&lock_);
-  if (setup_ap_.ssid_length < ssid.size()) {
+  if (!local_persistence_fault_ && setup_ap_.ssid_length < ssid.size()) {
     std::memcpy(ssid.data(), setup_ap_.ssid.data(), setup_ap_.ssid_length);
     const char* state = setup_ap_.password_length ? "Set" : "None";
     std::memcpy(password.data(), state, std::strlen(state));
@@ -350,6 +356,23 @@ void RuntimeWifiProvisioningTask::completeNetworkClock() noexcept {
   portEXIT_CRITICAL(&lock_);
 }
 
+// A persistent verification failure is terminal for this Wi-Fi owner.
+// Do not guess which configuration survived, rewrite NVS, or leave a
+// possibly downgraded setup AP serving the panel. USB diagnostics remain.
+void RuntimeWifiProvisioningTask::holdLocalPersistence() noexcept {
+  portENTER_CRITICAL(&lock_);
+  local_persistence_fault_ = true;
+  internet_time_enabled_ = false;
+  local_result_ = LocalResult::Failed;
+  local_busy_ = false;
+  state_ = State::Failed;
+  portEXIT_CRITICAL(&lock_);
+  stopNetworkClock();
+  const bool stopped = station_.stopLocalForPersistenceFault();
+  ESP_LOGE("LocalWifi", "Durable Wi-Fi setting indeterminate; service held, radio_stop=%d",
+           stopped);
+}
+
 void RuntimeWifiProvisioningTask::runLocal() noexcept {
   portENTER_CRITICAL(&lock_);
   state_ = State::Running;
@@ -422,7 +445,13 @@ void RuntimeWifiProvisioningTask::runLocal() noexcept {
       continue;
     if (time_change) {
       stopNetworkClock();
-      const bool saved = store.saveInternetTime(requested_time) == LocalWifiStoreResult::Ok;
+      const auto decision = localWifiPersistenceDecision(store.saveInternetTime(requested_time));
+      if (decision == LocalWifiPersistenceDecision::Hold) {
+        clearRuntimeWifiConfig(profile.station);
+        holdLocalPersistence();
+        return;
+      }
+      const bool saved = decision == LocalWifiPersistenceDecision::Saved;
       portENTER_CRITICAL(&lock_);
       if (saved)
         internet_time_enabled_ = requested_time;
@@ -439,9 +468,17 @@ void RuntimeWifiProvisioningTask::runLocal() noexcept {
       // Let the accepted HTTP response leave before changing AP association.
       vTaskDelay(pdMS_TO_TICKS(1500U));
       const bool applied = station_.updateLocalAp(ap_candidate);
-      const bool saved = applied && store.saveSetupAp(ap_candidate) == LocalWifiStoreResult::Ok;
+      const auto decision = localWifiPersistenceDecision(
+          applied ? store.saveSetupAp(ap_candidate) : LocalWifiStoreResult::Unavailable);
+      if (decision == LocalWifiPersistenceDecision::Hold) {
+        clearRuntimeWifiConfig(ap_candidate);
+        clearRuntimeWifiConfig(profile.station);
+        holdLocalPersistence();
+        return;
+      }
+      const bool saved = decision == LocalWifiPersistenceDecision::Saved;
       if (!saved) {
-        // Old durable settings remain the source of truth on failure.
+        // No persistence mutation attempted, or previous record verified.
         RuntimeWifiConfig previous{};
         portENTER_CRITICAL(&lock_);
         previous = setup_ap_;
@@ -504,7 +541,15 @@ void RuntimeWifiProvisioningTask::runLocal() noexcept {
           vTaskDelay(pdMS_TO_TICKS(1000U));
         }
       }
-      const bool saved = confirmed && store.saveProfile(candidate) == LocalWifiStoreResult::Ok;
+      const auto decision = localWifiPersistenceDecision(
+          confirmed ? store.saveProfile(candidate) : LocalWifiStoreResult::Unavailable);
+      if (decision == LocalWifiPersistenceDecision::Hold) {
+        clearRuntimeWifiConfig(candidate.station);
+        clearRuntimeWifiConfig(profile.station);
+        holdLocalPersistence();
+        return;
+      }
+      const bool saved = decision == LocalWifiPersistenceDecision::Saved;
       if (saved) {
         clearRuntimeWifiConfig(profile.station);
         profile = candidate;

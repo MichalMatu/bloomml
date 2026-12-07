@@ -31,6 +31,7 @@ public:
   bool beginLocal(const RuntimeWifiConfig& setup_ap, const LocalWifiProfile& profile) noexcept;
   bool applyLocal(const LocalWifiProfile& profile) noexcept;
   bool updateLocalAp(const RuntimeWifiConfig& config) noexcept;
+  bool stopLocalForPersistenceFault() noexcept;
   void reportLocalAp() noexcept;
   bool finishLocalSta() noexcept;
   bool retryLocalSta() noexcept;

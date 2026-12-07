@@ -4,7 +4,10 @@
 
 namespace growbox::app::climate_io::runtime {
 
-enum class LocalWifiStoreResult { Ok, Missing, Invalid, Unavailable };
+// Indeterminate is a write outcome: a mutation was attempted but neither
+// the candidate nor the previous durable record could be confirmed.
+// Unavailable from save means no mutation attempted or verified old record.
+enum class LocalWifiStoreResult { Ok, Missing, Invalid, Unavailable, Indeterminate };
 
 // The Wi-Fi owner alone uses this store. Separate from IPO/output NVS.
 // One canonical versioned blob per record, no secret logs, no erase-on-error.

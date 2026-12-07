@@ -176,6 +176,17 @@ bool RuntimeWifiStation::updateLocalAp(const RuntimeWifiConfig& config) noexcept
   return esp_wifi_deauth_sta(0U) == ESP_OK;
 }
 
+// Owner-only terminal fault path. SDK stop events invalidate readiness;
+// do not manufacture a successful disconnect when the SDK rejects the stop.
+bool RuntimeWifiStation::stopLocalForPersistenceFault() noexcept {
+  if (!started_)
+    return true;
+  if (esp_wifi_stop() != ESP_OK)
+    return false;
+  started_ = false;
+  return true;
+}
+
 void RuntimeWifiStation::reportLocalAp() noexcept {
   // Owner-task-only: the event callback updates counters; no expensive
   // driver/netif inspection or secret logging in the climate tick.

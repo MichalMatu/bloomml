@@ -1,5 +1,6 @@
 #include "IpoBoardAdmission.h"
 #include "climate/runtime/network/LocalWifiNvsStore.h"
+#include "climate/runtime/network/LocalWifiPersistenceDecision.h"
 #include "climate/runtime/profile/IpoProfileNvsJournal.h"
 #include "climate/runtime/schedule/RuntimeScheduleProfile.h"
 #include "nvs.h"
@@ -28,6 +29,9 @@ nvs_handle_t next_handle{1};
 unsigned commit_counter{0};
 unsigned fail_commit_number{0};
 bool fail_after_persist{false};
+unsigned wifi_reads{0};
+unsigned fail_wifi_read_from{0};
+unsigned fail_wifi_read_count{0};
 
 void reset() {
   persistent.clear();
@@ -36,6 +40,9 @@ void reset() {
   commit_counter = 0;
   fail_commit_number = 0;
   fail_after_persist = false;
+  wifi_reads = 0;
+  fail_wifi_read_from = 0;
+  fail_wifi_read_count = 0;
 }
 void reboot() {
   // Forget volatile NVS handles and uncommitted mutations. Only successfully
@@ -83,6 +90,13 @@ esp_err_t nvs_get_blob(nvs_handle_t handle, const char* key, void* value, std::s
   const auto it = handles.find(handle);
   if (it == handles.end() || key == nullptr || length == nullptr)
     return ESP_FAIL;
+  if (it->second.ns == "gb_wifi") {
+    ++wifi_reads;
+    if (fail_wifi_read_count != 0U && wifi_reads >= fail_wifi_read_from) {
+      --fail_wifi_read_count;
+      return ESP_FAIL;
+    }
+  }
   const auto data = it->second.staged.find(key);
   if (data == it->second.staged.end())
     return ESP_ERR_NVS_NOT_FOUND;
@@ -325,7 +339,101 @@ static void testInternetTimeStore() {
   assert(persistent["gb_wifi"]["setup_v2"] == Bytes(100U, 8U));
 }
 
+// Actual Wi-Fi adapter, only the host fake injects transient read errors.
+// The shared fake's non-Wi-Fi namespace behavior is unchanged.
+static void testWifiWriteVerification() {
+  using namespace growbox::app::climate_io::runtime;
+  for (unsigned kind = 0; kind < 3; ++kind) {
+    for (unsigned scenario = 0; scenario < 9; ++scenario) {
+      reset();
+      persistent["gb_outstate"]["keep"] = Bytes{42U};
+      LocalWifiNvsStore store;
+      RuntimeWifiConfig setup{};
+      setup.ssid[0] = 'a';
+      setup.ssid_length = 1U;
+      setup.password.fill('x');
+      setup.password_length = 8U;
+      LocalWifiProfile profile{};
+      profile.mode = LocalWifiMode::Sta;
+      profile.station = setup;
+      assert(store.saveProfile(profile) == LocalWifiStoreResult::Ok);
+      assert(store.saveSetupAp(setup) == LocalWifiStoreResult::Ok);
+      assert(store.saveInternetTime(false) == LocalWifiStoreResult::Ok);
+      const auto baseline = persistent;
+      wifi_reads = 0;
+      // 0: prior read fails (no write); 1: known old; 2: known new despite
+      // commit error; 3/4: transient verification; 5/6: unresolved verification.
+      // 7/8: pre-persist failure with transient/persistent read failure.
+      if (scenario == 0U) {
+        fail_wifi_read_from = 1U;
+        fail_wifi_read_count = 1U;
+      } else if (scenario >= 3U) {
+        fail_wifi_read_from = 2U;
+        fail_wifi_read_count = scenario == 5U || scenario == 6U || scenario == 8U ? 3U : 1U;
+      }
+      failCommit(scenario == 1U || scenario == 2U || scenario == 4U || scenario == 6U ||
+                         scenario >= 7U
+                     ? 1U
+                     : 0U,
+                 scenario != 1U && scenario < 7U);
+      LocalWifiStoreResult outcome{};
+      if (kind == 0U) {
+        profile.mode = LocalWifiMode::ApSta;
+        outcome = store.saveProfile(profile);
+      } else if (kind == 1U) {
+        setup.password.fill('y');
+        outcome = store.saveSetupAp(setup);
+      } else {
+        outcome = store.saveInternetTime(true);
+      }
+      const auto expected = scenario <= 1U || scenario == 7U ? LocalWifiStoreResult::Unavailable
+                            : scenario == 5U || scenario == 6U || scenario == 8U
+                                ? LocalWifiStoreResult::Indeterminate
+                                : LocalWifiStoreResult::Ok;
+      assert(outcome == expected);
+      const auto decision = localWifiPersistenceDecision(outcome);
+      assert(decision == (scenario <= 1U || scenario == 7U ? LocalWifiPersistenceDecision::Reject
+                          : scenario == 5U || scenario == 6U || scenario == 8U
+                              ? LocalWifiPersistenceDecision::Hold
+                              : LocalWifiPersistenceDecision::Saved));
+      assert(commit_counter == (scenario == 0U ? 0U : 1U));
+      if (scenario == 5U || scenario == 6U || scenario == 8U)
+        assert(wifi_reads == 4U);
+      reboot();
+      fail_wifi_read_count = 0U;
+      const bool changed = scenario >= 2U && scenario <= 6U;
+      LocalWifiProfile loaded{};
+      RuntimeWifiConfig loaded_ap{};
+      bool enabled{};
+      assert(store.loadProfile(loaded) == LocalWifiStoreResult::Ok);
+      assert(store.loadSetupAp(loaded_ap) == LocalWifiStoreResult::Ok);
+      assert(store.loadInternetTime(enabled) == LocalWifiStoreResult::Ok);
+      assert(loaded.mode == (kind == 0U && changed ? LocalWifiMode::ApSta : LocalWifiMode::Sta));
+      assert(loaded_ap.password[0] == (kind == 1U && changed ? 'y' : 'x'));
+      assert(enabled == (kind == 2U && changed));
+      assert(persistent["gb_outstate"] == baseline.at("gb_outstate"));
+      for (const auto& entry : baseline.at("gb_wifi")) {
+        const char* changed_key = kind == 0U ? "profile_v1" : kind == 1U ? "setup_v2" : "time_v1";
+        if (!changed || entry.first != changed_key)
+          assert(persistent.at("gb_wifi").at(entry.first) == entry.second);
+      }
+    }
+  }
+  // Missing prior verified missing after a failed first write.
+  reset();
+  LocalWifiNvsStore store;
+  failCommit(1U, false);
+  assert(store.saveInternetTime(false) == LocalWifiStoreResult::Unavailable);
+  assert(!hasKey("gb_wifi", "time_v1"));
+  failCommit(0U, false);
+  assert(store.saveInternetTime(false) == LocalWifiStoreResult::Ok);
+  assert(commit_counter == 1U);
+  assert(store.saveInternetTime(false) == LocalWifiStoreResult::Ok);
+  assert(commit_counter == 1U);
+}
+
 int main() {
+  testWifiWriteVerification();
   testInternetTimeStore();
   testLocalWifiStore();
   testStoreRebootAndIsolatedRollback();
