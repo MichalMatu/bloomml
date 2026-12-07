@@ -216,6 +216,9 @@ export function NativeNetworkPage() {
     ],
   ]
   const disabled = busy || timeRequested !== null || !status?.configuration_available
+  // Retain the last observed control shape during a read outage.
+  // Admission still requires fresh configuration_available evidence.
+  const apProtected = (status ?? lastStatus)?.ap_protected === true
   const timeSupported = lastStatus?.internet_time_enabled != null
   const timeState = status?.internet_time_enabled ?? null
   const previous = lastStatus?.operation === "saved" ? lastStatus.sta_ip : null
@@ -295,8 +298,7 @@ export function NativeNetworkPage() {
                 {!status ? "Controller unavailable." :
                   !status.setup_access ? "Join the BloomML AP to change this setting." :
                   timeRequested !== null ? "Waiting for device confirmation." :
-                  timeMessage || (status.operation === "failed" ? "Previous setting retained if the change failed." :
-                    "Wi-Fi and the local panel remain available.")}
+                  timeMessage || "Wi-Fi and the local panel remain available."}
               </AppMutedText>
             </AppCardBody>
           </CardContent>
@@ -343,7 +345,7 @@ export function NativeNetworkPage() {
                   >
                     Save password
                   </Button>
-                  {status?.ap_protected && (
+                  {apProtected && (
                     <Button
                       type="button"
                       variant="outline"
@@ -400,7 +402,7 @@ export function NativeNetworkPage() {
                     </SelectContent>
                   </Select>
                 </AppFormField>
-                {mode !== "ap" && !status?.ap_protected && (
+                {mode !== "ap" && !apProtected && (
                   <AppMutedText>
                     An open AP does not encrypt Wi-Fi traffic. Use a protected
                     AP if you want to keep home Wi-Fi credentials private.
@@ -493,11 +495,11 @@ export function NativeNetworkPage() {
                 </AppActionRow>
                 <div role="status" aria-live="polite">
                   {status?.operation === "pending"
-                    ? "Connecting; settings are not saved yet."
+                    ? "Network setting change pending. Wait for device confirmation."
                     : status?.operation === "saved"
-                      ? "Configuration saved by the controller."
+                      ? "Network setting change confirmed by the controller."
                       : status?.operation === "failed"
-                        ? "Connection trial failed. Previous configuration retained; retry on the setup AP."
+                        ? "Network setting change failed. Check the current device state before retrying."
                         : message}
                 </div>
               </AppCardBody>

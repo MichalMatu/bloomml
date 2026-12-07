@@ -23,11 +23,18 @@ with sync_playwright() as pw:
             try:
                 payloads = synthetic_payloads()
                 network = payloads["/api/v1/network"]
-                network["internet_time_enabled"] = True
+                network.update(internet_time_enabled=True, ap_protected=True)
+                offline = False
                 pending = None
                 posts = []
                 errors = []
-                routes = OfflineRoutes(assets, {p: lambda p=p: payloads[p] for p in payloads})
+                routes = OfflineRoutes(
+                    assets,
+                    {
+                        p: lambda p=p: None if offline and p == "/api/v1/network" else payloads[p]
+                        for p in payloads
+                    },
+                )
 
                 def route_handler(route):
                     global pending
@@ -69,14 +76,40 @@ with sync_playwright() as pw:
                 network.update(operation="failed", configuration_available=True)
                 expect(on).to_be_enabled(timeout=12000)
                 assert network["internet_time_enabled"] is False
+                expect(
+                    page.get_by_text(
+                        "Network setting change failed. Check the current device state before retrying.",
+                        exact=True,
+                    )
+                ).to_be_visible()
+                expect(page.get_by_text("Connection trial failed.", exact=False)).to_have_count(0)
                 on.click()
                 expect(on).to_be_disabled(timeout=12000)
                 network.update(
                     internet_time_enabled=True, operation="saved", configuration_available=True
                 )
                 expect(off).to_be_enabled(timeout=12000)
+                expect(
+                    page.get_by_text(
+                        "Network setting change confirmed by the controller.", exact=True
+                    )
+                ).to_be_visible()
+                make_open = page.get_by_role("button", name="Make open", exact=True)
+                expect(make_open).to_be_enabled()
+                offline = True
+                page.get_by_role("button", name="Refresh", exact=True).click()
+                expect(off).to_be_disabled(timeout=12000)
+                expect(make_open).to_be_visible()
+                expect(make_open).to_be_disabled()
+                expect(
+                    page.get_by_text("An open AP does not encrypt Wi-Fi traffic.", exact=False)
+                ).to_have_count(0)
+                offline = False
+                page.get_by_role("button", name="Refresh", exact=True).click()
+                expect(make_open).to_be_enabled(timeout=12000)
                 network.update(setup_access=False, configuration_available=False)
                 expect(off).to_be_disabled(timeout=12000)
+                expect(make_open).to_have_count(0, timeout=12000)
                 assert posts == ["internet_time off", "internet_time on", "internet_time on"]
                 routes.verify(errors)
                 print(

@@ -111,7 +111,7 @@ try:
                 page.get_by_role("button", name="Save & Connect").click()
                 expect(
                     page.get_by_text(
-                        "Connection trial failed. Previous configuration retained; retry on the setup AP."
+                        "Network setting change failed. Check the current device state before retrying."
                     )
                 ).to_be_visible(timeout=10000)
                 assert posts == [
