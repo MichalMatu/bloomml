@@ -138,3 +138,37 @@ Status: TL01 inventory done; TL02–TL04 scoped synthetic scenario/trace/fault m
 ## Isolated physical I2C diagnostic references
 
 See [test/lab/i2c_reference](../test/lab/i2c_reference/README.md) for standalone modern and legacy ESP-IDF references, build-only by default. Both reproduced the dual-device timeout before physical module replacement. Short exact-image product verification on 2026-12-05 then observed working SCD41, trusted RTC and both BLE sources. This does not change H1/H2/H3 admission or output locks.
+
+## TL08 — local Wi-Fi HIL runner (initial API slice)
+
+The host-side tool `python -m tools.test_lab_wifi` uses existing HTTP
+admission, with USB as independent boot/image/radio evidence. No production
+firmware, NVS, CSS, or network policy change. The runner must not change
+host/router configuration, retrieve private credentials, proxy requests
+through the controller, or use LAN configuration writes. Outputs must be
+boot-locked and ML Shadow non-authoritative; verify registered USB target,
+exact installed image, clean source and rollback before any hardware mutation.
+
+- `--scenario observe --sta-address 192.168.0.19 --expected-boot BOOT`:
+  read-only LAN evidence, require valid locked state and expected boot,
+  confirm LAN setup admission is absent.
+- `--scenario preflight --sta-address IP --expected-boot BOOT --ap-source IP`:
+  direct AP-bound HTTP client and independent LAN observations of the same
+  protected AP+STA state. The source must already belong to a real attached
+  AP client; no automatic host network switching.
+- `--scenario rollback` adds `--isolated-fixture-approved` and uses only
+  synthetic random missing-network credentials, not private station secrets.
+  One accepted POST, observe pending, actual station loss, failed operation,
+  then three consecutive matching AP and LAN recovery observations in the
+  same boot. Missing evidence, unexpected save or contradiction stops;
+  never repeat the mutation automatically. This qualifies observed recovery
+  and same-boot IP reappearance, not raw NVS equality or generation counters.
+
+Subsequent TL08 slices: a dedicated isolated fixture station AP with known
+test credentials and controllable loss/recovery; independent AP client
+interface; mode matrix AP -> AP+STA -> STA, STA loss -> recovery AP ->
+STA, and AP+STA loss/recovery. The fixture—not the household router—owns
+fault stimulus. Keep a recoverable known-good fixture baseline; no change
+to production AP-only admission and no unrestricted USB provisioning command.
+Current Mac direct AP interface was absent at the prior check; absence is
+BLOCKED, not PASS. A mock transport test is not a physical result.
