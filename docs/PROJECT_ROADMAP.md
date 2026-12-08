@@ -1,6 +1,6 @@
 # BloomML — roadmapa rozwoju
 
-**2026-12-05 · M01–M06 CLOSED_SCOPED (software); native admin software qualified, hardware HOLD; H1 PARTIAL.**
+**2026-12-08 · M01–M06, local HTTP functional MVP and TL08 CLOSED_SCOPED; H1 PARTIAL; remaining physical and visual acceptance open.**
 
 Cel produktu: autonomiczny ESP32-S3 (native ESP-IDF), rzeczywiste czujniki, deterministyczny Rule, RF433 przez OutputSupervisor, wyświetlacz e-ink, telemetria. ML/MPC nadal Shadow/research. Żadnych nowych silników i paneli administracyjnych zamiast istniejącego IPO.
 
@@ -13,7 +13,7 @@ Cel produktu: autonomiczny ESP32-S3 (native ESP-IDF), rzeczywiste czujniki, dete
 | Mac C++/Vitest/fault matrix i real-input CrowPanel ESP-IDF build | **PASS — software** | CTest IPO 3/3; Vitest B5 9/9; safety 3/3; ESP-IDF build PASS |
 | General software audit repairs | **DONE — scoped** | Web 114 Vitest + typecheck/lint/build, panel 135 pytest, host/display PASS; physical gates unchanged. [Checkpoint](checkpoints/2026-11-07-bloomml-general-repository-repair.md) |
 | **H0: podłączony autoryzowany CrowPanel i izolacja wyjść** | **PASS** | Port 130 i izolacja potwierdzone |
-| H1: hardware acceptance z fake-locked outputs | **PARTIAL** | Normalne wejścia, zasoby, fallback PASS; NVS native SKIPPED (tool block), SD i 30-minutowa stabilność PASS; stale/invalid, termika i RF nadal OPEN |
+| H1: hardware acceptance z fake-locked outputs | **PARTIAL** | Historyczne próby zasobów, SD i stabilności scoped PASS; ostatnia ciągłość TP357 FAIL, późniejszy krótki odczyt nominalny PASS. NVS native SKIPPED (tool block); fizyczne stale/invalid, termika i RF OPEN |
 | H2: supervisor-owned safe quiesce + emergency lock | **NOT STARTED** | Oddzielny gate z fizyczną kwalifikacją i uprawnieniem operatora |
 | H3: authenticated IPO preview/activate/status/rollback API + UI | **NOT STARTED** | Dopiero po H0/H1/H2, bez automatycznego apply z NVS |
 | H4: long-run telemetry, real-data calibration, shadow forecasting | **LATER** | Po bezpiecznej działającej ścieżce operatora |

@@ -1,19 +1,16 @@
 # Native controller administration
 
-**Current MVP decision (2026-12-05):** the operator superseded the HTTPS
-commissioning direction. Use the existing native panel and status API on
-ordinary HTTP port 80 with DHCP on a trusted LAN. The new isolated HTTP
-observer does not require the TLS, password, RTC-trust or Shelly-inventory
-bootstrap. No network writes, IPO activation or physical authority. See
-[NEXT_CHAT.md](NEXT_CHAT.md) for the active acceptance sequence. The HTTPS
-work below is retained historical engineering evidence and its existing
-compile-only guards remain unchanged; it is not the active MVP roadmap.
-
-Status: A0 integrated; A1 software qualification passed at 1248088.
-A1 native resource measurement and final wire-contract freeze remain open.
-A2 offline lifecycle design may proceed without enabling a listener.
-The currently installed firmware is unchanged. No HTTP service is enabled. The scoped reaudit and operator-approved
-execution sequence at the end of this document govern subsequent work.
+**Current MVP decision (2026-12-08):** local HTTP on port 80, no HTTPS or cloud
+bootstrap. The installed isolated panel serves the existing UI, status and
+read-only Shelly observations. AP/STA/AP+STA, optional AP password, network
+configuration admitted only through the supported AP path, and internet-time
+configuration are implemented. The functional MVP and TL08 are CLOSED_SCOPED.
+Remaining physical network transitions and rollback tests are deferred by the
+operator; visual acceptance and H1 qualification remain open. No output authority,
+IPO activation or arbitrary RPC. See [CURRENT_STATUS.md](CURRENT_STATUS.md)
+and [NEXT_CHAT.md](NEXT_CHAT.md) for the current installed image, verified scope,
+and next action. The prior HTTPS/A0–A2 plans and receipts below are historical
+unless explicitly reopened; their existing compile-only guards remain unchanged.
 
 ## Product and ownership
 

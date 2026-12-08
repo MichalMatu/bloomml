@@ -1,6 +1,15 @@
 # BloomML — current handoff (2026-12-07)
 
-## Current resumption point — 2026-12-07 (supersedes historical installed-image statements below)
+## Current resumption point — 2026-12-08 (supersedes historical installed-image statements below)
+
+## Handoff review — 2026-12-08
+
+Procedure library MichalMatu/local-agent main, pinned c5fb3655e79d8637f16f72564850c612a5f52f9b; dependency order preflight, documentation-audit, architecture-audit, verification, checkpoint, handoff.
+
+- Reviewed baseline a91000f087ee62bc68b71de93ff9bbfd7ccc056f on main, prior 32 task files matched by result files in control tree 18f80af4bbfcb0a90fe1712d9be1c8a3195aa0e5. Local preflight la-bloomml-handoff-preflight-20261208-v1 confirmed matching HEAD/remote and clean managed agent-work checkout; stopped at trailing blank line in docs/TEST_LAB.md (exit 2), before checking retained artifacts. Correct that documentation defect; verify the corrected checkpoint and retained artifact digests through a narrow read-only check, not another application test suite. No device access in preflight. Preserve both receipts.
+- Scoped architecture review since 3d8a2c7: sensor drivers own timestamp validity, LampSafety owns its monotonic recovery interval, host freshness and meter tools remain in tools/ with focused tests. No new firmware owner, task, queue or physical authority. Review covers the actual recent diff, not a new whole-repository architecture certification. Further hardening of host evidence format is optional future work, not an H1 pass.
+- Reused exact-source publication gates (ee20c68, ead1895, 7cb427c, 20d877d), retained failure/diagnostic and acquisition receipts documented below. Subsequent changes are documentation only. No repeated test suites, merge, deployment, ref deletion or new sprint.
+- Next scope recommendation, not automatic admission: final native local HTTP panel UX audit, using current shared components/theme, responsive desktop/mobile light/dark, existing offline browser fixtures, no page-specific CSS, no layout jumps or false live status. First inventory existing evidence and prioritize demonstrated gaps; obtain operator direction before opening a new implementation scope. Physical qualifications remain deferred or open as recorded below; no network disruption, physical output, H2/H3 or IPO admission.
 
 ## H1 / TL06 scoped software closeout — 2026-12-07
 

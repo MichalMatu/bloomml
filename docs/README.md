@@ -1,6 +1,6 @@
 # BloomML — documentation map
 
-**Resume point (2026-12-05): M01–M06 CLOSED_SCOPED; extended local HTTP network MVP software-qualified; hardware acceptance open. H0 historical PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED.** Start with [NEXT_CHAT.md](NEXT_CHAT.md), [NATIVE_ADMIN.md](NATIVE_ADMIN.md) and [TEST_LAB.md](TEST_LAB.md). Native NVS qualification remains operator-owned and skipped.
+**Resume point (2026-12-08): M01–M06, local HTTP functional MVP and TL08 CLOSED_SCOPED; full physical and visual acceptance remain open. H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED.** Start with [NEXT_CHAT.md](NEXT_CHAT.md), [NATIVE_ADMIN.md](NATIVE_ADMIN.md) and [TEST_LAB.md](TEST_LAB.md). Native NVS qualification remains operator-owned and skipped.
 
 Current product docs are authoritative; dated checkpoints preserve implementation evidence. The latest [repository repair checkpoint](checkpoints/2026-11-07-bloomml-general-repository-repair.md) records exact-source web/panel gates and the physical gate still blocked. Historical plans do not reopen closed work.
 
@@ -27,14 +27,14 @@ For normal product work read, in order:
 | `PRODUCT_DIRECTION.md` | canonical product UX/contract direction and ML qualification gates |
 | `AUDIT_STATUS.md` | scoped audit results, evidence limits and open full-audit gates |
 | `checkpoints/2026-11-07-bloomml-general-repository-repair.md` | new source audit, repairs, test evidence and next-chat boundary |
-| `NEXT_CHAT.md` | single current resume procedure; read-only native acceptance hold |
+| `NEXT_CHAT.md` | current continuation point, verified evidence, deferred work and scope gates |
 | `checkpoints/2026-11-07-bloomml-documentation-freeze-handoff.md` | final consolidated checkpoint and restart dependency |
 | `checkpoints/2026-11-07-bloomml-ipo-v2-hardware-qualification-gate.md` | new CrowPanel build and NVS adapter fault-matrix evidence; authorized device absent |
 | `checkpoints/2026-11-07-bloomml-ipo-v2-activation-transaction.md` | qualified host-only transaction owner, explicit closed hardware gate and remaining device gates |
 | `checkpoints/2026-11-07-bloomml-ipo-quality-gate-b5.md` | prior B5 change record, now host-qualified at the later transaction checkpoint |
 | `ARCHITECTURE.md` | stable ownership/safety architecture |
 | `PROJECT_ROADMAP.md` | ordered product priorities |
-| `NATIVE_ADMIN.md` | native HTTPS, authentication, read-only Shelly and commissioning boundaries |
+| `NATIVE_ADMIN.md` | current local HTTP panel and admission boundaries; historical HTTPS engineering evidence |
 | `TEST_LAB.md` | scoped lab entrypoints, replay, ML and hardware evidence |
 | `DISPLAY_UI_PORT.md` | Clay/menu/button/simulator contract |
 | `PROJECT_LAYOUT.md` | repository structure and where new code belongs |
