@@ -9,6 +9,7 @@ import {
   AppPageHeader,
   AppSelectTrigger,
   AppStyled,
+  AppStack,
 } from "@/components/app-chrome"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -70,8 +71,11 @@ export function NativeNetworkPage() {
         setStatus(next)
         setLastStatus(next)
         setTimeRequested((requested) =>
-          requested !== null && (next.operation === "failed" ||
-            next.internet_time_enabled === requested) ? null : requested
+          requested !== null &&
+          (next.operation === "failed" ||
+            next.internet_time_enabled === requested)
+            ? null
+            : requested
         )
         if (!initialized.current) {
           initialized.current = true
@@ -105,7 +109,8 @@ export function NativeNetworkPage() {
   }, [refresh])
 
   async function performScan() {
-    if (!status?.configuration_available || busy || timeRequested !== null) return
+    if (!status?.configuration_available || busy || timeRequested !== null)
+      return
     setBusy(true)
     setMessage("")
     try {
@@ -120,8 +125,13 @@ export function NativeNetworkPage() {
   }
 
   async function changeInternetTime(enabled: boolean) {
-    if (!status?.configuration_available || busy ||
-        timeRequested !== null || status.internet_time_enabled === null) return
+    if (
+      !status?.configuration_available ||
+      busy ||
+      timeRequested !== null ||
+      status.internet_time_enabled === null
+    )
+      return
     setBusy(true)
     setTimeMessage("")
     // Invalidate pre-submit reads before admitting a new operation. Only
@@ -132,7 +142,9 @@ export function NativeNetworkPage() {
       setTimeRequested(enabled)
       setStatus(null)
     } catch {
-      setTimeMessage("Time setting could not be submitted. Retry when the setup AP is ready.")
+      setTimeMessage(
+        "Time setting could not be submitted. Retry when the setup AP is ready."
+      )
     } finally {
       setBusy(false)
       setRefresh((n) => n + 1)
@@ -140,7 +152,8 @@ export function NativeNetworkPage() {
   }
 
   async function changeApPassword(value: string) {
-    if (!status?.configuration_available || busy || timeRequested !== null) return
+    if (!status?.configuration_available || busy || timeRequested !== null)
+      return
     setBusy(true)
     setApMessage("")
     try {
@@ -163,7 +176,8 @@ export function NativeNetworkPage() {
 
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (!status?.configuration_available || busy || timeRequested !== null) return
+    if (!status?.configuration_available || busy || timeRequested !== null)
+      return
     if (
       mode !== "ap" &&
       selected !== "manual" &&
@@ -215,7 +229,8 @@ export function NativeNetworkPage() {
       status ? (status.ap_protected ? "WPA2" : "Open") : "Unavailable",
     ],
   ]
-  const disabled = busy || timeRequested !== null || !status?.configuration_available
+  const disabled =
+    busy || timeRequested !== null || !status?.configuration_available
   // Retain the last observed control shape during a read outage.
   // Admission still requires fresh configuration_available evidence.
   const apProtected = (status ?? lastStatus)?.ap_protected === true
@@ -223,7 +238,7 @@ export function NativeNetworkPage() {
   const timeState = status?.internet_time_enabled ?? null
   const previous = lastStatus?.operation === "saved" ? lastStatus.sta_ip : null
   return (
-    <AppPage>
+    <AppPage width="wide">
       <AppPageHeader
         title="Network"
         badges={
@@ -231,286 +246,312 @@ export function NativeNetworkPage() {
             {status ? "Connected" : "Unavailable"}
           </Badge>
         }
-        description="Wireless connection and local access."
       />
-      <Card>
-        <CardHeader>
-          <CardTitle>Wi-Fi status</CardTitle>
-          <CardDescription>Current device evidence</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <AppCardBody variant="stack">
-            <dl>
-              {rows.map(([label, value]) => (
-                <AppStyled
-                  layout="flexItemsCenterJustifyBetweenGap3"
-                  key={label}
-                >
-                  <dt>{label}</dt>
-                  <dd>
-                    <AppMutedText>{value}</AppMutedText>
-                  </dd>
-                </AppStyled>
-              ))}
-            </dl>
-            <AppActionRow>
-              <Button
-                variant="outline"
-                type="button"
-                onClick={() => setRefresh((n) => n + 1)}
-              >
-                Refresh
-              </Button>
-            </AppActionRow>
-            {previous && (
-              <AppMutedText>
-                Last confirmed station address:{" "}
-                <a href={"http://" + previous + "/"}>http://{previous}/</a>
-              </AppMutedText>
-            )}
-          </AppCardBody>
-        </CardContent>
-      </Card>
-      {timeSupported && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Internet time</CardTitle>
-            <CardDescription>
-              Allow automatic time synchronization from the internet. The local RTC remains the clock source.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <AppCardBody variant="stack">
-              <AppStyled layout="flexItemsCenterJustifyBetweenGap3">
-                <span>Automatic synchronization</span>
-                <Badge variant="outline">
-                  {timeState === null ? "Unavailable" : timeState ? "Enabled" : "Disabled"}
-                </Badge>
-              </AppStyled>
-              <AppActionRow>
-                <Button type="button" variant="outline"
-                  disabled={disabled || timeState === null}
-                  onClick={() => { if (timeState !== null) void changeInternetTime(!timeState) }}>
-                  {(timeState ?? lastStatus?.internet_time_enabled) === true ? "Disable internet time" : "Enable internet time"}
-                </Button>
-              </AppActionRow>
-              <AppMutedText>
-                {!status ? "Controller unavailable." :
-                  !status.setup_access ? "Join the BloomML AP to change this setting." :
-                  timeRequested !== null ? "Waiting for device confirmation." :
-                  timeMessage || "Wi-Fi and the local panel remain available."}
-              </AppMutedText>
-            </AppCardBody>
-          </CardContent>
-        </Card>
-      )}
-      <Card>
-        <CardHeader>
-          <CardTitle>Access point password</CardTitle>
-          <CardDescription>
-            Open by default. Set your own password to protect the BloomML Wi-Fi.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {status?.setup_access || lastStatus?.setup_access ? (
-            <form
-              autoComplete="off"
-              onSubmit={(event) => {
-                event.preventDefault()
-                if (apPassword) void changeApPassword(apPassword)
-              }}
-            >
-              <AppCardBody>
-                <AppFormField label="AP password" htmlFor="ap-password">
-                  <Input
-                    id="ap-password"
-                    type="password"
-                    value={apPassword}
-                    disabled={disabled}
-                    minLength={8}
-                    maxLength={63}
-                    required
-                    autoComplete="new-password"
-                    onChange={(event) => setApPassword(event.target.value)}
-                  />
-                </AppFormField>
-                <AppMutedText>
-                  An open AP is accessible to nearby devices. Set a password if
-                  you want to protect it. Changing security disconnects clients.
-                </AppMutedText>
+      <AppStyled layout="gridGap4MdGridCols2">
+        <AppStack>
+          <Card>
+            <CardHeader>
+              <CardTitle>Wi-Fi status</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <AppCardBody variant="stack">
+                <dl>
+                  {rows.map(([label, value]) => (
+                    <AppStyled
+                      layout="flexItemsCenterJustifyBetweenGap3"
+                      key={label}
+                    >
+                      <dt>{label}</dt>
+                      <dd>
+                        <AppMutedText>{value}</AppMutedText>
+                      </dd>
+                    </AppStyled>
+                  ))}
+                </dl>
                 <AppActionRow>
                   <Button
-                    type="submit"
-                    disabled={disabled || apPassword.length < 8}
+                    variant="outline"
+                    type="button"
+                    onClick={() => setRefresh((n) => n + 1)}
                   >
-                    Save password
+                    Refresh
                   </Button>
-                  {apProtected && (
+                </AppActionRow>
+                {previous && (
+                  <AppMutedText>
+                    Last confirmed station address:{" "}
+                    <a href={"http://" + previous + "/"}>http://{previous}/</a>
+                  </AppMutedText>
+                )}
+              </AppCardBody>
+            </CardContent>
+          </Card>
+          {timeSupported && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Internet time</CardTitle>
+                <CardDescription>
+                  Automatic internet sync; RTC remains the clock source.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <AppCardBody variant="stack">
+                  <AppStyled layout="flexItemsCenterJustifyBetweenGap3">
+                    <span>Automatic synchronization</span>
+                    <Badge variant="outline">
+                      {timeState === null
+                        ? "Unavailable"
+                        : timeState
+                          ? "Enabled"
+                          : "Disabled"}
+                    </Badge>
+                  </AppStyled>
+                  <AppActionRow>
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={disabled}
-                      onClick={() => void changeApPassword("")}
+                      disabled={disabled || timeState === null}
+                      onClick={() => {
+                        if (timeState !== null)
+                          void changeInternetTime(!timeState)
+                      }}
                     >
-                      Make open
+                      {(timeState ?? lastStatus?.internet_time_enabled) === true
+                        ? "Disable internet time"
+                        : "Enable internet time"}
                     </Button>
-                  )}
-                </AppActionRow>
-                <div role="status" aria-live="polite">
-                  {apMessage}
-                </div>
-              </AppCardBody>
-            </form>
-          ) : (
-            <AppMutedText>
-              Join the BloomML AP to change its password.
-            </AppMutedText>
-          )}
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Wi-Fi configuration</CardTitle>
-          <CardDescription>
-            Join the BloomML access point shown on the physical display to
-            configure the network.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {status?.setup_access || lastStatus?.setup_access ? (
-            <form onSubmit={save} autoComplete="off">
-              <AppCardBody>
-                <AppFormField label="Wi-Fi mode" htmlFor="wifi-mode">
-                  <Select
-                    value={mode}
-                    disabled={disabled}
-                    onValueChange={(value) => {
-                      if (isWifiMode(value)) setMode(value)
-                    }}
-                  >
-                    <AppSelectTrigger id="wifi-mode">
-                      <SelectValue />
-                    </AppSelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ap">
-                        AP — local network only
-                      </SelectItem>
-                      <SelectItem value="sta">STA — home network</SelectItem>
-                      <SelectItem value="ap_sta">
-                        AP + STA — both networks
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                </AppFormField>
-                {mode !== "ap" && !apProtected && (
+                  </AppActionRow>
                   <AppMutedText>
-                    An open AP does not encrypt Wi-Fi traffic. Use a protected
-                    AP if you want to keep home Wi-Fi credentials private.
+                    {!status
+                      ? "Controller unavailable."
+                      : !status.setup_access
+                        ? "Join the BloomML AP to change this setting."
+                        : timeRequested !== null
+                          ? "Waiting for device confirmation."
+                          : timeMessage ||
+                            "Wi-Fi and the local panel remain available."}
                   </AppMutedText>
-                )}
-                {mode !== "ap" && (
-                  <>
-                    <AppActionRow>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={disabled}
-                        onClick={() => void performScan()}
-                      >
-                        Scan networks
-                      </Button>
-                    </AppActionRow>
-                    <AppMutedText>
-                      {scan?.state === "pending"
-                        ? "Scanning…"
-                        : scan?.state === "failed"
-                          ? "Scan failed. Enter SSID manually or retry."
-                          : scan?.state === "ready"
-                            ? "Select a compatible network or enter SSID manually."
-                            : "Scan or enter SSID manually."}
-                    </AppMutedText>
-                    <AppFormField label="Network" htmlFor="wifi-network">
+                </AppCardBody>
+              </CardContent>
+            </Card>
+          )}
+        </AppStack>
+        <AppStack>
+          <Card>
+            <CardHeader>
+              <CardTitle>Wi-Fi configuration</CardTitle>
+              <CardDescription>
+                Join the BloomML access point shown on the physical display to
+                configure the network.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {status?.setup_access || lastStatus?.setup_access ? (
+                <form onSubmit={save} autoComplete="off">
+                  <AppCardBody>
+                    <AppFormField label="Wi-Fi mode" htmlFor="wifi-mode">
                       <Select
-                        value={selected}
+                        value={mode}
                         disabled={disabled}
-                        onValueChange={setSelected}
+                        onValueChange={(value) => {
+                          if (isWifiMode(value)) setMode(value)
+                        }}
                       >
-                        <AppSelectTrigger id="wifi-network">
+                        <AppSelectTrigger id="wifi-mode">
                           <SelectValue />
                         </AppSelectTrigger>
                         <SelectContent>
-                          <SelectItem value="manual">
-                            Enter SSID manually
+                          <SelectItem value="ap">
+                            AP — local network only
                           </SelectItem>
-                          {(scan?.networks ?? []).map((item) => (
-                            <SelectItem
-                              key={item.ssid_hex}
-                              value={item.ssid_hex}
-                              disabled={!item.supported}
-                            >
-                              {item.ssid} · {item.rssi} dBm
-                              {item.supported ? "" : " · unsupported"}
-                            </SelectItem>
-                          ))}
+                          <SelectItem value="sta">
+                            STA — home network
+                          </SelectItem>
+                          <SelectItem value="ap_sta">
+                            AP + STA — both networks
+                          </SelectItem>
                         </SelectContent>
                       </Select>
                     </AppFormField>
-                    {selected === "manual" && (
-                      <AppFormField label="SSID" htmlFor="wifi-ssid">
-                        <Input
-                          id="wifi-ssid"
-                          value={ssid}
-                          disabled={disabled}
-                          onChange={(event) => setSsid(event.target.value)}
-                          required
-                          autoComplete="off"
-                        />
-                      </AppFormField>
+                    {mode !== "ap" && !apProtected && (
+                      <AppMutedText>
+                        An open AP does not encrypt Wi-Fi traffic. Use a
+                        protected AP if you want to keep home Wi-Fi credentials
+                        private.
+                      </AppMutedText>
                     )}
-                    <AppFormField
-                      label="Wi-Fi password"
-                      htmlFor="wifi-password"
-                    >
+                    {mode !== "ap" && (
+                      <>
+                        <AppActionRow>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={disabled}
+                            onClick={() => void performScan()}
+                          >
+                            Scan networks
+                          </Button>
+                        </AppActionRow>
+                        <AppMutedText>
+                          {scan?.state === "pending"
+                            ? "Scanning…"
+                            : scan?.state === "failed"
+                              ? "Scan failed. Enter SSID manually or retry."
+                              : scan?.state === "ready"
+                                ? "Select a compatible network or enter SSID manually."
+                                : "Scan or enter SSID manually."}
+                        </AppMutedText>
+                        <AppFormField label="Network" htmlFor="wifi-network">
+                          <Select
+                            value={selected}
+                            disabled={disabled}
+                            onValueChange={setSelected}
+                          >
+                            <AppSelectTrigger id="wifi-network">
+                              <SelectValue />
+                            </AppSelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="manual">
+                                Enter SSID manually
+                              </SelectItem>
+                              {(scan?.networks ?? []).map((item) => (
+                                <SelectItem
+                                  key={item.ssid_hex}
+                                  value={item.ssid_hex}
+                                  disabled={!item.supported}
+                                >
+                                  {item.ssid} · {item.rssi} dBm
+                                  {item.supported ? "" : " · unsupported"}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </AppFormField>
+                        {selected === "manual" && (
+                          <AppFormField label="SSID" htmlFor="wifi-ssid">
+                            <Input
+                              id="wifi-ssid"
+                              value={ssid}
+                              disabled={disabled}
+                              onChange={(event) => setSsid(event.target.value)}
+                              required
+                              autoComplete="off"
+                            />
+                          </AppFormField>
+                        )}
+                        <AppFormField
+                          label="Wi-Fi password"
+                          htmlFor="wifi-password"
+                        >
+                          <Input
+                            id="wifi-password"
+                            type="password"
+                            value={password}
+                            disabled={disabled}
+                            onChange={(event) =>
+                              setPassword(event.target.value)
+                            }
+                            required
+                            autoComplete="new-password"
+                          />
+                        </AppFormField>
+                      </>
+                    )}
+                    <AppMutedText>
+                      STA mode disconnects the setup AP after the home network
+                      is confirmed. The AP returns if the home network becomes
+                      unavailable.
+                    </AppMutedText>
+                    <AppActionRow>
+                      <Button type="submit" disabled={disabled}>
+                        Save &amp; Connect
+                      </Button>
+                    </AppActionRow>
+                    <div role="status" aria-live="polite">
+                      {status?.operation === "pending"
+                        ? "Network setting change pending. Wait for device confirmation."
+                        : status?.operation === "saved"
+                          ? "Network setting change confirmed by the controller."
+                          : status?.operation === "failed"
+                            ? "Network setting change failed. Check the current device state before retrying."
+                            : message}
+                    </div>
+                  </AppCardBody>
+                </form>
+              ) : (
+                <AppMutedText>
+                  Network changes are available only from the device AP.
+                </AppMutedText>
+              )}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Access point password</CardTitle>
+              <CardDescription>
+                Protect the BloomML access point.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {status?.setup_access || lastStatus?.setup_access ? (
+                <form
+                  autoComplete="off"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    if (apPassword) void changeApPassword(apPassword)
+                  }}
+                >
+                  <AppCardBody>
+                    <AppFormField label="AP password" htmlFor="ap-password">
                       <Input
-                        id="wifi-password"
+                        id="ap-password"
                         type="password"
-                        value={password}
+                        value={apPassword}
                         disabled={disabled}
-                        onChange={(event) => setPassword(event.target.value)}
+                        minLength={8}
+                        maxLength={63}
                         required
                         autoComplete="new-password"
+                        onChange={(event) => setApPassword(event.target.value)}
                       />
                     </AppFormField>
-                  </>
-                )}
+                    <AppMutedText>
+                      An open AP is accessible to nearby devices. Set a password
+                      if you want to protect it. Changing security disconnects
+                      clients.
+                    </AppMutedText>
+                    <AppActionRow>
+                      <Button
+                        type="submit"
+                        disabled={disabled || apPassword.length < 8}
+                      >
+                        Save password
+                      </Button>
+                      {apProtected && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={disabled}
+                          onClick={() => void changeApPassword("")}
+                        >
+                          Make open
+                        </Button>
+                      )}
+                    </AppActionRow>
+                    <div role="status" aria-live="polite">
+                      {apMessage}
+                    </div>
+                  </AppCardBody>
+                </form>
+              ) : (
                 <AppMutedText>
-                  STA mode disconnects the setup AP after the home network is
-                  confirmed. The AP returns if the home network becomes
-                  unavailable.
+                  Join the BloomML AP to change its password.
                 </AppMutedText>
-                <AppActionRow>
-                  <Button type="submit" disabled={disabled}>
-                    Save &amp; Connect
-                  </Button>
-                </AppActionRow>
-                <div role="status" aria-live="polite">
-                  {status?.operation === "pending"
-                    ? "Network setting change pending. Wait for device confirmation."
-                    : status?.operation === "saved"
-                      ? "Network setting change confirmed by the controller."
-                      : status?.operation === "failed"
-                        ? "Network setting change failed. Check the current device state before retrying."
-                        : message}
-                </div>
-              </AppCardBody>
-            </form>
-          ) : (
-            <AppMutedText>
-              Network changes are available only from the device AP.
-            </AppMutedText>
-          )}
-        </CardContent>
-      </Card>
+              )}
+            </CardContent>
+          </Card>
+        </AppStack>
+      </AppStyled>
     </AppPage>
   )
 }

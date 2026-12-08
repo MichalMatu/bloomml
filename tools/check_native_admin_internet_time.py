@@ -10,6 +10,7 @@ from tools.check_native_admin_browser import (
     VIEWPORTS,
     OfflineRoutes,
     load_assets,
+    navigate,
     synthetic_payloads,
 )
 
@@ -55,7 +56,7 @@ with sync_playwright() as pw:
                 page = ctx.new_page()
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(ORIGIN + "/", wait_until="domcontentloaded")
-                page.get_by_role("button", name="Network", exact=True).click()
+                navigate(page, "Network")
                 off = page.get_by_role("button", name="Disable internet time", exact=True)
                 on = page.get_by_role("button", name="Enable internet time", exact=True)
                 expect(off).to_be_enabled(timeout=12000)
