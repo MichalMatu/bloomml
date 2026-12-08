@@ -9,7 +9,13 @@ import {
 } from "@/components/app-chrome"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  CardDescription,
+} from "@/components/ui/card"
 import {
   LocalRfSocketControls,
   NativeSocketsPage,
@@ -52,6 +58,47 @@ function NativeStatusCards({ sections }: { sections: StatusSection[] }) {
           </CardContent>
         </Card>
       ))}
+    </>
+  )
+}
+
+// Dashboard-01 metric-card composition. Reuse the existing Nova primitives
+// and shared responsive grids; presentation only, no new status authority.
+function DashboardOverview({
+  sections,
+  meters,
+  localHttp,
+}: {
+  sections: StatusSection[]
+  meters: StatusSection[]
+  localHttp: boolean
+}) {
+  const sensors = sections.find((section) => section.title === "Czujniki")
+  const overview = sections.filter(
+    (section) => section !== sensors && section.kind !== "output"
+  )
+  return (
+    <>
+      <AppStyled layout="gridGap3MdGridCols3">
+        {sensors?.rows.map((field) => (
+          <Card key={field.label}>
+            <CardHeader>
+              <CardDescription>{field.label}</CardDescription>
+              <CardTitle>
+                <AppStyled as="span" layout="text2xlFontSemibold">
+                  {field.value}
+                </AppStyled>
+              </CardTitle>
+            </CardHeader>
+          </Card>
+        ))}
+      </AppStyled>
+      <AppStyled layout="gridGap4MdGridCols2">
+        <NativeStatusCards sections={overview} />
+      </AppStyled>
+      {!localHttp && (
+        <NativeStatusCards sections={projectDeviceSections(sections, meters)} />
+      )}
     </>
   )
 }
@@ -124,16 +171,20 @@ function NativeAdminPanel({
       onLogout={onLogout}
     >
       <div hidden={page !== "status"}>
-        <AppPage>
+        <AppPage width="wide">
           <AppPageHeader
-            title="BloomML"
+            title="Dashboard"
             badges={
               <Badge variant="outline">
                 {connected ? "Connected" : "Offline"}
               </Badge>
             }
           />
-          <NativeStatusCards sections={[...sections, ...currentMeters]} />
+          <DashboardOverview
+            sections={sections}
+            meters={currentMeters}
+            localHttp={localHttp}
+          />
         </AppPage>
       </div>
       {localHttp && page === "sockets" && (

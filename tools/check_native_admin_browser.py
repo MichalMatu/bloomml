@@ -101,8 +101,22 @@ class OfflineRoutes:
         assert not errors, errors
 
 
+def navigate(page, label):
+    button = page.get_by_role("button", name=label, exact=True)
+    if page.evaluate("window.matchMedia('(max-width: 767px)').matches"):
+        # Wait for the previous Sheet exit animation to finish, rather than
+        # clicking its still-visible but already closing menu.
+        expect(page.get_by_role("dialog")).to_have_count(0)
+        page.get_by_role("button", name="Toggle Sidebar").click()
+        expect(page.get_by_role("dialog")).to_be_visible()
+    expect(button).to_be_visible()
+    button.click()
+    if page.evaluate("window.matchMedia('(max-width: 767px)').matches"):
+        expect(page.get_by_role("dialog")).to_have_count(0)
+
+
 def ipo_roundtrip(page, name):
-    page.get_by_role("button", name="IPO", exact=True).click()
+    navigate(page, "IPO")
     expect(page.get_by_text("Szkic offline · bez apply", exact=True)).to_be_visible()
     expect(
         page.get_by_text("Profil mieści się w aktualnych możliwościach referencyjnej mapy Mint.")
@@ -111,8 +125,8 @@ def ipo_roundtrip(page, name):
     original = field.input_value()
     changed = "TP357 test offline " + name
     field.fill(changed)
-    page.get_by_role("button", name="Dashboard", exact=True).click()
-    page.get_by_role("button", name="IPO", exact=True).click()
+    navigate(page, "Dashboard")
+    navigate(page, "IPO")
     expect(field).to_have_value(changed)
     with page.expect_download() as info:
         page.get_by_role("button", name="Pobierz DeviceProfile v2", exact=True).click()
@@ -267,7 +281,7 @@ def run_inventory(browser, assets):
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(ORIGIN + "/", wait_until="domcontentloaded")
-            page.get_by_role("button", name="Sockets", exact=True).click()
+            navigate(page, "Sockets")
 
             def card(title):
                 return page.locator('[data-slot="card"]:visible').filter(
@@ -378,11 +392,11 @@ def run_layout(browser, assets):
                     ("IPO", "Szkic offline · bez apply"),
                     ("Network", "Wi-Fi status"),
                 ]:
-                    page.get_by_role("button", name=tab, exact=True).click()
+                    navigate(page, tab)
                     expect(
                         page.get_by_text(marker, exact=True).and_(page.locator(":visible"))
                     ).to_be_visible(timeout=12000)
-                    if tab in ("Dashboard", "Sockets"):
+                    if tab == "Sockets":
                         expect(
                             page.get_by_text("Shelly 1", exact=True).and_(page.locator(":visible"))
                         ).to_be_visible(timeout=12000)
@@ -431,7 +445,7 @@ def run_network(browser, assets):
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(ORIGIN + "/", wait_until="domcontentloaded")
-            page.get_by_role("button", name="Network", exact=True).click()
+            navigate(page, "Network")
             save = page.get_by_role("button", name="Save & Connect", exact=True)
             expect(save).to_be_enabled(timeout=12000)
             expect(
