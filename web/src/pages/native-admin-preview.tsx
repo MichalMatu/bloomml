@@ -6,6 +6,8 @@ import {
   AppPageHeader,
   AppStyled,
   AppMutedText,
+  AppSection,
+  AppSectionTitle,
 } from "@/components/app-chrome"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -188,19 +190,31 @@ function NativeAdminPanel({
         </AppPage>
       </div>
       {localHttp && page === "sockets" && (
-        <AppPage>
+        <AppPage width="wide">
           <AppPageHeader
             title="Sockets"
-            description="Meter readings, output evidence and explicitly admitted manual RF commands."
             badges={
               <Badge variant="outline">
                 {connected ? "Connected" : "Offline"}
               </Badge>
             }
           />
-          <NativeStatusCards
-            sections={projectDeviceSections(sections, currentMeters)}
-          />
+          {currentMeters.length > 0 && (
+            <AppSection>
+              <AppSectionTitle>Gniazdka Shelly</AppSectionTitle>
+              <AppStyled layout="gridGap4MdGridCols2">
+                <NativeStatusCards sections={currentMeters} />
+              </AppStyled>
+            </AppSection>
+          )}
+          <AppSection>
+            <AppSectionTitle>Wyjścia sterownika</AppSectionTitle>
+            <AppStyled layout="gridGap4MdGridCols2">
+              <NativeStatusCards
+                sections={projectDeviceSections(sections, [])}
+              />
+            </AppStyled>
+          </AppSection>
           <LocalRfSocketControls connected={connected} />
         </AppPage>
       )}
