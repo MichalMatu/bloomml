@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
+import { TabsList } from "@/components/ui/tabs"
 import { AppSectionTitle, AppMutedText } from "./typography"
 
 export function AppSection({ children }: { children: ReactNode }) {
@@ -44,7 +45,7 @@ export function AppActionRow({
     <div
       className={cn(
         "flex flex-wrap gap-2",
-        align === "end" ? "justify-end" : "justify-start",
+        align === "end" ? "justify-end" : "justify-start"
       )}
     >
       {children}
@@ -76,10 +77,22 @@ export function AppCanvasFrame({ children }: { children: ReactNode }) {
 }
 
 /** Shared page navigation, using the same width and spacing as AppPage. */
-export function AppNavigation({ label, children }: { label: string; children: ReactNode }) {
+export function AppNavigation({
+  label,
+  children,
+}: {
+  label: string
+  children: ReactNode
+}) {
   return (
     <nav aria-label={label} className="mx-auto w-full max-w-3xl px-6 pt-4">
       <AppActionRow>{children}</AppActionRow>
     </nav>
+  )
+}
+
+export function AppTabsList({ children }: { children: ReactNode }) {
+  return (
+    <TabsList className="h-auto flex-wrap justify-start">{children}</TabsList>
   )
 }

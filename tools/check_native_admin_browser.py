@@ -118,9 +118,11 @@ def navigate(page, label):
 def ipo_roundtrip(page, name):
     navigate(page, "IPO")
     expect(page.get_by_text("Szkic offline · bez apply", exact=True)).to_be_visible()
+    page.get_by_role("tab", name="Profil", exact=True).click()
     expect(
         page.get_by_text("Profil mieści się w aktualnych możliwościach referencyjnej mapy Mint.")
     ).to_be_visible()
+    page.get_by_role("tab", name="Urządzenia", exact=True).click()
     field = page.locator("#tp357_label")
     original = field.input_value()
     changed = "TP357 test offline " + name
@@ -128,6 +130,7 @@ def ipo_roundtrip(page, name):
     navigate(page, "Dashboard")
     navigate(page, "IPO")
     expect(field).to_have_value(changed)
+    page.get_by_role("tab", name="Profil", exact=True).click()
     with page.expect_download() as info:
         page.get_by_role("button", name="Pobierz DeviceProfile v2", exact=True).click()
     draft = json.loads(info.value.path().read_bytes())
@@ -140,16 +143,21 @@ def ipo_roundtrip(page, name):
         5,
     )
     page.get_by_role("button", name="Przywróć Mint", exact=True).click()
+    page.get_by_role("tab", name="Urządzenia", exact=True).click()
     expect(field).to_have_value(original)
+    page.get_by_role("tab", name="Profil", exact=True).click()
     upload = page.locator('input[type="file"]')
     upload.set_input_files(
         {"name": "draft.json", "mimeType": "application/json", "buffer": json.dumps(draft).encode()}
     )
+    page.get_by_role("tab", name="Urządzenia", exact=True).click()
     expect(field).to_have_value(changed)
+    page.get_by_role("tab", name="Profil", exact=True).click()
     upload.set_input_files(
         {"name": "bad.json", "mimeType": "application/json", "buffer": b"{invalid"}
     )
     expect(page.get_by_text("Import odrzucony.", exact=False)).to_be_visible()
+    page.get_by_role("tab", name="Urządzenia", exact=True).click()
     expect(field).to_have_value(changed)
 
 

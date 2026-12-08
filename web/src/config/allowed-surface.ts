@@ -37,6 +37,7 @@ export const ALLOWED_APP_CHROME_EXPORTS = [
   "AppStack",
   "AppActionRow",
   "AppNavigation",
+  "AppTabsList",
   "AppDashboardShell",
   "AppCardBody",
   "AppFormGrid",
