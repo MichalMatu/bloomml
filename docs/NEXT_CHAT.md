@@ -2,6 +2,10 @@
 
 ## Current resumption point — 2026-12-08 (supersedes historical installed-image statements below)
 
+## UX 2.0 resumption — 2026-12-08
+
+The operator-approved UX overhaul supersedes the earlier audit-only next action below. See the latest UX 2.0 source checkpoint in [CURRENT_STATUS.md](CURRENT_STATUS.md). All four screen layouts are published at 8e8f726; this checkpoint adds AlertDialog, maintained browser regression and evidence documentation. Visual acceptance is still OPEN. Local Vite preview uses http://localhost:5174/native-admin.html; do not stop the operator's process. Do not repeat passed tests or flash a device to obtain visual acceptance. Preserve the prior hardware boundaries and retained image/capture artifacts. Any remaining work should be specific visual feedback or a separately admitted scope.
+
 ## Handoff review — 2026-12-08
 
 Procedure library MichalMatu/local-agent main, pinned c5fb3655e79d8637f16f72564850c612a5f52f9b; dependency order preflight, documentation-audit, architecture-audit, verification, checkpoint, handoff.

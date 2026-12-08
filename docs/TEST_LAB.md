@@ -13,6 +13,9 @@ R1/R2 production-consumed recovery helper regression and negative control passed
 
 ## Native admin offline browser regression
 
+UX 2.0 uses the mobile sidebar-aware navigation helper and IPO tab-aware ordinary draft roundtrip. The maintained `--scenario dialog` exercises confirmation, cancel, Escape and focus for dependent draft-device deletion, with native-dialog rejection and isolated routes. Prior passed cases remain evidence for their recorded source/delta; no live API mutation or hardware qualification follows from these fixtures. Final UX2 manifest and 36 screenshot capture provenance: CURRENT_STATUS.md. Screenshot capture is not visual acceptance.
+
+
 Run the maintained offline regression against a compatible current packaged native-admin
 bundle using the existing local Chrome and Python Playwright, without downloads:
 

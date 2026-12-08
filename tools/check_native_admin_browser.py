@@ -480,6 +480,58 @@ def run_network(browser, assets):
             context.close()
 
 
+def run_dialog(browser, assets):
+    """Confirm and cancel a dependent device deletion without a native dialog."""
+    for name, viewport in VIEWPORTS.items():
+        context = browser.new_context(viewport=viewport, locale="pl-PL", service_workers="block")
+        try:
+            routes = OfflineRoutes(
+                assets, {"/api/v1/status": lambda: None, "/api/v1/shelly": lambda: None}
+            )
+            context.route("**/*", routes.handle)
+            page = context.new_page()
+            errors = []
+            native_dialogs = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+
+            def reject_native(dialog):
+                native_dialogs.append(dialog.message)
+                dialog.dismiss()
+
+            page.on("dialog", reject_native)
+            page.goto(ORIGIN + "/", wait_until="domcontentloaded")
+            navigate(page, "IPO")
+            field = page.locator("#tp357_label")
+            expect(field).to_be_visible()
+            remove = (
+                page.locator("div")
+                .filter(has=field)
+                .filter(has=page.get_by_role("button", name="Usuń", exact=True))
+                .last.get_by_role("button", name="Usuń", exact=True)
+            )
+            dialog = page.get_by_role("alertdialog")
+            remove.click()
+            expect(dialog).to_be_visible()
+            dialog.get_by_role("button", name="Anuluj", exact=True).click()
+            expect(dialog).to_have_count(0)
+            expect(field).to_be_visible()
+            expect(remove).to_be_focused()
+            remove.click()
+            expect(dialog).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(dialog).to_have_count(0)
+            expect(field).to_be_visible()
+            remove.click()
+            dialog.get_by_role("button", name="Usuń urządzenie", exact=True).click()
+            expect(dialog).to_have_count(0)
+            expect(field).to_have_count(0)
+            assert not native_dialogs, native_dialogs
+            routes.verify(errors)
+            print("OFFLINE_IPO_ALERT_DIALOG_PASS", name, flush=True)
+        finally:
+            context.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", type=Path, required=True)
@@ -490,7 +542,7 @@ def main():
     parser.add_argument(
         "--scenario",
         action="append",
-        choices=("ipo", "inventory", "layout", "network"),
+        choices=("ipo", "inventory", "layout", "network", "dialog"),
         help="Repeat to select focused scenarios; default runs all.",
     )
     args = parser.parse_args()
@@ -508,6 +560,7 @@ def main():
                 "inventory": run_inventory,
                 "layout": run_layout,
                 "network": run_network,
+                "dialog": run_dialog,
             }
             for name in dict.fromkeys(args.scenario or scenarios):
                 scenarios[name](browser, assets)

@@ -10,6 +10,17 @@ import {
   AppStyled,
   AppTabsList,
 } from "@/components/app-chrome"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -185,18 +196,14 @@ export function IpoSetupPage({
       "Dodano urządzenie. Sprawdź adres; nowe urządzenia wymagają implementacji adaptera firmware."
     )
   }
-  function removeDevice(id: string) {
-    const used =
-      profile.signals.some((s) =>
-        s.sources.some((source) => source.device_id === id)
-      ) || profile.actuators.some((a) => a.device_id === id)
-    if (
-      used &&
-      !window.confirm(
-        "Usunąć urządzenie oraz powiązania sygnałów, wyjść i procesów, które z niego korzystają?"
-      )
+  function deviceIsUsed(id: string) {
+    return (
+      profile.signals.some((signal) =>
+        signal.sources.some((source) => source.device_id === id)
+      ) || profile.actuators.some((actuator) => actuator.device_id === id)
     )
-      return
+  }
+  function removeDevice(id: string) {
     setProfile((previous) => {
       const detached = previous.actuators
         .filter((a) => a.device_id === id)
@@ -507,13 +514,43 @@ export function IpoSetupPage({
                               changeDevice(d.id, { enabled: checked })
                             }
                           />
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={() => removeDevice(d.id)}
-                          >
-                            Usuń
-                          </Button>
+                          {deviceIsUsed(d.id) ? (
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button type="button" variant="ghost">
+                                  Usuń
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>
+                                    Usunąć urządzenie?
+                                  </AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    {d.label} · Usunięcie obejmie zależne
+                                    powiązania sygnałów, wyjść i procesów
+                                    wyłącznie w szkicu.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Anuluj</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => removeDevice(d.id)}
+                                  >
+                                    Usuń urządzenie
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              onClick={() => removeDevice(d.id)}
+                            >
+                              Usuń
+                            </Button>
+                          )}
                         </AppStyled>
                       </AppStyled>
                       <AppStyled as="p" layout="textSmFontMedium">

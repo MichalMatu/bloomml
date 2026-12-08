@@ -1,8 +1,18 @@
 # BloomML — aktualny stan
 
-**2026-12-07 · źródło: `MichalMatu/bloomml` / `main`**
+**2026-12-08 · źródło: `MichalMatu/bloomml` / `main`**
 
 **STATUS: H0 PASS / H1 PARTIAL / IPO ACTIVATION CLOSED.**
+
+## 2026-12-08 — Native admin UX 2.0 source checkpoint
+
+Operator-approved UX overhaul: dashboard-01-inspired official shadcn Sidebar/Sheet, Nova theme and existing shared layout tokens; Dashboard metric cards, separated Sockets inventory, six IPO Tabs, responsive Network cards and AlertDialog for dependent draft-device deletion. No feature-level custom CSS, new runtime dependencies, change to hardware authority or network configuration. Four layout commits published through 8e8f726; dialog and maintained regression are included in this checkpoint.
+
+Software evidence: shell navigation desktop/mobile; dashboard 4/4; Sockets inventory recovery/malformed response 2/2 and layout 4/4; IPO six tabs × desktop/mobile × light/dark 24/24 layout observations and ordinary draft import/export 2/2; Network scan recovery 2/2, layout 4/4 and Internet-time pending/confirmation/failure/access denial 2/2; alert dialog cancel/Escape/confirm/focus 4/4 and maintained scenario 2/2. Final design system 13/13, targeted ESLint, TypeScript and native-admin build PASS. All browser fixtures isolated from physical devices. Existing async import race HOLD is not waived by ordinary import/export PASS.
+
+Final eight-asset package 222939 packed bytes / 262144 maximum; 594350 raw bytes. Local manifest SHA256 0eebe8b0e82ddca226b8770d2564f851f4deb555bd43dc68972f3efd38330c87, retained at build/ux2-native-admin-final-20261208-v1. Final evidence receipt: [la-bloomml-ux2-final-evidence-20261208-v1](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/la-bloomml-ux2-final-evidence-20261208-v1.json). 36 synthetic-fixture screenshots retained locally at build/ux2-visual-review-20261208-v1; captured, not visually accepted.
+
+Next: operator visual review of localhost:5174/native-admin.html; address specific feedback if any. Do not repeat qualified scenarios solely for another status poll. No flash, live network changes, physical output commands, new hardware admission or IPO activation. Installed source remains ead1895ea048f66f9c02e0a33c47786b16bfd58a; H0 PASS / H1 PARTIAL / H2-H3 NOT ADMITTED / IPO CLOSED. Rule authoritative, ML Shadow only. UX implementation and offline technical evidence complete within recorded scope; visual acceptance and real-device deployment remain open.
 
 ## H1 / TL06 scoped software closeout — 2026-12-07
 

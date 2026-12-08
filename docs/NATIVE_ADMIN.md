@@ -12,6 +12,10 @@ and [NEXT_CHAT.md](NEXT_CHAT.md) for the current installed image, verified scope
 and next action. The prior HTTPS/A0–A2 plans and receipts below are historical
 unless explicitly reopened; their existing compile-only guards remain unchanged.
 
+## UX 2.0 source layout — 2026-12-08
+
+Native admin now composes the official shadcn dashboard-style sidebar, mobile Sheet, Tabs and AlertDialog with the existing Nova primitives. Dashboard shows climate readings and process/device evidence; Sockets owns detailed Shelly and output evidence, with manual RF lab controls separate. IPO is a six-tab draft-only editor; Network uses responsive cards. The existing API, authorization, safety gates and shared theme remain unchanged. See CURRENT_STATUS for offline qualification and package provenance. Source UX is not installed firmware; visual acceptance remains open.
+
 ## Product and ownership
 
 One operator application, served by the ESP32-S3 itself, with one versioned
