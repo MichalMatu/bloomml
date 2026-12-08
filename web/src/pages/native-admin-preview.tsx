@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 
 import {
-  AppNavigation,
+  AppDashboardShell,
   AppPage,
   AppPageHeader,
   AppStyled,
@@ -111,60 +111,18 @@ function NativeAdminPanel({
     setPage(next)
   }
   return (
-    <>
-      <AppNavigation label="BloomML">
-        <Button
-          type="button"
-          variant={page === "status" ? "default" : "outline"}
-          aria-pressed={page === "status"}
-          onClick={() => navigate("status")}
-        >
-          Dashboard
-        </Button>
-        <Button
-          type="button"
-          variant={page === "sockets" ? "default" : "outline"}
-          aria-pressed={page === "sockets"}
-          onClick={() => navigate("sockets")}
-        >
-          Sockets
-        </Button>
-        <Button
-          type="button"
-          variant={page === "ipo" ? "default" : "outline"}
-          aria-pressed={page === "ipo"}
-          onClick={() => setPage("ipo")}
-        >
-          IPO
-        </Button>
-        {localHttp && (
-          <Button
-            type="button"
-            variant={page === "network" ? "default" : "outline"}
-            aria-pressed={page === "network"}
-            onClick={() => setPage("network")}
-          >
-            Network
-          </Button>
-        )}
-        {onLogout && (
-          <Button type="button" variant="outline" onClick={onLogout}>
-            Log out
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() =>
-            setTheme(
-              theme === "dark" ? "light" : theme === "light" ? "system" : "dark"
-            )
-          }
-          aria-label="Change theme"
-        >
-          Theme: {theme}
-        </Button>
-      </AppNavigation>
+    <AppDashboardShell
+      page={page}
+      onNavigate={navigate}
+      localHttp={localHttp}
+      theme={theme}
+      onThemeChange={() =>
+        setTheme(
+          theme === "dark" ? "light" : theme === "light" ? "system" : "dark"
+        )
+      }
+      onLogout={onLogout}
+    >
       <div hidden={page !== "status"}>
         <AppPage>
           <AppPageHeader
@@ -204,7 +162,7 @@ function NativeAdminPanel({
       <div hidden={page !== "ipo"}>
         <IpoSetupPage showResearchLinks={false} />
       </div>
-    </>
+    </AppDashboardShell>
   )
 }
 

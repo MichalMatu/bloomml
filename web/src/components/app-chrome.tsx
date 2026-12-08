@@ -13,6 +13,7 @@ export {
   AppStack,
   AppActionRow,
   AppNavigation,
+  AppDashboardShell,
   AppCardBody,
   AppFormGrid,
   AppFormField,

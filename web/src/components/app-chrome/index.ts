@@ -5,3 +5,4 @@ export { AppSection, AppSectionIntro, AppStack, AppActionRow, AppNavigation, App
 export { AppCardBody, AppFormGrid, AppFormField, AppControlSurface, AppControlLabelBlock, AppFieldStack, AppFullWidth, AppSelectTrigger, AppHiddenFileInput } from "./form"
 export { AppErrorList } from "./errors"
 export { AppStyled } from "./styled"
+export { AppDashboardShell } from "./dashboard-shell"
