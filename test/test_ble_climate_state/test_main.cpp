@@ -155,6 +155,44 @@ void testCoherentDiagnosticSnapshot() {
   assert(diag.tp357.reading.valid_measurement_ms == 0U);
 }
 
+void testFrameCaptureRacePreservesRealAgeAndStrictSafetyRead() {
+  BleClimateState state;
+  assert(state.configure("F7:5F:8D:0F:76:20", "A4:C1:38:4F:24:CD"));
+  BleClimateReading reading{};
+  const auto accept = [&](const auto& address, const auto& packet, std::uint64_t at) {
+    assert(state.ingestNimbleAdvertisement(address.data(), packet.data(), packet.size(), at) ==
+           BleClimateIngestResult::MeasurementAccepted);
+  };
+  accept(kTp357NimbleAddress, kTp357Advertisement, 1000U);
+  accept(kXiaomiNimbleAddress, kXiaomiAdvertisement, 2000U);
+  accept(kTp357NimbleAddress, kTp357Advertisement, 32001U);
+  accept(kXiaomiNimbleAddress, kXiaomiAdvertisement, 32002U);
+  // A sample received after the cycle timestamp is not evidence at that time.
+  assert(!state.sampleTp357(32000U, reading));
+  assert(!state.sampleXiaomi(32000U, reading));
+  // The ordinary frame can preserve the genuine previous reading and its age.
+  // A stale previous sample remains stale (no age clamping or refresh).
+  assert(state.sampleFrameTp357(32000U, reading));
+  assert(reading.valid_measurement_ms == 1000U && reading.age_ms == 31000U);
+  assert(state.sampleFrameXiaomi(32000U, reading));
+  assert(reading.valid_measurement_ms == 2000U && reading.age_ms == 30000U);
+  assert(!state.sampleFrameTp357(999U, reading));
+  assert(!state.sampleFrameXiaomi(1999U, reading));
+  assert(state.sampleFrameTp357(32001U, reading) && reading.age_ms == 0U);
+  accept(kTp357NimbleAddress, kTp357Advertisement, 32003U);
+  assert(state.sampleFrameTp357(32002U, reading) && reading.valid_measurement_ms == 32001U &&
+         reading.age_ms == 1U);
+  assert(!state.sampleFrameTp357(32000U, reading));
+  constexpr std::array<std::uint8_t, 3> malformed{{0x08U, 0xFFU, 0xC2U}};
+  assert(state.ingestNimbleAdvertisement(kTp357NimbleAddress.data(), malformed.data(),
+                                         malformed.size(),
+                                         33000U) == BleClimateIngestResult::PacketRejected);
+  assert(state.sampleFrameTp357(34000U, reading) && reading.valid_measurement_ms == 32003U &&
+         reading.age_ms == 1997U);
+  assert(!state.configure("invalid", "invalid"));
+  assert(!state.sampleFrameTp357(34000U, reading));
+}
+
 void testInvalidConfigurationIsRejected() {
   BleClimateState state;
   assert(!state.configure("F7:5F:8D:0F:76:20", "F7:5F:8D:0F:76:20"));
@@ -168,6 +206,7 @@ int main() {
   testExactIdentityRoutesBothSensors();
   testRejectedPacketsDoNotRefreshMeasurementFreshness();
   testCoherentDiagnosticSnapshot();
+  testFrameCaptureRacePreservesRealAgeAndStrictSafetyRead();
   testInvalidConfigurationIsRejected();
   return 0;
 }

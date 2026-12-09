@@ -50,6 +50,11 @@ public:
 
   bool sampleTp357(std::uint64_t monotonic_ms, BleClimateReading& output) const noexcept;
   bool sampleXiaomi(std::uint64_t monotonic_ms, BleClimateReading& output) const noexcept;
+  // Ordinary IPO frame reads can select one genuinely observed previous sample
+  // if the latest advertisement arrived after the frame timestamp.
+  // Strict sampleTp357/sampleXiaomi remain unchanged for safety callers.
+  bool sampleFrameTp357(std::uint64_t monotonic_ms, BleClimateReading& output) const noexcept;
+  bool sampleFrameXiaomi(std::uint64_t monotonic_ms, BleClimateReading& output) const noexcept;
   void readDiagnostics(std::uint64_t monotonic_ms,
                        BleClimateDiagnosticSnapshot& output) const noexcept;
 
@@ -75,6 +80,8 @@ private:
     float relative_humidity_pct = 0.0F;
     std::uint8_t battery_pct = 0U;
     bool has_battery = false;
+    BleClimateReading previous_measurement{};
+    bool has_previous_measurement = false;
     std::uint32_t packet_count = 0U;
     std::uint32_t accepted_count = 0U;
     std::uint32_t rejected_count = 0U;
@@ -83,6 +90,9 @@ private:
   static bool parseMac(const char* text, std::array<std::uint8_t, 6>& output) noexcept;
   static bool matchesNimbleAddress(const std::array<std::uint8_t, 6>& canonical,
                                    const std::uint8_t* nimble_address) noexcept;
+  static void rememberPrevious(TargetState& target, std::uint64_t monotonic_ms) noexcept;
+  static bool sampleFrameTarget(const TargetState& target, std::uint64_t monotonic_ms,
+                                BleClimateReading& output) noexcept;
   static bool sampleTarget(const TargetState& target, std::uint64_t monotonic_ms,
                            BleClimateReading& output) noexcept;
 

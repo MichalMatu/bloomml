@@ -21,6 +21,8 @@ public:
   bool begin(const char* tp357_inside_mac, const char* xiaomi_nearby_mac) noexcept;
   bool sampleTp357(std::uint64_t monotonic_ms, BleClimateReading& output) const noexcept;
   bool sampleXiaomi(std::uint64_t monotonic_ms, BleClimateReading& output) const noexcept;
+  bool sampleFrameTp357(std::uint64_t monotonic_ms, BleClimateReading& output) const noexcept;
+  bool sampleFrameXiaomi(std::uint64_t monotonic_ms, BleClimateReading& output) const noexcept;
   // Read both diagnostic measurements and their counters under one lock.
   // On failure output is empty, with neither sample marked valid.
   bool readDiagnostics(std::uint64_t monotonic_ms,

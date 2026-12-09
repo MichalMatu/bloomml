@@ -16,19 +16,24 @@ public:
       : frame_(graph), ble_(ble), scd41_(scd41) {}
 
   const ::growbox::ipo::InputReadingRegistry& sample(std::uint64_t now_ms) noexcept {
-    if (sampled_ && now_ms == sampled_at_) return frame_;
+    if (sampled_ && now_ms == sampled_at_)
+      return frame_;
     frame_.clear();
-    using ::growbox::ipo::Driver;
     using ::growbox::ipo::Channel;
+    using ::growbox::ipo::Driver;
     native::BleClimateReading reading{};
-    if (frame_.hasDevice(Driver::Tp357, 1U) && ble_.sampleTp357(now_ms, reading)) {
-      frame_.recordFor(Driver::Tp357, 1U, Channel::Temperature, reading.temperature_c, reading.age_ms, true);
-      frame_.recordFor(Driver::Tp357, 1U, Channel::Humidity, reading.relative_humidity_pct, reading.age_ms, true);
+    if (frame_.hasDevice(Driver::Tp357, 1U) && ble_.sampleFrameTp357(now_ms, reading)) {
+      frame_.recordFor(Driver::Tp357, 1U, Channel::Temperature, reading.temperature_c,
+                       reading.age_ms, true);
+      frame_.recordFor(Driver::Tp357, 1U, Channel::Humidity, reading.relative_humidity_pct,
+                       reading.age_ms, true);
     }
     reading = {};
-    if (frame_.hasDevice(Driver::Xiaomi, 2U) && ble_.sampleXiaomi(now_ms, reading)) {
-      frame_.recordFor(Driver::Xiaomi, 2U, Channel::Temperature, reading.temperature_c, reading.age_ms, true);
-      frame_.recordFor(Driver::Xiaomi, 2U, Channel::Humidity, reading.relative_humidity_pct, reading.age_ms, true);
+    if (frame_.hasDevice(Driver::Xiaomi, 2U) && ble_.sampleFrameXiaomi(now_ms, reading)) {
+      frame_.recordFor(Driver::Xiaomi, 2U, Channel::Temperature, reading.temperature_c,
+                       reading.age_ms, true);
+      frame_.recordFor(Driver::Xiaomi, 2U, Channel::Humidity, reading.relative_humidity_pct,
+                       reading.age_ms, true);
     }
     InsideEnvironmentSnapshot scd{};
     if (frame_.hasDevice(Driver::Scd41, 0x62U) && scd41_.sample(now_ms, scd)) {

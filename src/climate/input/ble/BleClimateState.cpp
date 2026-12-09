@@ -89,6 +89,7 @@ BleClimateIngestResult BleClimateState::ingestNimbleAdvertisement(
       ++tp357_.rejected_count;
       return BleClimateIngestResult::PacketRejected;
     }
+    rememberPrevious(tp357_, monotonic_ms);
     tp357_.temperature_c = decoded.temperature_c;
     tp357_.relative_humidity_pct = decoded.relative_humidity_pct;
     tp357_.battery_pct = decoded.battery_pct;
@@ -113,6 +114,7 @@ BleClimateIngestResult BleClimateState::ingestNimbleAdvertisement(
       ++xiaomi_.rejected_count;
       return BleClimateIngestResult::PacketRejected;
     }
+    rememberPrevious(xiaomi_, monotonic_ms);
     xiaomi_.temperature_c = decoded.temperature_c;
     xiaomi_.relative_humidity_pct = decoded.relative_humidity_pct;
     xiaomi_.battery_pct = decoded.battery_pct;
@@ -140,6 +142,48 @@ bool BleClimateState::sampleTarget(const TargetState& target, std::uint64_t mono
   output.valid_measurement_ms = target.last_measurement_ms;
   output.age_ms = monotonic_ms - target.last_measurement_ms;
   return true;
+}
+
+void BleClimateState::rememberPrevious(TargetState& target, std::uint64_t monotonic_ms) noexcept {
+  if (!target.has_measurement)
+    return;
+  if (monotonic_ms < target.last_measurement_ms) {
+    target.has_previous_measurement = false;
+    return;
+  }
+  if (monotonic_ms == target.last_measurement_ms)
+    return;
+  // Last valid packet is real evidence; do not copy the newer packet-seen timestamp.
+  target.previous_measurement = {target.temperature_c,
+                                 target.relative_humidity_pct,
+                                 target.battery_pct,
+                                 target.has_battery,
+                                 target.last_measurement_ms,
+                                 target.last_measurement_ms,
+                                 0U};
+  target.has_previous_measurement = true;
+}
+
+bool BleClimateState::sampleFrameTarget(const TargetState& target, std::uint64_t monotonic_ms,
+                                        BleClimateReading& output) noexcept {
+  if (sampleTarget(target, monotonic_ms, output))
+    return true;
+  if (!target.has_previous_measurement ||
+      monotonic_ms < target.previous_measurement.valid_measurement_ms)
+    return false;
+  output = target.previous_measurement;
+  output.age_ms = monotonic_ms - output.valid_measurement_ms;
+  return true;
+}
+
+bool BleClimateState::sampleFrameTp357(std::uint64_t monotonic_ms,
+                                       BleClimateReading& output) const noexcept {
+  return sampleFrameTarget(tp357_, monotonic_ms, output);
+}
+
+bool BleClimateState::sampleFrameXiaomi(std::uint64_t monotonic_ms,
+                                        BleClimateReading& output) const noexcept {
+  return sampleFrameTarget(xiaomi_, monotonic_ms, output);
 }
 
 bool BleClimateState::sampleTp357(std::uint64_t monotonic_ms,
