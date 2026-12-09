@@ -148,8 +148,10 @@ bool RuntimeWifiStation::beginLocal(const RuntimeWifiConfig& setup_ap,
   const auto ps_status = esp_wifi_set_ps(WIFI_PS_NONE);
   ESP_LOGI("LocalAp", "LOCAL_HTTP_WIFI_PS_NONE rc=%d", static_cast<int>(ps_status));
   // An immediate connection failure must leave the setup AP reachable.
-  if (mode != LocalWifiMode::Ap)
-    (void)esp_wifi_connect();
+  if (mode != LocalWifiMode::Ap) {
+    const auto rc = esp_wifi_connect();
+    ESP_LOGI("LocalWifi", "STA_CONNECT_START rc=%d", static_cast<int>(rc));
+  }
   return true;
 }
 
@@ -242,13 +244,46 @@ void RuntimeWifiStation::reportLocalAp() noexcept {
                heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
 }
 
+void RuntimeWifiStation::reportLocalStation() noexcept {
+  // Owner task only. No SSID, MAC, credentials or raw configuration in logs.
+  wifi_ap_record_t record{};
+  const bool associated = esp_wifi_sta_get_ap_info(&record) == ESP_OK;
+  const auto sta = readiness();
+  ESP_LOGI("LocalWifi",
+           "STA_DIAG associated=%d rssi_dbm=%d channel=%u ready=%d generation=%lu "
+           "associations=%lu disconnects=%lu reason=%lu ip_assignments=%lu",
+           associated, associated ? static_cast<int>(record.rssi) : 0,
+           associated ? static_cast<unsigned>(record.primary) : 0U, sta.ready,
+           static_cast<unsigned long>(sta.generation),
+           static_cast<unsigned long>(sta_associations_.load(std::memory_order_relaxed)),
+           static_cast<unsigned long>(sta_disconnects_.load(std::memory_order_relaxed)),
+           static_cast<unsigned long>(sta_last_disconnect_reason_.load(std::memory_order_relaxed)),
+           static_cast<unsigned long>(sta_ip_assignments_.load(std::memory_order_relaxed)));
+}
+
 bool RuntimeWifiStation::finishLocalSta() noexcept {
   return started_ && ap_netif_ && ready() && esp_wifi_set_mode(WIFI_MODE_STA) == ESP_OK;
 }
 
 bool RuntimeWifiStation::retryLocalSta() noexcept {
-  return started_ && ap_netif_ && esp_wifi_set_mode(WIFI_MODE_APSTA) == ESP_OK &&
-         esp_wifi_connect() == ESP_OK;
+  if (!started_ || !ap_netif_)
+    return false;
+  wifi_mode_t mode{};
+  const auto mode_rc = esp_wifi_get_mode(&mode);
+  if (mode_rc != ESP_OK) {
+    ESP_LOGW("LocalWifi", "STA_RETRY_MODE_READ rc=%d", static_cast<int>(mode_rc));
+    return false;
+  }
+  if (mode != WIFI_MODE_APSTA) {
+    const auto rc = esp_wifi_set_mode(WIFI_MODE_APSTA);
+    if (rc != ESP_OK) {
+      ESP_LOGW("LocalWifi", "STA_RETRY_MODE_SET rc=%d", static_cast<int>(rc));
+      return false;
+    }
+  }
+  const auto rc = esp_wifi_connect();
+  ESP_LOGI("LocalWifi", "STA_RETRY rc=%d", static_cast<int>(rc));
+  return rc == ESP_OK;
 }
 bool RuntimeWifiStation::matchesLocalStation(const RuntimeWifiConfig& config) const noexcept {
   if (!ready() || !validRuntimeWifiConfig(config))
@@ -361,6 +396,16 @@ void RuntimeWifiStation::onEvent(void* context, esp_event_base_t base, std::int3
   }
   if (base == IP_EVENT && id == IP_EVENT_AP_STAIPASSIGNED)
     self.ap_ip_assignments_.fetch_add(1U, std::memory_order_relaxed);
+  if (base == WIFI_EVENT && id == WIFI_EVENT_STA_CONNECTED)
+    self.sta_associations_.fetch_add(1U, std::memory_order_relaxed);
+  if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+    const auto* event = static_cast<const wifi_event_sta_disconnected_t*>(event_data);
+    if (event)
+      self.sta_last_disconnect_reason_.store(event->reason, std::memory_order_relaxed);
+    self.sta_disconnects_.fetch_add(1U, std::memory_order_relaxed);
+  }
+  if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP)
+    self.sta_ip_assignments_.fetch_add(1U, std::memory_order_relaxed);
 #endif
   if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
     const auto* event = static_cast<const ip_event_got_ip_t*>(event_data);

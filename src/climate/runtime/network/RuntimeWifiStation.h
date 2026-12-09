@@ -33,6 +33,7 @@ public:
   bool updateLocalAp(const RuntimeWifiConfig& config) noexcept;
   bool stopLocalForPersistenceFault() noexcept;
   void reportLocalAp() noexcept;
+  void reportLocalStation() noexcept;
   bool finishLocalSta() noexcept;
   bool retryLocalSta() noexcept;
   // Distinguish ordinary scan failure from failure to restore AP-only mode.
@@ -65,6 +66,10 @@ private:
   std::atomic<std::uint32_t> ap_leaves_{0U};
   std::atomic<std::uint32_t> ap_ip_assignments_{0U};
   std::atomic<std::uint32_t> ap_last_leave_reason_{0U};
+  std::atomic<std::uint32_t> sta_associations_{0U};
+  std::atomic<std::uint32_t> sta_disconnects_{0U};
+  std::atomic<std::uint32_t> sta_last_disconnect_reason_{0U};
+  std::atomic<std::uint32_t> sta_ip_assignments_{0U};
 #endif
   static void onEvent(void* context, esp_event_base_t base, std::int32_t id,
                       void* event_data) noexcept;

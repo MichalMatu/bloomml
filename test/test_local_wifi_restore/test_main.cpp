@@ -1,4 +1,5 @@
 #include "climate/runtime/network/LocalWifiRestore.h"
+#include "climate/runtime/network/LocalWifiRetry.h"
 #include <cassert>
 #include <cstdlib>
 
@@ -46,6 +47,24 @@ LocalWifiProfile saved(LocalWifiMode mode) {
 } // namespace
 
 int main() {
+  {
+    LocalWifiRetry retry;
+    require(retry.due(0U));
+    retry.attempted(1'000U, true);
+    for (unsigned tick = 1U; tick < 30U; ++tick)
+      require(!retry.due(1'000U + tick * 1'000U));
+    require(!retry.due(30'999U));
+    require(retry.due(31'000U));
+    retry.attempted(31'000U, false);
+    require(!retry.due(40'999U));
+    require(retry.due(41'000U));
+    retry.attempted(41'000U, true);
+    require(!retry.due(40'000U)); // clock regression cannot trigger a retry
+    retry.matched();
+    require(retry.due(42'000U)); // first new outage gets one prompt attempt
+    retry.attempted(42'000U, true);
+    require(!retry.due(42'001U));
+  }
   for (auto mode : {LocalWifiMode::Sta, LocalWifiMode::ApSta, LocalWifiMode::Ap}) {
     auto p = saved(mode);
     Radio r;

@@ -16,6 +16,20 @@ describe("local HTTP status", () => {
     expect(rows[0].rows.map(row => row.value)).toEqual(["24 °C", "55 %", "600 ppm"])
   })
 
+  it("keeps independent fresh CO2 when both BLE measurements are unavailable", () => {
+    const rows = decodeLocalStatus({
+      kind: "bloomml.native-status", schema_version: 1, generation: 1,
+      cycle: { input: { measurements: {
+        air_temperature_c: { status: "unavailable", value: null, age_ms: null },
+        relative_humidity_pct: { status: "unavailable", value: null, age_ms: null },
+        co2_ppm: { status: "fresh", value: 766, age_ms: 2041 },
+      } }, decision: null, io_status: "ok" },
+      supervisor: { mode: "boot_locked", output_ready: false },
+      outputs: null, health: { wifi: { state: "ip_ready" }, storage: null, profile: null },
+    })
+    expect(rows[0].rows.map(row => row.value)).toEqual(["Niedostępne", "Niedostępne", "766 ppm"])
+  })
+
   it("rejects unrelated or incomplete responses", () => {
     for (const value of [null, {}, { kind: "bloomml.native-status", schema_version: 1, generation: 1 }])
       expect(() => decodeLocalStatus(value)).toThrow()

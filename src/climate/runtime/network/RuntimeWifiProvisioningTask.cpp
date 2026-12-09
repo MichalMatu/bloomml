@@ -4,6 +4,7 @@
 #include "climate/runtime/network/LocalWifiNvsStore.h"
 #include "climate/runtime/network/LocalWifiPersistenceDecision.h"
 #include "climate/runtime/network/LocalWifiRestore.h"
+#include "climate/runtime/network/LocalWifiRetry.h"
 #include <cstring>
 #include <esp_log.h>
 #include <esp_netif_sntp.h>
@@ -407,13 +408,17 @@ void RuntimeWifiProvisioningTask::runLocal() noexcept {
   }
 
   LocalWifiRestore restore;
-  unsigned retry_ticks = 0U;
+  LocalWifiRetry retry;
+  const auto now_ms = [] { return static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U; };
+  // beginLocal already requested the first association when STA is enabled.
+  retry.attempted(now_ms(), true);
   unsigned diagnostic_ticks = 14U;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(1000U));
     if (++diagnostic_ticks >= 15U) {
       diagnostic_ticks = 0U;
       station_.reportLocalAp();
+      station_.reportLocalStation();
     }
     LocalWifiProfile candidate{};
     RuntimeWifiConfig ap_candidate{};
@@ -567,7 +572,7 @@ void RuntimeWifiProvisioningTask::runLocal() noexcept {
       local_busy_ = false;
       local_result_ = saved ? LocalResult::Saved : LocalResult::Failed;
       portEXIT_CRITICAL(&lock_);
-      retry_ticks = 0U;
+      retry.attempted(now_ms(), true);
       // Preserve a short result-readback window on the AP before STA-only.
       vTaskDelay(pdMS_TO_TICKS(10000U));
       continue;
@@ -587,14 +592,14 @@ void RuntimeWifiProvisioningTask::runLocal() noexcept {
     }
     if (station_.matchesLocalStation(profile.station)) {
       observeNetworkClock(readiness());
-      retry_ticks = 0U;
+      retry.matched();
       if (profile.mode == LocalWifiMode::Sta && apReadiness().ready)
         (void)station_.finishLocalSta();
     } else {
       stopNetworkClock();
-      if (!apReadiness().ready || ++retry_ticks >= 10U) {
-        retry_ticks = 0U;
-        (void)station_.retryLocalSta();
+      if (retry.due(now_ms())) {
+        const bool accepted = station_.retryLocalSta();
+        retry.attempted(now_ms(), accepted);
       }
     }
   }

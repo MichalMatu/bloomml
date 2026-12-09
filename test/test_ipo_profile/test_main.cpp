@@ -1,10 +1,10 @@
 #include "IpoBoardAdmission.h"
+#include "IpoInputReadingRegistry.h"
 #include "IpoOutputPlan.h"
 #include "IpoSignalSelector.h"
-#include "IpoInputReadingRegistry.h"
 #include "climate/input/ConfiguredClockSource.h"
-#include "climate/runtime/profile/IpoProfileWire.h"
 #include "climate/runtime/profile/IpoProfileReadback.h"
+#include "climate/runtime/profile/IpoProfileWire.h"
 
 #include <cassert>
 #include <cmath>
@@ -23,12 +23,17 @@ void testMvpOutputPlans() {
     graph.processes[graph.process_count++] = {1U, ipo::ProcessKind::Co2Safety, true};
     unsigned expected = 0U;
     for (unsigned role = 0; role < 7U; ++role) {
-      if (!(mask & (1U << role))) continue;
+      if (!(mask & (1U << role)))
+        continue;
       const auto id = static_cast<std::uint16_t>(role + 1U);
       graph.devices[graph.device_count++] = {id, ipo::Driver::GpioRelay, id, true};
-      graph.actuators[graph.actuator_count++] = {
-          static_cast<std::uint16_t>(id + 20U), id, ipo::Channel::Switch,
-          static_cast<ipo::OutputRole>(role), true, 1000U, 2000U};
+      graph.actuators[graph.actuator_count++] = {static_cast<std::uint16_t>(id + 20U),
+                                                 id,
+                                                 ipo::Channel::Switch,
+                                                 static_cast<ipo::OutputRole>(role),
+                                                 true,
+                                                 1000U,
+                                                 2000U};
       ++expected;
     }
     auto plan = ipo::buildOutputPlan(graph);
@@ -53,7 +58,8 @@ void testMvpOutputPlans() {
   assert(!ipo::buildOutputPlan(graph).valid());
   graph = ipo::makeCrowPanelMintReferenceGraph();
   for (auto& device : graph.devices)
-    if (device.id == graph.actuators[0].device_id) device.enabled = false;
+    if (device.id == graph.actuators[0].device_id)
+      device.enabled = false;
   assert(ipo::buildOutputPlan(graph).status == ipo::OutputPlanStatus::DisabledDevice);
 }
 
@@ -124,8 +130,7 @@ void testRequiredRoutingCannotBeDeleted() {
 void testDwellAndPhysicalChannelClaimsFailClosed() {
   auto graph = ipo::makeCrowPanelMintReferenceGraph();
   graph.actuators[0].min_off_ms = 119'999U;
-  assert(ipo::assessCrowPanelReference(graph).status ==
-         ipo::CrowPanelAdmissionStatus::UnsafeDwell);
+  assert(ipo::assessCrowPanelReference(graph).status == ipo::CrowPanelAdmissionStatus::UnsafeDwell);
 
   graph = ipo::makeCrowPanelMintReferenceGraph();
   graph.actuators[1].device_id = graph.actuators[0].device_id;
@@ -142,8 +147,8 @@ void testInvalidSensorAndPriorityFallback() {
   auto graph = ipo::makeCrowPanelMintReferenceGraph();
   // Generic selector supports a secondary SCD41 temperature channel, but
   // CrowPanel admission still rejects it for physical deployment.
-  graph.signals[graph.signal_count++] = {
-      ipo::SignalRole::InsideTemperature, 2U, ipo::Channel::Temperature, 1U};
+  graph.signals[graph.signal_count++] = {ipo::SignalRole::InsideTemperature, 2U,
+                                         ipo::Channel::Temperature, 1U};
   assert(ipo::validateGraph(graph) == ipo::GraphStatus::Ok);
   assert(ipo::assessCrowPanelReference(graph).status ==
          ipo::CrowPanelAdmissionStatus::UnsupportedInputBinding);
@@ -152,38 +157,37 @@ void testInvalidSensorAndPriorityFallback() {
       {1U, ipo::Channel::Temperature, 24.0, 30'000U, true},
       {2U, ipo::Channel::Temperature, 23.0, 1'000U, true},
   };
-  auto selected = ipo::selectFreshSignal(
-      graph, ipo::SignalRole::InsideTemperature, observations, 2U, 30'000U);
+  auto selected =
+      ipo::selectFreshSignal(graph, ipo::SignalRole::InsideTemperature, observations, 2U, 30'000U);
   assert(selected.usable() && selected.device_id == 1U && !selected.fallback);
 
   observations[0].age_ms = 30'001U;
-  selected = ipo::selectFreshSignal(
-      graph, ipo::SignalRole::InsideTemperature, observations, 2U, 30'000U);
+  selected =
+      ipo::selectFreshSignal(graph, ipo::SignalRole::InsideTemperature, observations, 2U, 30'000U);
   assert(selected.usable() && selected.device_id == 2U && selected.fallback);
 
   observations[1].age_ms = 30'001U;
-  selected = ipo::selectFreshSignal(
-      graph, ipo::SignalRole::InsideTemperature, observations, 2U, 30'000U);
+  selected =
+      ipo::selectFreshSignal(graph, ipo::SignalRole::InsideTemperature, observations, 2U, 30'000U);
   assert(!selected.usable() && selected.status == ipo::SignalSelectionStatus::NoFreshSource);
 
   observations[0].age_ms = 0U;
   observations[0].value = std::numeric_limits<double>::quiet_NaN();
-  selected = ipo::selectFreshSignal(
-      graph, ipo::SignalRole::InsideTemperature, observations, 2U, 30'000U);
+  selected =
+      ipo::selectFreshSignal(graph, ipo::SignalRole::InsideTemperature, observations, 2U, 30'000U);
   assert(!selected.usable());
   observations[0].value = 1.0e100;
-  selected = ipo::selectFreshSignal(
-      graph, ipo::SignalRole::InsideTemperature, observations, 2U, 30'000U);
+  selected =
+      ipo::selectFreshSignal(graph, ipo::SignalRole::InsideTemperature, observations, 2U, 30'000U);
   assert(!selected.usable()); // finite double must not overflow float
 
   observations[0].value = 24.0;
   ipo::SignalReading duplicates[]{observations[0], observations[0]};
-  selected = ipo::selectFreshSignal(
-      graph, ipo::SignalRole::InsideTemperature, duplicates, 2U, 30'000U);
-  assert(!selected.usable() &&
-         selected.status == ipo::SignalSelectionStatus::AmbiguousReading);
-  selected = ipo::selectFreshSignal(
-      graph, ipo::SignalRole::InsideTemperature, observations, 65U, 30'000U);
+  selected =
+      ipo::selectFreshSignal(graph, ipo::SignalRole::InsideTemperature, duplicates, 2U, 30'000U);
+  assert(!selected.usable() && selected.status == ipo::SignalSelectionStatus::AmbiguousReading);
+  selected =
+      ipo::selectFreshSignal(graph, ipo::SignalRole::InsideTemperature, observations, 65U, 30'000U);
   assert(selected.status == ipo::SignalSelectionStatus::Capacity);
 }
 
@@ -210,6 +214,20 @@ void testInputRegistryConfigurations() {
   assert(frame.select(rh, timeout).device_id == 1U);
   assert(frame.select(co2, timeout).value == 650.0);
   assert(frame.select(clock, timeout).value == 1795824001.0);
+
+  // A stale or absent TP357 must not erase the independent SCD41 CO2 signal.
+  frame.clear();
+  assert(frame.record({1U, ipo::Channel::Temperature, 24.0, timeout + 1U, true}));
+  assert(frame.record({1U, ipo::Channel::Humidity, 58.0, timeout + 1U, true}));
+  assert(frame.record({2U, ipo::Channel::Co2, 650.0, 20U, true}));
+  assert(!frame.select(t, timeout).usable());
+  assert(!frame.select(rh, timeout).usable());
+  assert(frame.select(co2, timeout).usable());
+  assert(frame.select(co2, timeout).value == 650.0);
+  frame.clear();
+  assert(frame.record({2U, ipo::Channel::Co2, 651.0, 20U, true}));
+  assert(!frame.select(t, timeout).usable());
+  assert(frame.select(co2, timeout).value == 651.0);
 
   // Swap only signal bindings. Existing processes and actuator routes stay intact.
   graph.signals[0].device_id = 2U;
@@ -253,8 +271,8 @@ void testInputRegistryConfigurations() {
   assert(!frame.record({99U, ipo::Channel::Temperature, 23.0, 0U, true}));
   assert(!frame.select(t, timeout).usable());
   frame.clear();
-  assert(frame.record({3U, ipo::Channel::Temperature, 22.0,
-      std::numeric_limits<std::uint64_t>::max(), true}));
+  assert(frame.record(
+      {3U, ipo::Channel::Temperature, 22.0, std::numeric_limits<std::uint64_t>::max(), true}));
   assert(!frame.select(t, std::numeric_limits<std::uint64_t>::max()).usable());
   assert(frame.select(t, timeout).unavailable_sources == 2U);
   assert(!ipo::assessCrowPanelReference(graph).apply_authorized);
@@ -281,7 +299,8 @@ void testPhysicalLocatorIndependentOfConfiguredId() {
 
 class FakeRtc final : public growbox::app::climate_io::ClimateClockSource {
 public:
-  bool sample(std::uint64_t, growbox::app::climate_io::ClimateWallClockSnapshot& out) noexcept override {
+  bool sample(std::uint64_t,
+              growbox::app::climate_io::ClimateWallClockSnapshot& out) noexcept override {
     ++calls;
     out = snapshot;
     return available;
@@ -320,10 +339,9 @@ void testConfiguredClockSource() {
 void testOptionalElectricalChannelsRemainDraftOnly() {
   auto graph = ipo::makeCrowPanelMintReferenceGraph();
   graph.devices[graph.device_count++] = {42U, ipo::Driver::ShellyMeter, 1U, true};
-  graph.signals[graph.signal_count++] = {
-      ipo::SignalRole::ActivePower, 42U, ipo::Channel::ActivePower, 0U};
-  graph.signals[graph.signal_count++] = {
-      ipo::SignalRole::Energy, 42U, ipo::Channel::Energy, 0U};
+  graph.signals[graph.signal_count++] = {ipo::SignalRole::ActivePower, 42U,
+                                         ipo::Channel::ActivePower, 0U};
+  graph.signals[graph.signal_count++] = {ipo::SignalRole::Energy, 42U, ipo::Channel::Energy, 0U};
   assert(ipo::validateGraph(graph) == ipo::GraphStatus::Ok);
   ipo::InputReadingRegistry frame(graph);
   assert(!frame.select(ipo::SignalRole::ActivePower, 30000U).usable());
@@ -348,8 +366,8 @@ void testSymbolicOnlyArbitration() {
       {204U, 102U, ipo::Effect::Illuminate, 1.0F},
       {204U, 101U, ipo::Effect::Ventilate, 1.0F}, // not linked
   };
-  const auto result = ipo::previewCompatibleIntents(
-      graph, proposals, sizeof(proposals) / sizeof(proposals[0]));
+  const auto result =
+      ipo::previewCompatibleIntents(graph, proposals, sizeof(proposals) / sizeof(proposals[0]));
   assert(result.status == ipo::GraphStatus::Ok);
   assert(result.count == 2U);
   assert(result.rejected == 2U);
@@ -407,22 +425,23 @@ void testCo2ScheduleAndLegacyWire() {
   assert(decoded.schedule.night.co2_enabled && decoded.schedule.night.co2_ppm == 600.0F);
   // Construct the previous layout by removing exactly the added 10 bytes
   // and restoring the original version and CRC, independently of the decoder.
-  constexpr std::size_t co2_offset = 4+2+4+5+2+1+1+1+8+24;
+  constexpr std::size_t co2_offset = 4 + 2 + 4 + 5 + 2 + 1 + 1 + 1 + 8 + 24;
   assert(blob.bytes[co2_offset] == 1U);
   auto legacy = blob;
   for (std::size_t i = co2_offset; i + 10 < blob.size; ++i)
-    legacy.bytes[i] = blob.bytes[i+10];
+    legacy.bytes[i] = blob.bytes[i + 10];
   legacy.size -= 10;
   legacy.bytes[4] = 1U;
-  const auto crc = profile::profileCrc32(legacy.bytes.data(), legacy.size-4U);
+  const auto crc = profile::profileCrc32(legacy.bytes.data(), legacy.size - 4U);
   for (unsigned i = 0; i < 4; ++i)
-    legacy.bytes[legacy.size-4U+i] = static_cast<std::uint8_t>(crc >> (8U*i));
+    legacy.bytes[legacy.size - 4U + i] = static_cast<std::uint8_t>(crc >> (8U * i));
   assert(profile::decodeIpoProfile(legacy.bytes.data(), legacy.size, decoded) ==
          profile::IpoProfileCodecStatus::Ok);
   assert(!decoded.schedule.day.co2_enabled && decoded.schedule.day.co2_ppm == 0.0F);
   assert(!decoded.schedule.night.co2_enabled && decoded.schedule.night.co2_ppm == 0.0F);
   source.schedule.day.co2_ppm = 1800.0F;
-  assert(profile::encodeIpoProfile(source, blob) == profile::IpoProfileCodecStatus::InvalidSchedule);
+  assert(profile::encodeIpoProfile(source, blob) ==
+         profile::IpoProfileCodecStatus::InvalidSchedule);
   source.schedule.day.co2_enabled = false;
   source.schedule.day.co2_ppm = 900.0F;
   assert(!runtime::validateRuntimeScheduleProfile(source.schedule));
@@ -457,12 +476,10 @@ void testFullTypedWireRoundtripAndCorruption() {
   assert(profile::decodeIpoProfile(blob.bytes.data(), blob.size - 1U, decoded) !=
          profile::IpoProfileCodecStatus::Ok);
   p.schedule.exhaust_fan_available = false;
-  assert(profile::encodeIpoProfile(p, blob) ==
-         profile::IpoProfileCodecStatus::InvalidSchedule);
+  assert(profile::encodeIpoProfile(p, blob) == profile::IpoProfileCodecStatus::InvalidSchedule);
   p.schedule.exhaust_fan_available = true;
   p.graph.actuators[0].safe_off = false;
-  assert(profile::encodeIpoProfile(p, blob) ==
-         profile::IpoProfileCodecStatus::InvalidGraph);
+  assert(profile::encodeIpoProfile(p, blob) == profile::IpoProfileCodecStatus::InvalidGraph);
   assert(blob.size == 0U);
 }
 
