@@ -63,6 +63,11 @@ export function WifiConfigurationCard({
   performScan: () => Promise<void>
   save: (event: FormEvent) => Promise<void>
 }) {
+  const selectedNetwork = scan?.networks.find(
+    (item) => item.ssid_hex === selected
+  )
+  const selectionUnavailable =
+    mode !== "ap" && selected !== "manual" && !selectedNetwork?.supported
   return (
     <Card>
       <CardHeader>
@@ -136,6 +141,11 @@ export function WifiConfigurationCard({
                         <SelectItem value="manual">
                           Enter SSID manually
                         </SelectItem>
+                        {selected !== "manual" && !selectedNetwork && (
+                          <SelectItem value={selected} disabled>
+                            Previously selected network unavailable
+                          </SelectItem>
+                        )}
                         {(scan?.networks ?? []).map((item) => (
                           <SelectItem
                             key={item.ssid_hex}
@@ -149,6 +159,12 @@ export function WifiConfigurationCard({
                       </SelectContent>
                     </Select>
                   </AppFormField>
+                  {selectionUnavailable && (
+                    <AppMutedText>
+                      Selected network is no longer available. Scan again or
+                      enter SSID manually.
+                    </AppMutedText>
+                  )}
                   {selected === "manual" && (
                     <AppFormField label="SSID" htmlFor="wifi-ssid">
                       <Input
@@ -180,7 +196,10 @@ export function WifiConfigurationCard({
                 unavailable.
               </AppMutedText>
               <AppActionRow>
-                <Button type="submit" disabled={disabled}>
+                <Button
+                  type="submit"
+                  disabled={disabled || selectionUnavailable}
+                >
                   Save &amp; Connect
                 </Button>
               </AppActionRow>

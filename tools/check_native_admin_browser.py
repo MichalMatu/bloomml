@@ -459,19 +459,36 @@ def run_network(browser, assets):
             expect(
                 page.get_by_text("Select a compatible network or enter SSID manually.", exact=True)
             ).to_be_visible(timeout=12000)
+            page.locator("#wifi-network").click()
+            page.get_by_role("option", name="Test-WiFi · -45 dBm").click()
+            expect(page.locator("#wifi-network")).to_contain_text("Test-WiFi")
             phase = "offline"
             expect(save).to_be_disabled(timeout=12000)
             assert page.get_by_text("Scan or enter SSID manually.", exact=True).is_visible(), (
                 "NETWORK_SCAN_STALE: old scan remained visible after status disconnect"
             )
             phase = "recovered"
-            expect(save).to_be_enabled(timeout=12000)
             expect(
                 page.get_by_text("Select a compatible network or enter SSID manually.", exact=True)
             ).to_be_visible(timeout=12000)
+            expect(save).to_be_disabled()
+            expect(page.locator("#wifi-network")).to_contain_text(
+                "Previously selected network unavailable"
+            )
+            expect(
+                page.get_by_text(
+                    "Selected network is no longer available. Scan again or enter SSID manually.",
+                    exact=True,
+                )
+            ).to_be_visible()
             page.locator("#wifi-network").click()
             expect(page.get_by_role("option", name="Test-WiFi · -45 dBm")).to_have_count(0)
-            page.keyboard.press("Escape")
+            page.get_by_role("option", name="Enter SSID manually", exact=True).click()
+            expect(page.locator("#wifi-ssid")).to_be_visible()
+            expect(save).to_be_enabled()
+            assert not page.get_by_text(
+                "Selected network is no longer available.", exact=False
+            ).is_visible()
             assert ("offline", "/api/v1/network") in observed
             assert ("recovered", "/api/v1/network/scan") in observed
             routes.verify(errors)
