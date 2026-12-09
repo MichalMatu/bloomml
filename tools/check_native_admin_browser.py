@@ -381,8 +381,13 @@ def run_dashboard(browser, assets):
             decision = payloads["/api/v1/status"]["cycle"]["decision"]
             decision["rule_safe"] = {"exhaust_fan": 0.25}
             decision["ml_safe"] = {"exhaust_fan": 0.5}
+            phase = "healthy"
+
+            def response(path):
+                return None if phase == "offline" else payloads[path]
+
             routes = OfflineRoutes(
-                assets, {path: lambda path=path: payloads[path] for path in payloads}
+                assets, {path: lambda path=path: response(path) for path in payloads}
             )
             context.route("**/*", routes.handle)
             page = context.new_page()
@@ -407,8 +412,34 @@ def run_dashboard(browser, assets):
             page.keyboard.press("Enter")
             expect(detail).to_be_hidden()
             expect(page.get_by_text("Stan zabezpieczeń", exact=True)).to_be_visible()
+            rtc = page.get_by_text("Zegar RTC", exact=True).and_(page.locator(":visible"))
+            expect(rtc).to_have_count(0)
+            navigate(page, "Diagnostyka")
+            expect(page.get_by_role("heading", name="Diagnostyka", exact=True)).to_be_visible()
+            expect(rtc).to_be_visible()
+            expect(
+                page.get_by_text("Adres IP uzyskany", exact=True).and_(page.locator(":visible"))
+            ).to_be_visible(timeout=12000)
+            phase = "offline"
+            expect(
+                page.get_by_text("Adres IP uzyskany", exact=True).and_(page.locator(":visible"))
+            ).to_have_count(0, timeout=12000)
+            expect(
+                page.get_by_text("Wi-Fi", exact=True)
+                .and_(page.locator(":visible"))
+                .locator("..")
+                .locator("dd")
+            ).to_have_text("Niedostępne")
+            phase = "healthy"
+            expect(
+                page.get_by_text("Adres IP uzyskany", exact=True).and_(page.locator(":visible"))
+            ).to_be_visible(timeout=12000)
+            navigate(page, "Dashboard")
+            expect(rtc).to_have_count(0)
+            expect(page.get_by_text("Stan zabezpieczeń", exact=True)).to_be_visible()
             routes.verify(errors)
             print("OFFLINE_DASHBOARD_HIERARCHY_PASS", name, flush=True)
+            print("OFFLINE_DIAGNOSTICS_RECOVERY_PASS", name, flush=True)
         finally:
             context.close()
 
@@ -437,7 +468,8 @@ def run_layout(browser, assets):
                     page.get_by_role("button", name="Change theme").click()
                 expect(page.locator("html")).to_have_class(re.compile(r"\b" + theme + r"\b"))
                 for tab, marker in [
-                    ("Dashboard", "Zegar RTC"),
+                    ("Dashboard", "Stan zabezpieczeń"),
+                    ("Diagnostyka", "Zegar RTC"),
                     ("Sockets", "Manual RF control (lab)"),
                     ("Urządzenia", "Szkic offline · bez apply"),
                     ("Sygnały", "Szkic offline · bez apply"),
@@ -474,7 +506,7 @@ def run_layout(browser, assets):
                 routes.verify(errors)
             finally:
                 context.close()
-    assert cases == 36, cases
+    assert cases == 40, cases
     assert not issues, issues
     print("LAYOUT_AUDIT_PASS", cases, flush=True)
 

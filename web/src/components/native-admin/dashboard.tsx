@@ -23,7 +23,10 @@ function DashboardOverview({
 }) {
   const sensors = sections.find((section) => section.title === "Czujniki")
   const overview = sections.filter(
-    (section) => section !== sensors && section.kind !== "output"
+    (section) =>
+      section !== sensors &&
+      section.kind !== "output" &&
+      (!localHttp || section.title !== "Urządzenie")
   )
   return (
     <>
@@ -41,13 +44,39 @@ function DashboardOverview({
           </Card>
         ))}
       </AppStyled>
-      <AppStyled layout="gridGap4MdGridCols2">
+      {localHttp ? (
         <NativeStatusCards sections={overview} />
-      </AppStyled>
+      ) : (
+        <AppStyled layout="gridGap4MdGridCols2">
+          <NativeStatusCards sections={overview} />
+        </AppStyled>
+      )}
       {!localHttp && (
         <NativeStatusCards sections={projectDeviceSections(sections, meters)} />
       )}
     </>
+  )
+}
+
+export function NativeDiagnostics({
+  sections,
+  connected,
+}: {
+  sections: StatusSection[]
+  connected: boolean
+}) {
+  return (
+    <AppPage width="wide">
+      <AppPageHeader
+        title="Diagnostyka"
+        badges={
+          <Badge variant="outline">{connected ? "Connected" : "Offline"}</Badge>
+        }
+      />
+      <NativeStatusCards
+        sections={sections.filter((section) => section.title === "Urządzenie")}
+      />
+    </AppPage>
   )
 }
 

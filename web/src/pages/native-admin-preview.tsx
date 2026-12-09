@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react"
 import { isIpoSection } from "@/config/ipo-sections"
 import type { DashboardPage } from "@/components/app-chrome"
-import { NativeDashboard } from "@/components/native-admin/dashboard"
+import {
+  NativeDashboard,
+  NativeDiagnostics,
+} from "@/components/native-admin/dashboard"
 import { LocalSocketsOverview } from "@/components/native-admin/local-sockets-overview"
 
 import {
@@ -25,6 +28,10 @@ import type { StatusSection } from "@/domain/native-status-view"
 import { Input } from "@/components/ui/input"
 import { nativeSession, validNativePassword } from "@/domain/native-session"
 
+function observesLocalStatus(page: DashboardPage) {
+  return page === "status" || page === "sockets" || page === "diagnostics"
+}
+
 function NativeAdminPanel({
   onLogout,
   onSessionExpired,
@@ -34,7 +41,7 @@ function NativeAdminPanel({
 }) {
   const [page, setPage] = useState<DashboardPage>("status")
   const localHttp = window.location.protocol === "http:"
-  const observe = localHttp && (page === "status" || page === "sockets")
+  const observe = localHttp && observesLocalStatus(page)
   const { theme, setTheme } = useTheme()
   const [sections, setSections] = useState<StatusSection[]>(() =>
     projectNativeStatus(null)
@@ -70,7 +77,7 @@ function NativeAdminPanel({
   }, [observe])
   const currentMeters = connected ? meters : unavailableShellyMeters(meters)
   function navigate(next: typeof page) {
-    if (!observe && localHttp && (next === "status" || next === "sockets")) {
+    if (!observe && localHttp && observesLocalStatus(next)) {
       setConnected(false)
       setSections(projectNativeStatus(null))
       setMeters(unavailableShellyMeters)
@@ -113,6 +120,9 @@ function NativeAdminPanel({
         </div>
       )}
       {localHttp && page === "network" && <NativeNetworkPage />}
+      {localHttp && page === "diagnostics" && (
+        <NativeDiagnostics sections={sections} connected={connected} />
+      )}
       <div hidden={!isIpoSection(page)}>
         <IpoSetupPage
           showResearchLinks={false}

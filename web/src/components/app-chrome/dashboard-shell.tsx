@@ -8,6 +8,7 @@ import {
   PlugZap,
   Target,
   FileCheck,
+  Activity,
   Wifi,
   SunMoon,
   LogOut,
@@ -35,7 +36,8 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { IPO_SECTION_LABELS } from "@/config/ipo-sections"
 import type { IpoSection } from "@/config/ipo-sections"
 
-export type DashboardPage = "status" | "sockets" | "network" | IpoSection
+export type DashboardPage =
+  "status" | "sockets" | "network" | "diagnostics" | IpoSection
 type DashboardShellProps = {
   page: DashboardPage
   onNavigate: (page: DashboardPage) => void
@@ -73,6 +75,7 @@ const groups = [
     label: "System",
     pages: [
       { id: "network", label: "Network", icon: Wifi },
+      { id: "diagnostics", label: "Diagnostyka", icon: Activity },
       {
         id: "validation",
         label: IPO_SECTION_LABELS.validation,
@@ -115,7 +118,11 @@ function DashboardNavigation({
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarMenu>
               {group.pages
-                .filter((item) => localHttp || item.id !== "network")
+                .filter(
+                  (item) =>
+                    localHttp ||
+                    (item.id !== "network" && item.id !== "diagnostics")
+                )
                 .map((item) => (
                   <SidebarMenuItem key={item.id}>
                     <SidebarMenuButton
