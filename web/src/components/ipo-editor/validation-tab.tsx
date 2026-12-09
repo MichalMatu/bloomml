@@ -1,6 +1,12 @@
 import type { RefObject } from "react"
-import { AppActionRow, AppErrorList, AppStyled } from "@/components/app-chrome"
+import {
+  AppActionRow,
+  AppErrorList,
+  AppFormField,
+  AppStyled,
+} from "@/components/app-chrome"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   Card,
   CardDescription,
@@ -16,19 +22,22 @@ export function IpoValidationTab({
   errors,
   warnings,
   firmwareReadiness,
-  message,
+  changeProfileId,
   importErrors,
   inputFile,
   downloadDraft,
   importFile,
   resetProfile,
 }: {
-  profile: Pick<IpoProfileV2, "devices" | "signals" | "actuators" | "links">
+  profile: Pick<
+    IpoProfileV2,
+    "profile_id" | "devices" | "signals" | "actuators" | "links"
+  >
   valid: boolean
   errors: string[]
   warnings: string[]
   firmwareReadiness: CrowPanelProfileReadiness
-  message: string | null
+  changeProfileId: (id: string) => void
   importErrors: string[]
   inputFile: RefObject<HTMLInputElement | null>
   downloadDraft: () => void
@@ -47,6 +56,13 @@ export function IpoValidationTab({
           </CardDescription>
         </CardHeader>
         <AppStyled as="CardContent" layout="spaceY4">
+          <AppFormField label="Profil ID" htmlFor="ipo_profile_id">
+            <Input
+              id="ipo_profile_id"
+              value={profile.profile_id}
+              onChange={(e) => changeProfileId(e.target.value)}
+            />
+          </AppFormField>
           <AppStyled as="div" layout="gridGap3MdGridCols4">
             <AppStyled as="div" layout="roundedLgBorderP3">
               <AppStyled as="p" layout="text2xlFontSemibold">
@@ -162,11 +178,6 @@ export function IpoValidationTab({
               }}
             />
           </AppActionRow>
-          {message ? (
-            <AppStyled as="p" layout="textSmTextMutedForeground">
-              {message}
-            </AppStyled>
-          ) : null}
           <AppErrorList errors={importErrors} />
         </AppStyled>
       </Card>

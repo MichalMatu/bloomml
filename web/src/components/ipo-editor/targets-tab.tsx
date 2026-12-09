@@ -11,15 +11,11 @@ import { Pick } from "./pick"
 import { option } from "./select-option"
 
 export function IpoTargetsTab({
-  profileId,
   control,
-  changeProfileId,
   updateControl,
   updateTarget,
 }: {
-  profileId: string
   control: IpoProfileV2["control"]
-  changeProfileId: (id: string) => void
   updateControl: (patch: Partial<IpoProfileV2["control"]>) => void
   updateTarget: (
     period: "day" | "night",
@@ -39,14 +35,7 @@ export function IpoTargetsTab({
           </CardDescription>
         </CardHeader>
         <AppStyled as="CardContent" layout="spaceY4">
-          <AppStyled as="div" layout="gridGap3MdGridCols4">
-            <AppFormField label="Profil ID" htmlFor="ipo_profile_id">
-              <Input
-                id="ipo_profile_id"
-                value={profileId}
-                onChange={(e) => changeProfileId(e.target.value)}
-              />
-            </AppFormField>
+          <AppStyled as="div" layout="gridGap3MdGridCols3">
             <Pick
               id="humidity_mode_v2"
               label="Tryb wilgotności"

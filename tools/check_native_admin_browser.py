@@ -124,6 +124,16 @@ def ipo_roundtrip(page, name):
     expect(
         page.get_by_text("Profil mieści się w aktualnych możliwościach referencyjnej mapy Mint.")
     ).to_be_visible()
+    profile_id = page.locator("#ipo_profile_id")
+    original_id = profile_id.input_value()
+    changed_id = "offline_test_" + name
+    profile_id.fill(changed_id)
+    navigate(page, "Cele")
+    expect(profile_id).to_have_count(0)
+    expect(page.locator("#ipo_day")).to_be_visible()
+    navigate(page, "Profil")
+    expect(profile_id).to_have_value(changed_id)
+    expect(page.locator("#ipo_day")).to_have_count(0)
     navigate(page, "Urządzenia")
     field = page.locator("#tp357_label")
     original = field.input_value()
@@ -137,6 +147,7 @@ def ipo_roundtrip(page, name):
         page.get_by_role("button", name="Pobierz DeviceProfile v2", exact=True).click()
     draft = json.loads(info.value.path().read_bytes())
     assert draft["schema_version"] == 2 and draft["deployment_status"] == "draft_not_applied"
+    assert draft["profile_id"] == changed_id
     assert next(x for x in draft["devices"] if x["id"] == "tp357")["label"] == changed
     assert tuple(len(draft[k]) for k in ("devices", "signals", "actuators", "links")) == (
         7,
@@ -145,6 +156,7 @@ def ipo_roundtrip(page, name):
         5,
     )
     page.get_by_role("button", name="Przywróć Mint", exact=True).click()
+    expect(profile_id).to_have_value(original_id)
     navigate(page, "Urządzenia")
     expect(field).to_have_value(original)
     navigate(page, "Profil")
@@ -152,6 +164,7 @@ def ipo_roundtrip(page, name):
     upload.set_input_files(
         {"name": "draft.json", "mimeType": "application/json", "buffer": json.dumps(draft).encode()}
     )
+    expect(profile_id).to_have_value(changed_id)
     navigate(page, "Urządzenia")
     expect(field).to_have_value(changed)
     navigate(page, "Profil")
@@ -624,6 +637,11 @@ def run_dialog(browser, assets):
             dialog.get_by_role("button", name="Usuń urządzenie", exact=True).click()
             expect(dialog).to_have_count(0)
             expect(field).to_have_count(0)
+            expect(
+                page.get_by_role("status").filter(
+                    has_text="Usunięto urządzenie i zależne powiązania wyłącznie ze szkicu."
+                )
+            ).to_be_visible()
             assert not native_dialogs, native_dialogs
             routes.verify(errors)
             print("OFFLINE_IPO_ALERT_DIALOG_PASS", name, flush=True)

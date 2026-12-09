@@ -266,6 +266,7 @@ export function IpoSetupPage({
   }
   function changeProfileId(id: string) {
     setProfile((p) => ({ ...p, profile_id: id }))
+    setMessage(null)
   }
   function resetProfile() {
     setProfile(createDefaultIpoProfile())
@@ -393,9 +394,7 @@ export function IpoSetupPage({
     ),
     targets: (
       <IpoTargetsTab
-        profileId={profile.profile_id}
         control={profile.control}
-        changeProfileId={changeProfileId}
         updateControl={updateControl}
         updateTarget={updateTarget}
       />
@@ -407,7 +406,7 @@ export function IpoSetupPage({
         errors={errors}
         warnings={warnings}
         firmwareReadiness={firmwareReadiness}
-        message={message}
+        changeProfileId={changeProfileId}
         importErrors={importErrors}
         inputFile={inputFile}
         downloadDraft={downloadDraft}
@@ -455,6 +454,12 @@ export function IpoSetupPage({
           ) : undefined
         }
       />
+
+      {message && (
+        <AppStyled as="p" role="status" layout="textSmTextMutedForeground">
+          {message}
+        </AppStyled>
+      )}
 
       {section ? (
         <AppStyled layout="textSm">{panels[section]}</AppStyled>
