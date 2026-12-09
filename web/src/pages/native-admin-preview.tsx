@@ -1,23 +1,14 @@
 import { useEffect, useRef, useState } from "react"
+import { NativeDashboard } from "@/components/native-admin/dashboard"
+import { LocalSocketsOverview } from "@/components/native-admin/local-sockets-overview"
 
 import {
   AppDashboardShell,
   AppPage,
   AppPageHeader,
-  AppStyled,
-  AppMutedText,
-  AppSection,
-  AppSectionTitle,
 } from "@/components/app-chrome"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardDescription,
-} from "@/components/ui/card"
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
 import {
   LocalRfSocketControls,
   NativeSocketsPage,
@@ -25,85 +16,12 @@ import {
 import { NativeNetworkPage } from "@/pages/native-network-page"
 import { useTheme } from "@/components/theme-provider"
 import { IpoSetupPage } from "@/pages/ipo-setup-page"
-import {
-  projectDeviceSections,
-  projectNativeStatus,
-} from "@/domain/native-status-view"
+import { projectNativeStatus } from "@/domain/native-status-view"
 import { readLocalObservation } from "@/domain/native-local-status"
 import { unavailableShellyMeters } from "@/domain/native-shelly-meters"
 import type { StatusSection } from "@/domain/native-status-view"
 import { Input } from "@/components/ui/input"
 import { nativeSession, validNativePassword } from "@/domain/native-session"
-
-function NativeStatusCards({ sections }: { sections: StatusSection[] }) {
-  return (
-    <>
-      {sections.map((section) => (
-        <Card key={section.title}>
-          <CardHeader>
-            <CardTitle>{section.title}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl>
-              {section.rows.map((field) => (
-                <AppStyled
-                  layout="flexItemsCenterJustifyBetweenGap3"
-                  key={field.label}
-                >
-                  <dt>{field.label}</dt>
-                  <dd>
-                    <AppMutedText>{field.value}</AppMutedText>
-                  </dd>
-                </AppStyled>
-              ))}
-            </dl>
-          </CardContent>
-        </Card>
-      ))}
-    </>
-  )
-}
-
-// Dashboard-01 metric-card composition. Reuse the existing Nova primitives
-// and shared responsive grids; presentation only, no new status authority.
-function DashboardOverview({
-  sections,
-  meters,
-  localHttp,
-}: {
-  sections: StatusSection[]
-  meters: StatusSection[]
-  localHttp: boolean
-}) {
-  const sensors = sections.find((section) => section.title === "Czujniki")
-  const overview = sections.filter(
-    (section) => section !== sensors && section.kind !== "output"
-  )
-  return (
-    <>
-      <AppStyled layout="gridGap3MdGridCols3">
-        {sensors?.rows.map((field) => (
-          <Card key={field.label}>
-            <CardHeader>
-              <CardDescription>{field.label}</CardDescription>
-              <CardTitle>
-                <AppStyled as="span" layout="text2xlFontSemibold">
-                  {field.value}
-                </AppStyled>
-              </CardTitle>
-            </CardHeader>
-          </Card>
-        ))}
-      </AppStyled>
-      <AppStyled layout="gridGap4MdGridCols2">
-        <NativeStatusCards sections={overview} />
-      </AppStyled>
-      {!localHttp && (
-        <NativeStatusCards sections={projectDeviceSections(sections, meters)} />
-      )}
-    </>
-  )
-}
 
 function NativeAdminPanel({
   onLogout,
@@ -173,50 +91,21 @@ function NativeAdminPanel({
       onLogout={onLogout}
     >
       <div hidden={page !== "status"}>
-        <AppPage width="wide">
-          <AppPageHeader
-            title="Dashboard"
-            badges={
-              <Badge variant="outline">
-                {connected ? "Connected" : "Offline"}
-              </Badge>
-            }
-          />
-          <DashboardOverview
-            sections={sections}
-            meters={currentMeters}
-            localHttp={localHttp}
-          />
-        </AppPage>
+        <NativeDashboard
+          sections={sections}
+          currentMeters={currentMeters}
+          connected={connected}
+          localHttp={localHttp}
+        />
       </div>
       {localHttp && page === "sockets" && (
-        <AppPage width="wide">
-          <AppPageHeader
-            title="Sockets"
-            badges={
-              <Badge variant="outline">
-                {connected ? "Connected" : "Offline"}
-              </Badge>
-            }
-          />
-          {currentMeters.length > 0 && (
-            <AppSection>
-              <AppSectionTitle>Gniazdka Shelly</AppSectionTitle>
-              <AppStyled layout="gridGap4MdGridCols2">
-                <NativeStatusCards sections={currentMeters} />
-              </AppStyled>
-            </AppSection>
-          )}
-          <AppSection>
-            <AppSectionTitle>Wyjścia sterownika</AppSectionTitle>
-            <AppStyled layout="gridGap4MdGridCols2">
-              <NativeStatusCards
-                sections={projectDeviceSections(sections, [])}
-              />
-            </AppStyled>
-          </AppSection>
+        <LocalSocketsOverview
+          sections={sections}
+          currentMeters={currentMeters}
+          connected={connected}
+        >
           <LocalRfSocketControls connected={connected} />
-        </AppPage>
+        </LocalSocketsOverview>
       )}
       {!localHttp && (
         <div hidden={page !== "sockets"}>
