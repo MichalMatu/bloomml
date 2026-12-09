@@ -1,4 +1,8 @@
 import { useMemo, useRef, useState } from "react"
+import { IpoDevicesTab } from "@/components/ipo-editor/devices-tab"
+import { IpoSignalsTab } from "@/components/ipo-editor/signals-tab"
+import { Pick } from "@/components/ipo-editor/pick"
+import { option } from "@/components/ipo-editor/select-option"
 import {
   AppActionRow,
   AppErrorList,
@@ -6,21 +10,9 @@ import {
   AppPage,
   AppPageFooter,
   AppPageHeader,
-  AppSelectTrigger,
   AppStyled,
   AppTabsList,
 } from "@/components/app-chrome"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -30,12 +22,6 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectValue,
-} from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs"
 import {
@@ -45,8 +31,6 @@ import {
   OUTPUT_ROLES,
   PROCESS_CATALOG,
   PROCESS_KIND_IDS,
-  SIGNAL_ROLES,
-  SIGNAL_ROLE_IDS,
 } from "@/domain/ipo-catalog"
 import type {
   DriverId,
@@ -58,8 +42,6 @@ import {
   assessIpoProfile,
   createDefaultIpoProfile,
   createIpoDevice,
-  DRIVER_IDS,
-  inputChannels,
   outputChannels,
   readIpoDraftFile,
   validateIpoProfile,
@@ -75,45 +57,11 @@ import type {
 import { assessCrowPanelProfile } from "@/domain/ipo-board-readiness"
 import { navigate, ROUTES } from "@/lib/routing"
 
-function Pick({
-  id,
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  id: string
-  label: string
-  value: string
-  options: readonly { value: string; label: string }[]
-  onChange: (value: string) => void
-}) {
-  return (
-    <AppFormField label={label} htmlFor={id}>
-      <Select value={value || undefined} onValueChange={onChange}>
-        <AppSelectTrigger id={id}>
-          <SelectValue placeholder="Wybierz" />
-        </AppSelectTrigger>
-        <SelectContent>
-          {options.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
-              {o.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </AppFormField>
-  )
-}
-
-const option = (value: string, label: string) => ({ value, label })
 const idFromCount = (prefix: string, ids: readonly string[]): string => {
   let n = 1
   while (ids.includes(prefix + n)) n += 1
   return prefix + n
 }
-const sourceValue = (device_id: string, channel: string) =>
-  device_id + "|" + channel
 function parseSource(
   value: string
 ): { device_id: string; channel: string } | null {
@@ -468,235 +416,21 @@ export function IpoSetupPage({
           <TabsTrigger value="targets">Cele</TabsTrigger>
           <TabsTrigger value="validation">Profil</TabsTrigger>
         </AppTabsList>
-        <TabsContent value="devices">
-          <Card>
-            <CardHeader>
-              <CardTitle>Urządzenia</CardTitle>
-              <CardDescription>
-                Dowolne instancje z katalogu driverów, każde z własnym ID,
-                adresem i kanałami. „Driver obecny” nie oznacza obsługi
-                dynamicznego profilu w ESP32.
-              </CardDescription>
-            </CardHeader>
-            <AppStyled as="CardContent" layout="spaceY4">
-              <AppStyled as="div" layout="gridGap3LgGridCols2">
-                {profile.devices.map((d) => {
-                  const driver = DRIVER_CATALOG[d.driver]
-                  const mode = driver.channels.some(
-                    (c) => c.direction === "input"
-                  )
-                    ? "INPUT"
-                    : "OUTPUT"
-                  return (
-                    <AppStyled
-                      key={d.id}
-                      as="div"
-                      layout="spaceY3RoundedLgBorderP3"
-                    >
-                      <AppStyled
-                        as="div"
-                        layout="flexItemsCenterJustifyBetweenGap2"
-                      >
-                        <AppStyled as="div" layout="flexItemsCenterGap2">
-                          <Badge variant="outline">{mode}</Badge>
-                          <AppStyled
-                            as="span"
-                            layout="textXsTextMutedForeground"
-                          >
-                            {d.id}
-                          </AppStyled>
-                        </AppStyled>
-                        <AppStyled as="div" layout="flexItemsCenterGap2">
-                          <Switch
-                            aria-label={"Aktywne: " + d.id}
-                            checked={d.enabled}
-                            onCheckedChange={(checked) =>
-                              changeDevice(d.id, { enabled: checked })
-                            }
-                          />
-                          {deviceIsUsed(d.id) ? (
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button type="button" variant="ghost">
-                                  Usuń
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>
-                                    Usunąć urządzenie?
-                                  </AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    {d.label} · Usunięcie obejmie zależne
-                                    powiązania sygnałów, wyjść i procesów
-                                    wyłącznie w szkicu.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Anuluj</AlertDialogCancel>
-                                  <AlertDialogAction
-                                    onClick={() => removeDevice(d.id)}
-                                  >
-                                    Usuń urządzenie
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          ) : (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              onClick={() => removeDevice(d.id)}
-                            >
-                              Usuń
-                            </Button>
-                          )}
-                        </AppStyled>
-                      </AppStyled>
-                      <AppStyled as="p" layout="textSmFontMedium">
-                        {driver.label} ·{" "}
-                        {driver.status === "proposed"
-                          ? "driver planowany"
-                          : "driver w firmware"}
-                      </AppStyled>
-                      <AppStyled as="div" layout="gridGap3SmGridCols2">
-                        <AppFormField label="Nazwa" htmlFor={d.id + "_label"}>
-                          <Input
-                            id={d.id + "_label"}
-                            value={d.label}
-                            onChange={(e) =>
-                              changeDevice(d.id, { label: e.target.value })
-                            }
-                          />
-                        </AppFormField>
-                        <AppFormField
-                          label="Adres / identyfikator"
-                          htmlFor={d.id + "_locator"}
-                        >
-                          <Input
-                            id={d.id + "_locator"}
-                            value={d.locator}
-                            onChange={(e) =>
-                              changeDevice(d.id, { locator: e.target.value })
-                            }
-                          />
-                        </AppFormField>
-                      </AppStyled>
-                      <AppStyled as="p" layout="textXsTextMutedForeground">
-                        Kanały:{" "}
-                        {driver.channels
-                          .map((c) => c.id + " [" + c.unit + "]")
-                          .join(", ")}
-                      </AppStyled>
-                    </AppStyled>
-                  )
-                })}
-              </AppStyled>
-              <AppStyled as="div" layout="flexFlexWrapItemsEndGap3">
-                <AppStyled as="div" layout="minW64Flex1">
-                  <Pick
-                    id="add_driver"
-                    label="Nowe urządzenie · typ drivera"
-                    value={newDriver}
-                    onChange={(v) => setNewDriver(v as DriverId)}
-                    options={DRIVER_IDS.map((id) =>
-                      option(
-                        id,
-                        DRIVER_CATALOG[id].label +
-                          (DRIVER_CATALOG[id].status === "proposed"
-                            ? " · planowany"
-                            : "")
-                      )
-                    )}
-                  />
-                </AppStyled>
-                <Button
-                  type="button"
-                  disabled={!canAddDevice}
-                  onClick={addDevice}
-                >
-                  Dodaj urządzenie
-                </Button>
-              </AppStyled>
-            </AppStyled>
-          </Card>
-        </TabsContent>
-        <TabsContent value="signals">
-          <Card>
-            <CardHeader>
-              <CardTitle>Sygnały</CardTitle>
-              <CardDescription>
-                Jedna rola może korzystać z kilku czujników. Kolejność: główny →
-                rezerwowy. Zgodność jednostek i kanałów jest obowiązkowa. SCD41
-                T/RH jest dopiero planowanym fallbackiem w firmware.
-              </CardDescription>
-            </CardHeader>
-            <AppStyled as="CardContent" layout="gridGap3LgGridCols2">
-              {SIGNAL_ROLE_IDS.map((role) => {
-                const binding = profile.signals.find((s) => s.role === role)
-                const possible = inputDevices.flatMap((device) =>
-                  inputChannels(device.driver, role).map((channel) =>
-                    option(
-                      sourceValue(device.id, channel),
-                      device.label + " · " + channel
-                    )
-                  )
-                )
-                const choices = [option("none", "Brak źródła"), ...possible]
-                return (
-                  <AppStyled
-                    key={role}
-                    as="div"
-                    layout="spaceY3RoundedLgBorderP3"
-                  >
-                    <AppStyled as="p" layout="textSmFontMedium">
-                      {SIGNAL_ROLES[role].label}
-                    </AppStyled>
-                    <AppStyled as="p" layout="textXsTextMutedForeground">
-                      Rola: {role} · {SIGNAL_ROLES[role].unit}
-                    </AppStyled>
-                    <AppStyled as="div" layout="gridGap3SmGridCols2">
-                      {Array.from(
-                        {
-                          length: Math.min(
-                            4,
-                            Math.max(1, (binding?.sources.length ?? 0) + 1)
-                          ),
-                        },
-                        (_, priority) => {
-                          const source = binding?.sources[priority]
-                          return (
-                            <Pick
-                              key={priority}
-                              id={role + "_source_" + priority}
-                              label={
-                                priority === 0
-                                  ? "Główny"
-                                  : "Rezerwowy " + priority
-                              }
-                              value={
-                                source
-                                  ? sourceValue(
-                                      source.device_id,
-                                      source.channel
-                                    )
-                                  : "none"
-                              }
-                              options={choices}
-                              onChange={(value) =>
-                                updateSource(role, priority, value)
-                              }
-                            />
-                          )
-                        }
-                      )}
-                    </AppStyled>
-                  </AppStyled>
-                )
-              })}
-            </AppStyled>
-          </Card>
-        </TabsContent>
+        <IpoDevicesTab
+          devices={profile.devices}
+          newDriver={newDriver}
+          setNewDriver={setNewDriver}
+          canAddDevice={canAddDevice}
+          addDevice={addDevice}
+          changeDevice={changeDevice}
+          deviceIsUsed={deviceIsUsed}
+          removeDevice={removeDevice}
+        />
+        <IpoSignalsTab
+          signals={profile.signals}
+          inputDevices={inputDevices}
+          updateSource={updateSource}
+        />
         <TabsContent value="outputs">
           <Card>
             <CardHeader>
