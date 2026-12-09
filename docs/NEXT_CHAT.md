@@ -1,6 +1,10 @@
-# BloomML — current handoff (2026-12-07)
+# BloomML — current handoff (2026-12-09)
 
-## Current resumption point — 2026-12-08 (supersedes historical installed-image statements below)
+## Current resumption point — 2026-12-09 (supersedes historical installed-image statements below)
+
+## Frontend cleanup resumption — 2026-12-09
+
+Native admin/IPO cleanup CLOSED_SCOPED; source 8b71f54, maintained architecture tests 91807e9, 189/189 Vitest and normal publication gates PASS. See the latest [CURRENT_STATUS.md](CURRENT_STATUS.md) checkpoint for exact evidence, package, limitations and remaining debt, and [PROJECT_LAYOUT.md](PROJECT_LAYOUT.md) for new module ownership. Next action is operator visual review of the local preview and specific UX feedback; no additional speculative refactor, repeated passing tests, new dependencies or flash. Historical all-file lint backlog and import race HOLD are not closed by this checkpoint. Preserve installed image, hardware gates and retained local artifacts.
 
 ## UX 2.0 resumption — 2026-12-08
 
