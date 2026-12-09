@@ -2,6 +2,10 @@
 
 ## Current resumption point — 2026-12-09 (supersedes historical installed-image statements below)
 
+## UX3 resumption — 2026-12-09
+
+Functional screen cleanup CLOSED_SCOPED at 05a40b190dd723fd85a543168740041fd0461535. Final web gate 189/189; all six offline scenarios, 40/40 layout observations and mobile Escape/focus regression PASS; 42 synthetic screenshots captured against the exact published package. See [CURRENT_STATUS.md](CURRENT_STATUS.md) for the seven commits, evidence, retained local files and limitations. Visual acceptance remains OPEN; operator review the final local build/ux3-final-screen-review-20261209-v3 screenshots or http://localhost:5174/native-admin.html (verify the preview source before acceptance, do not stop the operator's process). No more routine UX tasks, passing-test repetition, speculative refactor or deployment without new feedback/scope. Keep the prior hardware boundaries and installed source; no waiver of H1, H2/H3, IPO or import race HOLD.
+
 ## Frontend cleanup resumption — 2026-12-09
 
 Native admin/IPO cleanup CLOSED_SCOPED; source 8b71f54, maintained architecture tests 91807e9, 189/189 Vitest and normal publication gates PASS. See the latest [CURRENT_STATUS.md](CURRENT_STATUS.md) checkpoint for exact evidence, package, limitations and remaining debt, and [PROJECT_LAYOUT.md](PROJECT_LAYOUT.md) for new module ownership. Next action is operator visual review of the local preview and specific UX feedback; no additional speculative refactor, repeated passing tests, new dependencies or flash. Historical all-file lint backlog and import race HOLD are not closed by this checkpoint. Preserve installed image, hardware gates and retained local artifacts.

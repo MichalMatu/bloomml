@@ -104,9 +104,9 @@ Do not move climate policy into transport, direct configured-output writes into 
 
 ## Frontend module ownership
 
-- `web/src/pages/ipo-setup-page.tsx` owns the single draft profile, selectors, import/export orchestration and tab composition; `components/ipo-editor/` owns the six tab views and small shared selection primitives. `domain/ipo-draft-graph.ts` owns pure offline graph transformations, tested independently; no activation or control authority.
+- `web/src/pages/ipo-setup-page.tsx` owns the single draft profile, selectors, import/export orchestration and section composition; `components/ipo-editor/` owns six draft section views and small shared selection primitives. Native navigation uses standalone sections with canonical labels in `config/ipo-sections.ts`; the research root retains tabs. `domain/ipo-draft-graph.ts` owns pure offline graph transformations, tested independently; no activation or control authority.
 - `web/src/pages/native-network-page.tsx` owns polling, request lifecycle and form state; `components/native-network/` owns status, internet-time, Wi-Fi and AP-password presentation.
-- `web/src/pages/native-admin-preview.tsx` owns session, navigation and observation lifecycle; `components/native-admin/` owns dashboard, local inventory presentation and shared status cards.
+- `web/src/pages/native-admin-preview.tsx` owns session, navigation and observation lifecycle; `components/native-admin/` owns Dashboard, read-only Diagnostics, local inventory presentation and shared status cards. The shared app-chrome dashboard shell owns grouped navigation and mobile focus restoration.
 - Shared design primitives and layout tokens remain in `components/ui/`, `components/app-chrome/` and the existing global theme. No feature-level styling. Domain must not depend on pages/components; components must not depend on pages. `config/module-boundaries.test.ts` enforces these directions and local TS dependency cycles in the existing web gate; `config/ui-consistency.test.ts` enforces the design surface.
 
 ## Test placement

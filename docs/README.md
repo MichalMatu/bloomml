@@ -1,6 +1,6 @@
 # BloomML — documentation map
 
-**Resume point (2026-12-09): frontend cleanup, M01–M06, local HTTP functional MVP and TL08 CLOSED_SCOPED; full physical and visual acceptance remain open. H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED.** Start with [NEXT_CHAT.md](NEXT_CHAT.md), [NATIVE_ADMIN.md](NATIVE_ADMIN.md) and [TEST_LAB.md](TEST_LAB.md). Native NVS qualification remains operator-owned and skipped.
+**Resume point (2026-12-09): UX3 functional screen cleanup, frontend modularity, M01–M06, local HTTP functional MVP and TL08 CLOSED_SCOPED; full physical and visual acceptance remain open. H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED.** Start with [NEXT_CHAT.md](NEXT_CHAT.md), [NATIVE_ADMIN.md](NATIVE_ADMIN.md) and [TEST_LAB.md](TEST_LAB.md). Native NVS qualification remains operator-owned and skipped.
 
 Current product docs are authoritative; dated checkpoints preserve implementation evidence. The latest [repository repair checkpoint](checkpoints/2026-11-07-bloomml-general-repository-repair.md) records exact-source web/panel gates and the physical gate still blocked. Historical plans do not reopen closed work.
 
