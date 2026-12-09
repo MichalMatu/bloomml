@@ -1,4 +1,11 @@
 import { useMemo, useRef, useState } from "react"
+import {
+  removeDraftDevice,
+  updateDraftSignalSource,
+  removeDraftActuator,
+  removeDraftProcessLinks,
+  removeDraftLink,
+} from "@/domain/ipo-draft-graph"
 import { IpoOutputsTab } from "@/components/ipo-editor/outputs-tab"
 import { IpoProcessesTab } from "@/components/ipo-editor/processes-tab"
 import { IpoTargetsTab } from "@/components/ipo-editor/targets-tab"
@@ -49,13 +56,6 @@ const idFromCount = (prefix: string, ids: readonly string[]): string => {
   let n = 1
   while (ids.includes(prefix + n)) n += 1
   return prefix + n
-}
-function parseSource(
-  value: string
-): { device_id: string; channel: string } | null {
-  if (value === "none") return null
-  const [device_id, channel] = value.split("|")
-  return device_id && channel ? { device_id, channel } : null
 }
 
 export function IpoSetupPage({
@@ -140,39 +140,13 @@ export function IpoSetupPage({
     )
   }
   function removeDevice(id: string) {
-    setProfile((previous) => {
-      const detached = previous.actuators
-        .filter((a) => a.device_id === id)
-        .map((a) => a.id)
-      return {
-        ...previous,
-        devices: previous.devices.filter((d) => d.id !== id),
-        signals: previous.signals.map((s) => ({
-          ...s,
-          sources: s.sources.filter((source) => source.device_id !== id),
-        })),
-        actuators: previous.actuators.filter((a) => a.device_id !== id),
-        links: previous.links.filter(
-          (link) => !detached.includes(link.actuator_id)
-        ),
-      }
-    })
+    setProfile((previous) => removeDraftDevice(previous, id))
     setMessage("Usunięto urządzenie i zależne powiązania wyłącznie ze szkicu.")
   }
   function updateSource(role: SignalRole, priority: number, selected: string) {
-    setProfile((previous) => {
-      const binding = previous.signals.find((s) => s.role === role) ?? {
-        role,
-        sources: [],
-      }
-      const updated = [...binding.sources]
-      const item = parseSource(selected)
-      if (item) updated[priority] = item
-      else updated.splice(priority, 1)
-      const sources = updated.filter((s) => s != null)
-      const signals = previous.signals.filter((s) => s.role !== role)
-      return { ...previous, signals: [...signals, { role, sources }] }
-    })
+    setProfile((previous) =>
+      updateDraftSignalSource(previous, role, priority, selected)
+    )
     setMessage(null)
   }
   function addActuator() {
@@ -216,11 +190,7 @@ export function IpoSetupPage({
     )
   }
   function removeActuator(id: string) {
-    setProfile((previous) => ({
-      ...previous,
-      actuators: previous.actuators.filter((a) => a.id !== id),
-      links: previous.links.filter((link) => link.actuator_id !== id),
-    }))
+    setProfile((previous) => removeDraftActuator(previous, id))
     setMessage("Usunięto logiczne wyjście wraz z jego powiązaniami.")
   }
   function addProcess() {
@@ -249,11 +219,7 @@ export function IpoSetupPage({
   function removeProcess(id: string) {
     const process = profile.processes.find((p) => p.id === id)
     if (!process || PROCESS_CATALOG[process.kind].protected) return
-    setProfile((previous) => ({
-      ...previous,
-      processes: previous.processes.filter((p) => p.id !== id),
-      links: previous.links.filter((link) => link.process_id !== id),
-    }))
+    setProfile((previous) => removeDraftProcessLinks(previous, id))
     setMessage("Usunięto proces i jego połączenia.")
   }
   const linkProcess = profile.processes.find((p) => p.id === newLinkProcess)
@@ -291,10 +257,7 @@ export function IpoSetupPage({
     )
   }
   function removeLink(index: number) {
-    setProfile((previous) => ({
-      ...previous,
-      links: previous.links.filter((_, i) => i !== index),
-    }))
+    setProfile((previous) => removeDraftLink(previous, index))
   }
   function changeProfileId(id: string) {
     setProfile((p) => ({ ...p, profile_id: id }))
