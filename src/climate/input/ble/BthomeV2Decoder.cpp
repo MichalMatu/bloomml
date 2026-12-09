@@ -9,6 +9,13 @@ constexpr std::uint8_t kPacketIdObject = 0x00U;
 constexpr std::uint8_t kBatteryObject = 0x01U;
 constexpr std::uint8_t kTemperatureObject = 0x02U;
 constexpr std::uint8_t kHumidityObject = 0x03U;
+// Known widths cross-checked against GrowClip and ShellyLink. PVVX sends
+// voltage and binary metadata separately from climate samples.
+constexpr std::uint8_t kVoltageObject = 0x0CU;
+constexpr std::uint8_t kPowerObject = 0x10U;
+constexpr std::uint8_t kOpeningObject = 0x11U;
+constexpr std::uint8_t kShortHumidityObject = 0x2EU;
+constexpr std::uint8_t kShortTemperatureObject = 0x45U;
 constexpr std::uint8_t kServiceDataUuid16AdType = 0x16U;
 constexpr std::uint8_t kBthomeUuidLow = 0xD2U;
 constexpr std::uint8_t kBthomeUuidHigh = 0xFCU;
@@ -40,6 +47,8 @@ BthomeV2DecodeStatus decodeBthomeV2(const std::uint8_t* data, std::size_t size,
     const std::uint8_t object_id = data[offset++];
     switch (object_id) {
     case kPacketIdObject:
+    case kPowerObject:
+    case kOpeningObject:
       if (size - offset < 1U) {
         return BthomeV2DecodeStatus::TruncatedObject;
       }
@@ -52,13 +61,21 @@ BthomeV2DecodeStatus decodeBthomeV2(const std::uint8_t* data, std::size_t size,
       output.battery_pct = data[offset++];
       output.has_battery = true;
       break;
-    case kTemperatureObject: {
+    case kVoltageObject:
+      if (size - offset < 2U) {
+        return BthomeV2DecodeStatus::TruncatedObject;
+      }
+      offset += 2U;
+      break;
+    case kTemperatureObject:
+    case kShortTemperatureObject: {
       if (size - offset < 2U) {
         return BthomeV2DecodeStatus::TruncatedObject;
       }
       const auto raw = static_cast<std::int16_t>(readLe16(data + offset));
       offset += 2U;
-      output.temperature_c = static_cast<float>(raw) * 0.01F;
+      output.temperature_c =
+          static_cast<float>(raw) * (object_id == kShortTemperatureObject ? 0.1F : 0.01F);
       output.has_temperature = true;
       break;
     }
@@ -68,6 +85,13 @@ BthomeV2DecodeStatus decodeBthomeV2(const std::uint8_t* data, std::size_t size,
       }
       output.relative_humidity_pct = static_cast<float>(readLe16(data + offset)) * 0.01F;
       offset += 2U;
+      output.has_humidity = true;
+      break;
+    case kShortHumidityObject:
+      if (size - offset < 1U) {
+        return BthomeV2DecodeStatus::TruncatedObject;
+      }
+      output.relative_humidity_pct = static_cast<float>(data[offset++]);
       output.has_humidity = true;
       break;
     default:

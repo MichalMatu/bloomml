@@ -30,6 +30,37 @@ void testLiteGraphFixture() {
   assert(closeEnough(decoded.relative_humidity_pct, 55.5F));
 }
 
+void testPvvxKnownObjectsPreserveClimateAdmission() {
+  BthomeV2Measurement decoded{};
+  // ATC_4F24CD capture 2026-12-09; macOS name suffix is not independent MAC proof.
+  constexpr std::array<std::uint8_t, 10> metadata{
+      {0x40, 0x00, 0xce, 0x0c, 0xb4, 0x0f, 0x10, 0x00, 0x11, 0x01}};
+  assert(decodeBthomeV2(metadata.data(), metadata.size(), decoded) ==
+         BthomeV2DecodeStatus::MissingClimateMeasurement);
+  assert(!decoded.has_temperature && !decoded.has_humidity);
+  // ShellyLink generator regression for A4:C1:38:4F:24:CD.
+  constexpr std::array<std::uint8_t, 11> compact{
+      {0x40, 0x0c, 0xae, 0x0b, 0x45, 0xe1, 0x00, 0x2e, 58, 0x01, 99}};
+  assert(decodeBthomeV2(compact.data(), compact.size(), decoded) == BthomeV2DecodeStatus::Ok);
+  assert(closeEnough(decoded.temperature_c, 22.5F));
+  assert(closeEnough(decoded.relative_humidity_pct, 58.0F));
+  assert(decoded.has_battery && decoded.battery_pct == 99);
+  constexpr std::array<std::uint8_t, 6> negative{{0x40, 0x45, 0x85, 0xff, 0x2e, 50}};
+  assert(decodeBthomeV2(negative.data(), negative.size(), decoded) == BthomeV2DecodeStatus::Ok);
+  assert(closeEnough(decoded.temperature_c, -12.3F));
+  constexpr std::array<std::uint8_t, 6> invalid_rh{{0x40, 0x45, 0x85, 0xff, 0x2e, 101}};
+  assert(decodeBthomeV2(invalid_rh.data(), invalid_rh.size(), decoded) ==
+         BthomeV2DecodeStatus::MissingClimateMeasurement);
+  for (const std::uint8_t id : {0x0c, 0x10, 0x11, 0x45, 0x2e}) {
+    const std::array<std::uint8_t, 2> truncated{{0x40, id}};
+    assert(decodeBthomeV2(truncated.data(), truncated.size(), decoded) ==
+           BthomeV2DecodeStatus::TruncatedObject);
+  }
+  constexpr std::array<std::uint8_t, 7> unknown_tail{{0x40, 0x45, 0xe1, 0x00, 0x2e, 58, 0xfe}};
+  assert(decodeBthomeV2(unknown_tail.data(), unknown_tail.size(), decoded) ==
+         BthomeV2DecodeStatus::UnsupportedObject);
+}
+
 void testAdvertisementExtraction() {
   constexpr std::array<std::uint8_t, 11> advertisement{{
       0x02U,
@@ -126,6 +157,7 @@ void testDs3231OsfAndInvalidBcd() {
 
 int main() {
   testLiteGraphFixture();
+  testPvvxKnownObjectsPreserveClimateAdmission();
   testAdvertisementExtraction();
   testMalformedAndEncryptedDoNotDecode();
   testDs3231TrustedTime();

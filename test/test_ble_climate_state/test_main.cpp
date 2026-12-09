@@ -123,6 +123,25 @@ void testRejectedPacketsDoNotRefreshMeasurementFreshness() {
   assert(state.xiaomiRejectedCount() == 1U);
 }
 
+void testMetadataDoesNotRefreshClimate() {
+  BleClimateState state;
+  assert(state.configure("B8:59:CE:33:87:38", "A4:C1:38:4F:24:CD"));
+  assert(state.ingestNimbleAdvertisement(kXiaomiNimbleAddress.data(), kXiaomiAdvertisement.data(),
+                                         kXiaomiAdvertisement.size(),
+                                         1000U) == BleClimateIngestResult::MeasurementAccepted);
+  constexpr std::array<std::uint8_t, 14> metadata{
+      {13, 0x16, 0xd2, 0xfc, 0x40, 0x00, 0xce, 0x0c, 0xb4, 0x0f, 0x10, 0x00, 0x11, 0x01}};
+  assert(state.ingestNimbleAdvertisement(kXiaomiNimbleAddress.data(), metadata.data(),
+                                         metadata.size(),
+                                         32000U) == BleClimateIngestResult::PacketRejected);
+  BleClimateReading reading{};
+  assert(state.sampleXiaomi(32000U, reading));
+  assert(reading.valid_measurement_ms == 1000U && reading.age_ms == 31000U);
+  assert(reading.packet_seen_ms == 32000U && state.xiaomiAcceptedCount() == 1U);
+  assert(closeEnough(reading.temperature_c, 25.0F));
+  assert(closeEnough(reading.relative_humidity_pct, 55.5F));
+}
+
 void testCoherentDiagnosticSnapshot() {
   BleClimateState state;
   assert(state.configure("F7:5F:8D:0F:76:20", "A4:C1:38:4F:24:CD"));
@@ -236,6 +255,7 @@ void testInvalidConfigurationIsRejected() {
 int main() {
   testExactIdentityRoutesBothSensors();
   testRejectedPacketsDoNotRefreshMeasurementFreshness();
+  testMetadataDoesNotRefreshClimate();
   testCoherentDiagnosticSnapshot();
   testFrameCaptureRacePreservesRealAgeAndStrictSafetyRead();
   testReplacementSensorIdentityAndFreshness();
