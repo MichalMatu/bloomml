@@ -20,7 +20,6 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
-import { TabsContent } from "@/components/ui/tabs"
 import { DRIVER_CATALOG } from "@/domain/ipo-catalog"
 import type { DriverId } from "@/domain/ipo-catalog"
 import { DRIVER_IDS } from "@/domain/ipo-profile"
@@ -48,7 +47,7 @@ export function IpoDevicesTab({
   removeDevice: (id: string) => void
 }) {
   return (
-    <TabsContent value="devices">
+    <>
       <Card>
         <CardHeader>
           <CardTitle>Urządzenia</CardTitle>
@@ -190,6 +189,6 @@ export function IpoDevicesTab({
           </AppStyled>
         </AppStyled>
       </Card>
-    </TabsContent>
+    </>
   )
 }

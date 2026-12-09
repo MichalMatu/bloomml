@@ -30,4 +30,4 @@ export {
   AppStyled,
 } from "./app-chrome/index"
 
-export type { AppPageWidth } from "./app-chrome/index"
+export type { AppPageWidth, DashboardPage } from "./app-chrome/index"

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react"
+import { isIpoSection } from "@/config/ipo-sections"
+import type { DashboardPage } from "@/components/app-chrome"
 import { NativeDashboard } from "@/components/native-admin/dashboard"
 import { LocalSocketsOverview } from "@/components/native-admin/local-sockets-overview"
 
@@ -30,9 +32,7 @@ function NativeAdminPanel({
   onLogout?: () => void
   onSessionExpired?: () => void
 }) {
-  const [page, setPage] = useState<"status" | "sockets" | "ipo" | "network">(
-    "status"
-  )
+  const [page, setPage] = useState<DashboardPage>("status")
   const localHttp = window.location.protocol === "http:"
   const observe = localHttp && (page === "status" || page === "sockets")
   const { theme, setTheme } = useTheme()
@@ -113,8 +113,11 @@ function NativeAdminPanel({
         </div>
       )}
       {localHttp && page === "network" && <NativeNetworkPage />}
-      <div hidden={page !== "ipo"}>
-        <IpoSetupPage showResearchLinks={false} />
+      <div hidden={!isIpoSection(page)}>
+        <IpoSetupPage
+          showResearchLinks={false}
+          section={isIpoSection(page) ? page : "devices"}
+        />
       </div>
     </AppDashboardShell>
   )

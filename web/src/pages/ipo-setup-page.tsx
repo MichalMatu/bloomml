@@ -1,4 +1,7 @@
 import { useMemo, useRef, useState } from "react"
+import type { ReactNode } from "react"
+import { IPO_SECTION_LABELS } from "@/config/ipo-sections"
+import type { IpoSection } from "@/config/ipo-sections"
 import {
   removeDraftDevice,
   updateDraftSignalSource,
@@ -18,10 +21,11 @@ import {
   AppPageFooter,
   AppPageHeader,
   AppTabsList,
+  AppStyled,
 } from "@/components/app-chrome"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Tabs, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import {
   DRIVER_CATALOG,
   EFFECT_ROLE,
@@ -60,7 +64,8 @@ const idFromCount = (prefix: string, ids: readonly string[]): string => {
 
 export function IpoSetupPage({
   showResearchLinks = true,
-}: { showResearchLinks?: boolean } = {}) {
+  section,
+}: { showResearchLinks?: boolean; section?: IpoSection } = {}) {
   const [profile, setProfile] = useState<IpoProfileV2>(createDefaultIpoProfile)
   const [newDriver, setNewDriver] = useState<DriverId>("rf433.binary_socket")
   const [newOutputRole, setNewOutputRole] = useState<OutputRole>("exhaust_fan")
@@ -333,10 +338,89 @@ export function IpoSetupPage({
     )
   }
 
+  const panels: Record<IpoSection, ReactNode> = {
+    devices: (
+      <IpoDevicesTab
+        devices={profile.devices}
+        newDriver={newDriver}
+        setNewDriver={setNewDriver}
+        canAddDevice={canAddDevice}
+        addDevice={addDevice}
+        changeDevice={changeDevice}
+        deviceIsUsed={deviceIsUsed}
+        removeDevice={removeDevice}
+      />
+    ),
+    signals: (
+      <IpoSignalsTab
+        signals={profile.signals}
+        inputDevices={inputDevices}
+        updateSource={updateSource}
+      />
+    ),
+    outputs: (
+      <IpoOutputsTab
+        actuators={profile.actuators}
+        outputDevices={outputDevices}
+        newOutputRole={newOutputRole}
+        setNewOutputRole={setNewOutputRole}
+        canAddActuator={canAddActuator}
+        addActuator={addActuator}
+        changeActuator={changeActuator}
+        removeActuator={removeActuator}
+      />
+    ),
+    processes: (
+      <IpoProcessesTab
+        processes={profile.processes}
+        actuators={profile.actuators}
+        links={profile.links}
+        newProcessKind={newProcessKind}
+        setNewProcessKind={setNewProcessKind}
+        canAddProcess={canAddProcess}
+        addProcess={addProcess}
+        changeProcess={changeProcess}
+        removeProcess={removeProcess}
+        newLinkProcess={newLinkProcess}
+        setNewLinkProcess={setNewLinkProcess}
+        newLinkOutput={newLinkOutput}
+        setNewLinkOutput={setNewLinkOutput}
+        candidateEffect={candidateEffect}
+        canAddLink={canAddLink}
+        addLink={addLink}
+        removeLink={removeLink}
+      />
+    ),
+    targets: (
+      <IpoTargetsTab
+        profileId={profile.profile_id}
+        control={profile.control}
+        changeProfileId={changeProfileId}
+        updateControl={updateControl}
+        updateTarget={updateTarget}
+      />
+    ),
+    validation: (
+      <IpoValidationTab
+        profile={profile}
+        valid={valid}
+        errors={errors}
+        warnings={warnings}
+        firmwareReadiness={firmwareReadiness}
+        message={message}
+        importErrors={importErrors}
+        inputFile={inputFile}
+        downloadDraft={downloadDraft}
+        importFile={importFile}
+        resetProfile={resetProfile}
+      />
+    ),
+  }
+
   return (
     <AppPage width="wide">
       <AppPageHeader
-        title="BloomML · mapa IPO"
+        title={section ? IPO_SECTION_LABELS[section] : "BloomML · mapa IPO"}
         badges={
           <>
             <Badge variant="secondary">Profil v2</Badge>
@@ -372,80 +456,24 @@ export function IpoSetupPage({
         }
       />
 
-      <Tabs defaultValue="devices">
-        <AppTabsList>
-          <TabsTrigger value="devices">Urządzenia</TabsTrigger>
-          <TabsTrigger value="signals">Sygnały</TabsTrigger>
-          <TabsTrigger value="outputs">Wyjścia</TabsTrigger>
-          <TabsTrigger value="processes">Procesy</TabsTrigger>
-          <TabsTrigger value="targets">Cele</TabsTrigger>
-          <TabsTrigger value="validation">Profil</TabsTrigger>
-        </AppTabsList>
-        <IpoDevicesTab
-          devices={profile.devices}
-          newDriver={newDriver}
-          setNewDriver={setNewDriver}
-          canAddDevice={canAddDevice}
-          addDevice={addDevice}
-          changeDevice={changeDevice}
-          deviceIsUsed={deviceIsUsed}
-          removeDevice={removeDevice}
-        />
-        <IpoSignalsTab
-          signals={profile.signals}
-          inputDevices={inputDevices}
-          updateSource={updateSource}
-        />
-        <IpoOutputsTab
-          actuators={profile.actuators}
-          outputDevices={outputDevices}
-          newOutputRole={newOutputRole}
-          setNewOutputRole={setNewOutputRole}
-          canAddActuator={canAddActuator}
-          addActuator={addActuator}
-          changeActuator={changeActuator}
-          removeActuator={removeActuator}
-        />
-        <IpoProcessesTab
-          processes={profile.processes}
-          actuators={profile.actuators}
-          links={profile.links}
-          newProcessKind={newProcessKind}
-          setNewProcessKind={setNewProcessKind}
-          canAddProcess={canAddProcess}
-          addProcess={addProcess}
-          changeProcess={changeProcess}
-          removeProcess={removeProcess}
-          newLinkProcess={newLinkProcess}
-          setNewLinkProcess={setNewLinkProcess}
-          newLinkOutput={newLinkOutput}
-          setNewLinkOutput={setNewLinkOutput}
-          candidateEffect={candidateEffect}
-          canAddLink={canAddLink}
-          addLink={addLink}
-          removeLink={removeLink}
-        />
-        <IpoTargetsTab
-          profileId={profile.profile_id}
-          control={profile.control}
-          changeProfileId={changeProfileId}
-          updateControl={updateControl}
-          updateTarget={updateTarget}
-        />
-        <IpoValidationTab
-          profile={profile}
-          valid={valid}
-          errors={errors}
-          warnings={warnings}
-          firmwareReadiness={firmwareReadiness}
-          message={message}
-          importErrors={importErrors}
-          inputFile={inputFile}
-          downloadDraft={downloadDraft}
-          importFile={importFile}
-          resetProfile={resetProfile}
-        />
-      </Tabs>
+      {section ? (
+        <AppStyled layout="textSm">{panels[section]}</AppStyled>
+      ) : (
+        <Tabs defaultValue="devices">
+          <AppTabsList>
+            {Object.entries(IPO_SECTION_LABELS).map(([id, label]) => (
+              <TabsTrigger key={id} value={id}>
+                {label}
+              </TabsTrigger>
+            ))}
+          </AppTabsList>
+          {Object.entries(panels).map(([id, panel]) => (
+            <TabsContent key={id} value={id}>
+              {panel}
+            </TabsContent>
+          ))}
+        </Tabs>
+      )}
 
       <AppPageFooter>
         Źródło: <code>schemas/device-profile.v2.schema.json</code> ·

@@ -7,7 +7,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { TabsContent } from "@/components/ui/tabs"
 import type { IpoProfileV2 } from "@/domain/ipo-profile"
 import type { CrowPanelProfileReadiness } from "@/domain/ipo-board-readiness"
 
@@ -37,7 +36,7 @@ export function IpoValidationTab({
   resetProfile: () => void
 }) {
   return (
-    <TabsContent value="validation">
+    <>
       <Card>
         <CardHeader>
           <CardTitle>Walidacja i zapis</CardTitle>
@@ -171,6 +170,6 @@ export function IpoValidationTab({
           <AppErrorList errors={importErrors} />
         </AppStyled>
       </Card>
-    </TabsContent>
+    </>
   )
 }

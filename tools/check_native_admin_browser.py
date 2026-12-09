@@ -111,26 +111,28 @@ def navigate(page, label):
         expect(page.get_by_role("dialog")).to_be_visible()
     expect(button).to_be_visible()
     button.click()
+    if not page.evaluate("window.matchMedia('(max-width: 767px)').matches"):
+        expect(button).to_have_attribute("aria-pressed", "true")
     if page.evaluate("window.matchMedia('(max-width: 767px)').matches"):
         expect(page.get_by_role("dialog")).to_have_count(0)
 
 
 def ipo_roundtrip(page, name):
-    navigate(page, "IPO")
+    navigate(page, "Urządzenia")
     expect(page.get_by_text("Szkic offline · bez apply", exact=True)).to_be_visible()
-    page.get_by_role("tab", name="Profil", exact=True).click()
+    navigate(page, "Profil")
     expect(
         page.get_by_text("Profil mieści się w aktualnych możliwościach referencyjnej mapy Mint.")
     ).to_be_visible()
-    page.get_by_role("tab", name="Urządzenia", exact=True).click()
+    navigate(page, "Urządzenia")
     field = page.locator("#tp357_label")
     original = field.input_value()
     changed = "TP357 test offline " + name
     field.fill(changed)
     navigate(page, "Dashboard")
-    navigate(page, "IPO")
+    navigate(page, "Urządzenia")
     expect(field).to_have_value(changed)
-    page.get_by_role("tab", name="Profil", exact=True).click()
+    navigate(page, "Profil")
     with page.expect_download() as info:
         page.get_by_role("button", name="Pobierz DeviceProfile v2", exact=True).click()
     draft = json.loads(info.value.path().read_bytes())
@@ -143,21 +145,21 @@ def ipo_roundtrip(page, name):
         5,
     )
     page.get_by_role("button", name="Przywróć Mint", exact=True).click()
-    page.get_by_role("tab", name="Urządzenia", exact=True).click()
+    navigate(page, "Urządzenia")
     expect(field).to_have_value(original)
-    page.get_by_role("tab", name="Profil", exact=True).click()
+    navigate(page, "Profil")
     upload = page.locator('input[type="file"]')
     upload.set_input_files(
         {"name": "draft.json", "mimeType": "application/json", "buffer": json.dumps(draft).encode()}
     )
-    page.get_by_role("tab", name="Urządzenia", exact=True).click()
+    navigate(page, "Urządzenia")
     expect(field).to_have_value(changed)
-    page.get_by_role("tab", name="Profil", exact=True).click()
+    navigate(page, "Profil")
     upload.set_input_files(
         {"name": "bad.json", "mimeType": "application/json", "buffer": b"{invalid"}
     )
     expect(page.get_by_text("Import odrzucony.", exact=False)).to_be_visible()
-    page.get_by_role("tab", name="Urządzenia", exact=True).click()
+    navigate(page, "Urządzenia")
     expect(field).to_have_value(changed)
 
 
@@ -437,13 +439,21 @@ def run_layout(browser, assets):
                 for tab, marker in [
                     ("Dashboard", "Zegar RTC"),
                     ("Sockets", "Manual RF control (lab)"),
-                    ("IPO", "Szkic offline · bez apply"),
+                    ("Urządzenia", "Szkic offline · bez apply"),
+                    ("Sygnały", "Szkic offline · bez apply"),
+                    ("Wyjścia", "Szkic offline · bez apply"),
+                    ("Procesy", "Szkic offline · bez apply"),
+                    ("Cele", "Szkic offline · bez apply"),
+                    ("Profil", "Szkic offline · bez apply"),
                     ("Network", "Wi-Fi status"),
                 ]:
                     navigate(page, tab)
                     expect(
                         page.get_by_text(marker, exact=True).and_(page.locator(":visible"))
                     ).to_be_visible(timeout=12000)
+                    if tab in ("Urządzenia", "Sygnały", "Wyjścia", "Procesy", "Cele", "Profil"):
+                        expect(page.get_by_role("heading", name=tab, exact=True)).to_be_visible()
+                        expect(page.get_by_role("tablist")).to_have_count(0)
                     if tab == "Sockets":
                         expect(
                             page.get_by_text("Shelly 1", exact=True).and_(page.locator(":visible"))
@@ -464,7 +474,7 @@ def run_layout(browser, assets):
                 routes.verify(errors)
             finally:
                 context.close()
-    assert cases == 16, cases
+    assert cases == 36, cases
     assert not issues, issues
     print("LAYOUT_AUDIT_PASS", cases, flush=True)
 
@@ -557,7 +567,7 @@ def run_dialog(browser, assets):
 
             page.on("dialog", reject_native)
             page.goto(ORIGIN + "/", wait_until="domcontentloaded")
-            navigate(page, "IPO")
+            navigate(page, "Urządzenia")
             field = page.locator("#tp357_label")
             expect(field).to_be_visible()
             remove = (

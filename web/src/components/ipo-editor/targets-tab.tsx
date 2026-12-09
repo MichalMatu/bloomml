@@ -6,7 +6,6 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { TabsContent } from "@/components/ui/tabs"
 import type { IpoProfileV2, Targets } from "@/domain/ipo-profile"
 import { Pick } from "./pick"
 import { option } from "./select-option"
@@ -29,7 +28,7 @@ export function IpoTargetsTab({
   ) => void
 }) {
   return (
-    <TabsContent value="targets">
+    <>
       <Card>
         <CardHeader>
           <CardTitle>Cele i harmonogram</CardTitle>
@@ -193,6 +192,6 @@ export function IpoTargetsTab({
           </AppStyled>
         </AppStyled>
       </Card>
-    </TabsContent>
+    </>
   )
 }

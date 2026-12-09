@@ -6,7 +6,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { TabsContent } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
 import { OUTPUT_ROLES } from "@/domain/ipo-catalog"
 import type { OutputRole } from "@/domain/ipo-catalog"
@@ -35,7 +34,7 @@ export function IpoOutputsTab({
   removeActuator: (id: string) => void
 }) {
   return (
-    <TabsContent value="outputs">
+    <>
       <Card>
         <CardHeader>
           <CardTitle>Wyjścia</CardTitle>
@@ -153,6 +152,6 @@ export function IpoOutputsTab({
           </AppStyled>
         </AppStyled>
       </Card>
-    </TabsContent>
+    </>
   )
 }

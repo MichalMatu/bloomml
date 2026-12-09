@@ -3,6 +3,11 @@ import {
   LayoutDashboard,
   Plug,
   Workflow,
+  Cpu,
+  Radio,
+  PlugZap,
+  Target,
+  FileCheck,
   Wifi,
   SunMoon,
   LogOut,
@@ -14,6 +19,7 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -26,7 +32,10 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
-type DashboardPage = "status" | "sockets" | "ipo" | "network"
+import { IPO_SECTION_LABELS } from "@/config/ipo-sections"
+import type { IpoSection } from "@/config/ipo-sections"
+
+export type DashboardPage = "status" | "sockets" | "network" | IpoSection
 type DashboardShellProps = {
   page: DashboardPage
   onNavigate: (page: DashboardPage) => void
@@ -37,11 +46,40 @@ type DashboardShellProps = {
   children: ReactNode
 }
 
-const pages = [
-  { id: "status", label: "Dashboard", icon: LayoutDashboard },
-  { id: "sockets", label: "Sockets", icon: Plug },
-  { id: "ipo", label: "IPO", icon: Workflow },
-  { id: "network", label: "Network", icon: Wifi },
+const groups = [
+  {
+    label: "Podgląd",
+    pages: [
+      { id: "status", label: "Dashboard", icon: LayoutDashboard },
+      { id: "sockets", label: "Sockets", icon: Plug },
+    ],
+  },
+  {
+    label: "Urządzenia · szkic",
+    pages: [
+      { id: "devices", label: IPO_SECTION_LABELS.devices, icon: Cpu },
+      { id: "signals", label: IPO_SECTION_LABELS.signals, icon: Radio },
+      { id: "outputs", label: IPO_SECTION_LABELS.outputs, icon: PlugZap },
+    ],
+  },
+  {
+    label: "Automatyzacja · szkic",
+    pages: [
+      { id: "processes", label: IPO_SECTION_LABELS.processes, icon: Workflow },
+      { id: "targets", label: IPO_SECTION_LABELS.targets, icon: Target },
+    ],
+  },
+  {
+    label: "System",
+    pages: [
+      { id: "network", label: "Network", icon: Wifi },
+      {
+        id: "validation",
+        label: IPO_SECTION_LABELS.validation,
+        icon: FileCheck,
+      },
+    ],
+  },
 ] as const
 
 function DashboardNavigation({
@@ -72,28 +110,31 @@ function DashboardNavigation({
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarMenu>
-            {pages
-              .filter((item) => localHttp || item.id !== "network")
-              .map((item) => (
-                <SidebarMenuItem key={item.id}>
-                  <SidebarMenuButton
-                    isActive={page === item.id}
-                    aria-pressed={page === item.id}
-                    tooltip={item.label}
-                    onClick={() => {
-                      onNavigate(item.id)
-                      if (isMobile) setOpenMobile(false)
-                    }}
-                  >
-                    <item.icon />
-                    <span>{item.label}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-          </SidebarMenu>
-        </SidebarGroup>
+        {groups.map((group) => (
+          <SidebarGroup key={group.label}>
+            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            <SidebarMenu>
+              {group.pages
+                .filter((item) => localHttp || item.id !== "network")
+                .map((item) => (
+                  <SidebarMenuItem key={item.id}>
+                    <SidebarMenuButton
+                      isActive={page === item.id}
+                      aria-pressed={page === item.id}
+                      tooltip={item.label}
+                      onClick={() => {
+                        onNavigate(item.id)
+                        if (isMobile) setOpenMobile(false)
+                      }}
+                    >
+                      <item.icon />
+                      <span>{item.label}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+            </SidebarMenu>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>

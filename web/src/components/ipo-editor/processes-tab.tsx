@@ -6,7 +6,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { TabsContent } from "@/components/ui/tabs"
 import { Switch } from "@/components/ui/switch"
 import {
   EFFECT_LABELS,
@@ -57,7 +56,7 @@ export function IpoProcessesTab({
   removeLink: (index: number) => void
 }) {
   return (
-    <TabsContent value="processes">
+    <>
       <Card>
         <CardHeader>
           <CardTitle>Procesy</CardTitle>
@@ -205,6 +204,6 @@ export function IpoProcessesTab({
           </AppStyled>
         </AppStyled>
       </Card>
-    </TabsContent>
+    </>
   )
 }

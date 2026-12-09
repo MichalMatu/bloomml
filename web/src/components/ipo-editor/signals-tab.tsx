@@ -5,7 +5,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { TabsContent } from "@/components/ui/tabs"
 import { SIGNAL_ROLES, SIGNAL_ROLE_IDS } from "@/domain/ipo-catalog"
 import type { SignalRole } from "@/domain/ipo-catalog"
 import { inputChannels } from "@/domain/ipo-profile"
@@ -26,7 +25,7 @@ export function IpoSignalsTab({
   updateSource: (role: SignalRole, priority: number, selected: string) => void
 }) {
   return (
-    <TabsContent value="signals">
+    <>
       <Card>
         <CardHeader>
           <CardTitle>Sygnały</CardTitle>
@@ -92,6 +91,6 @@ export function IpoSignalsTab({
           })}
         </AppStyled>
       </Card>
-    </TabsContent>
+    </>
   )
 }
