@@ -12,6 +12,35 @@ and [NEXT_CHAT.md](NEXT_CHAT.md) for the current installed image, verified scope
 and next action. The prior HTTPS/A0–A2 plans and receipts below are historical
 unless explicitly reopened; their existing compile-only guards remain unchanged.
 
+## Local development preview with real readings — 2026-12-09
+
+The current MVP layout is accepted as a basis for further development. To develop
+without flashing ESP32 for each UI change, use the native Vite entry and the
+optional development-only read-only bridge. In the Mac's terminal, from the
+repository web directory:
+
+```sh
+BLOOMML_CONTROLLER_URL=http://192.168.0.19 pnpm exec vite --config vite.native-admin.config.ts --host 127.0.0.1 --port 5174 --strictPort
+```
+
+Replace the example address with the explicitly confirmed controller LAN IP if
+it changes. Alternatively set BLOOMML_CONTROLLER_URL in the ignored
+web/.env.development.local (configured locally on the development Mac). Open
+http://localhost:5174/native-admin.html and keep the terminal running. An
+existing operator-owned server should not be stopped by agent tasks. Local
+Agent rejects leaked detached processes; do not attempt to bypass that guard.
+
+The bridge forwards only GET status, Shelly, network and scan readback requests
+to the configured private IPv4 HTTP origin. It checks loopback callers and
+local host/origin, rejects writes and unknown API paths, does not forward
+credentials or follow redirects, bounds response size and timeout, and removes
+network setup/configuration authority in the preview. The production embedded
+bundle is unchanged; this is not a new firmware listener or control owner.
+If the controller is unreachable, measurements must remain unavailable.
+The development preview does not qualify network writes, manual RF operation,
+physical output state or continuous sensor freshness. See CURRENT_STATUS.md
+for the exact source and actual browser receipt.
+
 ## UX 2.0 source layout — 2026-12-08
 
 Native admin now composes the official shadcn dashboard-style sidebar, mobile Sheet, Tabs and AlertDialog with the existing Nova primitives. Dashboard shows climate readings and process/device evidence; Sockets owns detailed Shelly and output evidence, with manual RF lab controls separate. IPO is a six-tab draft-only editor; Network uses responsive cards. The existing API, authorization, safety gates and shared theme remain unchanged. See CURRENT_STATUS for offline qualification and package provenance. Source UX is not installed firmware; visual acceptance remains open.

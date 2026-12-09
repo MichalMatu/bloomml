@@ -2,6 +2,10 @@
 
 ## Current resumption point — 2026-12-09 (supersedes historical installed-image statements below)
 
+## Local live preview resumption — 2026-12-09
+
+MVP layout accepted as a basis for further work. Dev-only read-only bridge CLOSED_SCOPED at d4745eac242cb88c706863dbf40f3b807d23d32c; 203/203 tests, full publication gate, actual localhost browser rendering and unchanged embedded bundle verified. See CURRENT_STATUS.md for exact receipts and NATIVE_ADMIN.md for the run command. Continue using the operator-owned server at http://localhost:5174/native-admin.html; no detached Local Agent process, no flash for UI changes. No new task until specific feedback or approved scope. Prior full physical/visual/accessibility qualification, import race HOLD and hardware admission limits remain unchanged.
+
 ## UX3 resumption — 2026-12-09
 
 Functional screen cleanup CLOSED_SCOPED at 05a40b190dd723fd85a543168740041fd0461535. Final web gate 189/189; all six offline scenarios, 40/40 layout observations and mobile Escape/focus regression PASS; 42 synthetic screenshots captured against the exact published package. See [CURRENT_STATUS.md](CURRENT_STATUS.md) for the seven commits, evidence, retained local files and limitations. Visual acceptance remains OPEN; operator review the final local build/ux3-final-screen-review-20261209-v3 screenshots or http://localhost:5174/native-admin.html (verify the preview source before acceptance, do not stop the operator's process). No more routine UX tasks, passing-test repetition, speculative refactor or deployment without new feedback/scope. Keep the prior hardware boundaries and installed source; no waiver of H1, H2/H3, IPO or import race HOLD.
