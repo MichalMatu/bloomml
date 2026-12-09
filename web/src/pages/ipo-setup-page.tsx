@@ -1,36 +1,24 @@
 import { useMemo, useRef, useState } from "react"
+import { IpoOutputsTab } from "@/components/ipo-editor/outputs-tab"
+import { IpoProcessesTab } from "@/components/ipo-editor/processes-tab"
+import { IpoTargetsTab } from "@/components/ipo-editor/targets-tab"
+import { IpoValidationTab } from "@/components/ipo-editor/validation-tab"
 import { IpoDevicesTab } from "@/components/ipo-editor/devices-tab"
 import { IpoSignalsTab } from "@/components/ipo-editor/signals-tab"
-import { Pick } from "@/components/ipo-editor/pick"
-import { option } from "@/components/ipo-editor/select-option"
 import {
   AppActionRow,
-  AppErrorList,
-  AppFormField,
   AppPage,
   AppPageFooter,
   AppPageHeader,
-  AppStyled,
   AppTabsList,
 } from "@/components/app-chrome"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Switch } from "@/components/ui/switch"
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsTrigger } from "@/components/ui/tabs"
 import {
   DRIVER_CATALOG,
-  EFFECT_LABELS,
   EFFECT_ROLE,
-  OUTPUT_ROLES,
   PROCESS_CATALOG,
-  PROCESS_KIND_IDS,
 } from "@/domain/ipo-catalog"
 import type {
   DriverId,
@@ -302,6 +290,20 @@ export function IpoSetupPage({
       "Dodano powiązanie. Ostateczne żądania muszą przechodzić przez OutputSupervisor."
     )
   }
+  function removeLink(index: number) {
+    setProfile((previous) => ({
+      ...previous,
+      links: previous.links.filter((_, i) => i !== index),
+    }))
+  }
+  function changeProfileId(id: string) {
+    setProfile((p) => ({ ...p, profile_id: id }))
+  }
+  function resetProfile() {
+    setProfile(createDefaultIpoProfile())
+    setImportErrors([])
+    setMessage("Przywrócono przykładowy profil Mint IPO v2.")
+  }
   function updateControl(patch: Partial<IpoProfileV2["control"]>) {
     setProfile((previous) => ({
       ...previous,
@@ -431,616 +433,55 @@ export function IpoSetupPage({
           inputDevices={inputDevices}
           updateSource={updateSource}
         />
-        <TabsContent value="outputs">
-          <Card>
-            <CardHeader>
-              <CardTitle>Wyjścia</CardTitle>
-              <CardDescription>
-                Oddzielamy rolę (np. wyciąg) od fizycznego endpointu (np. RF433
-                socket:1). Można dodać kolejne kanały i funkcje, ale runtime w
-                tej chwili obsługuje tylko stałą mapę trzech gniazd. Stan
-                bezpieczny wyjścia to OFF.
-              </CardDescription>
-            </CardHeader>
-            <AppStyled as="CardContent" layout="spaceY4">
-              <AppStyled as="div" layout="gridGap3LgGridCols2">
-                {profile.actuators.map((a) => (
-                  <AppStyled
-                    key={a.id}
-                    as="div"
-                    layout="spaceY3RoundedLgBorderP3"
-                  >
-                    <AppStyled as="div" layout="flexItemsCenterJustifyBetween">
-                      <AppStyled as="p" layout="textSmFontSemibold">
-                        {a.id}
-                      </AppStyled>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => removeActuator(a.id)}
-                      >
-                        Usuń
-                      </Button>
-                    </AppStyled>
-                    <AppStyled as="div" layout="gridGap3SmGridCols2">
-                      <Pick
-                        id={a.id + "_role"}
-                        label="Funkcja"
-                        value={a.role}
-                        options={Object.entries(OUTPUT_ROLES).map(
-                          ([value, label]) => option(value, label)
-                        )}
-                        onChange={(v) =>
-                          changeActuator(a.id, { role: v as OutputRole })
-                        }
-                      />
-                      <Pick
-                        id={a.id + "_device"}
-                        label="Urządzenie fizyczne"
-                        value={a.device_id}
-                        options={outputDevices.map((d) =>
-                          option(d.id, d.label + " · " + d.locator)
-                        )}
-                        onChange={(v) => {
-                          const device = outputDevices.find((d) => d.id === v)
-                          const channel = device
-                            ? outputChannels(device.driver)[0]
-                            : undefined
-                          if (channel)
-                            changeActuator(a.id, { device_id: v, channel })
-                        }}
-                      />
-                      <AppFormField
-                        label="Minimum ON (ms)"
-                        htmlFor={a.id + "_on"}
-                      >
-                        <Input
-                          id={a.id + "_on"}
-                          type="number"
-                          min={0}
-                          max={3600000}
-                          step={1000}
-                          value={a.min_on_ms}
-                          onChange={(e) =>
-                            changeActuator(a.id, {
-                              min_on_ms: Number(e.target.value),
-                            })
-                          }
-                        />
-                      </AppFormField>
-                      <AppFormField
-                        label="Minimum OFF (ms)"
-                        htmlFor={a.id + "_off"}
-                      >
-                        <Input
-                          id={a.id + "_off"}
-                          type="number"
-                          min={0}
-                          max={3600000}
-                          step={1000}
-                          value={a.min_off_ms}
-                          onChange={(e) =>
-                            changeActuator(a.id, {
-                              min_off_ms: Number(e.target.value),
-                            })
-                          }
-                        />
-                      </AppFormField>
-                    </AppStyled>
-                    <AppStyled as="p" layout="textXsTextMutedForeground">
-                      Kanał: {a.channel} · fail-safe OFF · bez bezpośrednich
-                      komend GPIO/RF
-                    </AppStyled>
-                  </AppStyled>
-                ))}
-              </AppStyled>
-              <AppStyled as="div" layout="flexFlexWrapItemsEndGap3">
-                <AppStyled as="div" layout="minW48Flex1">
-                  <Pick
-                    id="new_output_role"
-                    label="Funkcja nowego wyjścia"
-                    value={newOutputRole}
-                    options={Object.entries(OUTPUT_ROLES).map(
-                      ([value, label]) => option(value, label)
-                    )}
-                    onChange={(value) => setNewOutputRole(value as OutputRole)}
-                  />
-                </AppStyled>
-                <Button
-                  type="button"
-                  disabled={!canAddActuator || outputDevices.length === 0}
-                  onClick={addActuator}
-                >
-                  Dodaj wyjście
-                </Button>
-              </AppStyled>
-            </AppStyled>
-          </Card>
-        </TabsContent>
-        <TabsContent value="processes">
-          <Card>
-            <CardHeader>
-              <CardTitle>Procesy</CardTitle>
-              <CardDescription>
-                Jeden wentylator może realizować żądania od temperatury,
-                wilgotności i ochrony CO₂. Dla zgodnych efektów propozycje łączy
-                arbiter MAX, natomiast Safety i OutputSupervisor mają
-                nadrzędność. ML Shadow nie wysyła komend.
-              </CardDescription>
-            </CardHeader>
-            <AppStyled as="CardContent" layout="spaceY4">
-              <AppStyled as="div" layout="gridGap2LgGridCols2">
-                {profile.processes.map((p) => {
-                  const definition = PROCESS_CATALOG[p.kind]
-                  return (
-                    <AppStyled
-                      key={p.id}
-                      as="div"
-                      layout="flexItemsCenterJustifyBetweenGap3RoundedLgBorderP3"
-                    >
-                      <div>
-                        <AppStyled as="p" layout="textSmFontMedium">
-                          {definition.label}
-                        </AppStyled>
-                        <AppStyled as="p" layout="textXsTextMutedForeground">
-                          {p.id} · {definition.status}{" "}
-                          {definition.protected
-                            ? "· zabezpieczenie nieusuwalne"
-                            : ""}
-                        </AppStyled>
-                      </div>
-                      <AppStyled as="div" layout="flexItemsCenterGap2">
-                        <Switch
-                          aria-label={"Proces: " + p.id}
-                          checked={p.enabled}
-                          disabled={definition.protected}
-                          onCheckedChange={(enabled) =>
-                            changeProcess(p.id, { enabled })
-                          }
-                        />
-                        {!definition.protected ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={() => removeProcess(p.id)}
-                          >
-                            Usuń
-                          </Button>
-                        ) : null}
-                      </AppStyled>
-                    </AppStyled>
-                  )
-                })}
-              </AppStyled>
-              <AppStyled as="div" layout="flexFlexWrapItemsEndGap3">
-                <AppStyled as="div" layout="minW48Flex1">
-                  <Pick
-                    id="new_process_kind"
-                    label="Nowy typ procesu"
-                    value={newProcessKind}
-                    options={PROCESS_KIND_IDS.map((id) =>
-                      option(
-                        id,
-                        PROCESS_CATALOG[id].label +
-                          (PROCESS_CATALOG[id].status === "proposed"
-                            ? " · planowany"
-                            : "")
-                      )
-                    )}
-                    onChange={(value) =>
-                      setNewProcessKind(value as ProcessKind)
-                    }
-                  />
-                </AppStyled>
-                <Button
-                  type="button"
-                  disabled={!canAddProcess}
-                  onClick={addProcess}
-                >
-                  Dodaj proces
-                </Button>
-              </AppStyled>
-              <AppStyled as="div" layout="spaceY2">
-                <AppStyled as="p" layout="fontSemibold">
-                  Mapa powiązań
-                </AppStyled>
-                {profile.links.map((link, index) => (
-                  <AppStyled
-                    key={index}
-                    as="div"
-                    layout="flexItemsCenterJustifyBetweenGap3RoundedLgBorderPx3Py2"
-                  >
-                    <AppStyled as="p" layout="textSm">
-                      <strong>
-                        {profile.processes.find((p) => p.id === link.process_id)
-                          ?.id ?? link.process_id}
-                      </strong>
-                      {" → "}
-                      {EFFECT_LABELS[link.effect]}
-                      {" → "}
-                      <strong>
-                        {profile.actuators.find(
-                          (a) => a.id === link.actuator_id
-                        )?.id ?? link.actuator_id}
-                      </strong>
-                    </AppStyled>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() =>
-                        setProfile((previous) => ({
-                          ...previous,
-                          links: previous.links.filter((_, i) => i !== index),
-                        }))
-                      }
-                    >
-                      Usuń
-                    </Button>
-                  </AppStyled>
-                ))}
-              </AppStyled>
-              <AppStyled
-                as="div"
-                layout="gridItemsEndGap3LgGridColsCustom1fr1frAuto"
-              >
-                <Pick
-                  id="link_process"
-                  label="Proces"
-                  value={newLinkProcess}
-                  options={profile.processes.map((p) =>
-                    option(p.id, PROCESS_CATALOG[p.kind].label)
-                  )}
-                  onChange={setNewLinkProcess}
-                />
-                <Pick
-                  id="link_output"
-                  label="Wyjście"
-                  value={newLinkOutput}
-                  options={profile.actuators.map((a) =>
-                    option(a.id, a.id + " · " + OUTPUT_ROLES[a.role])
-                  )}
-                  onChange={setNewLinkOutput}
-                />
-                <Button
-                  type="button"
-                  disabled={!candidateEffect || !canAddLink}
-                  onClick={addLink}
-                >
-                  {candidateEffect
-                    ? "Połącz: " + EFFECT_LABELS[candidateEffect]
-                    : "Niekompatybilne"}
-                </Button>
-              </AppStyled>
-            </AppStyled>
-          </Card>
-        </TabsContent>
-        <TabsContent value="targets">
-          <Card>
-            <CardHeader>
-              <CardTitle>Cele i harmonogram</CardTitle>
-              <CardDescription>
-                Nastawy procesu, nie komendy dla przekaźników. VPD liczymy z
-                T/RH. CO₂ jest obecnie monitorowany, bez aktywnego dozowania;
-                zabezpieczenia termiczne lampy są nieedytowalne.
-              </CardDescription>
-            </CardHeader>
-            <AppStyled as="CardContent" layout="spaceY4">
-              <AppStyled as="div" layout="gridGap3MdGridCols4">
-                <AppFormField label="Profil ID" htmlFor="ipo_profile_id">
-                  <Input
-                    id="ipo_profile_id"
-                    value={profile.profile_id}
-                    onChange={(e) =>
-                      setProfile((p) => ({ ...p, profile_id: e.target.value }))
-                    }
-                  />
-                </AppFormField>
-                <Pick
-                  id="humidity_mode_v2"
-                  label="Tryb wilgotności"
-                  value={profile.control.humidity_mode}
-                  options={[option("RH", "RH (%)"), option("VPD", "VPD (kPa)")]}
-                  onChange={(mode) =>
-                    updateControl({ humidity_mode: mode as "RH" | "VPD" })
-                  }
-                />
-                <AppFormField label="Początek dnia (godz.)" htmlFor="ipo_day">
-                  <Input
-                    id="ipo_day"
-                    type="number"
-                    min={0}
-                    max={23}
-                    step={1}
-                    value={profile.control.schedule.day_start_hour}
-                    onChange={(e) =>
-                      updateControl({
-                        schedule: {
-                          ...profile.control.schedule,
-                          day_start_hour: Number(e.target.value),
-                        },
-                      })
-                    }
-                  />
-                </AppFormField>
-                <AppFormField label="Początek nocy (godz.)" htmlFor="ipo_night">
-                  <Input
-                    id="ipo_night"
-                    type="number"
-                    min={0}
-                    max={23}
-                    step={1}
-                    value={profile.control.schedule.night_start_hour}
-                    onChange={(e) =>
-                      updateControl({
-                        schedule: {
-                          ...profile.control.schedule,
-                          night_start_hour: Number(e.target.value),
-                        },
-                      })
-                    }
-                  />
-                </AppFormField>
-              </AppStyled>
-              <AppStyled as="div" layout="gridGap3MdGridCols2">
-                {(["day", "night"] as const).map((period) => (
-                  <AppStyled
-                    key={period}
-                    as="div"
-                    layout="gridGap3RoundedLgBorderP3"
-                  >
-                    <AppStyled as="p" layout="fontSemibold">
-                      {period === "day" ? "Dzień" : "Noc"}
-                    </AppStyled>
-                    <AppFormField
-                      label="Temperatura (°C)"
-                      htmlFor={"ipo_t_" + period}
-                    >
-                      <Input
-                        id={"ipo_t_" + period}
-                        type="number"
-                        min={10}
-                        max={40}
-                        step={0.5}
-                        value={
-                          profile.control.targets[period].air_temperature_c
-                        }
-                        onChange={(e) =>
-                          updateTarget(
-                            period,
-                            "air_temperature_c",
-                            Number(e.target.value)
-                          )
-                        }
-                      />
-                    </AppFormField>
-                    <AppFormField
-                      label={
-                        profile.control.humidity_mode === "RH"
-                          ? "RH (%)"
-                          : "VPD (kPa)"
-                      }
-                      htmlFor={"ipo_h_" + period}
-                    >
-                      <Input
-                        id={"ipo_h_" + period}
-                        type="number"
-                        min={profile.control.humidity_mode === "RH" ? 20 : 0.2}
-                        max={profile.control.humidity_mode === "RH" ? 90 : 3.5}
-                        step={profile.control.humidity_mode === "RH" ? 1 : 0.1}
-                        value={
-                          profile.control.humidity_mode === "RH"
-                            ? profile.control.targets[period]
-                                .relative_humidity_pct
-                            : profile.control.targets[period].air_vpd_kpa
-                        }
-                        onChange={(e) =>
-                          updateTarget(
-                            period,
-                            profile.control.humidity_mode === "RH"
-                              ? "relative_humidity_pct"
-                              : "air_vpd_kpa",
-                            Number(e.target.value)
-                          )
-                        }
-                      />
-                    </AppFormField>
-                    <Pick
-                      id={"ipo_co2_enabled_" + period}
-                      label="Regulacja CO₂"
-                      value={
-                        profile.control.targets[period].co2_enabled
-                          ? "on"
-                          : "off"
-                      }
-                      options={[
-                        option("off", "Wyłączona"),
-                        option("on", "Włączona"),
-                      ]}
-                      onChange={(value) =>
-                        updateTarget(period, "co2_enabled", value === "on")
-                      }
-                    />
-                    {profile.control.targets[period].co2_enabled && (
-                      <AppFormField
-                        label="Cel CO₂ (ppm)"
-                        htmlFor={"ipo_co2_" + period}
-                      >
-                        <Input
-                          id={"ipo_co2_" + period}
-                          type="number"
-                          min={400}
-                          max={1700}
-                          step={50}
-                          value={profile.control.targets[period].co2_ppm ?? 900}
-                          onChange={(e) =>
-                            updateTarget(
-                              period,
-                              "co2_ppm",
-                              Number(e.target.value)
-                            )
-                          }
-                        />
-                      </AppFormField>
-                    )}
-                  </AppStyled>
-                ))}
-              </AppStyled>
-              <AppStyled as="p" layout="textXsTextMutedForeground">
-                Czujniki mają flagi valid/age; brak lub stary odczyt nie oznacza
-                zero. Obecne firmware nie realizuje jeszcze przełączania źródeł
-                ani nastaw z profilu v2. Lamp safety: trip ≥28°C; recovery ≤26°C
-                przez 10 min.
-              </AppStyled>
-            </AppStyled>
-          </Card>
-        </TabsContent>
-        <TabsContent value="validation">
-          <Card>
-            <CardHeader>
-              <CardTitle>Walidacja i zapis</CardTitle>
-              <CardDescription>
-                Eksport v2 i jawny import/migracja v1. Firmware posiada NVS i
-                readback v2; ten edytor jest offline. Fizyczne apply pozostaje
-                niedostępne.
-              </CardDescription>
-            </CardHeader>
-            <AppStyled as="CardContent" layout="spaceY4">
-              <AppStyled as="div" layout="gridGap3MdGridCols4">
-                <AppStyled as="div" layout="roundedLgBorderP3">
-                  <AppStyled as="p" layout="text2xlFontSemibold">
-                    {profile.devices.length}
-                  </AppStyled>
-                  <AppStyled as="p" layout="textXsTextMutedForeground">
-                    Urządzenia
-                  </AppStyled>
-                </AppStyled>
-                <AppStyled as="div" layout="roundedLgBorderP3">
-                  <AppStyled as="p" layout="text2xlFontSemibold">
-                    {profile.signals.length}
-                  </AppStyled>
-                  <AppStyled as="p" layout="textXsTextMutedForeground">
-                    Role sygnałów
-                  </AppStyled>
-                </AppStyled>
-                <AppStyled as="div" layout="roundedLgBorderP3">
-                  <AppStyled as="p" layout="text2xlFontSemibold">
-                    {profile.actuators.length}
-                  </AppStyled>
-                  <AppStyled as="p" layout="textXsTextMutedForeground">
-                    Wyjścia
-                  </AppStyled>
-                </AppStyled>
-                <AppStyled as="div" layout="roundedLgBorderP3">
-                  <AppStyled as="p" layout="text2xlFontSemibold">
-                    {profile.links.length}
-                  </AppStyled>
-                  <AppStyled as="p" layout="textXsTextMutedForeground">
-                    Powiązania IPO
-                  </AppStyled>
-                </AppStyled>
-              </AppStyled>
-              {valid ? (
-                <AppStyled as="p" layout="textSmFontMedium">
-                  Graf i dane szkicu: poprawne strukturalnie. To NIE jest
-                  kwalifikacja do sterowania sprzętem.
-                </AppStyled>
-              ) : (
-                <AppErrorList errors={errors} />
-              )}
-              <AppStyled as="div" layout="spaceY2RoundedLgBorderP3">
-                <AppStyled as="p" layout="textSmFontSemibold">
-                  Zgodność z obecnym firmware CrowPanel
-                </AppStyled>
-                <AppStyled as="p" layout="textSmTextMutedForeground">
-                  {firmwareReadiness.matchesCurrentFirmware
-                    ? "Profil mieści się w aktualnych możliwościach referencyjnej mapy Mint."
-                    : firmwareReadiness.structurallyValid
-                      ? "Poprawny szkic IPO, niezgodny z aktualnym firmware."
-                      : "Szkic zawiera błędy strukturalne."}{" "}
-                  Rozmiar JSON: {firmwareReadiness.jsonBytes} bajtów. Aktywacja
-                  na urządzeniu: niedostępna; brak kwalifikowanego apply.
-                </AppStyled>
-                {!firmwareReadiness.matchesCurrentFirmware ? (
-                  <details>
-                    <AppStyled
-                      as="summary"
-                      layout="cursorPointerTextSmFontMedium"
-                    >
-                      Przyczyny niezgodności ({firmwareReadiness.reasons.length}
-                      )
-                    </AppStyled>
-                    <AppStyled
-                      as="ul"
-                      layout="mt2ListDiscSpaceY1Pl5TextSmTextMutedForeground"
-                    >
-                      {firmwareReadiness.reasons.map((reason) => (
-                        <li key={reason}>{reason}</li>
-                      ))}
-                    </AppStyled>
-                  </details>
-                ) : null}
-              </AppStyled>
-              <AppStyled as="details" layout="roundedLgBorderP3">
-                <AppStyled as="summary" layout="cursorPointerTextSmFontMedium">
-                  Zastrzeżenia sprzętowe i gotowość
-                </AppStyled>
-                <AppStyled
-                  as="ul"
-                  layout="mt2ListDiscSpaceY1Pl5TextSmTextMutedForeground"
-                >
-                  {warnings.map((w) => (
-                    <li key={w}>{w}</li>
-                  ))}
-                </AppStyled>
-              </AppStyled>
-              <AppStyled as="p" layout="textSmTextMutedForeground">
-                Profil NIE jest zastosowany. Brak danych z fizycznego
-                urządzenia, brak potwierdzonych stanów RF433. Zabezpieczenia i
-                wyjścia należą nadal wyłącznie do aktywnego firmware.
-              </AppStyled>
-              <AppActionRow>
-                <Button type="button" disabled={!valid} onClick={downloadDraft}>
-                  Pobierz DeviceProfile v2
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => inputFile.current?.click()}
-                >
-                  Wczytaj v2 lub migruj v1
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    setProfile(createDefaultIpoProfile())
-                    setImportErrors([])
-                    setMessage("Przywrócono przykładowy profil Mint IPO v2.")
-                  }}
-                >
-                  Przywróć Mint
-                </Button>
-                <input
-                  ref={inputFile}
-                  type="file"
-                  hidden
-                  accept=".json,application/json"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    e.target.value = ""
-                    if (file) void importFile(file)
-                  }}
-                />
-              </AppActionRow>
-              {message ? (
-                <AppStyled as="p" layout="textSmTextMutedForeground">
-                  {message}
-                </AppStyled>
-              ) : null}
-              <AppErrorList errors={importErrors} />
-            </AppStyled>
-          </Card>
-        </TabsContent>
+        <IpoOutputsTab
+          actuators={profile.actuators}
+          outputDevices={outputDevices}
+          newOutputRole={newOutputRole}
+          setNewOutputRole={setNewOutputRole}
+          canAddActuator={canAddActuator}
+          addActuator={addActuator}
+          changeActuator={changeActuator}
+          removeActuator={removeActuator}
+        />
+        <IpoProcessesTab
+          processes={profile.processes}
+          actuators={profile.actuators}
+          links={profile.links}
+          newProcessKind={newProcessKind}
+          setNewProcessKind={setNewProcessKind}
+          canAddProcess={canAddProcess}
+          addProcess={addProcess}
+          changeProcess={changeProcess}
+          removeProcess={removeProcess}
+          newLinkProcess={newLinkProcess}
+          setNewLinkProcess={setNewLinkProcess}
+          newLinkOutput={newLinkOutput}
+          setNewLinkOutput={setNewLinkOutput}
+          candidateEffect={candidateEffect}
+          canAddLink={canAddLink}
+          addLink={addLink}
+          removeLink={removeLink}
+        />
+        <IpoTargetsTab
+          profileId={profile.profile_id}
+          control={profile.control}
+          changeProfileId={changeProfileId}
+          updateControl={updateControl}
+          updateTarget={updateTarget}
+        />
+        <IpoValidationTab
+          profile={profile}
+          valid={valid}
+          errors={errors}
+          warnings={warnings}
+          firmwareReadiness={firmwareReadiness}
+          message={message}
+          importErrors={importErrors}
+          inputFile={inputFile}
+          downloadDraft={downloadDraft}
+          importFile={importFile}
+          resetProfile={resetProfile}
+        />
       </Tabs>
 
       <AppPageFooter>
