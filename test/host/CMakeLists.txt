@@ -684,6 +684,16 @@ add_test(NAME stage28d_output_intent_parity_tests COMMAND stage28d_output_intent
 add_test(NAME tp357_decoder_tests COMMAND tp357_decoder_tests)
 add_test(NAME stage27_telemetry_tests COMMAND stage27_telemetry_tests)
 add_test(NAME ble_climate_state_tests COMMAND ble_climate_state_tests)
+add_executable(ble_discovery_tests
+  "${PROJECT_ROOT}/test/test_ble_discovery/test_main.cpp"
+  "${PROJECT_ROOT}/src/climate/input/ble/BleDiscoveryRegistry.cpp"
+  "${PROJECT_ROOT}/src/climate/input/ble/Tp357Decoder.cpp"
+  "${PROJECT_ROOT}/src/climate/input/ble/BthomeV2Decoder.cpp")
+target_include_directories(ble_discovery_tests PRIVATE
+  "${PROJECT_ROOT}/src" "${PROJECT_ROOT}/lib/environment_control/src")
+target_compile_features(ble_discovery_tests PRIVATE cxx_std_17)
+target_compile_options(ble_discovery_tests PRIVATE -Wall -Wextra -Wpedantic)
+add_test(NAME ble_discovery_tests COMMAND ble_discovery_tests)
 add_test(NAME stage27_native_inputs_tests COMMAND stage27_native_inputs_tests)
 add_test(NAME stage27_fault_freshness_tests COMMAND stage27_fault_freshness_tests)
 add_test(NAME stage27_file_durability_tests COMMAND stage27_file_durability_tests)

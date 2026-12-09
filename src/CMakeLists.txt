@@ -178,6 +178,7 @@ elseif(GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs")
       "climate/input/ble/Tp357Decoder.cpp"
       "climate/input/ble/BleClimateState.cpp"
       "climate/input/ble/BleClimateScanner.cpp"
+      "climate/input/ble/BleDiscoveryRegistry.cpp"
       "climate/input/rtc/Ds3231Codec.cpp"
       "climate/input/i2c/NativeI2cBus.cpp"
       "climate/input/sensors/Scd41InsideSource.cpp"

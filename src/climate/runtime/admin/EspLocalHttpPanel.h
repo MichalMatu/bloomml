@@ -1,5 +1,6 @@
 #pragma once
 
+#include "climate/input/ble/BleClimateScanner.h"
 #include "climate/runtime/admin/NativeAdminAssets.h"
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
 #include "climate/runtime/admin/LocalRfCommandAdmission.h"
@@ -20,8 +21,9 @@ namespace growbox::app::climate_io::runtime::admin {
 class EspLocalHttpPanel final {
 public:
   EspLocalHttpPanel(RuntimeWifiProvisioningTask& wifi, const CycleSnapshotMailbox& status,
-                    const ShellyMeterSnapshot* meters = nullptr) noexcept
-      : wifi_(wifi), status_(status), meters_(meters) {}
+                    const ShellyMeterSnapshot* meters = nullptr,
+                    const native::BleClimateScanner* discovery = nullptr) noexcept
+      : wifi_(wifi), status_(status), meters_(meters), discovery_(discovery) {}
   static constexpr std::uint32_t taskStackBytes() noexcept {
     return 4096U;
   }
@@ -62,6 +64,7 @@ private:
   RuntimeWifiProvisioningTask& wifi_;
   const CycleSnapshotMailbox& status_;
   const ShellyMeterSnapshot* const meters_;
+  const native::BleClimateScanner* const discovery_;
   ServerOwner owner_{};
   httpd_handle_t handle_{};
   TaskHandle_t task_{};

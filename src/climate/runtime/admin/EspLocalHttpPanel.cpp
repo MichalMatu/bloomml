@@ -1,4 +1,5 @@
 #include "climate/runtime/admin/EspLocalHttpPanel.h"
+#include "climate/runtime/admin/BleDiscoveryJson.h"
 
 #include "climate/runtime/network/LocalWifiConfigRequest.h"
 #include <algorithm>
@@ -369,6 +370,19 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
     if (!size || !fresh) {
       if (httpd_resp_set_status(request, "503 Service Unavailable") == ESP_OK)
         (void)httpd_resp_sendstr(request, "Meter data unavailable");
+    } else if (httpd_resp_set_type(request, "application/json") == ESP_OK)
+      (void)httpd_resp_send(request, self.response_, size);
+  } else if (target == "/api/v1/ble/discovery") {
+    native::BleDiscoverySnapshot view{};
+    const auto size =
+        self.discovery_ && self.discovery_->readDiscovery(view)
+            ? encodeBleDiscovery(view, self.discovery_->scanning(), self.response_, kResponseBytes)
+            : 0U;
+    if (admitted() != service)
+      return ESP_FAIL;
+    if (!size) {
+      if (httpd_resp_set_status(request, "503 Service Unavailable") == ESP_OK)
+        (void)httpd_resp_sendstr(request, "BLE discovery unavailable");
     } else if (httpd_resp_set_type(request, "application/json") == ESP_OK)
       (void)httpd_resp_send(request, self.response_, size);
   } else if (target == "/api/v1/status") {

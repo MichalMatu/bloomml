@@ -21,6 +21,10 @@ BleClimateScanner::~BleClimateScanner() {
   if (g_instance == this) {
     g_instance = nullptr;
   }
+#ifdef BLOOMML_LOCAL_HTTP
+  if (discovery_mutex_ != nullptr)
+    vSemaphoreDelete(discovery_mutex_);
+#endif
   if (mutex_ != nullptr) {
     vSemaphoreDelete(mutex_);
   }
@@ -46,6 +50,9 @@ bool BleClimateScanner::begin(const char* tp357_inside_mac,
     return false;
   }
 
+#ifdef BLOOMML_LOCAL_HTTP
+  discovery_mutex_ = xSemaphoreCreateMutex(); // optional observer; failure cannot block control
+#endif
   g_instance = this;
   configured_ = true;
   ble_hs_cfg.sync_cb = &BleClimateScanner::onSync;
@@ -102,6 +109,18 @@ int BleClimateScanner::gapEvent(struct ble_gap_event* event, void* context) {
   }
   if (event->type == BLE_GAP_EVENT_DISC) {
     self->handleAdvertisement(event->disc.addr.val, event->disc.data, event->disc.length_data);
+#ifdef BLOOMML_LOCAL_HTTP
+    if (self->discovery_mutex_ != nullptr) {
+      if (xSemaphoreTake(self->discovery_mutex_, 0U) == pdTRUE) {
+        self->discovery_.observe(event->disc.addr.val, event->disc.addr.type, event->disc.data,
+                                 event->disc.length_data, event->disc.rssi,
+                                 monotonicMilliseconds());
+        xSemaphoreGive(self->discovery_mutex_);
+      } else {
+        self->discovery_lock_drops_.fetch_add(1U, std::memory_order_relaxed);
+      }
+    }
+#endif
   } else if (event->type == BLE_GAP_EVENT_DISC_COMPLETE) {
     self->scan_complete_count_.fetch_add(1U, std::memory_order_relaxed);
     self->scan_restart_count_.fetch_add(1U, std::memory_order_relaxed);
@@ -120,6 +139,18 @@ void BleClimateScanner::handleAdvertisement(const std::uint8_t* address, const s
   static_cast<void>(state_.ingestNimbleAdvertisement(address, data, size, monotonicMilliseconds()));
   xSemaphoreGive(mutex_);
 }
+
+#ifdef BLOOMML_LOCAL_HTTP
+bool BleClimateScanner::readDiscovery(BleDiscoverySnapshot& output) const noexcept {
+  output = {};
+  if (discovery_mutex_ == nullptr || xSemaphoreTake(discovery_mutex_, 0U) != pdTRUE)
+    return false;
+  discovery_.snapshot(monotonicMilliseconds(), output);
+  output.lock_drops = discovery_lock_drops_.load(std::memory_order_relaxed);
+  xSemaphoreGive(discovery_mutex_);
+  return true;
+}
+#endif
 
 bool BleClimateScanner::sampleTp357(std::uint64_t monotonic_ms,
                                     BleClimateReading& output) const noexcept {

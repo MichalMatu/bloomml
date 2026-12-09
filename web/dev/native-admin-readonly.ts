@@ -7,6 +7,7 @@ const readPaths = new Set([
   "/api/v1/shelly",
   "/api/v1/network",
   "/api/v1/network/scan",
+  "/api/v1/ble/discovery",
 ])
 
 export function controllerOrigin(value: string): string {

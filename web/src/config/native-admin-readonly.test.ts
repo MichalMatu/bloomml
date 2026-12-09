@@ -59,7 +59,7 @@ describe("native-admin local read-only bridge", () => {
     ])
       expect(() => controllerOrigin(value)).toThrow()
   })
-  it.each(["/api/v1/status", "/api/v1/shelly", "/api/v1/network/scan"])(
+  it.each(["/api/v1/status", "/api/v1/shelly", "/api/v1/network/scan", "/api/v1/ble/discovery"])(
     "forwards a read without credentials: %s",
     async (path) => {
       const r = await run(path, {
@@ -93,6 +93,7 @@ describe("native-admin local read-only bridge", () => {
   })
   it.each([
     ["/api/v1/status", "POST"],
+    ["/api/v1/ble/discovery", "POST"],
     ["/api/v1/network/config", "GET"],
     ["/api/v1/network/config", "POST"],
     ["/api/v1/network/scan", "POST"],

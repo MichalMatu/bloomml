@@ -1,6 +1,9 @@
 #pragma once
 
 #include "climate/input/ble/BleClimateState.h"
+#ifdef BLOOMML_LOCAL_HTTP
+#include "climate/input/ble/BleDiscoveryRegistry.h"
+#endif
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -27,6 +30,10 @@ public:
   // On failure output is empty, with neither sample marked valid.
   bool readDiagnostics(std::uint64_t monotonic_ms,
                        BleClimateDiagnosticSnapshot& output) const noexcept;
+
+#ifdef BLOOMML_LOCAL_HTTP
+  bool readDiscovery(BleDiscoverySnapshot& output) const noexcept;
+#endif
 
   bool configured() const noexcept {
     return configured_;
@@ -74,6 +81,12 @@ private:
 
   mutable SemaphoreHandle_t mutex_ = nullptr;
   BleClimateState state_{};
+#ifdef BLOOMML_LOCAL_HTTP
+  // Separate nonblocking observer guard; never extend the control-state guard.
+  SemaphoreHandle_t discovery_mutex_ = nullptr;
+  BleDiscoveryRegistry discovery_{};
+  std::atomic<std::uint32_t> discovery_lock_drops_{0U};
+#endif
   bool configured_ = false;
   std::atomic_bool scanning_{false};
   std::atomic<std::uint32_t> scan_start_count_{0U};
