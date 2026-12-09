@@ -89,7 +89,7 @@ bool BleClimateScanner::startScan() noexcept {
   // duration, but allow radio scheduling gaps. NimBLE units are 0.625 ms.
   // Do not change sensor validity, age limits or lamp-safety policy.
   params.itvl = BLE_GAP_SCAN_ITVL_MS(60);
-  params.window = BLE_GAP_SCAN_WIN_MS(30);
+  params.window = BLE_GAP_SCAN_WIN_MS(45);
 #endif
   const int error =
       ble_gap_disc(own_address_type, BLE_HS_FOREVER, &params, &BleClimateScanner::gapEvent, this);
