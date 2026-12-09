@@ -371,6 +371,46 @@ LAYOUT_MEASURE = """() => {
 }"""
 
 
+def run_dashboard(browser, assets):
+    for name, viewport in VIEWPORTS.items():
+        context = browser.new_context(viewport=viewport, locale="pl-PL", service_workers="block")
+        try:
+            payloads = synthetic_payloads()
+            decision = payloads["/api/v1/status"]["cycle"]["decision"]
+            decision["rule_safe"] = {"exhaust_fan": 0.25}
+            decision["ml_safe"] = {"exhaust_fan": 0.5}
+            routes = OfflineRoutes(
+                assets, {path: lambda path=path: payloads[path] for path in payloads}
+            )
+            context.route("**/*", routes.handle)
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(ORIGIN + "/", wait_until="domcontentloaded")
+            expect(page.get_by_text("24 °C", exact=True)).to_be_visible(timeout=12000)
+            expect(page.get_by_text("Stan zabezpieczeń", exact=True)).to_be_visible()
+            expect(
+                page.get_by_text("boot_locked · actuator_fault_latched", exact=True)
+            ).to_be_visible()
+            expect(page.get_by_text("ML Shadow", exact=True)).to_be_visible()
+            detail = page.get_by_text("Wyciąg (Rule / Shadow)", exact=True)
+            expect(detail).to_be_hidden()
+            summary = page.get_by_text("Porównanie Rule / Shadow", exact=True)
+            expect(summary).to_be_visible()
+            summary.focus()
+            page.keyboard.press("Enter")
+            expect(detail).to_be_visible()
+            expect(detail.locator("..").locator("dd")).to_have_text("25% / 50%")
+            summary.focus()
+            page.keyboard.press("Enter")
+            expect(detail).to_be_hidden()
+            expect(page.get_by_text("Stan zabezpieczeń", exact=True)).to_be_visible()
+            routes.verify(errors)
+            print("OFFLINE_DASHBOARD_HIERARCHY_PASS", name, flush=True)
+        finally:
+            context.close()
+
+
 def run_layout(browser, assets):
     cases = 0
     issues = []
@@ -559,7 +599,7 @@ def main():
     parser.add_argument(
         "--scenario",
         action="append",
-        choices=("ipo", "inventory", "layout", "network", "dialog"),
+        choices=("ipo", "inventory", "layout", "network", "dialog", "dashboard"),
         help="Repeat to select focused scenarios; default runs all.",
     )
     args = parser.parse_args()
@@ -576,6 +616,7 @@ def main():
                 "ipo": run_ipo,
                 "inventory": run_inventory,
                 "layout": run_layout,
+                "dashboard": run_dashboard,
                 "network": run_network,
                 "dialog": run_dialog,
             }

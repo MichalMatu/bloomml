@@ -42,7 +42,7 @@ export type NativeStatusEvidence = {
 export type StatusSection = {
   kind?: "output"
   title: string
-  rows: { label: string; value: string }[]
+  rows: { label: string; value: string; detail?: true }[]
 }
 
 export function projectDeviceSections(
@@ -129,7 +129,7 @@ export function projectNativeStatus(evidence: NativeStatusEvidence | null): Stat
         const rule = policyLevel(decision?.rule_safe?.[role])
         const shadow = decision?.mode === "ml_shadow" && !decision.authoritative_ml && decision.runtime_status === "ok"
           ? policyLevel(decision.ml_safe?.[role]) : unavailable
-        return row(label + " (Rule / Shadow)", rule === unavailable && shadow === unavailable ? unavailable : rule + " / " + shadow)
+        return { ...row(label + " (Rule / Shadow)", rule === unavailable && shadow === unavailable ? unavailable : rule + " / " + shadow), detail: true as const }
       }),
     ] },
     ...(endpoints?.length ? endpoints.map(endpointSection) : [{ kind: "output" as const, title: "Wyjścia", rows: [
