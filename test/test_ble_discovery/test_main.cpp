@@ -79,4 +79,38 @@ int main() {
   assert(encodeBleDiscovery(view, false, json.data(), json.size()) > 0);
   assert(std::strstr(json.data(), "\"max_valid_gap_ms\":31000"));
   assert(std::strstr(json.data(), "\"reported_battery_pct\":null"));
+  // Each rejected advertisement leaves the last valid measurement intact.
+  const std::array<std::uint8_t, 5> version{{4, 0x16, 0xd2, 0xfc, 0x20}};
+  const std::array<std::uint8_t, 5> encrypted{{4, 0x16, 0xd2, 0xfc, 0x41}};
+  const std::array<std::uint8_t, 6> truncated{{5, 0x16, 0xd2, 0xfc, 0x40, 0x02}};
+  const std::array<std::uint8_t, 6> unsupported{{5, 0x16, 0xd2, 0xfc, 0x40, 0xfe}};
+  const std::array<std::uint8_t, 5> missing{{4, 0x16, 0xd2, 0xfc, 0x40}};
+  auto reject = [&](const auto& packet, std::uint64_t time) {
+    bthome.observe(mac.data(), 0, packet.data(), packet.size(), -60, time);
+  };
+  reject(irrelevant, 33000);
+  reject(version, 34000);
+  reject(encrypted, 35000);
+  reject(truncated, 36000);
+  reject(unsupported, 37000);
+  reject(missing, 38000);
+  bthome.snapshot(39000, view);
+  const auto& diagnostic = view.devices[0];
+  assert(diagnostic.accepted == 1 && diagnostic.rejected == 6 && diagnostic.packets == 7);
+  assert(diagnostic.last_valid_ms == 1000 && diagnostic.last_seen_ms == 38000);
+  for (std::size_t i = 0; i < diagnostic.bthome_reject_reasons.size(); ++i)
+    assert(diagnostic.bthome_reject_reasons[i] ==
+           (i == static_cast<std::size_t>(BthomeRejectReason::TooShort) ? 0U : 1U));
+  assert(encodeBleDiscovery(view, false, json.data(), json.size()) > 0);
+  assert(std::strstr(json.data(), "\"no_service_data\":1"));
+  assert(std::strstr(json.data(), "\"unsupported_object\":1"));
+  assert(std::strstr(json.data(), "\"missing_climate_measurement\":1"));
+  // Full capacity with maximum-width diagnostic counters still fits the existing test buffer.
+  auto full = view;
+  full.count = full.devices.size();
+  for (auto& device : full.devices) {
+    device = diagnostic;
+    device.bthome_reject_reasons.fill(0xffffffffU);
+  }
+  assert(encodeBleDiscovery(full, true, json.data(), json.size()) > 0);
 }

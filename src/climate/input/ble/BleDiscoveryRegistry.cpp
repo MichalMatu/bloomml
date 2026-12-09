@@ -44,6 +44,7 @@ struct DecodedClimate {
   float humidity = 0.0F;
   bool has_battery = false;
   std::uint8_t battery = 0U;
+  BthomeRejectReason reason = BthomeRejectReason::MissingClimateMeasurement;
 };
 
 bool decode(DiscoveredClimateKind kind, const std::uint8_t* data, std::size_t size,
@@ -59,9 +60,33 @@ bool decode(DiscoveredClimateKind kind, const std::uint8_t* data, std::size_t si
   const std::uint8_t* payload = nullptr;
   std::size_t length = 0U;
   BthomeV2Measurement value{};
-  if (!findBthomeV2ServiceData(data, size, payload, length) ||
-      decodeBthomeV2(payload, length, value) != BthomeV2DecodeStatus::Ok ||
-      !value.has_temperature || !value.has_humidity)
+  if (!findBthomeV2ServiceData(data, size, payload, length)) {
+    result.reason = BthomeRejectReason::NoServiceData;
+    return false;
+  }
+  switch (decodeBthomeV2(payload, length, value)) {
+  case BthomeV2DecodeStatus::Ok:
+    break;
+  case BthomeV2DecodeStatus::TooShort:
+    result.reason = BthomeRejectReason::TooShort;
+    return false;
+  case BthomeV2DecodeStatus::UnsupportedVersion:
+    result.reason = BthomeRejectReason::UnsupportedVersion;
+    return false;
+  case BthomeV2DecodeStatus::Encrypted:
+    result.reason = BthomeRejectReason::Encrypted;
+    return false;
+  case BthomeV2DecodeStatus::TruncatedObject:
+    result.reason = BthomeRejectReason::TruncatedObject;
+    return false;
+  case BthomeV2DecodeStatus::UnsupportedObject:
+    result.reason = BthomeRejectReason::UnsupportedObject;
+    return false;
+  case BthomeV2DecodeStatus::MissingClimateMeasurement:
+    result.reason = BthomeRejectReason::MissingClimateMeasurement;
+    return false;
+  }
+  if (!value.has_temperature || !value.has_humidity)
     return false;
   result = {value.temperature_c, value.relative_humidity_pct, value.has_battery, value.battery_pct};
   return true;
@@ -85,6 +110,8 @@ void record(BleDiscoveredClimate& entry, const DecodedClimate& value, bool valid
   }
   if (!valid) {
     increment(entry.rejected);
+    if (entry.kind == DiscoveredClimateKind::BthomeV2)
+      increment(entry.bthome_reject_reasons[static_cast<std::size_t>(value.reason)]);
     return;
   }
   if (entry.accepted != 0U)

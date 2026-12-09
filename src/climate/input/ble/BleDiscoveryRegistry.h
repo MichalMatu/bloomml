@@ -9,6 +9,18 @@ namespace growbox::app::climate_io::native {
 // Diagnostic observer only. No selection, configuration or control authority.
 enum class DiscoveredClimateKind : std::uint8_t { Tp357, Tp357s, BthomeV2 };
 
+// Diagnostic-only reasons. No effect on decoder acceptance or measurement age.
+enum class BthomeRejectReason : std::uint8_t {
+  NoServiceData,
+  TooShort,
+  UnsupportedVersion,
+  Encrypted,
+  TruncatedObject,
+  UnsupportedObject,
+  MissingClimateMeasurement,
+  Count
+};
+
 struct BleDiscoveredClimate {
   std::array<std::uint8_t, 6> mac{};
   std::uint8_t address_type = 0U;
@@ -16,6 +28,8 @@ struct BleDiscoveredClimate {
   std::uint32_t packets = 0U;
   std::uint32_t accepted = 0U;
   std::uint32_t rejected = 0U;
+  std::array<std::uint32_t, static_cast<std::size_t>(BthomeRejectReason::Count)>
+      bthome_reject_reasons{};
   std::uint64_t first_seen_ms = 0U;
   std::uint64_t last_seen_ms = 0U;
   std::uint64_t last_valid_ms = 0U;

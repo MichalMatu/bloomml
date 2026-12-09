@@ -58,6 +58,23 @@ inline void writeDiscoveryDevice(StatusJsonWriter& w, const native::BleDiscovere
   w.raw(",");
   w.key("rejected");
   w.integer(e.rejected);
+  if (e.kind == native::DiscoveredClimateKind::BthomeV2) {
+    constexpr const char* names[] = {
+        "no_service_data",  "too_short",          "unsupported_version",        "encrypted",
+        "truncated_object", "unsupported_object", "missing_climate_measurement"};
+    static_assert(sizeof(names) / sizeof(names[0]) ==
+                  static_cast<std::size_t>(native::BthomeRejectReason::Count));
+    w.raw(",");
+    w.key("bthome_reject_reasons");
+    w.raw("{");
+    for (std::size_t i = 0; i < e.bthome_reject_reasons.size(); ++i) {
+      if (i)
+        w.raw(",");
+      w.key(names[i]);
+      w.integer(e.bthome_reject_reasons[i]);
+    }
+    w.raw("}");
+  }
   w.raw(",");
   w.key("observed_ms");
   w.integer(now - e.first_seen_ms);
