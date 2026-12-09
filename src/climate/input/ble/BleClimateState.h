@@ -43,6 +43,10 @@ public:
     return configured_;
   }
 
+  // Read only immutable boot-configured identities. Configure must finish
+  // before the scanner starts and must not run concurrently with this call.
+  bool isConfiguredTarget(const std::uint8_t* nimble_address) const noexcept;
+
   BleClimateIngestResult ingestNimbleAdvertisement(const std::uint8_t* nimble_address,
                                                    const std::uint8_t* advertisement,
                                                    std::size_t advertisement_size,

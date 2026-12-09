@@ -117,6 +117,8 @@ int main() {
   full.scan_restarts = 3U;
   full.scan_completes = 4U;
   full.adv_lock_drops = 5U;
+  full.advertisements = 10000U;
+  full.non_target_advertisements = 9800U;
   assert(encodeBleDiscovery(full, true, json.data(), json.size()) > 0);
   assert(std::strstr(json.data(), "\"scanner\":{"));
   assert(std::strstr(json.data(), "\"scan_starts\":4294967295"));
@@ -124,4 +126,6 @@ int main() {
   assert(std::strstr(json.data(), "\"scan_restarts\":3"));
   assert(std::strstr(json.data(), "\"scan_completes\":4"));
   assert(std::strstr(json.data(), "\"adv_lock_drops\":5"));
+  assert(std::strstr(json.data(), "\"advertisements\":10000"));
+  assert(std::strstr(json.data(), "\"non_target_advertisements\":9800"));
 }

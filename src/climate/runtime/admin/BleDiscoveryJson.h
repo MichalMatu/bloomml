@@ -150,6 +150,12 @@ inline std::size_t encodeBleDiscovery(const native::BleDiscoverySnapshot& view, 
   w.raw(",");
   w.key("adv_lock_drops");
   w.integer(view.adv_lock_drops);
+  w.raw(",");
+  w.key("advertisements");
+  w.integer(view.advertisements);
+  w.raw(",");
+  w.key("non_target_advertisements");
+  w.integer(view.non_target_advertisements);
   w.raw("},");
   w.key("devices");
   w.raw("[");

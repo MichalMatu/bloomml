@@ -86,6 +86,8 @@ private:
   SemaphoreHandle_t discovery_mutex_ = nullptr;
   BleDiscoveryRegistry discovery_{};
   std::atomic<std::uint32_t> discovery_lock_drops_{0U};
+  std::atomic<std::uint32_t> advertisement_count_{0U};
+  std::atomic<std::uint32_t> non_target_count_{0U};
 #endif
   bool configured_ = false;
   std::atomic_bool scanning_{false};

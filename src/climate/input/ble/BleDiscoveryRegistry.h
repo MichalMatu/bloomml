@@ -56,6 +56,8 @@ struct BleDiscoverySnapshot {
   std::uint32_t scan_restarts = 0U;
   std::uint32_t scan_completes = 0U;
   std::uint32_t adv_lock_drops = 0U;
+  std::uint32_t advertisements = 0U;
+  std::uint32_t non_target_advertisements = 0U;
 };
 
 // Single writer, externally synchronized; fixed boot-local capacity.

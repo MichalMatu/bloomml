@@ -108,7 +108,16 @@ int BleClimateScanner::gapEvent(struct ble_gap_event* event, void* context) {
     return 0;
   }
   if (event->type == BLE_GAP_EVENT_DISC) {
-    self->handleAdvertisement(event->disc.addr.val, event->disc.data, event->disc.length_data);
+    // Ignore unrelated addresses before acquiring the control-state mutex.
+    // The independently guarded discovery observer still sees all advertisements.
+    const bool target = self->state_.isConfiguredTarget(event->disc.addr.val);
+    if (target)
+      self->handleAdvertisement(event->disc.addr.val, event->disc.data, event->disc.length_data);
+#ifdef BLOOMML_LOCAL_HTTP
+    self->advertisement_count_.fetch_add(1U, std::memory_order_relaxed);
+    if (!target)
+      self->non_target_count_.fetch_add(1U, std::memory_order_relaxed);
+#endif
 #ifdef BLOOMML_LOCAL_HTTP
     if (self->discovery_mutex_ != nullptr) {
       if (xSemaphoreTake(self->discovery_mutex_, 0U) == pdTRUE) {
@@ -153,6 +162,8 @@ bool BleClimateScanner::readDiscovery(BleDiscoverySnapshot& output) const noexce
   output.scan_restarts = scanRestartCount();
   output.scan_completes = scanCompleteCount();
   output.adv_lock_drops = advertisementLockDropCount();
+  output.advertisements = advertisement_count_.load(std::memory_order_relaxed);
+  output.non_target_advertisements = non_target_count_.load(std::memory_order_relaxed);
   return true;
 }
 #endif

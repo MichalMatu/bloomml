@@ -73,6 +73,11 @@ bool BleClimateState::configure(const char* tp357_inside_mac,
   return true;
 }
 
+bool BleClimateState::isConfiguredTarget(const std::uint8_t* nimble_address) const noexcept {
+  return configured_ && (matchesNimbleAddress(tp357_.canonical_mac, nimble_address) ||
+                         matchesNimbleAddress(xiaomi_.canonical_mac, nimble_address));
+}
+
 BleClimateIngestResult BleClimateState::ingestNimbleAdvertisement(
     const std::uint8_t* nimble_address, const std::uint8_t* advertisement,
     std::size_t advertisement_size, std::uint64_t monotonic_ms) noexcept {

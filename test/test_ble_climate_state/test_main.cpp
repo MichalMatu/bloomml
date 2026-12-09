@@ -243,6 +243,25 @@ void testReplacementSensorIdentityAndFreshness() {
   assert(closeEnough(reading.temperature_c, 25.0F));
 }
 
+void testEarlyFilterMatchesOnlyConfiguredIdentities() {
+  BleClimateState state;
+  constexpr std::array<std::uint8_t, 6> replacement{{0x38U, 0x87U, 0x33U, 0xCEU, 0x59U, 0xB8U}};
+  assert(!state.isConfiguredTarget(replacement.data()));
+  assert(state.configure("B8:59:CE:33:87:38", "A4:C1:38:4F:24:CD"));
+  assert(state.isConfiguredTarget(replacement.data()));
+  assert(state.isConfiguredTarget(kXiaomiNimbleAddress.data()));
+  assert(!state.isConfiguredTarget(kTp357NimbleAddress.data()));
+  assert(!state.isConfiguredTarget(nullptr));
+  for (unsigned i = 0; i < 100; ++i) {
+    auto unrelated = kWrongAddress;
+    unrelated[0] = static_cast<std::uint8_t>(i);
+    assert(!state.isConfiguredTarget(unrelated.data()));
+  }
+  assert(state.tp357PacketCount() == 0U && state.xiaomiPacketCount() == 0U);
+  assert(!state.configure("invalid", "invalid"));
+  assert(!state.isConfiguredTarget(replacement.data()));
+}
+
 void testInvalidConfigurationIsRejected() {
   BleClimateState state;
   assert(!state.configure("F7:5F:8D:0F:76:20", "F7:5F:8D:0F:76:20"));
@@ -259,6 +278,7 @@ int main() {
   testCoherentDiagnosticSnapshot();
   testFrameCaptureRacePreservesRealAgeAndStrictSafetyRead();
   testReplacementSensorIdentityAndFreshness();
+  testEarlyFilterMatchesOnlyConfiguredIdentities();
   testInvalidConfigurationIsRejected();
   return 0;
 }
