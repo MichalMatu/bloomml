@@ -88,8 +88,11 @@ bool BleClimateScanner::startScan() noexcept {
   // Local HTTP coexistence candidate: keep passive scanning continuous in
   // duration, but allow radio scheduling gaps. NimBLE units are 0.625 ms.
   // Do not change sensor validity, age limits or lamp-safety policy.
-  params.itvl = BLE_GAP_SCAN_ITVL_MS(60);
-  params.window = BLE_GAP_SCAN_WIN_MS(30);
+  // Matched-duty radio comparison with GrowClip's passive 160/80 ms
+  // scan timing. Keep continuous duration and duplicate handling unchanged.
+  // Hardware continuity and Wi-Fi coexistence must be verified separately.
+  params.itvl = BLE_GAP_SCAN_ITVL_MS(160);
+  params.window = BLE_GAP_SCAN_WIN_MS(80);
 #endif
   const int error =
       ble_gap_disc(own_address_type, BLE_HS_FOREVER, &params, &BleClimateScanner::gapEvent, this);
