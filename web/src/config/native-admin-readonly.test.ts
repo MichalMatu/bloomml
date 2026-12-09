@@ -1,0 +1,133 @@
+import type { IncomingMessage, ServerResponse } from "node:http"
+import { describe, expect, it, vi } from "vitest"
+import {
+  controllerOrigin,
+  readonlyControllerMiddleware,
+} from "../../dev/native-admin-readonly"
+
+describe("native-admin local read-only bridge", () => {
+  function request(
+    url: string,
+    method = "GET",
+    headers: Record<string, string | undefined> = {},
+    remoteAddress = "127.0.0.1"
+  ) {
+    const req = {
+      url,
+      method,
+      headers: { host: "localhost:5174", ...headers },
+      socket: { remoteAddress },
+    } as unknown as IncomingMessage
+    const res = { statusCode: 0, setHeader: vi.fn(), end: vi.fn() }
+    const next = vi.fn()
+    return { req, res, next }
+  }
+  async function run(
+    url: string,
+    options: {
+      method?: string
+      headers?: Record<string, string | undefined>
+      remote?: string
+      response?: Response
+      failure?: boolean
+    } = {}
+  ) {
+    const r = request(url, options.method, options.headers, options.remote)
+    const upstream = vi.fn<typeof fetch>()
+    if (options.failure) upstream.mockRejectedValue(new Error("offline"))
+    else
+      upstream.mockResolvedValue(
+        options.response ?? Response.json({ generation: 1 })
+      )
+    await readonlyControllerMiddleware("http://192.168.1.10", upstream)(
+      r.req,
+      r.res as unknown as ServerResponse,
+      r.next
+    )
+    return { ...r, upstream }
+  }
+  it("accepts only private IPv4 HTTP origins", () => {
+    expect(controllerOrigin("http://192.168.1.10")).toBe("http://192.168.1.10")
+    for (const value of [
+      "https://192.168.1.10",
+      "http://example.com",
+      "http://127.0.0.1",
+      "http://192.168.1.10:81",
+      "http://192.168.1.10/api",
+      "http://user@192.168.1.10",
+      "http://192.168.1.10/?x=1",
+    ])
+      expect(() => controllerOrigin(value)).toThrow()
+  })
+  it.each(["/api/v1/status", "/api/v1/shelly", "/api/v1/network/scan"])(
+    "forwards a read without credentials: %s",
+    async (path) => {
+      const r = await run(path, {
+        headers: { cookie: "secret", authorization: "secret" },
+      })
+      expect(r.res.statusCode).toBe(200)
+      expect(r.upstream).toHaveBeenCalledWith(
+        "http://192.168.1.10" + path,
+        expect.objectContaining({
+          method: "GET",
+          headers: { Accept: "application/json" },
+          credentials: "omit",
+          redirect: "error",
+        })
+      )
+    }
+  )
+  it("never grants network setup authority", async () => {
+    const r = await run("/api/v1/network", {
+      response: Response.json({
+        setup_access: true,
+        configuration_available: true,
+        sta_ip: "192.168.1.10",
+      }),
+    })
+    expect(JSON.parse(r.res.end.mock.calls[0][0])).toEqual({
+      setup_access: false,
+      configuration_available: false,
+      sta_ip: "192.168.1.10",
+    })
+  })
+  it.each([
+    ["/api/v1/status", "POST"],
+    ["/api/v1/network/config", "GET"],
+    ["/api/v1/network/config", "POST"],
+    ["/api/v1/network/scan", "POST"],
+    ["/api/v1/sockets", "GET"],
+    ["/api/v1/status?x=1", "GET"],
+  ])("blocks %s %s without contacting the device", async (path, method) => {
+    const r = await run(path, { method })
+    expect(r.res.statusCode).toBe(403)
+    expect(r.upstream).not.toHaveBeenCalled()
+  })
+  it("blocks non-local callers, mismatched origins and GET bodies", async () => {
+    for (const options of [
+      { remote: "192.168.1.20" },
+      { headers: { host: "example.com" } },
+      { headers: { origin: "http://localhost:9000" } },
+      { headers: { "content-length": "1" } },
+    ]) {
+      const r = await run("/api/v1/status", options)
+      expect(r.res.statusCode).toBe(403)
+      expect(r.upstream).not.toHaveBeenCalled()
+    }
+  })
+  it("returns an explicit failure, never invented measurements", async () => {
+    for (const options of [
+      { failure: true },
+      { response: new Response("<html/>") },
+      { response: Response.json({ value: "x".repeat(65537) }) },
+    ]) {
+      const r = await run("/api/v1/status", options)
+      expect(r.res.statusCode).toBe(502)
+    }
+  })
+  it("does not intercept assets", async () => {
+    const r = await run("/native-admin.html")
+    expect(r.next).toHaveBeenCalledOnce()
+    expect(r.upstream).not.toHaveBeenCalled()
+  })
+})
