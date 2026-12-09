@@ -37,7 +37,7 @@ export function IpoOutputsTab({
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Wyjścia</CardTitle>
+          <CardTitle>Mapowanie wyjść</CardTitle>
           <CardDescription>
             Oddzielamy rolę (np. wyciąg) od fizycznego endpointu (np. RF433
             socket:1). Można dodać kolejne kanały i funkcje, ale runtime w tej

@@ -480,6 +480,28 @@ def run_layout(browser, assets):
                         break
                     page.get_by_role("button", name="Change theme").click()
                 expect(page.locator("html")).to_have_class(re.compile(r"\b" + theme + r"\b"))
+                trigger = page.get_by_role("button", name="Toggle Sidebar")
+                if viewport["width"] < 768:
+                    trigger.click()
+                    dialog = page.get_by_role("dialog")
+                    expect(dialog).to_be_visible()
+                    menu_button = dialog.get_by_role("button", name="Dashboard", exact=True)
+                    menu_button.focus()
+                    expect(menu_button).to_be_focused()
+                    page.keyboard.press("Escape")
+                    expect(dialog).to_have_count(0)
+                    print("MOBILE_MENU_ESCAPE_PASS", theme, flush=True)
+                    expect(trigger).to_be_focused()
+                    print("MOBILE_MENU_FOCUS_RETURN_PASS", theme, flush=True)
+                    navigate(page, "Diagnostyka")
+                    expect(trigger).to_be_focused()
+                    print("MOBILE_MENU_NAVIGATION_FOCUS_RETURN_PASS", theme, flush=True)
+                else:
+                    trigger.click()
+                    expect(
+                        page.get_by_role("button", name="Diagnostyka", exact=True)
+                    ).to_be_visible()
+                    trigger.click()
                 for tab, marker in [
                     ("Dashboard", "Stan zabezpieczeń"),
                     ("Diagnostyka", "Zegar RTC"),
@@ -499,6 +521,11 @@ def run_layout(browser, assets):
                     if tab in ("Urządzenia", "Sygnały", "Wyjścia", "Procesy", "Cele", "Profil"):
                         expect(page.get_by_role("heading", name=tab, exact=True)).to_be_visible()
                         expect(page.get_by_role("tablist")).to_have_count(0)
+                        expect(
+                            page.locator('[data-slot="card-title"]')
+                            .filter(has_text=re.compile("^" + tab + "$"))
+                            .and_(page.locator(":visible"))
+                        ).to_have_count(0)
                     if tab == "Sockets":
                         expect(
                             page.get_by_text("Shelly 1", exact=True).and_(page.locator(":visible"))

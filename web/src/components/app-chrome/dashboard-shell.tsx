@@ -1,3 +1,4 @@
+import { useRef } from "react"
 import type { ReactNode } from "react"
 import {
   LayoutDashboard,
@@ -92,15 +93,24 @@ function DashboardNavigation({
   theme,
   onThemeChange,
   onLogout,
-}: Omit<DashboardShellProps, "children">) {
-  const { isMobile, setOpenMobile } = useSidebar()
+  onMobileCloseAutoFocus,
+}: Omit<DashboardShellProps, "children"> & {
+  onMobileCloseAutoFocus: (event: Event) => void
+}) {
+  const { isMobile, state, setOpenMobile } = useSidebar()
+  const showTooltip = !isMobile && state === "collapsed"
   return (
-    <Sidebar variant="inset" collapsible="icon">
+    <Sidebar
+      variant="inset"
+      collapsible="icon"
+      onMobileCloseAutoFocus={onMobileCloseAutoFocus}
+    >
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              tooltip="BloomML"
+              tooltip={showTooltip ? "BloomML" : undefined}
+              aria-label="BloomML"
               onClick={() => {
                 onNavigate("status")
                 if (isMobile) setOpenMobile(false)
@@ -128,7 +138,8 @@ function DashboardNavigation({
                     <SidebarMenuButton
                       isActive={page === item.id}
                       aria-pressed={page === item.id}
-                      tooltip={item.label}
+                      tooltip={showTooltip ? item.label : undefined}
+                      aria-label={item.label}
                       onClick={() => {
                         onNavigate(item.id)
                         if (isMobile) setOpenMobile(false)
@@ -147,7 +158,7 @@ function DashboardNavigation({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              tooltip="Change theme"
+              tooltip={showTooltip ? "Change theme" : undefined}
               aria-label="Change theme"
               onClick={onThemeChange}
             >
@@ -157,7 +168,11 @@ function DashboardNavigation({
           </SidebarMenuItem>
           {onLogout && (
             <SidebarMenuItem>
-              <SidebarMenuButton tooltip="Log out" onClick={onLogout}>
+              <SidebarMenuButton
+                tooltip={showTooltip ? "Log out" : undefined}
+                aria-label="Log out"
+                onClick={onLogout}
+              >
                 <LogOut />
                 <span>Log out</span>
               </SidebarMenuButton>
@@ -175,13 +190,22 @@ export function AppDashboardShell({
   children,
   ...navigation
 }: DashboardShellProps) {
+  const triggerRef = useRef<HTMLButtonElement>(null)
   return (
     <TooltipProvider>
       <SidebarProvider>
-        <DashboardNavigation {...navigation} />
+        <DashboardNavigation
+          {...navigation}
+          onMobileCloseAutoFocus={(event) => {
+            if (triggerRef.current) {
+              event.preventDefault()
+              triggerRef.current.focus()
+            }
+          }}
+        />
         <SidebarInset>
           <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
-            <SidebarTrigger />
+            <SidebarTrigger ref={triggerRef} />
             <Separator orientation="vertical" />
           </header>
           {children}

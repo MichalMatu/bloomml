@@ -59,7 +59,7 @@ export function IpoProcessesTab({
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Procesy</CardTitle>
+          <CardTitle>Reguły i powiązania</CardTitle>
           <CardDescription>
             Jeden wentylator może realizować żądania od temperatury, wilgotności
             i ochrony CO₂. Dla zgodnych efektów propozycje łączy arbiter MAX,

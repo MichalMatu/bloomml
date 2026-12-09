@@ -28,7 +28,7 @@ export function IpoSignalsTab({
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Sygnały</CardTitle>
+          <CardTitle>Źródła pomiarów</CardTitle>
           <CardDescription>
             Jedna rola może korzystać z kilku czujników. Kolejność: główny →
             rezerwowy. Zgodność jednostek i kanałów jest obowiązkowa. SCD41 T/RH

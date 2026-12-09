@@ -50,7 +50,7 @@ export function IpoDevicesTab({
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Urządzenia</CardTitle>
+          <CardTitle>Lista urządzeń</CardTitle>
           <CardDescription>
             Dowolne instancje z katalogu driverów, każde z własnym ID, adresem i
             kanałami. „Driver obecny” nie oznacza obsługi dynamicznego profilu w
