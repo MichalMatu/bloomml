@@ -24,7 +24,28 @@ bool parseCandidate(const std::uint8_t* data, std::size_t size, std::size_t offs
 
   output.temperature_c = temperature_c;
   output.relative_humidity_pct = static_cast<float>(humidity_pct);
-  output.battery_pct = battery_pct;
+  // Real TP35x manufacturer data uses a two-bit battery category.
+  // Reference: Bluetooth-Devices/thermopro-ble parser.py, TP3xx path;
+  // TP357S mapping has been checked there against a laboratory supply.
+  // Preserve the existing offset-two legacy fixture and admission checks.
+  if (offset == 0U) {
+    switch (battery_pct & 0x03U) {
+    case 0U:
+      output.battery_pct = 1U;
+      break;
+    case 1U:
+      output.battery_pct = 50U;
+      break;
+    case 2U:
+      output.battery_pct = 100U;
+      break;
+    default:
+      return true; // valid climate reading, unknown battery category
+    }
+  } else {
+    output.battery_pct = battery_pct;
+  }
+  output.has_battery = true;
   return true;
 }
 
@@ -56,8 +77,14 @@ Tp357DecodeStatus decodeTp357Advertisement(const std::uint8_t* data, std::size_t
       saw_complete_candidate = saw_complete_candidate || manufacturer_size >= 5U;
 
       Tp357Measurement decoded{};
-      if (parseCandidate(manufacturer_data, manufacturer_size, 2U, decoded) ||
-          parseCandidate(manufacturer_data, manufacturer_size, 0U, decoded)) {
+      // The captured native TP35x frame is seven manufacturer bytes;
+      // six bytes also meet the documented native minimum. Do not select
+      // an offset by plausibility: the flags byte can look like temperature.
+      // Keep the existing eight-byte legacy fixture on its explicit path.
+      const bool native_format = manufacturer_size == 6U || manufacturer_size == 7U;
+      const bool legacy_format = manufacturer_size == 8U;
+      if ((native_format && parseCandidate(manufacturer_data, manufacturer_size, 0U, decoded)) ||
+          (legacy_format && parseCandidate(manufacturer_data, manufacturer_size, 2U, decoded))) {
         output = decoded;
         return Tp357DecodeStatus::Ok;
       }

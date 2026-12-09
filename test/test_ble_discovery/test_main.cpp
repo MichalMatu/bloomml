@@ -32,7 +32,7 @@ int main() {
   assert(row.first_seen_ms == 1000 && row.last_valid_ms == 9000);
   assert(row.max_valid_gap_ms == 8000 && row.last_seen_ms == 9000);
   assert(row.last_rssi == -50 && row.min_rssi == -65 && row.max_rssi == -47);
-  assert(row.has_battery && row.battery_pct == 34 && row.humidity_pct == 74.0F);
+  assert(row.has_battery && row.battery_pct == 100 && row.humidity_pct == 74.0F);
   registry.observe(mac.data(), 1, tp.data(), tp.size(), 127, 8000);
   registry.snapshot(13000, view);
   assert(view.devices[0].accepted == 2 && view.devices[0].last_valid_ms == 9000);
@@ -41,7 +41,7 @@ int main() {
   assert(encodeBleDiscovery(view, true, json.data(), json.size()) > 0);
   assert(std::strstr(json.data(), "\"mac\":\"44:33:22:11:87:38\""));
   assert(std::strstr(json.data(), "\"max_valid_gap_ms\":8000"));
-  assert(std::strstr(json.data(), "\"reported_battery_pct\":34"));
+  assert(std::strstr(json.data(), "\"reported_battery_pct\":100"));
   assert(encodeBleDiscovery(view, true, json.data(), 16) == 0 && json[0] == 0);
   // Address type is part of the observed identity.
   registry.observe(mac.data(), 0, tp.data(), tp.size(), 127, 13000);
@@ -60,6 +60,15 @@ int main() {
   registry.snapshot(16000, view);
   assert(view.devices[0].accepted == 3 && view.devices[0].max_valid_gap_ms == 8000);
   assert(encodeBleDiscovery(view, true, json.data(), json.size()) > 0);
+  BleDiscoveryRegistry unknown_battery;
+  auto unknown = tp;
+  unknown[24] = 0x23U;
+  unknown_battery.observe(mac.data(), 0, unknown.data(), unknown.size(), -60, 1000);
+  unknown_battery.snapshot(2000, view);
+  assert(view.count == 1 && view.devices[0].accepted == 1 && !view.devices[0].has_battery &&
+         view.devices[0].last_valid_ms == 1000);
+  assert(encodeBleDiscovery(view, true, json.data(), json.size()) > 0);
+  assert(std::strstr(json.data(), "\"reported_battery_pct\":null"));
   BleDiscoveryRegistry bthome;
   const std::array<std::uint8_t, 14> climate{
       {0x02, 0x01, 0x06, 0x0a, 0x16, 0xd2, 0xfc, 0x40, 0x02, 0xc4, 0x09, 0x03, 0xae, 0x15}};

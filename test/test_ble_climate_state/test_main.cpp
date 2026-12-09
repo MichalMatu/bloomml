@@ -60,7 +60,7 @@ void testExactIdentityRoutesBothSensors() {
   assert(closeEnough(tp357.temperature_c, 23.6F));
   assert(closeEnough(tp357.relative_humidity_pct, 74.0F));
   assert(tp357.has_battery);
-  assert(tp357.battery_pct == 34U);
+  assert(tp357.battery_pct == 100U);
   assert(tp357.packet_seen_ms == 1000U);
   assert(tp357.valid_measurement_ms == 1000U);
   assert(tp357.age_ms == 250U);

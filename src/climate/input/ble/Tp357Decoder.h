@@ -8,7 +8,9 @@ namespace growbox::app::climate_io::native {
 struct Tp357Measurement {
   float temperature_c = 0.0F;
   float relative_humidity_pct = 0.0F;
+  // Approximate reported battery level, not a measured percentage.
   std::uint8_t battery_pct = 0U;
+  bool has_battery = false;
 };
 
 enum class Tp357DecodeStatus : std::uint8_t {

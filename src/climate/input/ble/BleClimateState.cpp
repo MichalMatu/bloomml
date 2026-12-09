@@ -93,7 +93,7 @@ BleClimateIngestResult BleClimateState::ingestNimbleAdvertisement(
     tp357_.temperature_c = decoded.temperature_c;
     tp357_.relative_humidity_pct = decoded.relative_humidity_pct;
     tp357_.battery_pct = decoded.battery_pct;
-    tp357_.has_battery = true;
+    tp357_.has_battery = decoded.has_battery;
     tp357_.last_measurement_ms = monotonic_ms;
     tp357_.has_measurement = true;
     ++tp357_.accepted_count;

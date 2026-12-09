@@ -52,7 +52,8 @@ bool decode(DiscoveredClimateKind kind, const std::uint8_t* data, std::size_t si
     Tp357Measurement value{};
     if (decodeTp357Advertisement(data, size, value) != Tp357DecodeStatus::Ok)
       return false;
-    result = {value.temperature_c, value.relative_humidity_pct, true, value.battery_pct};
+    result = {value.temperature_c, value.relative_humidity_pct, value.has_battery,
+              value.battery_pct};
     return true;
   }
   const std::uint8_t* payload = nullptr;
