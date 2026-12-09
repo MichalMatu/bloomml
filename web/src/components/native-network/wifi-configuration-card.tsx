@@ -78,7 +78,7 @@ export function WifiConfigurationCard({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {status?.setup_access || lastStatus?.setup_access ? (
+        {(status ?? lastStatus)?.setup_access ? (
           <form onSubmit={save} autoComplete="off">
             <AppCardBody>
               <AppFormField label="Wi-Fi mode" htmlFor="wifi-mode">

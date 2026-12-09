@@ -41,7 +41,7 @@ export function AccessPointPasswordCard({
         <CardDescription>Protect the BloomML access point.</CardDescription>
       </CardHeader>
       <CardContent>
-        {status?.setup_access || lastStatus?.setup_access ? (
+        {(status ?? lastStatus)?.setup_access ? (
           <form
             autoComplete="off"
             onSubmit={(event) => {

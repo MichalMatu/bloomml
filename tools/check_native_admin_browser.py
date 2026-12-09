@@ -538,6 +538,12 @@ def run_network(browser, assets):
                     return None
                 if phase == "recovered" and path.endswith("/scan"):
                     return {"state": "ready", "networks": []}
+                if phase == "read_only" and path.endswith("/network"):
+                    return {
+                        **payloads[path],
+                        "setup_access": False,
+                        "configuration_available": False,
+                    }
                 return payloads[path]
 
             routes = OfflineRoutes(
@@ -584,8 +590,35 @@ def run_network(browser, assets):
             assert not page.get_by_text(
                 "Selected network is no longer available.", exact=False
             ).is_visible()
+            phase = "read_only"
+            expect(
+                page.get_by_text(
+                    "Network changes are available only from the device AP.", exact=True
+                )
+            ).to_be_visible(timeout=12000)
+            expect(
+                page.get_by_text("Join the BloomML AP to change its password.", exact=True)
+            ).to_be_visible()
+            expect(page.locator("#wifi-mode")).to_have_count(0)
+            expect(page.locator("#ap-password")).to_have_count(0)
+            expect(save).to_have_count(0)
+            phase = "offline"
+            expect(page.get_by_role("button", name="Refresh", exact=True)).to_be_visible()
+            expect(page.get_by_text("Unavailable", exact=True).first).to_be_visible(timeout=12000)
+            expect(page.locator("#wifi-mode")).to_have_count(0)
+            expect(page.locator("#ap-password")).to_have_count(0)
+            phase = "healthy"
+            expect(save).to_be_enabled(timeout=12000)
+            expect(page.locator("#ap-password")).to_be_enabled()
+            phase = "offline"
+            expect(save).to_be_disabled(timeout=12000)
+            expect(page.locator("#ap-password")).to_be_disabled()
+            phase = "healthy"
+            expect(save).to_be_enabled(timeout=12000)
+            assert ("read_only", "/api/v1/network") in observed
             assert ("offline", "/api/v1/network") in observed
             assert ("recovered", "/api/v1/network/scan") in observed
+            print("OFFLINE_NETWORK_READ_ONLY_RECOVERY_PASS", name, flush=True)
             routes.verify(errors)
             print("OFFLINE_NETWORK_SCAN_RECOVERY_PASS", name, sorted(observed), flush=True)
         finally:
