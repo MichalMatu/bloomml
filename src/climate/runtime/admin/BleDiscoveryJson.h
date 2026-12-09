@@ -134,6 +134,23 @@ inline std::size_t encodeBleDiscovery(const native::BleDiscoverySnapshot& view, 
   w.key("lock_drops");
   w.integer(view.lock_drops);
   w.raw(",");
+  w.key("scanner");
+  w.raw("{");
+  w.key("scan_starts");
+  w.integer(view.scan_starts);
+  w.raw(",");
+  w.key("scan_errors");
+  w.integer(view.scan_errors);
+  w.raw(",");
+  w.key("scan_restarts");
+  w.integer(view.scan_restarts);
+  w.raw(",");
+  w.key("scan_completes");
+  w.integer(view.scan_completes);
+  w.raw(",");
+  w.key("adv_lock_drops");
+  w.integer(view.adv_lock_drops);
+  w.raw("},");
   w.key("devices");
   w.raw("[");
   for (std::size_t i = 0; i < view.count; ++i) {

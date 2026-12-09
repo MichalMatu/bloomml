@@ -112,5 +112,16 @@ int main() {
     device = diagnostic;
     device.bthome_reject_reasons.fill(0xffffffffU);
   }
+  full.scan_starts = 0xffffffffU;
+  full.scan_errors = 2U;
+  full.scan_restarts = 3U;
+  full.scan_completes = 4U;
+  full.adv_lock_drops = 5U;
   assert(encodeBleDiscovery(full, true, json.data(), json.size()) > 0);
+  assert(std::strstr(json.data(), "\"scanner\":{"));
+  assert(std::strstr(json.data(), "\"scan_starts\":4294967295"));
+  assert(std::strstr(json.data(), "\"scan_errors\":2"));
+  assert(std::strstr(json.data(), "\"scan_restarts\":3"));
+  assert(std::strstr(json.data(), "\"scan_completes\":4"));
+  assert(std::strstr(json.data(), "\"adv_lock_drops\":5"));
 }

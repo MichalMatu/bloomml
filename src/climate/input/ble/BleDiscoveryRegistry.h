@@ -50,6 +50,12 @@ struct BleDiscoverySnapshot {
   std::uint32_t capacity_drops = 0U;
   std::uint32_t lock_drops = 0U;
   std::uint64_t captured_ms = 0U;
+  // Boot-local scanner counters sampled independently of registry data.
+  std::uint32_t scan_starts = 0U;
+  std::uint32_t scan_errors = 0U;
+  std::uint32_t scan_restarts = 0U;
+  std::uint32_t scan_completes = 0U;
+  std::uint32_t adv_lock_drops = 0U;
 };
 
 // Single writer, externally synchronized; fixed boot-local capacity.

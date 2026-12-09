@@ -148,6 +148,11 @@ bool BleClimateScanner::readDiscovery(BleDiscoverySnapshot& output) const noexce
   discovery_.snapshot(monotonicMilliseconds(), output);
   output.lock_drops = discovery_lock_drops_.load(std::memory_order_relaxed);
   xSemaphoreGive(discovery_mutex_);
+  output.scan_starts = scanStartCount();
+  output.scan_errors = scanStartErrorCount();
+  output.scan_restarts = scanRestartCount();
+  output.scan_completes = scanCompleteCount();
+  output.adv_lock_drops = advertisementLockDropCount();
   return true;
 }
 #endif
