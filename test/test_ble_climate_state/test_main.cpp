@@ -193,6 +193,37 @@ void testFrameCaptureRacePreservesRealAgeAndStrictSafetyRead() {
   assert(!state.sampleFrameTp357(34000U, reading));
 }
 
+void testReplacementSensorIdentityAndFreshness() {
+  BleClimateState state;
+  assert(state.configure("B8:59:CE:33:87:38", "A4:C1:38:4F:24:CD"));
+  constexpr std::array<std::uint8_t, 6> replacement{{0x38U, 0x87U, 0x33U, 0xCEU, 0x59U, 0xB8U}};
+  constexpr std::array<std::uint8_t, 8> captured_tp357{
+      {0x07U, 0xFFU, 0xC2U, 0xDDU, 0x00U, 0x26U, 0x02U, 0x2CU}};
+  BleClimateReading reading{};
+  assert(state.ingestNimbleAdvertisement(kTp357NimbleAddress.data(), kTp357Advertisement.data(),
+                                         kTp357Advertisement.size(),
+                                         1000U) == BleClimateIngestResult::Ignored);
+  assert(!state.sampleTp357(1000U, reading));
+  assert(state.ingestNimbleAdvertisement(replacement.data(), captured_tp357.data(),
+                                         captured_tp357.size(),
+                                         2000U) == BleClimateIngestResult::MeasurementAccepted);
+  assert(state.sampleTp357(2000U, reading));
+  assert(closeEnough(reading.temperature_c, 22.1F));
+  assert(closeEnough(reading.relative_humidity_pct, 38.0F));
+  assert(reading.has_battery && reading.battery_pct == 100U);
+  assert(state.ingestNimbleAdvertisement(kTp357NimbleAddress.data(), kTp357Advertisement.data(),
+                                         kTp357Advertisement.size(),
+                                         32000U) == BleClimateIngestResult::Ignored);
+  assert(state.sampleTp357(33000U, reading));
+  assert(reading.valid_measurement_ms == 2000U && reading.age_ms == 31000U);
+  assert(state.tp357AcceptedCount() == 1U);
+  assert(state.ingestNimbleAdvertisement(kXiaomiNimbleAddress.data(), kXiaomiAdvertisement.data(),
+                                         kXiaomiAdvertisement.size(),
+                                         34000U) == BleClimateIngestResult::MeasurementAccepted);
+  assert(state.sampleXiaomi(34000U, reading));
+  assert(closeEnough(reading.temperature_c, 25.0F));
+}
+
 void testInvalidConfigurationIsRejected() {
   BleClimateState state;
   assert(!state.configure("F7:5F:8D:0F:76:20", "F7:5F:8D:0F:76:20"));
@@ -207,6 +238,7 @@ int main() {
   testRejectedPacketsDoNotRefreshMeasurementFreshness();
   testCoherentDiagnosticSnapshot();
   testFrameCaptureRacePreservesRealAgeAndStrictSafetyRead();
+  testReplacementSensorIdentityAndFreshness();
   testInvalidConfigurationIsRejected();
   return 0;
 }
