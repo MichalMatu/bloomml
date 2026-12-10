@@ -6,7 +6,7 @@ const fields = [
   ["power_w", "Moc", "W"],
   ["voltage_v", "Napięcie", "V"],
   ["current_a", "Prąd", "A"],
-  ["energy_wh", "Energia", "Wh"],
+  ["energy_wh", "Energia łącznie", "kWh"],
   ["temperature_c", "Temperatura", "°C"],
 ] as const
 
@@ -59,7 +59,10 @@ export function projectShellyMeters(value: unknown): StatusSection[] {
             label,
             value:
               fresh && typeof measurement === "number"
-                ? measurement.toLocaleString("pl-PL", {
+                ? (key === "energy_wh"
+                    ? measurement / 1000
+                    : measurement
+                  ).toLocaleString("pl-PL", {
                     maximumFractionDigits: 3,
                   }) +
                   " " +

@@ -29,6 +29,15 @@ describe("local Shelly dashboard", () => {
       "Niedostępne"
     )
   })
+  it("displays the accumulated Wh counter in kWh without changing the input", () => {
+    const energy = (energy_wh: number) =>
+      projectShellyMeters(frame({ ...sample, energy_wh }))[0].rows.find(
+        (row) => row.label === "Energia łącznie"
+      )?.value
+    expect(energy(30849.656)).toBe("30,85 kWh")
+    expect(energy(151)).toBe("0,151 kWh")
+    expect(energy(0)).toBe("0 kWh")
+  })
   it("clears every value on disconnect or unavailable response", () => {
     const rows = projectShellyMeters(frame({ ...sample, available: false }))[0]
       .rows
