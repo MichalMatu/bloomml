@@ -63,7 +63,7 @@ Use `docs/README.md` for documentation navigation and `CURRENT_STATUS.md` for ac
 
 - `lib/environment_control/src/climate/ClimatePolicy.*`: stateless Rule/arbitration/safety policy;
 - `lib/environment_control/src/climate/ClimateRuntimeController.*`: stateful trends/ML/execution reconciliation;
-- `ClimateV6RealInputRuntime.cpp`: bootstrap only;
+- `ClimateV6RealInputRuntime.cpp`: bootstrap, conditional service composition and outer runtime loop; oversized hotspot, not a new domain owner;
 - `runtime/core/RealInputRuntimeComposition.*`: ownership/lifetime wiring;
 - `runtime/core/RealInputRuntimeCoordinator.*`: cycle orchestration;
 - `runtime/core/RuntimeOutputTransport.*`: transport truth boundary;

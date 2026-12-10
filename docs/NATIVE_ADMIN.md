@@ -1,6 +1,6 @@
 # Native controller administration
 
-**Current MVP decision (2026-12-08):** local HTTP on port 80, no HTTPS or cloud
+**Current MVP decision (2026-12-10):** local HTTP on port 80, no HTTPS or cloud
 bootstrap. The installed isolated panel serves the existing UI, status and
 read-only Shelly observations. AP/STA/AP+STA, optional AP password, network
 configuration admitted only through the supported AP path, and internet-time
@@ -11,6 +11,8 @@ IPO activation or arbitrary RPC. See [CURRENT_STATUS.md](CURRENT_STATUS.md)
 and [NEXT_CHAT.md](NEXT_CHAT.md) for the current installed image, verified scope,
 and next action. The prior HTTPS/A0–A2 plans and receipts below are historical
 unless explicitly reopened; their existing compile-only guards remain unchanged.
+
+Stabilization is CLOSED_SCOPED. The retained 90% BLE firmware passed the latest bounded integrated read-only test. Current UX source includes accumulated Shelly kWh formatting; it has not been embedded in a new firmware image. Resume visual review at the existing preview; no repeat of the blocked N3/IPO or BLE discovery UI work. Historical sections are evidence, not active plans.
 
 ## Local development preview with real readings — 2026-12-09
 

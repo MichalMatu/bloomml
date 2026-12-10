@@ -2,6 +2,72 @@
 
 As of 2026-11-07. Scope: `MichalMatu/bloomml`. Source baseline `main@d5044b712b9f7b56278c31f5770d853836089071`. Former research tip `73de11be282d40d03767275cc6a0891e58ed23f8`, merged into `main` by `fadf6614e54264ad9f45ca19ce8699683322bb23`.
 
+## 2026-12-10 — quick repository QA and separation review
+
+Exact reviewed source baseline: `a8c9a168fbe123d434074b99e449663a45268bdf`. Tracked-file inventory; source and test files separated, generated/vendor/reference/build artifacts excluded by path. Counts include comments and blank lines. Size flags are warnings, not automatic architecture failures.
+
+| Scope | Files | Physical lines | Files ≥500 lines |
+| --- | ---: | ---: | ---: |
+| build/config/other | 25 | 3905 | 2 |
+| documentation | 86 | 9511 | 2 |
+| host/research tools | 173 | 41421 | 19 |
+| libraries | 53 | 11753 | 3 |
+| native climate | 289 | 33576 | 5 |
+| other native / compatibility | 20 | 3093 | 1 |
+| tests | 254 | 37060 | 8 |
+| web source | 119 | 17061 | 2 |
+
+### Largest tracked product-source files (warning inventory)
+
+| Scope | File | Lines |
+| --- | --- | ---: |
+| native climate | `src/climate/runtime/network/RuntimeWifiProvisioningTask.cpp` | 609 |
+| native climate | `src/climate/ClimateV6RealInputRuntime.cpp` | 595 |
+| native climate | `src/climate/runtime/console/Stage28ServiceConsoleSystemCommands.cpp` | 587 |
+| native climate | `src/climate/runtime/profile/IpoProfileJsonDecode.cpp` | 551 |
+| native climate | `src/climate/output/control/OutputMaintenanceControl.cpp` | 541 |
+| native climate | `src/climate/display/DisplayPresenter.cpp` | 464 |
+| native climate | `src/climate/runtime/admin/NativeStatusJson.h` | 456 |
+| native climate | `src/climate/display/DisplayRuntime.h` | 441 |
+| libraries | `lib/growbox_clay_ui/third_party/clay/include/clay/clay.h` | 4454 |
+| libraries | `lib/environment_control/src/EnvironmentSchema.h` | 1207 |
+| libraries | `lib/environment_control/src/SafetySupervisor.cpp` | 759 |
+| libraries | `lib/growbox_clay_ui/src/PageRenderer.cpp` | 427 |
+| libraries | `lib/environment_control/src/climate/ClimatePolicy.cpp` | 417 |
+| libraries | `lib/environment_control/src/FeatureEncoder.cpp` | 389 |
+| libraries | `lib/environment_control/src/EnvironmentTypes.h` | 350 |
+| libraries | `lib/ipo_profile/src/IpoGraph.h` | 310 |
+| web source | `web/src/components/ui/sidebar.tsx` | 707 |
+| web source | `web/src/chamber-3d/components/fans/fan-geometry.ts` | 680 |
+| web source | `web/src/pages/ipo-setup-page.tsx` | 489 |
+| web source | `web/src/chamber-3d/components/lights/light-geometry.ts` | 470 |
+| web source | `web/src/domain/ipo-profile.ts` | 469 |
+| web source | `web/src/chamber-3d/core/scene-tokens.ts` | 451 |
+| web source | `web/src/chamber-3d/materials/pot-pbr.ts` | 440 |
+| web source | `web/src/pages/setup-page.tsx` | 437 |
+| host/research tools | `tools/panel/static/js/form.js` | 1103 |
+| host/research tools | `tools/ml/io_ladder_audit.py` | 919 |
+| host/research tools | `tools/ml/panel_endpoint_audit.py` | 873 |
+| host/research tools | `tools/ml/profile.py` | 872 |
+| host/research tools | `tools/ml/twin/config.py` | 851 |
+| host/research tools | `tools/ml/board_engine_audit.py` | 783 |
+| host/research tools | `tools/check_native_admin_browser.py` | 751 |
+| host/research tools | `tools/ml/simulator.py` | 652 |
+
+### Reviewed ownership hotspots
+
+- `ClimateV6RealInputRuntime.cpp` (595 lines): composition/boot plus conditional services and outer loop. Extract focused composition/lifetime helpers only when touching the affected area; preserve static object lifetimes, boot order, hardware gates and RAM placement.
+- `RealInputRuntimeCoordinator.cpp` (325 lines): cycle tick spans schedule, safety, lifecycle, persistence and telemetry; orchestration is legitimate, but separate projections/helpers rather than add policy. No hot-path refactor in this QA.
+- `EspLocalHttpPanel.cpp` (427 lines): route dispatch is long; future changes should keep admission checks and route-specific DTO encoding separate, with one listener and no output authority.
+- `IpoSetupPage.tsx` (489 lines): already delegates six views and graph transformations, but page still owns draft/import/export orchestration. Future UX should extract coherent draft actions/hooks only if needed, not split by arbitrary line count.
+- `NativeNetworkPage.tsx` (265) and `NativeAdminPreview.tsx` (224): presentation views separated from page lifecycle; preserve module dependency direction. `ClimateRuntimeController.cpp` (118) and `RealInputRuntimeComposition.cpp` (173) illustrate earlier focused extraction.
+
+### Verification and decision
+
+- Existing architecture gate PASS; complete web gate and native-admin build completed successfully before publication. Mandatory unskipped pre-push gate is required for publication (Python non-hardware, host C++, display, Stage28D, clang-tidy and IDF builds); authoritative terminal receipt: `la-bloomml-repo-qa-docs-separation-20261210-v1`.
+- No product code refactor is justified from size alone. This is a quick architecture/size audit, not a line-by-line proof of every dependency, class or function. Large legacy/research/generated/test files are not automatically production defects.
+- No new physical tests, flash, network configuration, actuator commands, or ML/IPO authorization. H0 PASS / H1 PARTIAL / H2-H3 NOT ADMITTED / IPO CLOSED. Next UX visual review, not another stabilization sprint.
+
 ## Reconstructed state
 
 - Main: stable production climate-v6 with Rule authority, configured-output safety and CrowPanel observer. Recent main history: the last 7 and 30 days contain the Nov 3/Nov 5 manual-only CI/storage commits; larger 90-day history includes display, architecture, ML decisions and performance tooling.

@@ -81,7 +81,7 @@ One-way RF transport completion is command/transport evidence only; it is never 
 
 The real-input runtime is split by responsibility:
 
-- `ClimateV6RealInputRuntime.cpp` — thin bootstrap;
+- `ClimateV6RealInputRuntime.cpp` — bootstrap, conditional service composition and outer loop; oversized composition hotspot (do not add domain policy here);
 - `runtime/core/RealInputRuntimeComposition.*` — construction, ownership and lifetime wiring;
 - `runtime/core/RealInputRuntimeCoordinator.*` — one-cycle orchestration;
 - `runtime/core/RuntimeCycleState.*` — bounded sequencing/cadence state;

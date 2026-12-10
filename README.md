@@ -4,7 +4,7 @@ Native ESP-IDF controller for an ESP32-S3 growbox with deterministic climate con
 
 ## Current state
 
-The native admin HTTPS/Shelly commissioning path is software-qualified and hardware-held. The installed read-only firmware remains 594a703; the new isolated asset-equipped image has not been flashed. See docs/NATIVE_ADMIN.md and docs/NEXT_CHAT.md before hardware work. CrowPanel display integration is software-qualified; manual button/visual qualification and physical sensor-fault qualification remain open.
+Current 2026-12-10: local HTTP read-only MVP, live sensor/status panel, Wi-Fi setup and Shelly metering are implemented. The installed locked firmware is 1359eea23b5cdde5771f837d5aa490ce40cc0b9b (nominal BLE scan duty 90%); later UX energy-formatting changes are source-only. M01–M06, UX3 technical cleanup, TL08 and stabilization are CLOSED_SCOPED; H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED. Resume visual UX work using the existing local live preview. Historical HTTPS commissioning and physical output authority remain separate and unadmitted. See [current status](docs/CURRENT_STATUS.md) and [handoff](docs/NEXT_CHAT.md).
 
 Clay display Phases 1-6 are integrated, including dirty-region partial transfer, native button input and a read-only four-page chooser; outstanding physical qualification is not a software integration failure. The C++20 Clay 0.14 renderer writes into the single SSD1680 backend-owned framebuffer behind the existing asynchronous display transaction.
 

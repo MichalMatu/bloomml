@@ -7,6 +7,8 @@ software-only. TL06 remains scoped, TL07 inference-only CLOSED_SCOPED,
 H1 PARTIAL, H2/H3 NOT ADMITTED. Native hardware acceptance is HOLD.
 Historical initial baseline: c94141c.
 
+2026-12-10: stabilization CLOSED_SCOPED, retained 90% BLE observed continuity PASS in the last 30-minute and integrated 15-minute windows; per-channel Shelly availability remains partial. Do not treat this as H1 closure or repeat nominal soaks without regression. Current resume: visual UX and ordinary read-only use. See CURRENT_STATUS.md for exact evidence; historical next-action text below is not active.
+
 ## 2026-12-10 — retained 90% BLE scan duty and integrated continuity checkpoint (H1 PARTIAL)
 
 Installed source `1359eea23b5cdde5771f837d5aa490ce40cc0b9b`, app `build/ble-scan-duty90-exact-20261210-v1/growbox_ml_controller.bin`, SHA256 `2c009cd68886365de8a99d79182262e06886abd6c9054a88437d09f37633f24e`, 1805904 B, 57% partition free. Immediate rollback source `132c5cd149cbd5df69f5ec7c7f9116356d1686b1`, app `build/ble-scan-duty83-exact-20261210-v1/growbox_ml_controller.bin`, SHA256 `14572d2be6cc8c7b38839a774869e3c2705c85cdab8d04ffa0840fa9d674c352`. Exact model, partition and eight assets verified; guarded app-only installation and locked boot PASS. [Install receipt](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/la-bloomml-ble-scan-duty90-install-20261210-v1.json).

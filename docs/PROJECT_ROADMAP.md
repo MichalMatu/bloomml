@@ -1,6 +1,6 @@
 # BloomML — roadmapa rozwoju
 
-**2026-12-08 · M01–M06, local HTTP functional MVP and TL08 CLOSED_SCOPED; H1 PARTIAL; remaining physical and visual acceptance open.**
+**2026-12-10 · M01–M06, local HTTP functional MVP, TL08, UX3 technical cleanup and stabilization CLOSED_SCOPED; active priority UX visual review; H1 PARTIAL; H2/H3 NOT ADMITTED.**
 
 Cel produktu: autonomiczny ESP32-S3 (native ESP-IDF), rzeczywiste czujniki, deterministyczny Rule, RF433 przez OutputSupervisor, wyświetlacz e-ink, telemetria. ML/MPC nadal Shadow/research. Żadnych nowych silników i paneli administracyjnych zamiast istniejącego IPO.
 
@@ -13,7 +13,7 @@ Cel produktu: autonomiczny ESP32-S3 (native ESP-IDF), rzeczywiste czujniki, dete
 | Mac C++/Vitest/fault matrix i real-input CrowPanel ESP-IDF build | **PASS — software** | CTest IPO 3/3; Vitest B5 9/9; safety 3/3; ESP-IDF build PASS |
 | General software audit repairs | **DONE — scoped** | Web 114 Vitest + typecheck/lint/build, panel 135 pytest, host/display PASS; physical gates unchanged. [Checkpoint](checkpoints/2026-11-07-bloomml-general-repository-repair.md) |
 | **H0: podłączony autoryzowany CrowPanel i izolacja wyjść** | **PASS** | Port 130 i izolacja potwierdzone |
-| H1: hardware acceptance z fake-locked outputs | **PARTIAL** | Historyczne próby zasobów, SD i stabilności scoped PASS; ostatnia ciągłość TP357 FAIL, późniejszy krótki odczyt nominalny PASS. NVS native SKIPPED (tool block); fizyczne stale/invalid, termika i RF OPEN |
+| H1: hardware acceptance z fake-locked outputs | **PARTIAL** | SD i stabilność scoped PASS; ostatnie testy 90% BLE 30 min i integracja 15 min PASS w obserwowanym zakresie; Shelly 2 intermittent. Native NVS SKIPPED (tool block); fizyczne stale/invalid, termika i RF OPEN |
 | H2: supervisor-owned safe quiesce + emergency lock | **NOT STARTED** | Oddzielny gate z fizyczną kwalifikacją i uprawnieniem operatora |
 | H3: authenticated IPO preview/activate/status/rollback API + UI | **NOT STARTED** | Dopiero po H0/H1/H2, bez automatycznego apply z NVS |
 | H4: long-run telemetry, real-data calibration, shadow forecasting | **LATER** | Po bezpiecznej działającej ścieżce operatora |
@@ -28,7 +28,7 @@ M06 — **CLOSED_SCOPED** ([checkpoint](checkpoints/2026-12-03-bloomml-m06-softw
 
 ## Current native local HTTP MVP (separate from H2/H3)
 
-Local HTTP product MVP and TL08 CLOSED_SCOPED, with deferred Wi-Fi physical matrix. Earlier HTTPS/bootstrap plan below is historical, not an active requirement. H1 latest safety/sensor fixes installed; intermittent TP357 freshness gap OPEN. See [CURRENT_STATUS.md](CURRENT_STATUS.md) and [NEXT_CHAT.md](NEXT_CHAT.md). No change to hardware qualification gates.
+Local HTTP product MVP and TL08 CLOSED_SCOPED, with deferred Wi-Fi physical matrix. Earlier HTTPS/bootstrap plan below is historical, not an active requirement. Retained 90% BLE profile passed the latest bounded continuity tests; no more tuning unless a new problem is observed. Shelly channel 1 intermittency and unsupported Xiaomi objects are deferred, not resolved. Visual UX review and concrete operator feedback are now the active work. See [CURRENT_STATUS.md](CURRENT_STATUS.md) and [NEXT_CHAT.md](NEXT_CHAT.md). No change to hardware qualification gates.
 
 ### Historical native acceptance plan (superseded for local HTTP)
 
@@ -39,7 +39,7 @@ HTTPS/login/status, read-only Shelly identity and relay evidence, denied Set,
 heap/stack and control-cycle timing. No switching, maintenance entry or IPO/ML
 activation. See [NATIVE_ADMIN.md](NATIVE_ADMIN.md) and [NEXT_CHAT.md](NEXT_CHAT.md).
 
-## Bieżący sprint sprzętowy H1 — PARTIAL
+## Odroczona kwalifikacja sprzętowa H1 — PARTIAL
 
 1. H0 zakończone; aktualny autoryzowany port 130, fizyczna izolacja potwierdzona.
 2. Nie powtarzać pozytywnych prób bez regresji. [Aktualne dowody](checkpoints/2026-11-27-bloomml-hardware-progress.md).
