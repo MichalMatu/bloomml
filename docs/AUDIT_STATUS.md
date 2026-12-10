@@ -68,6 +68,17 @@ Exact reviewed source baseline: `a8c9a168fbe123d434074b99e449663a45268bdf`. Trac
 - No product code refactor is justified from size alone. This is a quick architecture/size audit, not a line-by-line proof of every dependency, class or function. Large legacy/research/generated/test files are not automatically production defects.
 - No new physical tests, flash, network configuration, actuator commands, or ML/IPO authorization. H0 PASS / H1 PARTIAL / H2-H3 NOT ADMITTED / IPO CLOSED. Next UX visual review, not another stabilization sprint.
 
+## 2026-12-10 — final separation disposition
+
+The earlier inventory is a historical size warning list; it included nested pinned Clay third-party code and generated schema headers, which are not refactor candidates. The quick review identified two independent, low-risk translation-unit seams and implements them without changing method bodies or ownership:
+
+- RuntimeWifiProvisioningTask.cpp: move the existing SNTP callback/mailbox and four clock methods into RuntimeWifiNetworkClock.cpp. The same provisioning owner, lifecycle, generation checks, lock and timing remain; no new state/task or RTC authority.
+- Stage28ServiceConsoleSystemCommands.cpp: move read-only printStatus and its stack helpers into Stage28ServiceConsoleStatus.cpp. The existing command owner, sensor/RF/RTC handlers, logging format, memory behavior and protocol remain unchanged.
+
+Other size warnings reviewed and intentionally retained: ClimateV6RealInputRuntime (boot composition/static lifetime/outer loop; extraction risks reordering hardware/PSRAM ownership), IpoProfileJsonDecode (cohesive strict parser, bounded typed graph), OutputMaintenanceControl (one safety-sensitive maintenance state machine), RealInputRuntimeCoordinator (one-cycle orchestration), EspLocalHttpPanel (admission/dispatch; no unnecessary change to verified HTTP path), IpoSetupPage (already split views/graph, defer draft orchestration changes until concrete UX need; do not retry blocked N3), vendor/generated/legacy/3D/research modules (not this product UX path). Size alone is not a defect.
+
+Verification required before publication: exact textual relocation of methods, architecture guard, full normal unskipped quality gate, and local HTTP/Shelly/locked profile compilation with existing assets/model. Terminal evidence: la-bloomml-separation-closeout-20261210-v1. No physical deployment, no change to 90% BLE, Rule, LampSafety, output authority, ML Shadow or IPO gate. H1 remains PARTIAL. The 3D research bundle warning remains separate from the embedded native-admin bundle.
+
 ## Reconstructed state
 
 - Main: stable production climate-v6 with Rule authority, configured-output safety and CrowPanel observer. Recent main history: the last 7 and 30 days contain the Nov 3/Nov 5 manual-only CI/storage commits; larger 90-day history includes display, architecture, ML decisions and performance tooling.

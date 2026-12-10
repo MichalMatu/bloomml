@@ -165,6 +165,7 @@ elseif(GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs")
       "climate/runtime/console/Stage28ServiceConsoleOutputCommands.cpp"
       "climate/runtime/console/Stage28ServiceConsoleStorageCommands.cpp"
       "climate/runtime/console/Stage28ServiceConsoleSystemCommands.cpp"
+      "climate/runtime/console/Stage28ServiceConsoleStatus.cpp"
       "climate/runtime/console/Stage28ServiceConsoleCommand.cpp"
       "climate/runtime/console/Stage28ServiceConsoleRouter.cpp"
       "climate/runtime/diagnostics/Stage28eLog.cpp"
@@ -264,7 +265,8 @@ if("$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1" OR "$ENV{BLOOMML_LOCAL_HTTP}
   endif()
   target_sources(${COMPONENT_LIB} PRIVATE
     "climate/runtime/network/RuntimeWifiStation.cpp"
-    "climate/runtime/network/RuntimeWifiProvisioningTask.cpp")
+    "climate/runtime/network/RuntimeWifiProvisioningTask.cpp"
+    "climate/runtime/network/RuntimeWifiNetworkClock.cpp")
   target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_WIFI_PROVISIONING=1)
 endif()
 

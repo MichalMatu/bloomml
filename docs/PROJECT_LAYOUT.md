@@ -85,6 +85,11 @@ Do not move climate policy into transport, direct configured-output writes into 
   serializes boot, trial, retry, scan and NVS operations in the local HTTP
   profile. LocalWifiNvsStore owns the versioned Wi-Fi-only records. The
   historical one-shot station profile remains separate by build flag.
+  RuntimeWifiNetworkClock.cpp implements the existing provisioning owner's SNTP
+  methods and bounded clock mailbox; no second owner/task.
+- Stage28ServiceConsoleStatus.cpp owns the existing read-only status formatting
+  and stack/heap diagnostics implementation; SystemCommands retains routing,
+  sensor/RF/RTC command handlers. No new console owner or protocol.
 - The e-ink observer receives only a local display projection of AP credentials,
   never the telemetry log or LAN API. The web Network page composes the
   existing shadcn controls and app-chrome; no page-local styling.
