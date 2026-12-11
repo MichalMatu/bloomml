@@ -474,10 +474,9 @@ bool parseControl(const cJSON* root, RuntimeScheduleProfile& config) noexcept {
          validateRuntimeScheduleProfile(config);
 }
 
-} // namespace
-
-IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,
-                                               std::uint32_t target_generation) noexcept {
+// Shared strict parser. Parsed drafts do not carry admission authority.
+IpoJsonDecodeResult parseIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,
+                                              std::uint32_t target_generation) noexcept {
   IpoJsonDecodeResult result{};
   result.status = IpoJsonStatus::InvalidLength;
   if (bytes == nullptr || byte_count == 0U || byte_count > kMaximumIpoProfileJsonBytes ||
@@ -536,16 +535,41 @@ IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* bytes, std::size_t by
       !parseLinks(root, candidate.graph, tables) || !parseControl(root, candidate.schedule))
     return result;
 
-  const auto admission = validateDurableIpoProfile(candidate);
-  result.status = admission == IpoProfileCodecStatus::InvalidGraph
-                      ? IpoJsonStatus::InvalidGraph
-                      : IpoJsonStatus::UnsupportedBoard;
-  if (admission != IpoProfileCodecStatus::Ok)
-    return result;
   result.profile = candidate;
   result.status = IpoJsonStatus::Ok;
+  return result;
+}
+
+} // namespace
+
+IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,
+                                               std::uint32_t target_generation) noexcept {
+  auto result = parseIpoDeviceProfileJson(bytes, byte_count, target_generation);
+  if (result.status != IpoJsonStatus::Ok)
+    return result;
+  const auto admission = validateDurableIpoProfile(result.profile);
+  if (admission != IpoProfileCodecStatus::Ok) {
+    return {admission == IpoProfileCodecStatus::InvalidGraph ? IpoJsonStatus::InvalidGraph
+                                                             : IpoJsonStatus::UnsupportedBoard,
+            {},
+            false};
+  }
   result.admitted = true; // storage candidate, not physical output authority
   return result;
+}
+
+NeutralJsonMigration migrateLegacyIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,
+                                                       std::uint32_t source_generation) noexcept {
+  auto draft = parseIpoDeviceProfileJson(bytes, byte_count, source_generation);
+  if (draft.status != IpoJsonStatus::Ok)
+    return {draft.status, {}};
+  // Legacy JSON has no availability flags. Derive them from its declared
+  // inventory rather than the Mint-only schedule defaults. The typed wire
+  // migration separately rejects contradictory explicit availability flags.
+  const auto plan = buildOutputPlan(draft.profile.graph);
+  draft.profile.schedule.exhaust_fan_available = plan.find(OutputRole::Exhaust) != nullptr;
+  draft.profile.schedule.humidifier_available = plan.find(OutputRole::Humidifier) != nullptr;
+  return {IpoJsonStatus::Ok, migrateLegacyClimateProfile(draft.profile)};
 }
 
 } // namespace growbox::app::climate_io::runtime::profile

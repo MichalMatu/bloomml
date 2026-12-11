@@ -14,7 +14,7 @@ inputs, output equipment, Rule, graph and host/fake integration exist.
 Local frontend 249/249 and layouts 32/32 PASS; later comparison 29/29 focused
 PASS only. Unpublished. Existing 44/6 inference, calibration, physics/MPC,
 training/export, replay and parity reusable. Prior model quality gates failed.
-C0 and C1 CLOSED_SCOPED (coordinator accepted 2026-12-11). C2 neutral compiler/migration is next, NOT STARTED. Optional-goal ML quality, on-device learning and physical admission remain open.
+C0 and C1 CLOSED_SCOPED (coordinator accepted 2026-12-11). C2 CLOSED_SCOPED offline execution; coordinator review/publication pending. See [C2 checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md). Optional-goal ML quality, on-device learning and physical admission remain open.
 
 ### Reuse the already qualified subset foundations
 
@@ -47,7 +47,7 @@ The availability masks alone are not evidence of trained/adapted decision qualit
 | --- | --- |
 | C0 | CLOSED_SCOPED — unified contract, docs and direction reaudit; retain evidence |
 | C1 | CLOSED_SCOPED — targeted offline optional-goal/subset tests: T-only, T/RH, six actuator role subsets, disabled goals, stale/missing, coupled conflicts, no equipment, full set |
-| C2 | NEXT / NOT STARTED — neutral profile compiler, legacy migration and goal/capability diagnostics; unchanged board admission |
+| C2 | CLOSED_SCOPED — offline neutral profile compiler, deterministic legacy migration and host goal/capability qualification; unchanged board admission; coordinator review/publication pending |
 | C3 | Adaptive dynamics and joint decision candidate; real/calibrated evidence, compare fixed/adapted and Rule; justified Kaggle training/evaluation after local pilot; schema, artifacts, host parity |
 | C4 | Hardware and active-profile qualification via H1/H2/H3; no host-only substitute |
 | C5 | Local inference, bounded learning/persistence and qualified ML primary; ESP32 resource/deadline/recovery, H4 real trajectory and supervised evidence; independent Safety and Rule fallback |

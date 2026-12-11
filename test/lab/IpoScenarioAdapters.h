@@ -4,7 +4,7 @@
 #include "climate/ClimateRuntimeController.h"
 #include "climate/application/ClimateSnapshotContract.h"
 #include "climate/output/OutputTransport.h"
-#include "climate/runtime/profile/IpoProfileWire.h"
+#include "climate/runtime/profile/NeutralClimateProjection.h"
 
 #include <array>
 #include <cassert>
@@ -57,7 +57,7 @@ inline std::array<ScenarioFrame, 9> mintThermalSequence(std::uint64_t timeout_ms
 class ProfileSnapshot final : public io::ClimateSnapshotProvider {
 public:
   ProfileSnapshot(const profile::DurableIpoProfile& p, climate::ClimateCapabilities caps)
-      : profile_(p), readings_(p.graph), caps_(caps) {}
+      : compiled_(compile(p)), readings_(compiled_.profile.inventory), caps_(caps) {}
   bool snapshot(std::uint64_t, io::ClimateInputSnapshot& out) noexcept override {
     readings_.clear();
     assert(readings_.recordFor(ipo::Driver::Tp357, 1U, ipo::Channel::Temperature,
@@ -66,25 +66,9 @@ public:
                                0U, true));
     assert(
         readings_.recordFor(ipo::Driver::Scd41, 0x62U, ipo::Channel::Co2, frame.co2_ppm, 0U, true));
-    const auto& schedule = profile_.schedule;
-    io::ClimateScheduleConfigSnapshot projected{};
-    if (!runtime::projectRuntimeSchedule(frame.hour, schedule, projected))
+    profile::NeutralInputEvidence evidence{};
+    if (!profile::projectNeutralInput(compiled_, readings_, frame.hour, caps_, out, evidence))
       return false;
-    const auto measure = [&](ipo::SignalRole role) -> climate::MeasuredValue {
-      const auto s = readings_.select(role, schedule.sensor_timeout_ms);
-      if (!s.usable())
-        return {};
-      return {static_cast<float>(s.value), true, s.age_ms};
-    };
-    out = {};
-    out.measurements.air_temperature_c = measure(ipo::SignalRole::InsideTemperature);
-    out.measurements.relative_humidity_pct = measure(ipo::SignalRole::InsideHumidity);
-    out.measurements.co2_ppm = measure(ipo::SignalRole::InsideCo2);
-    out.targets = projected.targets;
-    out.schedule = projected.schedule;
-    out.humidity_control_mode = projected.humidity_control_mode;
-    out.sensor_timeout_ms = projected.sensor_timeout_ms;
-    out.capabilities = caps_;
     last = out;
     return true;
   }
@@ -92,7 +76,14 @@ public:
   io::ClimateInputSnapshot last{};
 
 private:
-  const profile::DurableIpoProfile& profile_;
+  static profile::NeutralCompilation compile(const profile::DurableIpoProfile& p) {
+    const auto migration = profile::migrateLegacyClimateProfile(p);
+    assert(migration.valid());
+    const auto compiled = profile::compileNeutralProfile(migration.profile);
+    assert(compiled.valid());
+    return compiled;
+  }
+  const profile::NeutralCompilation compiled_;
   ipo::InputReadingRegistry readings_;
   climate::ClimateCapabilities caps_;
 };

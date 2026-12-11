@@ -1,5 +1,6 @@
 #include "../lab/IpoScenarioAdapters.h"
 #include "../lab/IpoTrace.h"
+#include "neutral_matrix.h"
 #ifdef BLOOMML_LAB_STAGE13
 #include "../lab/Stage13Inference.h"
 #endif
@@ -25,7 +26,9 @@ static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& dec
   output::ConfiguredOutputEquipment::Bindings bindings{};
   for (std::uint16_t i = 1U; i <= 3U; ++i)
     bindings[i - 1U] = {ipo::Driver::Rf433BinarySocket, i, i, i, &fake};
-  output::ConfiguredOutputEquipment equipment(decoded.graph, bindings, 3U);
+  const auto migration = profile::migrateLegacyClimateProfile(decoded);
+  assert(migration.valid());
+  output::ConfiguredOutputEquipment equipment(migration.profile.inventory, bindings, 3U);
   assert(equipment.valid());
   output::ConfiguredOutputPolicies policies(equipment);
   output::OutputStateStore store;
@@ -213,6 +216,7 @@ static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& dec
 }
 
 void testProfileVerticalHost(const profile::DurableIpoProfile& decoded) {
+  bloomml::neutral_matrix::run();
   const auto rule = runProfileVerticalHost(decoded, nullptr);
   LabShadowInference inference;
   const auto shadow = runProfileVerticalHost(decoded, &inference);

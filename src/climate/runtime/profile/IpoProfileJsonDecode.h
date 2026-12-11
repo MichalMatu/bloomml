@@ -1,6 +1,7 @@
 #pragma once
 
 #include "climate/runtime/profile/IpoProfileWire.h"
+#include "climate/runtime/profile/NeutralClimateProfile.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -40,5 +41,16 @@ struct IpoJsonDecodeResult {
 // No NVS, RF, GPIO, ML mode switching or physical commands in this function.
 IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,
                                                std::uint32_t target_generation) noexcept;
+
+// Offline migration result deliberately has no storage/activation admission.
+struct NeutralJsonMigration {
+  IpoJsonStatus json_status{IpoJsonStatus::InvalidJson};
+  NeutralMigration migration{};
+  bool valid() const noexcept {
+    return json_status == IpoJsonStatus::Ok && migration.valid();
+  }
+};
+NeutralJsonMigration migrateLegacyIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,
+                                                       std::uint32_t source_generation) noexcept;
 
 } // namespace growbox::app::climate_io::runtime::profile

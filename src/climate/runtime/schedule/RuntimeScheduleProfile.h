@@ -3,8 +3,8 @@
 #include "climate/application/ClimateInputContracts.h"
 
 #include <cmath>
-#include <cstring>
 #include <cstdint>
+#include <cstring>
 
 namespace growbox::app::climate_io::runtime {
 
@@ -19,7 +19,7 @@ struct RuntimeTargetSet {
   float co2_ppm{0.0F};
 };
 
-struct RuntimeScheduleProfile {
+struct RuntimeScheduleSettings {
   std::uint16_t version{1U};
   std::uint8_t day_start_hour{6U};
   std::uint8_t night_start_hour{22U};
@@ -28,6 +28,10 @@ struct RuntimeScheduleProfile {
   std::uint64_t sensor_timeout_ms{::growbox::climate::kDefaultSensorTimeoutMs};
   RuntimeTargetSet day{};
   RuntimeTargetSet night{21.5F, 65.0F, 0.9F};
+};
+
+// Legacy execution snapshot. Neutral profiles derive capabilities from inventory.
+struct RuntimeScheduleProfile : RuntimeScheduleSettings {
   bool exhaust_fan_available{true};
   bool humidifier_available{true};
 };
@@ -46,20 +50,18 @@ inline bool validateRuntimeTargetSet(const RuntimeTargetSet& targets) noexcept {
                               : targets.co2_ppm == 0.0F);
 }
 
-inline bool validateRuntimeScheduleProfile(const RuntimeScheduleProfile& profile) noexcept {
-  return profile.version == 1U && profile.day_start_hour < 24U &&
-         profile.night_start_hour < 24U &&
+inline bool validateRuntimeScheduleProfile(const RuntimeScheduleSettings& profile) noexcept {
+  return profile.version == 1U && profile.day_start_hour < 24U && profile.night_start_hour < 24U &&
          profile.day_start_hour != profile.night_start_hour &&
          (profile.humidity_mode == ::growbox::climate::HumidityControlMode::Rh ||
           profile.humidity_mode == ::growbox::climate::HumidityControlMode::Vpd) &&
-         profile.sensor_timeout_ms >= 5'000ULL &&
-         profile.sensor_timeout_ms <= 300'000ULL &&
+         profile.sensor_timeout_ms >= 5'000ULL && profile.sensor_timeout_ms <= 300'000ULL &&
          validateRuntimeTargetSet(profile.day) && validateRuntimeTargetSet(profile.night);
 }
 
-inline bool isRuntimeDaytime(std::uint8_t hour,
-                             const RuntimeScheduleProfile& profile) noexcept {
-  if (hour >= 24U || !validateRuntimeScheduleProfile(profile)) return false;
+inline bool isRuntimeDaytime(std::uint8_t hour, const RuntimeScheduleSettings& profile) noexcept {
+  if (hour >= 24U || !validateRuntimeScheduleProfile(profile))
+    return false;
   if (profile.day_start_hour < profile.night_start_hour) {
     return hour >= profile.day_start_hour && hour < profile.night_start_hour;
   }
@@ -72,10 +74,18 @@ class RuntimeScheduleProfileOwner final {
 public:
   RuntimeScheduleProfileOwner() noexcept = default;
 
-  bool valid() const noexcept { return validateRuntimeScheduleProfile(active_); }
-  const RuntimeScheduleProfile& active() const noexcept { return active_; }
-  std::uint32_t generation() const noexcept { return generation_; }
-  bool bootDefaultMint() const noexcept { return generation_ == 0U; }
+  bool valid() const noexcept {
+    return validateRuntimeScheduleProfile(active_);
+  }
+  const RuntimeScheduleProfile& active() const noexcept {
+    return active_;
+  }
+  std::uint32_t generation() const noexcept {
+    return generation_;
+  }
+  bool bootDefaultMint() const noexcept {
+    return generation_ == 0U;
+  }
 
   // Reserved for the future privileged profile coordinator after full graph,
   // board capability, NVS and rollback admission. Do not expose over UART/UI.
@@ -97,8 +107,7 @@ private:
 
 // Stable fingerprint of the *active schedule settings* (not a v2 graph
 // digest, not evidence of flash persistence or physical output state).
-inline std::uint32_t runtimeScheduleFingerprint(
-    const RuntimeScheduleProfile& profile) noexcept {
+inline std::uint32_t runtimeScheduleFingerprint(const RuntimeScheduleProfile& profile) noexcept {
   std::uint32_t hash = 2166136261U;
   const auto mix = [&hash](std::uint32_t bits) noexcept {
     for (std::uint8_t i = 0U; i < 4U; ++i) {
@@ -131,22 +140,17 @@ inline std::uint32_t runtimeScheduleFingerprint(
   return hash;
 }
 
-inline bool projectRuntimeSchedule(std::uint8_t hour,
-                                   const RuntimeScheduleProfile& profile,
-                                   ClimateScheduleConfigSnapshot& output) noexcept {
+inline bool projectRuntimeScheduleSettings(std::uint8_t hour,
+                                           const RuntimeScheduleSettings& profile,
+                                           ClimateScheduleConfigSnapshot& output) noexcept {
   output = {};
-  if (hour >= 24U || !validateRuntimeScheduleProfile(profile)) return false;
+  if (hour >= 24U || !validateRuntimeScheduleProfile(profile))
+    return false;
   const bool day = isRuntimeDaytime(hour, profile);
   const RuntimeTargetSet& targets = day ? profile.day : profile.night;
 
   output.humidity_control_mode = profile.humidity_mode;
   output.sensor_timeout_ms = profile.sensor_timeout_ms;
-  output.capabilities.exhaust_fan = profile.exhaust_fan_available;
-  output.capabilities.humidifier = profile.humidifier_available;
-  output.capabilities.heater = false;
-  output.capabilities.cooler = false;
-  output.capabilities.dehumidifier = false;
-  output.capabilities.co2_doser = false;
   output.targets.air_temperature_c = targets.temperature_c;
   output.targets.relative_humidity_pct = targets.relative_humidity_pct;
   output.targets.air_vpd_kpa = targets.air_vpd_kpa;
@@ -156,4 +160,12 @@ inline bool projectRuntimeSchedule(std::uint8_t hour,
   return true;
 }
 
+inline bool projectRuntimeSchedule(std::uint8_t hour, const RuntimeScheduleProfile& profile,
+                                   ClimateScheduleConfigSnapshot& output) noexcept {
+  if (!projectRuntimeScheduleSettings(hour, profile, output))
+    return false;
+  output.capabilities.exhaust_fan = profile.exhaust_fan_available;
+  output.capabilities.humidifier = profile.humidifier_available;
+  return true;
+}
 } // namespace growbox::app::climate_io::runtime

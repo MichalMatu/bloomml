@@ -32,13 +32,13 @@ struct OutputPlan {
     return nullptr;
   }
 };
-inline OutputPlan buildOutputPlan(const Graph& graph) noexcept {
+inline OutputPlan buildOutputPlan(const Inventory& graph) noexcept {
   const auto reject = [](OutputPlanStatus status) {
     OutputPlan result{};
     result.status = status;
     return result;
   };
-  if (validateGraph(graph) != GraphStatus::Ok)
+  if (validateInventory(graph) != GraphStatus::Ok)
     return reject(OutputPlanStatus::InvalidGraph);
   if (graph.actuator_count > kMvpOutputRoleCount)
     return reject(OutputPlanStatus::Capacity);
@@ -61,5 +61,9 @@ inline OutputPlan buildOutputPlan(const Graph& graph) noexcept {
         device->driver, device->physical_locator, binding.min_on_ms, binding.min_off_ms};
   }
   return result;
+}
+inline OutputPlan buildOutputPlan(const Graph& graph) noexcept {
+  if (validateGraph(graph) != GraphStatus::Ok) return {};
+  return buildOutputPlan(static_cast<const Inventory&>(graph));
 }
 } // namespace growbox::ipo

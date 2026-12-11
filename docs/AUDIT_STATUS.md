@@ -1,8 +1,12 @@
 # BloomML — repository audit and repair ledger
 
+## 2026-12-11 — C2 execution closeout
+
+C2 CLOSED_SCOPED offline execution; coordinator review/publication pending. [C2 checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md): 8192 neutral subset cases and full regression PASS. No native neutral activation, storage format migration, ML quality claim or hardware permission change. C3 not started.
+
 ## 2026-12-11 — C0/C1 coordinator closeout
 
-C0/C1 CLOSED_SCOPED; C2 next, not started. [C1 evidence](checkpoints/2026-12-11-bloomml-c1-subset-qualification.md): legacy encoder and explicit incompatibility guard, Rule/fallback, diagnostic intent/feasibility and cadence evidence PASS; optional-goal ML quality, physical T-only without RH and adaptation remain unqualified. Existing Safety, model contract, hardware admission unchanged. No UX publication.
+C0/C1 CLOSED_SCOPED; C2 was the next slice at C0/C1 closeout (see C2 evidence above). [C1 evidence](checkpoints/2026-12-11-bloomml-c1-subset-qualification.md): legacy encoder and explicit incompatibility guard, Rule/fallback, diagnostic intent/feasibility and cadence evidence PASS; optional-goal ML quality, physical T-only without RH and adaptation remain unqualified. Existing Safety, model contract, hardware admission unchanged. No UX publication.
 
 ## 2026-12-11 — implementation feasibility and reuse review
 

@@ -5,6 +5,7 @@
 #include "climate/input/ConfiguredClockSource.h"
 #include "climate/runtime/profile/IpoProfileReadback.h"
 #include "climate/runtime/profile/IpoProfileWire.h"
+#include "neutral_profile_cases.h"
 
 #include <cassert>
 #include <cmath>
@@ -518,6 +519,7 @@ void testStoredProfileIsNotActiveProfileEvidence() {
 } // namespace
 
 int main() {
+  bloomml::neutral_tests::run();
   testMvpOutputPlans();
   testCo2ScheduleAndLegacyWire();
   testReferenceHardwareAdmission();

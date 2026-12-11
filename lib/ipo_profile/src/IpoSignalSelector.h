@@ -43,9 +43,11 @@ struct SignalSelection {
 
 // Selection does not synthesize a zero for unavailable measurements.
 // Order is the graph's per-role priority, not the order in the reading buffer.
-inline SignalSelection selectFreshSignal(const Graph& graph, SignalRole role,
-                                         const SignalReading* readings, std::size_t reading_count,
-                                         std::uint64_t timeout_ms) noexcept {
+namespace detail {
+inline SignalSelection selectFreshSignalImpl(const Inventory& graph, GraphStatus validation,
+                                             SignalRole role, const SignalReading* readings,
+                                             std::size_t reading_count,
+                                             std::uint64_t timeout_ms) noexcept {
   SignalSelection result{};
   if (graph.signal_count > kMaxSignalSources || graph.device_count > kMaxDevices ||
       reading_count > kMaxSignalSources ||
@@ -55,7 +57,7 @@ inline SignalSelection selectFreshSignal(const Graph& graph, SignalRole role,
   }
   // Only use graph validation once per admitted installation in the eventual
   // hot path. Here we fail closed on raw untrusted/malformed graphs.
-  if (validateGraph(graph) != GraphStatus::Ok) {
+  if (validation != GraphStatus::Ok) {
     result.status = SignalSelectionStatus::InvalidGraph;
     return result;
   }
@@ -111,4 +113,18 @@ inline SignalSelection selectFreshSignal(const Graph& graph, SignalRole role,
   return result;
 }
 
+} // namespace detail
+
+inline SignalSelection selectFreshSignal(const Inventory& inventory, SignalRole role,
+                                         const SignalReading* readings, std::size_t count,
+                                         std::uint64_t timeout_ms) noexcept {
+  return detail::selectFreshSignalImpl(inventory, validateInventory(inventory), role,
+                                       readings, count, timeout_ms);
+}
+inline SignalSelection selectFreshSignal(const Graph& graph, SignalRole role,
+                                         const SignalReading* readings, std::size_t count,
+                                         std::uint64_t timeout_ms) noexcept {
+  return detail::selectFreshSignalImpl(graph, validateGraph(graph), role,
+                                       readings, count, timeout_ms);
+}
 } // namespace growbox::ipo

@@ -74,15 +74,19 @@ struct Link {
   std::uint16_t actuator_id = 0;
   Effect effect = Effect::Ventilate;
 };
-struct Graph {
+// The semantic inventory has no per-goal process or link ownership.
+struct Inventory {
   std::array<Device, kMaxDevices> devices{};
   std::array<SignalBinding, kMaxSignalSources> signals{};
   std::array<ActuatorBinding, kMaxActuators> actuators{};
-  std::array<Process, kMaxProcesses> processes{};
-  std::array<Link, kMaxLinks> links{};
   std::uint8_t device_count = 0;
   std::uint8_t signal_count = 0;
   std::uint8_t actuator_count = 0;
+};
+// Legacy v2 graph; the wire codec explicitly serializes each field.
+struct Graph : Inventory {
+  std::array<Process, kMaxProcesses> processes{};
+  std::array<Link, kMaxLinks> links{};
   std::uint8_t process_count = 0;
   std::uint8_t link_count = 0;
 };
@@ -153,13 +157,13 @@ constexpr bool permitted(ProcessKind kind, Effect effect) noexcept {
   }
   return false;
 }
-inline const Device* findDevice(const Graph& graph, std::uint16_t id) noexcept {
+inline const Device* findDevice(const Inventory& graph, std::uint16_t id) noexcept {
   for (std::size_t i = 0; i < graph.device_count && i < kMaxDevices; ++i) {
     if (graph.devices[i].id == id) return &graph.devices[i];
   }
   return nullptr;
 }
-inline const ActuatorBinding* findActuator(const Graph& graph, std::uint16_t id) noexcept {
+inline const ActuatorBinding* findActuator(const Inventory& graph, std::uint16_t id) noexcept {
   for (std::size_t i = 0; i < graph.actuator_count && i < kMaxActuators; ++i) {
     if (graph.actuators[i].id == id) return &graph.actuators[i];
   }
@@ -171,13 +175,14 @@ inline const Process* findProcess(const Graph& graph, std::uint16_t id) noexcept
   }
   return nullptr;
 }
-inline GraphStatus validateGraph(const Graph& graph) noexcept {
+inline GraphStatus validateInventory(const Inventory& graph) noexcept {
   if (graph.device_count > kMaxDevices || graph.signal_count > kMaxSignalSources ||
-      graph.actuator_count > kMaxActuators || graph.process_count > kMaxProcesses ||
-      graph.link_count > kMaxLinks) return GraphStatus::Capacity;
+      graph.actuator_count > kMaxActuators) return GraphStatus::Capacity;
   for (std::size_t i = 0; i < graph.device_count; ++i) {
     const auto& d = graph.devices[i];
     if (d.id == 0U) return GraphStatus::DuplicateId;
+    if (static_cast<unsigned>(d.driver) > static_cast<unsigned>(Driver::ShellySwitchMeter))
+      return GraphStatus::ChannelMismatch;
     for (std::size_t j = 0; j < i; ++j) {
       if (graph.devices[j].id == d.id) return GraphStatus::DuplicateId;
       const auto isShelly = [](Driver driver) {
@@ -206,6 +211,8 @@ inline GraphStatus validateGraph(const Graph& graph) noexcept {
   for (std::size_t i = 0; i < graph.actuator_count; ++i) {
     const auto& a = graph.actuators[i];
     if (a.id == 0U || !a.safe_off) return GraphStatus::UnsafeOutput;
+    if (static_cast<unsigned>(a.role) > static_cast<unsigned>(OutputRole::IrrigationPump))
+      return GraphStatus::ChannelMismatch;
     const auto* device = findDevice(graph, a.device_id);
     if (!device) return GraphStatus::UnknownDevice;
     if (!driverProvides(device->driver, a.channel) ||
@@ -218,10 +225,20 @@ inline GraphStatus validateGraph(const Graph& graph) noexcept {
         return GraphStatus::DuplicatePhysicalEndpoint;
     }
   }
+  return GraphStatus::Ok;
+}
+
+inline GraphStatus validateGraph(const Graph& graph) noexcept {
+  if (graph.process_count > kMaxProcesses || graph.link_count > kMaxLinks)
+    return GraphStatus::Capacity;
+  const auto inventory_status = validateInventory(graph);
+  if (inventory_status != GraphStatus::Ok) return inventory_status;
   bool co2_safety_present = false;
   for (std::size_t i = 0; i < graph.process_count; ++i) {
     const auto& p = graph.processes[i];
     if (p.id == 0U) return GraphStatus::DuplicateId;
+    if (static_cast<unsigned>(p.kind) > static_cast<unsigned>(ProcessKind::Irrigation))
+      return GraphStatus::IncompatibleEffect;
     if (p.kind == ProcessKind::Co2Safety) {
       if (co2_safety_present || !p.enabled) return GraphStatus::MissingCo2Safety;
       co2_safety_present = true;

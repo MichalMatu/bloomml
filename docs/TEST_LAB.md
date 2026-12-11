@@ -10,7 +10,7 @@ software-only. TL06 remains scoped, TL07 inference-only CLOSED_SCOPED,
 H1 PARTIAL, H2/H3 NOT ADMITTED. Native hardware acceptance is HOLD.
 Historical initial baseline: c94141c.
 
-2026-12-10: stabilization CLOSED_SCOPED, retained 90% BLE observed continuity PASS in the last 30-minute and integrated 15-minute windows; per-channel Shelly availability remains partial. Do not treat this as H1 closure or repeat nominal soaks without regression. Current resume: ML-first C1-C3 offline backend and adaptive qualification; UX paused. See CURRENT_STATUS.md for exact evidence; historical next-action text below is not active.
+2026-12-10: stabilization CLOSED_SCOPED, retained 90% BLE observed continuity PASS in the last 30-minute and integrated 15-minute windows; per-channel Shelly availability remains partial. Do not treat this as H1 closure or repeat nominal soaks without regression. Current resume: C2 offline compiler qualified (8192 cases plus full regression; [checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md)); coordinator review/publication pending; C3 not started; UX paused. See CURRENT_STATUS.md for exact evidence; historical next-action text below is not active.
 
 ## 2026-12-10 — retained 90% BLE scan duty and integrated continuity checkpoint (H1 PARTIAL)
 

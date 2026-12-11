@@ -266,7 +266,7 @@ and failures to the operator. No physical experiments from documentation.
 
 ## Ordered implementation gates
 
-Status 2026-12-11: C0/C1 CLOSED_SCOPED (coordinator accepted); C2 NEXT / NOT STARTED. [C1 checkpoint](checkpoints/2026-12-11-bloomml-c1-subset-qualification.md) records offline scope and unresolved quality/admission. C1 does not qualify ML for partial goals or permit physical control without existing required-sensor Safety.
+Status 2026-12-11: C0/C1 CLOSED_SCOPED (coordinator accepted); C2 CLOSED_SCOPED offline execution (coordinator review/publication pending). [C2 checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md) records neutral compiler, explicit migration rejection and 8192-case host evidence; exact board admission and active runtime unchanged. [C1 checkpoint](checkpoints/2026-12-11-bloomml-c1-subset-qualification.md) records offline scope and unresolved quality/admission. C1 does not qualify ML for partial goals or permit physical control without existing required-sensor Safety.
 
 C0 (this contract): freeze product target and identify differences against code;
 preserve all previously tested work. No UX expansion.

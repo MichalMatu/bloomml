@@ -9,7 +9,10 @@ namespace growbox::ipo {
 // A bad/duplicate registration poisons the frame until the next clear().
 class InputReadingRegistry {
 public:
-  explicit InputReadingRegistry(const Graph& graph) noexcept : graph_(graph) {}
+  explicit InputReadingRegistry(const Inventory& inventory) noexcept : graph_(inventory) {}
+  explicit InputReadingRegistry(const Graph& graph) noexcept : graph_(graph), legacy_(&graph) {}
+
+  const Inventory& inventory() const noexcept { return graph_; }
 
   void clear() noexcept {
     count_ = 0U;
@@ -67,11 +70,13 @@ public:
       result.status = error_;
       return result;
     }
-    return selectFreshSignal(graph_, role, readings_.data(), count_, timeout_ms);
+    return legacy_ ? selectFreshSignal(*legacy_, role, readings_.data(), count_, timeout_ms)
+                   : selectFreshSignal(graph_, role, readings_.data(), count_, timeout_ms);
   }
 
 private:
-  const Graph& graph_;
+  const Inventory& graph_;
+  const Graph* legacy_{nullptr};
   std::array<SignalReading, kMaxSignalSources> readings_{};
   std::size_t count_ = 0U;
   SignalSelectionStatus error_ = SignalSelectionStatus::Ok;

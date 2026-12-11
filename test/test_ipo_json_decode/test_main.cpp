@@ -90,6 +90,51 @@ static void testResourceBudget(const std::string& fixture) {
   cJSON_InitHooks(nullptr);
 }
 
+static profile::NeutralJsonMigration migrateTree(cJSON* root) {
+  char* bytes = cJSON_PrintUnformatted(root);
+  assert(bytes);
+  const std::string json(bytes);
+  cJSON_free(bytes);
+  return profile::migrateLegacyIpoDeviceProfileJson(json.data(), json.size(), 1U);
+}
+
+static void testNeutralMigration(const std::string& fixture) {
+  const auto original =
+      profile::migrateLegacyIpoDeviceProfileJson(fixture.data(), fixture.size(), 1U);
+  assert(original.valid());
+  auto root = parse(fixture);
+  // A v2 profile may intentionally retain T-only and exhaust with no lamp
+  // or humidifier. The exact board decoder still must refuse that draft.
+  auto* rows = member(root.get(), "actuators");
+  cJSON_DeleteItemFromArray(rows, 2);
+  cJSON_DeleteItemFromArray(rows, 1);
+  rows = member(root.get(), "processes");
+  cJSON_DeleteItemFromArray(rows, 2);
+  cJSON_DeleteItemFromArray(rows, 1);
+  rows = member(root.get(), "links");
+  cJSON_DeleteItemFromArray(rows, 3);
+  cJSON_DeleteItemFromArray(rows, 2);
+  cJSON_DeleteItemFromArray(rows, 1);
+  rows = member(root.get(), "signals");
+  for (int i = 5; i >= 1; --i)
+    cJSON_DeleteItemFromArray(rows, i);
+  const auto migrated = migrateTree(root.get());
+  assert(migrated.valid());
+  assert(migrated.migration.profile.temperature_enabled);
+  assert(!migrated.migration.profile.humidity_enabled);
+  assert(migrated.migration.profile.inventory.signal_count == 1U);
+  assert(migrated.migration.profile.inventory.actuator_count == 1U);
+  assertRejected(decodeTree(root.get()));
+  cJSON_DeleteItemFromArray(member(root.get(), "links"), 1);
+  const auto missingSafety = migrateTree(root.get());
+  assert(!missingSafety.valid());
+  assert(missingSafety.migration.status == profile::NeutralProfileStatus::AmbiguousRoute);
+  root = parse(fixture);
+  cJSON_DeleteItemFromArray(member(root.get(), "links"), 0);
+  assert(!migrateTree(root.get()).valid());
+  assertRejected(decodeTree(root.get()));
+}
+
 void testProfileVerticalHost(const profile::DurableIpoProfile& decoded);
 
 int main(int argc, char** argv) {
@@ -98,6 +143,7 @@ int main(int argc, char** argv) {
   assert(input);
   const std::string fixture((std::istreambuf_iterator<char>(input)), {});
   testResourceBudget(fixture);
+  testNeutralMigration(fixture);
   const auto decoded = decode(fixture);
   assert(decoded.admitted && decoded.status == profile::IpoJsonStatus::Ok);
   assert(decoded.profile.graph.actuator_count == 3U);

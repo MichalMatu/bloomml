@@ -190,7 +190,7 @@ Within that core, `ClimatePolicy.*` owns stateless Rule request generation, capa
 
 Current real-input composition retains Rule authority, lab-only actual Shadow and unqualified ML active disabled.
 
-Target: neutral profile compiler supplies enabled goals, selected measurements and capability/constraint masks to existing ClimateRuntimeController. Legacy per-goal links are not target flow. Preserve one owner and inference boundary; add bounded installation-state estimation and validated persistence consumed by that owner. Learn only from trustworthy execution evidence and fresh observations. Host replay and Kaggle offline training first. No new runtime owner or physical admission from this specification.
+C2 offline implementation: bounded Inventory, NeutralClimateProfile and NeutralClimateProjection reuse the existing role selector, output plan, equipment mapping and schedule projection to supply enabled goals, selected measurements and capability/constraint masks to existing ClimateRuntimeController in host qualification. [C2 checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md). Legacy board admission and active native runtime remain unchanged. Target: Legacy per-goal links are not target flow. Preserve one owner and inference boundary; add bounded installation-state estimation and validated persistence consumed by that owner. Learn only from trustworthy execution evidence and fresh observations. Host replay and Kaggle offline training first. No new runtime owner or physical admission from this specification.
 
 The broader v4 `schemas/environment-controller.json` / 128-feature / 15-output contract belongs to older simulator/tooling workflows and is not the production runtime contract. See `DATA_CONTRACT.md` for the distinction.
 
