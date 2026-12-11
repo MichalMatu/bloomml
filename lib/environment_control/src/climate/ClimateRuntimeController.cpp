@@ -13,6 +13,11 @@ ClimateRuntimeStatus ClimateRuntimeController::step(const ClimateControllerInput
                                                     ClimateRuntimeDecision& decision) noexcept {
   decision = {};
   decision.mode = config_.mode;
+  decision.elapsed_known = has_previous_step_ && monotonic_ms >= previous_step_ms_;
+  if (decision.elapsed_known)
+    decision.elapsed_ms = monotonic_ms - previous_step_ms_;
+  previous_step_ms_ = monotonic_ms;
+  has_previous_step_ = true;
 
   ClimateControllerInput runtime_input = input;
   runtime_input.sensor_timeout_ms = config_.sensor_timeout_ms;
@@ -29,7 +34,10 @@ ClimateRuntimeStatus ClimateRuntimeController::step(const ClimateControllerInput
   if (config_.mode == ClimatePolicyMode::MlActive && !config_.allow_unqualified_ml_active) {
     decision.status = ClimateRuntimeStatus::MlActiveNotAllowed;
   } else if (config_.mode != ClimatePolicyMode::Rule) {
-    if (ml_provider_ == nullptr) {
+    if (!runtime_input.targets.temperature_enabled || !runtime_input.targets.humidity_enabled) {
+      decision.ml_features = ClimateFeatureEncoder::encode(runtime_input, &decision.encoder_report);
+      decision.status = ClimateRuntimeStatus::MlUnsupportedGoals;
+    } else if (ml_provider_ == nullptr) {
       decision.status = ClimateRuntimeStatus::MlProviderMissing;
     } else {
       decision.ml_features = ClimateFeatureEncoder::encode(runtime_input, &decision.encoder_report);
@@ -40,6 +48,7 @@ ClimateRuntimeStatus ClimateRuntimeController::step(const ClimateControllerInput
         decision.ml_evaluated = true;
         policy::evaluate(policy::applyDeadzone(ml_raw, config_.ml_deadzone), runtime_input,
                          decision.ml);
+        decision.ml_goals = policy::diagnoseGoals(runtime_input, decision.ml);
         if (config_.mode == ClimatePolicyMode::MlActive) {
           decision.authoritative_ml = true;
           decision.applied = decision.ml.safe;
@@ -113,6 +122,8 @@ void ClimateRuntimeController::reconcileApplied(const ClimatePolicyRequest& conf
 void ClimateRuntimeController::reset() noexcept {
   trend_estimator_.reset();
   effective_estimator_.reset();
+  has_previous_step_ = false;
+  previous_step_ms_ = 0U;
 }
 
 } // namespace growbox::climate

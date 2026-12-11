@@ -89,6 +89,13 @@ def fast_config() -> ClimateSequenceTeacherConfig:
     )
 
 
+def test_legacy_sequence_teacher_rejects_optional_goals() -> None:
+    sim = make_sim(ClimateState())
+    teacher = ClimateSequenceRolloutTeacher(config=fast_config())
+    with pytest.raises(ValueError, match="optional T/RH goals"):
+        teacher.choose(sim, ClimateTargets(temperature_enabled=False))
+
+
 def test_default_move_blocks_cover_300_second_horizon() -> None:
     config = ClimateSequenceTeacherConfig()
     assert DEFAULT_MOVE_BLOCK_STEPS == (1, 1, 1, 1, 2, 2, 3, 4, 5, 10)

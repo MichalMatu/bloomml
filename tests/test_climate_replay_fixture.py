@@ -4,6 +4,7 @@ from tools.ml.climate_replay import replay_climate_trace_record
 from tools.ml.climate_trace_io import iter_climate_trace_ndjson_records
 from tools.ml.generate_climate_replay_fixture import (
     DEFAULT_OUTPUT,
+    legacy_replay_case_specs,
     render_ndjson,
     replay_fixture_records,
 )
@@ -21,8 +22,22 @@ def test_committed_replay_fixture_matches_canonical_generator() -> None:
     assert DEFAULT_OUTPUT.read_text(encoding="utf-8") == render_ndjson()
 
 
-def test_replay_fixture_reuses_all_cpp_parity_cases_in_order() -> None:
-    specs = _case_specs()
+def test_replay_fixture_reuses_all_v6_compatible_cpp_parity_cases_in_order() -> None:
+    specs = legacy_replay_case_specs()
+    excluded = {spec.name for spec in _case_specs() if spec not in specs}
+    assert excluded == {
+        "c1_temperature_only_exhaust",
+        "c1_temperature_only_unknown_intake",
+        "c1_humidity_only_single_output",
+        "c1_vpd_missing_temperature",
+        "c1_no_goals",
+        "c1_legacy_shadow_unsupported_goals",
+    }
+    assert all(
+        not (spec.targets.temperature_enabled and spec.targets.humidity_enabled)
+        for spec in _case_specs()
+        if spec.name in excluded
+    )
     records = replay_fixture_records()
     assert len(records) == len(specs) == 12
     for spec, record in zip(specs, records, strict=True):
@@ -30,7 +45,7 @@ def test_replay_fixture_reuses_all_cpp_parity_cases_in_order() -> None:
 
 
 def test_every_canonical_record_replays_without_policy_divergence() -> None:
-    specs = _case_specs()
+    specs = legacy_replay_case_specs()
     records = tuple(iter_climate_trace_ndjson_records(DEFAULT_OUTPUT))
     assert len(records) == len(specs)
     for spec, record in zip(specs, records, strict=True):

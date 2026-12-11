@@ -120,6 +120,8 @@ class ClimateSequenceRolloutTeacher:
         status: Mapping[str, MeasurementStatus] | None = None,
         sensor_timeout_ms: int = DEFAULT_SENSOR_TIMEOUT_MS,
     ) -> ClimateSequenceTeacherResult:
+        if not (targets.temperature_enabled and targets.humidity_enabled):
+            raise ValueError("legacy v6 sequence teacher cannot score optional T/RH goals")
         statuses = status or {}
         state = simulator.state
         timeout = int(sensor_timeout_ms)

@@ -13,13 +13,17 @@
 
 Do not infer or substitute another repository. A different repository requires an explicit Chat Bridge rebind.
 
+## Product direction — 2026-12-11
+
+[docs/ML_FIRST_CONTRACT.md](docs/ML_FIRST_CONTRACT.md) is normative. One adaptive ML-primary controller: available Inside/Outside measurements, selected targets, equipment functions. Joint optimization of feasible goals, no manually wired climate processes, no mandatory full inventory. Automatic installation-specific learning and validated persistent state on ESP32. Rule fallback; independent Safety and OutputSupervisor. Offline Kaggle training. Current Rule/Shadow authority and hardware gates unchanged until qualified. Backend first, UX paused. Reuse existing code; no second controller. Review every climate/profile/ML/UI change against target and actual evidence. Preserve tool restrictions.
+
 ## Bootstrap
 
 For a fresh task read, in order:
 
 1. `AGENTS.md`
 2. `docs/README.md`
-3. `docs/CURRENT_STATUS.md`
+3. `docs/ML_FIRST_CONTRACT.md` and `docs/CURRENT_STATUS.md`
 4. `docs/CONFIGURATION_FLOW.md` (canonical IPO v2 graph, actual vs planned driver/output and draft-vs-runtime truth)
 5. `docs/PRODUCT_DIRECTION.md` (operator product, schema boundaries)
 6. `docs/ARCHITECTURE.md`
@@ -205,8 +209,8 @@ Before hardware work, verify the registered target, exclusive access, exact cand
 
 ## Frozen ownership/safety rules
 
-- production Rule control remains authoritative;
-- ML remains shadow/research-only;
+- current deployed Rule remains authoritative until qualification; target is ML primary and Rule comparison/fallback;
+- current ML remains Shadow/research-only until separate admission; no unqualified override;
 - `OutputSupervisor` is the only normal owner of configured physical outputs;
 - unavailable transport must not fabricate successful execution;
 - one-way RF completion is transport evidence, not physical acknowledgement;

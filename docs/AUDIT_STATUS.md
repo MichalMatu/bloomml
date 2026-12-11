@@ -1,5 +1,179 @@
 # BloomML — repository audit and repair ledger
 
+## 2026-12-11 — C0/C1 coordinator closeout
+
+C0/C1 CLOSED_SCOPED; C2 next, not started. [C1 evidence](checkpoints/2026-12-11-bloomml-c1-subset-qualification.md): legacy encoder and explicit incompatibility guard, Rule/fallback, diagnostic intent/feasibility and cadence evidence PASS; optional-goal ML quality, physical T-only without RH and adaptation remain unqualified. Existing Safety, model contract, hardware admission unchanged. No UX publication.
+
+## 2026-12-11 — implementation feasibility and reuse review
+
+Source baseline 9be97900a6ff6b79b2fd9f74548faf7b93cda004, prior local
+UX and documentation preserved. This review is source/design evidence, not
+a fresh native benchmark, dependency integration, model qualification or
+physical permission. Quick Learning is an optional separately qualified mode;
+Continuous Learning remains automatic.
+
+### Native evidence and actual budget
+
+CrowPanel N8R8, ESP-IDF 5.5.4, ESP32-S3 dual-core up to 240 MHz, 512 KiB
+on-chip SRAM, 8 MiB flash and 8 MiB octal PSRAM (explicit allocator policy;
+see PSRAM_MEMORY_POLICY). Board-specific compile-time configuration:
+config/idf/sdkconfig.defaults.n8r8. Not all SRAM is allocatable.
+Stage13Inference.h implements a portable, fixed-weight FP32 dense network
+44->32->32->6 (ReLU and sigmoid), 2694 parameters, 2624 multiply-accumulates
+and 10776 bytes of parameters; no external inference engine or on-device
+training in this provider. Current lab provider delegates to it. The vendored
+emlearn_runtime subset belongs to legacy EnvironmentModel; do not confuse it
+with climate-v6 or add a second runtime owner.
+
+Historical locked TL07 300-second run: 281 inferences, zero failures, mean
+348 us, max 1025 us. Native productionRuntimeConfig in RuntimeAdapters.h
+overrides generic 10 s default with 1.0 s; ClimateV6RealInputRuntime has a
+1000 ms nominal loop delay, not a measured exact start-to-start interval.
+At 1 s the observed mean/max inference represent 0.0348%/0.1025% of the
+nominal interval; NOT whole-system CPU usage or headroom guaranteed for
+learning. Reconcile elapsed time, sample identity and previous actual execution
+when adding adaptive dynamics; do not train on repeated snapshots or assume
+perfect periodic sampling. Preserve sensor freshness and loop deadlines.
+
+Historical combined local HTTP/Wi-Fi 2026-12-07 baseline (PSRAM_MEMORY_POLICY):
+internal free 70011 B/minimum 66475 B, largest 31744 B; minimum PSRAM 7996024 B;
+main stack 2652 B remaining / 16384, HTTP 1596 B / 8192; 0/260 loop overruns,
+max active loop 374246 us. Different build from TL07, not a current guarantee.
+Keep existing >50 KiB steady internal free and >25 KiB largest block targets;
+measure minimum internal/PSRAM, stack margin, binary size, p50/p95/p99/max
+latency, loop overruns with BLE, AP/STA clients, SD and display together.
+Do not relocate critical control/flash/ISR/DMA paths blindly into PSRAM.
+No target for maximizing processor utilization.
+
+Example FP32 parameter-only memory: 44/32/32/6 = 10.52 KiB;
+44/64/64/6 = 29.02 KiB; 44/128/128/6 = 90.02 KiB. Activations,
+workspaces, model conversion and optimizer/training state are additional.
+No assumed speedup from quantization or larger network. Train only candidates
+that address a measured quality gap; evaluate float vs quantized closed loop.
+
+### Reuse and external components (selection, not installation)
+
+| Component | Purpose and decision |
+| --- | --- |
+| Existing ClimateRuntimeController, ClimatePolicy, ClimateFeatureEncoder, estimators | Keep single owner, 44/6 baseline, validity, capability masks, execution reconciliation and Rule fallback. Add explicit goal enable masks (T/RH currently implicit, CO2 explicit), derive routes from roles, qualify selected policy/goal diagnostics. Contract changes require versioned schema and parity, not silent feature insertion. |
+| Existing M03/M04/M05, IpoGraph, IpoOutputPlan, ConfiguredOutputEquipment | Reuse partial-source and all 128 output-subset tests, 2560 Rule decision cases, role/endpoint bindings, dwell and OutputSupervisor. Neutral compilation/migration needed; fixed Mint admission is not generic hardware admission. |
+| Existing Stage27 telemetry, tools/test_lab_replay.py, IpoProfileNvsJournal | Reuse provenance/replay, storage-owner and validated journal patterns. Separate learned-state record and identity from operator configuration; no automatic active-profile apply. Existing runtime NVS recovery and power-loss boundaries require review; no erase-based qualification here. |
+| Existing tools/ml/calibration.py, physics/, climate_training.py, climate_dataset.py, model export, mpc/optimizer.py | Reuse offline physics, training/teacher, model artifact and replay. Existing beam search is a Python reference, not an ESP32 implementation. Historical rejected ML/MPC results remain negative evidence. |
+| [ESP-DSP](https://github.com/espressif/esp-dsp) | First external candidate for matrix/vector/dot-product math and estimator primitives; optimized S3 kernels exist. Benchmark scalar reference vs library with actual small dimensions; Kalman example is a reference, not a drop-in climate learner. |
+| [ESP-DL](https://github.com/espressif/esp-dl) | Optional neural inference acceleration. S3 supports quantized paths; inspect actual operator support, export tooling, release/IDF compatibility and scratch usage. Compare against current FP32 provider, not a new concurrent engine. Does not provide installation learning or climate safety. |
+| [esp-nn](https://github.com/espressif/esp-nn) / [esp-tflite-micro](https://github.com/espressif/esp-tflite-micro) | Alternative inference path if an exported architecture or benchmark justifies it. Do not stack redundant inference engines; INT8 performance examples for other networks do not predict our MLP speed. |
+| [emlearn](https://github.com/emlearn/emlearn) | Existing pinned legacy dependency; lightweight C inference/export option for small models. No need to migrate current provider absent evidence. |
+| [TinyMPC](https://tinympc.org/solver/solver/) / [OSQP codegen](https://osqp.org/docs/codegen/index.html) | Optional offline/embedded optimization candidates. TinyMPC solves convex quadratic MPC with linear dynamics; OSQP generated C has fixed problem dimensions/sparsity. Neither solves binary relay/dwell or nonlinear climate constraints automatically. Benchmark only if appropriate reformulation beats bounded existing candidate search; no unsafe rounding or alternate output owner. |
+| [BOPTEST](https://github.com/ibpsa/project1-boptest) | Reference for closed-loop benchmark methodology, KPIs and disturbance scenarios; offline building simulation, not firmware or a substitute for calibrated growbox data. |
+| ESP-IDF | Reuse existing timing, FreeRTOS/task/watchdog, capability heap and storage owners; avoid parallel services. See [external RAM](https://docs.espressif.com/projects/esp-idf/en/release-v5.5/esp32s3/api-guides/external-ram.html), [watchdogs](https://docs.espressif.com/projects/esp-idf/en/release-v5.5/esp32s3/api-reference/system/wdts.html), [timer](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32s3/api-reference/system/esp_timer.html), [storage](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32s3/api-guides/file-system-considerations.html). |
+
+Prefer official Espressif components when justified. Before adding any
+dependency record version/commit, license, ESP-IDF 5.5.4 and C++17 compatibility,
+host/reference path, reproducible offline build and resource/parity evidence.
+Use existing CMake/component ownership; do not upgrade SDK or import all
+libraries merely because available. External docs reviewed, exact versions
+and actual compatibility/build/latency still unverified.
+
+### Ordered C1-C3 decision experiments (subordinate to PROJECT_ROADMAP)
+
+C1: compare existing receipts against current core; cover independent goal
+enable semantics, invalid/unobservable vs disabled, availability and partial
+profiles, real elapsed time/samples, conflicts, binary intent vs observed
+execution. No unnecessary rerun of already-qualified matrices. Contract
+parity and qualified negative evidence, not a new parallel controller.
+
+C2: neutral configuration/goal compiler, lossless legacy migration or explicit
+rejection, existing selected input/role and output ownership. Verify all
+supported subsets structurally offline. Never weaken physical admission.
+
+C3a: freeze comparable objective and acceptance: enabled measurable targets
+normalized by tolerances, unmet/uncertain goals, comfort tracking, switching,
+energy measured or labeled proxy, faults, fallback and worst case. Reuse
+historical MLP/Rule and simulator/replay as baselines. Do not evaluate on
+burned holdout seeds. No assumed universal feasibility or guarantee.
+
+C3b: small predictive dynamics candidate, learned response of temperature and
+absolute humidity (derive RH/VPD), optional CO2 when measured, external conditions,
+lag and disturbances. Compare bounded regression/recursive estimator to fixed
+priors and compact neural predictor; uncertainty, excitation/identifiability and
+chronological validation determine whether to trust an update. Preserve known
+vs unknown execution; missing actual effect evidence cannot be treated as
+training label. Define learned-state storage, version, endpoint/profile identity,
+bounded checkpoint frequency, recovery/last-known-good, selective invalidation.
+Passive learning first. Quick Learning optional; compare information gain and
+control performance with passive learning in simulated/recorded evidence.
+No physical calibration protocol or commands authorized by this review.
+
+C3c: compare compact predictive joint action search with existing MLP policy
+and offline MPC reference. Test a larger MLP/sequence model, ESP-DSP/ESP-DL
+or solver only if an actual identified gap warrants it. Local CPU pilot and
+predeclared splits/metrics first; then Kaggle for justified parallel scenario
+evaluation, training and domain randomization. Reuse existing private runners
+and export/parity, verify access/quota before launch. No private logs/secrets
+uploaded. Prior 19/22 hard MPC failures and ML switching NO-GO remain relevant.
+
+C3d: host closed-loop replay and resource estimate, exact artifact/contract
+hash, frozen independent holdout, selected candidate and rejected alternatives.
+No assumed new production authority. C4/H1-H3 and C5/H4 remain separately
+qualified. On-board benchmark of the selected implementation in the full
+locked composition, resource/fallback and recovery evidence before any
+active admission. Quick Learning physical procedure, if pursued, separately
+qualified; independent Safety always enforced. UX only C6.
+
+Learning notes for operator: each closed work slice should report the ML concept,
+what data enters, what is learned, how prediction and control are measured,
+what failed, and why selected components/algorithms beat alternatives.
+
+## 2026-12-11 — ML-first direction reaudit (source inventory)
+
+Reviewed base 9be97900a6ff6b79b2fd9f74548faf7b93cda004.
+Target [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md); not runtime qualification.
+
+| Existing source/evidence | Gap / disposition |
+| --- | --- |
+| ClimateTypes / ClimateFeatureEncoder, 44/6 | Retain validity/freshness, trends, targets, six capability flags. T/RH always present, CO2 enable exists; explicit optional goals missing; target subset training/quality coverage not yet demonstrated. |
+| ClimateRuntimeController / ClimatePolicy | Single joint inference, Rule fallback and projection exist. Current goal diagnostics attached to Rule; distinguish active ML diagnostics/execution. No test-only allow_unqualified_ml_active override. |
+| ClimateActuatorStateEstimator / ClimateTrendEstimator | Fixed lag and trends, not learned dynamics. Reuse boundaries. |
+| IpoGraph / IpoBoardAdmission / IpoOutputPlan | Typed roles and host foundations; legacy links/fixed Mint admission. Need neutral compiler/migration separate from board qualification. |
+| Stage13ShadowProvider / TEST_LAB | Historical locked run 281 real calls, zero failures, mean 348 us, max 1025 us; inference scoped PASS, not learning or actuation acceptance. |
+| tools/ml calibration, training, MPC | Reusable offline research, not local adaptation. Earlier ML candidates NO-GO, MPC 19/22 hard failures retained. |
+| Replay, SD telemetry, execution evidence | Reuse bounded crosscheck; full real replay and independent power/actual execution alignment open. |
+| Kaggle runners/notebooks | Actual historical R2/R4 dual GPU physics; new training not run, current access not checked. |
+| Adaptive knowledge | No implementation found in reviewed runtime. Need estimator, uncertainty, identity, persistence/reload/invalidation and fallback. |
+| UI/profile | Existing local draft preserved, no active apply; target removes manual climate links. |
+
+### Reuse the already qualified subset foundations
+
+- [M03 configurable inputs](checkpoints/2026-11-28-bloomml-m03-configurable-inputs.md):
+  exact source 4fc585d3155bddb115d3c5e6a52123f791edaf8c; host coverage for
+  SCD41-only, BLE-only without CO2, mixed sources, priority fallback,
+  missing/invalid/stale data, ID substitution and shared clock. No physical
+  alternate-profile apply.
+- [M04 configurable outputs](checkpoints/2026-11-28-bloomml-m04-configurable-outputs.md):
+  all 128 subsets of seven MVP output roles; host 53/53 + 9/9 PASS,
+  adapter/endpoint/lifecycle/dwell and execution truth; no physical
+  admission of alternative equipment. Keep the existing equipment projection.
+- [M05 multiparameter Rule](checkpoints/2026-11-28-bloomml-m05-multiparameter-rule.md):
+  2560 deterministic decision cases = 64 climate equipment subsets x
+  10 scenarios x 2 humidity modes x 2 light states; host 62/62 PASS,
+  Python parity/runtime 13 PASS, CrowPanel build PASS. This is Rule software
+  quality evidence, not ML model/adaptive quality or physical qualification.
+
+C1 first compares the actual current code/test inventory to these receipts.
+Do not rerun M03-M05 simply because the product direction changed. Add only
+uncovered target semantics: independently enabled temperature and humidity
+goals (CO2 enable already exists), shared joint objective, T-only and T/RH
+with one available role, missing/disabled goals vs sensor failures,
+partial inventory and ML diagnostics/model coverage. Re-run affected
+existing tests after behavior changes and normal full gate before publication.
+The availability masks alone are not evidence of trained/adapted decision quality.
+
+Reuse rather than rewrite. Next C1 targeted offline gap tests; no blanket
+retraining or physical admission. Predictive dynamics plus bounded joint
+search is a candidate to benchmark. Hardware gates and tool restrictions unchanged.
+
+
+
 As of 2026-11-07. Scope: `MichalMatu/bloomml`. Source baseline `main@d5044b712b9f7b56278c31f5770d853836089071`. Former research tip `73de11be282d40d03767275cc6a0891e58ed23f8`, merged into `main` by `fadf6614e54264ad9f45ca19ce8699683322bb23`.
 
 ## 2026-12-10 — quick repository QA and separation review

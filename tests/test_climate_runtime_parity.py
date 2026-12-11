@@ -11,6 +11,12 @@ def test_runtime_parity_fixture_covers_required_policy_and_safety_cases() -> Non
     names = {case.name for case in _case_specs()}
     assert {
         "rule_nominal",
+        "c1_temperature_only_exhaust",
+        "c1_temperature_only_unknown_intake",
+        "c1_humidity_only_single_output",
+        "c1_vpd_missing_temperature",
+        "c1_no_goals",
+        "c1_legacy_shadow_unsupported_goals",
         "ml_shadow_opposition",
         "ml_active_allowed",
         "ml_active_blocked",

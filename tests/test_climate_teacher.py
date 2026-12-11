@@ -83,6 +83,12 @@ def fast_teacher() -> ClimateRolloutTeacher:
     )
 
 
+def test_legacy_teacher_rejects_optional_goals() -> None:
+    sim = make_sim(ClimateState())
+    with pytest.raises(ValueError, match="optional T/RH goals"):
+        fast_teacher().choose(sim, ClimateTargets(humidity_enabled=False))
+
+
 def test_cold_case_requests_heating_without_cooling() -> None:
     sim = make_sim(
         ClimateState(

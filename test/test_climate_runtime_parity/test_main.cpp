@@ -83,6 +83,8 @@ makeInput(const growbox::climate::parity_fixture::Case& fixture) {
   input.targets.relative_humidity_pct = fixture.target_humidity_pct;
   input.targets.air_vpd_kpa = fixture.target_vpd_kpa;
   input.targets.co2_enabled = fixture.co2_enabled;
+  input.targets.temperature_enabled = fixture.temperature_enabled;
+  input.targets.humidity_enabled = fixture.humidity_enabled;
   input.targets.co2_ppm = fixture.target_co2_ppm;
   input.schedule.light_level = fixture.light_level;
   input.capabilities = {fixture.capabilities[0], fixture.capabilities[1], fixture.capabilities[2],
@@ -209,7 +211,8 @@ void testDirectionalVentilation() {
   check(near(fan(), 0.0F), "directional_ventilation", "unknown intake cannot cool");
   m.outside_temperature_c = {15.0F, true, 0U};
   m.outside_humidity_pct.valid = false;
-  check(near(fan(), 0.925F), "directional_ventilation", "temperature opportunity does not require RH");
+  check(near(fan(), 0.925F), "directional_ventilation",
+        "temperature opportunity does not require RH");
   m.air_temperature_c.value = 24.0F;
   m.relative_humidity_pct.value = 80.0F;
   m.outside_humidity_pct = {85.0F, true, 0U};
@@ -220,7 +223,8 @@ void testDirectionalVentilation() {
   m.relative_humidity_pct.value = 35.0F;
   check(fan() > 0.0F, "directional_ventilation", "moist intake opportunity");
   m.air_temperature_c.value = 28.0F;
-  check(near(fan(), 0.0F), "directional_ventilation", "moisture ventilation must not worsen temperature");
+  check(near(fan(), 0.0F), "directional_ventilation",
+        "moisture ventilation must not worsen temperature");
   m.air_temperature_c.value = 24.0F;
   in.humidity_control_mode = HumidityControlMode::Vpd;
   in.targets.air_vpd_kpa = 1.2F;
@@ -251,12 +255,14 @@ void testLampTrendAndConflicts() {
   check(near(request().co2_doser, 0.0F), "lamp_conflict", "ventilation wins over enrichment");
   in.schedule.light_level = 0.0F;
   check(near(request().exhaust_fan, 0.0F), "lamp_conflict", "no lamp anticipation at night");
-  check(near(request().co2_doser, 0.5F), "lamp_conflict", "enrichment resumes when not ventilating");
+  check(near(request().co2_doser, 0.5F), "lamp_conflict",
+        "enrichment resumes when not ventilating");
   in.schedule.light_level = 1.0F;
   m.outside_temperature_c.value = 30.0F;
   check(near(request().exhaust_fan, 0.0F), "lamp_conflict", "hot intake cannot anticipate cooling");
   in.capabilities.cooler = true;
-  check(near(request().cooler, 0.5F), "lamp_conflict", "direct cooler can anticipate without exchange");
+  check(near(request().cooler, 0.5F), "lamp_conflict",
+        "direct cooler can anticipate without exchange");
   check(near(request().co2_doser, 0.5F), "lamp_conflict", "direct cooling can coexist with dosing");
   in.state.trends.temperature = {-0.6F, true};
   check(near(request().cooler, 0.0F), "lamp_conflict", "falling trend does not anticipate");
@@ -264,17 +270,17 @@ void testLampTrendAndConflicts() {
   check(near(request().cooler, 0.0F), "lamp_conflict", "unknown trend does not anticipate");
   m.air_temperature_c.value = 28.0F;
   m.outside_temperature_c.value = 20.0F;
-  check(request().exhaust_fan > 0.0F && near(request().co2_doser, 0.0F),
-        "lamp_conflict", "thermal ventilation suppresses enrichment regardless of lamp");
+  check(request().exhaust_fan > 0.0F && near(request().co2_doser, 0.0F), "lamp_conflict",
+        "thermal ventilation suppresses enrichment regardless of lamp");
   m.air_temperature_c.value = 24.0F;
   m.relative_humidity_pct.value = 80.0F;
-  check(request().exhaust_fan > 0.0F && near(request().co2_doser, 0.0F),
-        "lamp_conflict", "moisture ventilation suppresses enrichment");
+  check(request().exhaust_fan > 0.0F && near(request().co2_doser, 0.0F), "lamp_conflict",
+        "moisture ventilation suppresses enrichment");
   m.relative_humidity_pct.value = 60.0F;
   for (unsigned i = 0; i < 32; ++i) {
     m.air_temperature_c.value = 24.0F + ((i % 2U) ? 0.1F : -0.1F);
-    check(near(request().exhaust_fan, 0.0F) && near(request().cooler, 0.0F),
-          "lamp_conflict", "deadband repeatability with no valid trend");
+    check(near(request().exhaust_fan, 0.0F) && near(request().cooler, 0.0F), "lamp_conflict",
+          "deadband repeatability with no valid trend");
   }
 }
 
@@ -297,36 +303,36 @@ void testGoalDiagnostics() {
     return decision.rule_goals;
   };
   auto d = evaluate();
-  check(d.unmet == all && d.no_equipment == all && d.no_usable_route == all,
-        "goals", "missing equipment for all three unmet targets");
+  check(d.unmet == all && d.no_equipment == all && d.no_usable_route == all, "goals",
+        "missing equipment for all three unmet targets");
   in.capabilities.exhaust_fan = true;
   in.capabilities.co2_doser = true;
   d = evaluate();
-  check(d.no_equipment == 0U && d.no_usable_route == (GoalTemperature | GoalHumidity),
-        "goals", "unknown intake is not a proven route");
+  check(d.no_equipment == 0U && d.no_usable_route == (GoalTemperature | GoalHumidity), "goals",
+        "unknown intake is not a proven route");
   m.outside_temperature_c = {20.0F, true, 0U};
   m.outside_humidity_pct = {50.0F, true, 0U};
   d = evaluate();
-  check(d.conditional_ventilation == (GoalTemperature | GoalHumidity) &&
-        d.constrained == GoalCo2 && d.no_usable_route == GoalCo2,
+  check(d.conditional_ventilation == (GoalTemperature | GoalHumidity) && d.constrained == GoalCo2 &&
+            d.no_usable_route == GoalCo2,
         "goals", "conditional ventilation and enrichment conflict");
   m.co2_ppm.value = 1200.0F;
   d = evaluate();
-  check(d.conditional_ventilation == all && d.no_usable_route == 0U,
-        "goals", "CO2 dilution is conditional, not achieved");
+  check(d.conditional_ventilation == all && d.no_usable_route == 0U, "goals",
+        "CO2 dilution is conditional, not achieved");
   m.co2_ppm.age_ms = in.sensor_timeout_ms + 1U;
   d = evaluate();
-  check(d.measurement_unusable == GoalCo2 && !(d.unmet & GoalCo2),
-        "goals", "stale CO2 does not establish error");
+  check(d.measurement_unusable == GoalCo2 && !(d.unmet & GoalCo2), "goals",
+        "stale CO2 does not establish error");
   m.air_temperature_c.valid = false;
   in.humidity_control_mode = HumidityControlMode::Vpd;
   d = evaluate();
-  check(d.measurement_unusable == all && d.unmet == 0U,
-        "goals", "VPD needs temperature and humidity");
+  check(d.measurement_unusable == all && d.unmet == 0U, "goals",
+        "VPD needs temperature and humidity");
   in.targets.co2_enabled = false;
   d = evaluate();
-  check(d.measurement_unusable == (GoalTemperature | GoalHumidity),
-        "goals", "disabled goal is not diagnosed");
+  check(d.measurement_unusable == (GoalTemperature | GoalHumidity), "goals",
+        "disabled goal is not diagnosed");
   in.humidity_control_mode = HumidityControlMode::Rh;
   m.air_temperature_c = {24.0F, true, 0U};
   m.relative_humidity_pct = {60.0F, true, 0U};
@@ -379,18 +385,18 @@ void testM05CapabilityMatrix() {
           const auto& safe = evaluation.safe;
           const auto levels = values(safe);
           for (unsigned k = 0; k < levels.size(); ++k) {
-            check(std::isfinite(levels[k]) && levels[k] >= 0.0F && levels[k] <= 1.0F,
-                  "M05_matrix", "finite bounded intent");
+            check(std::isfinite(levels[k]) && levels[k] >= 0.0F && levels[k] <= 1.0F, "M05_matrix",
+                  "finite bounded intent");
             check(cap(k) || levels[k] == 0.0F, "M05_matrix", "no phantom equipment");
             if (!sc.t_ok || !sc.rh_ok)
               check(levels[k] == 0.0F, "M05_matrix", "required measurement fail closed");
           }
-          check(!(safe.heater > 0.0F && safe.cooler > 0.0F),
-                "M05_matrix", "no opposing thermal intents");
-          check(!(safe.humidifier > 0.0F && safe.dehumidifier > 0.0F),
-                "M05_matrix", "no opposing moisture intents");
-          check(!(safe.exhaust_fan > 0.0F && safe.co2_doser > 0.0F),
-                "M05_matrix", "no simultaneous ventilation and enrichment intent");
+          check(!(safe.heater > 0.0F && safe.cooler > 0.0F), "M05_matrix",
+                "no opposing thermal intents");
+          check(!(safe.humidifier > 0.0F && safe.dehumidifier > 0.0F), "M05_matrix",
+                "no opposing moisture intents");
+          check(!(safe.exhaust_fan > 0.0F && safe.co2_doser > 0.0F), "M05_matrix",
+                "no simultaneous ventilation and enrichment intent");
           if (!sc.enabled || !sc.co2_ok)
             check(safe.co2_doser == 0.0F, "M05_matrix", "no disabled or stale enrichment");
           if (sc.t_ok && sc.rh_ok && sc.co2_ok && sc.co2 >= 1800.0F && cap(2))

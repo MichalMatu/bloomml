@@ -568,6 +568,12 @@
             "air_vpd_kpa": {
               "type": "number"
             },
+            "temperature_enabled": {
+              "type": "boolean"
+            },
+            "humidity_enabled": {
+              "type": "boolean"
+            },
             "co2_enabled": {
               "type": "boolean"
             },
@@ -803,7 +809,8 @@
             "ok",
             "ml_provider_missing",
             "ml_inference_failed",
-            "ml_active_not_allowed"
+            "ml_active_not_allowed",
+            "ml_unsupported_goals"
           ]
         }
       },

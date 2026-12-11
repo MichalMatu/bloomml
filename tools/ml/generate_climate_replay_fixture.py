@@ -1,8 +1,9 @@
 """Generate the canonical climate-v6 NDJSON replay regression fixture.
 
-The fixture deliberately reuses the Stage18 Python/C++ parity case specs so the
-serialized replay corpus and the host C++ golden header share one canonical set
-of policy/safety scenarios.
+The v1 trace requires a representable v6 feature vector. Reuse all compatible
+Python/C++ parity cases; partial-goal cases remain in the portable golden header.
+Do not silently serialize disabled goals as enabled. A future trace version must
+represent goal selection before partial-goal replay is admitted.
 """
 
 from __future__ import annotations
@@ -29,10 +30,18 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT = PROJECT_ROOT / "tests" / "fixtures" / "climate_runtime_replay.ndjson"
 
 
+def legacy_replay_case_specs():
+    return tuple(
+        spec
+        for spec in _case_specs()
+        if spec.targets.temperature_enabled and spec.targets.humidity_enabled
+    )
+
+
 def replay_fixture_records() -> tuple[dict[str, object], ...]:
     contract_hash = load_contract(CLIMATE_V6_CONTRACT_PATH).hash_hex
     records: list[dict[str, object]] = []
-    for spec in _case_specs():
+    for spec in legacy_replay_case_specs():
         model = _model(spec)
         runtime = ClimateRuntimeController(
             model=model,

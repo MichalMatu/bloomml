@@ -1,5 +1,8 @@
 # Native controller administration
 
+Target operator flow: Input / Targets / Output and one adaptive ML owner. See [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md). Current administration and older receipts are evidence, not target UX or new authority.
+
+
 **Current MVP decision (2026-12-10):** local HTTP on port 80, no HTTPS or cloud
 bootstrap. The installed isolated panel serves the existing UI, status and
 read-only Shelly observations. AP/STA/AP+STA, optional AP password, network
@@ -12,7 +15,7 @@ and [NEXT_CHAT.md](NEXT_CHAT.md) for the current installed image, verified scope
 and next action. The prior HTTPS/A0–A2 plans and receipts below are historical
 unless explicitly reopened; their existing compile-only guards remain unchanged.
 
-Stabilization is CLOSED_SCOPED. The retained 90% BLE firmware passed the latest bounded integrated read-only test. Current UX source includes accumulated Shelly kWh formatting; it has not been embedded in a new firmware image. Resume visual review at the existing preview; no repeat of the blocked N3/IPO or BLE discovery UI work. Historical sections are evidence, not active plans.
+Stabilization is CLOSED_SCOPED. The retained 90% BLE firmware passed the latest bounded integrated read-only test. Current UX source includes accumulated Shelly kWh formatting; it has not been embedded in a new firmware image. Further UX paused pending [ML-first backend convergence](ML_FIRST_CONTRACT.md); preserve preview; no repeat of blocked N3/IPO or BLE UI work. Historical sections are evidence, not active plans.
 
 ## Local development preview with real readings — 2026-12-09
 
@@ -43,7 +46,7 @@ The development preview does not qualify network writes, manual RF operation,
 physical output state or continuous sensor freshness. See CURRENT_STATUS.md
 for the exact source and actual browser receipt.
 
-## UX 2.0 source layout — 2026-12-08
+## Historical UX 2.0 source layout — 2026-12-08 (not target flow)
 
 Native admin now composes the official shadcn dashboard-style sidebar, mobile Sheet, Tabs and AlertDialog with the existing Nova primitives. Dashboard shows climate readings and process/device evidence; Sockets owns detailed Shelly and output evidence, with manual RF lab controls separate. IPO is a six-tab draft-only editor; Network uses responsive cards. The existing API, authorization, safety gates and shared theme remain unchanged. See CURRENT_STATUS for offline qualification and package provenance. Source UX is not installed firmware; visual acceptance remains open.
 

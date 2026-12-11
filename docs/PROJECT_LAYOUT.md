@@ -57,7 +57,7 @@ Use `docs/README.md` for documentation navigation and `CURRENT_STATUS.md` for ac
 - `web/`: `/` is draft IPO v2 editor with dynamic device/signal/process/output graph; `/lab/profile-v1` preserves fixed v1, `/lab/v5` research v5, `/chamber-3d` geometry. None applies configuration to actual firmware yet.
 - `src/climate/display/`: physical e-ink observer/navigation, never control or output authority.
 - `tools/ml/` on `main`: research physics/MPC/Kaggle; no production runtime dependency or output authority.
-- `docs/PRODUCT_DIRECTION.md`: intended future unified operator workflow and versioned configuration ownership.
+- `docs/ML_FIRST_CONTRACT.md`: canonical product target; reuse existing portable climate/profile owners for neutral compilation and bounded local adaptation, no second engine. `docs/PRODUCT_DIRECTION.md` explains the operator flow.
 
 ## Runtime boundary map
 

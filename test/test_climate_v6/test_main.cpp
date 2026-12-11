@@ -200,6 +200,9 @@ void runtimePolicyModeTest() {
   check(shadow.step(input, 0U, decision) == ClimateRuntimeStatus::Ok, "runtime shadow status");
   check(decision.ml_evaluated && !decision.authoritative_ml, "runtime shadow diagnostic only");
   check(nearRequest(decision.applied, decision.rule.safe), "runtime shadow cannot affect applied");
+  check((decision.ml_goals.no_usable_route & GoalTemperature) &&
+            !(decision.rule_goals.no_usable_route & GoalTemperature),
+        "shadow goal diagnostics distinct from Rule");
   check(decision.ml.arbitrated.heater == 0.0F && decision.ml.arbitrated.cooler > 0.0F,
         "runtime ML opposition arbitration");
   check((decision.ml.arbitration_interventions & OppositionHeaterCooler) != 0U,
@@ -230,6 +233,159 @@ void runtimePolicyModeTest() {
         "runtime ML failure status");
   check(!decision.authoritative_ml && !decision.ml_evaluated, "runtime ML failure falls back rule");
   check(nearRequest(decision.applied, decision.rule.safe), "runtime ML failure applied rule");
+}
+
+void optionalGoalsTest() {
+  using namespace growbox::climate;
+  auto input = runtimeInput();
+  input.targets.temperature_enabled = false;
+  input.targets.humidity_enabled = false;
+  input.targets.co2_enabled = false;
+  input.schedule.light_level = 1.0F;
+  input.state.measurements.relative_humidity_pct.value = 80.0F;
+  ClimateRuntimeController rule{};
+  ClimateRuntimeDecision decision{};
+  rule.step(input, 0U, decision);
+  check(!anyActiveForTest(decision.rule.raw), "disabled goals generate no intent");
+  check(decision.rule_goals.disabled == (GoalTemperature | GoalHumidity | GoalCo2),
+        "disabled goals explicit");
+  check(decision.rule_goals.unmet == 0U && decision.rule_goals.measurement_unusable == 0U,
+        "disabled is not unmet or unobservable");
+  input.targets.temperature_enabled = true;
+  rule.step(input, 1000U, decision);
+  check(decision.rule.raw.heater > 0.0F && decision.rule.raw.dehumidifier == 0.0F,
+        "temperature only, independent goal");
+  input.targets.temperature_enabled = false;
+  input.targets.humidity_enabled = true;
+  rule.step(input, 2000U, decision);
+  check(decision.rule.raw.heater == 0.0F && decision.rule.raw.dehumidifier > 0.0F,
+        "humidity only, independent goal");
+  input.targets.humidity_enabled = false;
+  input.targets.co2_enabled = true;
+  rule.step(input, 3000U, decision);
+  check(decision.rule.raw.co2_doser > 0.0F && decision.rule.raw.heater == 0.0F, "CO2 only");
+  input.targets.co2_enabled = false;
+  input.state.measurements.air_temperature_c.value = 45.0F;
+  rule.step(input, 4000U, decision);
+  check(decision.rule.safe.cooler == 1.0F && decision.rule.safe.exhaust_fan == 1.0F,
+        "disabled temperature goal does not disable safety");
+  input = runtimeInput();
+  input.targets.humidity_enabled = false;
+  input.state.measurements.relative_humidity_pct = {};
+  rule.step(input, 5000U, decision);
+  check(decision.rule.raw.heater > 0.0F, "T-only generates diagnostic heat intent");
+  check(!anyActiveForTest(decision.applied), "missing RH preserves existing safety gate");
+  check((decision.rule.safety_interventions & RequiredSensorUnusable) != 0U,
+        "T-only raw intent explicitly blocked by safety");
+  check(decision.rule_goals.disabled == GoalHumidity &&
+            (decision.rule_goals.unmet & GoalTemperature) &&
+            (decision.rule_goals.constrained & GoalTemperature),
+        "T-only goal diagnostic distinguishes disabled RH and constrained temperature");
+  input.capabilities = {};
+  input.capabilities.exhaust_fan = true;
+  input.targets.air_temperature_c = 16.0F;
+  rule.step(input, 5100U, decision);
+  check(decision.rule.raw.exhaust_fan > 0.0F && decision.rule.safe.exhaust_fan == 0.0F,
+        "T-only with favorable outside temperature has conditional intent, not permission");
+  input.state.measurements.outside_temperature_c = {};
+  rule.step(input, 5200U, decision);
+  check(decision.rule.raw.exhaust_fan == 0.0F &&
+            (decision.rule_goals.no_usable_route & GoalTemperature),
+        "unknown outside temperature is not cooling evidence");
+  check((decision.rule_goals.ventilation_uncertain & GoalTemperature) != 0U,
+        "unknown outside direction is explicit");
+  ClimateRuntimeConfig cfg{};
+  cfg.mode = ClimatePolicyMode::MlShadow;
+  FixedMlProvider provider{{}};
+  ClimateRuntimeController shadow{&provider, cfg};
+  check(shadow.step(input, 6000U, decision) == ClimateRuntimeStatus::MlUnsupportedGoals,
+        "v6 cannot represent optional T/RH goals");
+  check(provider.calls == 0 && !decision.ml_evaluated && !decision.authoritative_ml &&
+            !decision.encoder_report.goal_selection_representable &&
+            nearRequest(decision.applied, decision.rule.safe),
+        "unsupported goal selection explicit Rule fallback");
+}
+
+void partialInventoryEvidenceTest() {
+  using namespace growbox::climate;
+  ClimateRuntimeController runtime{};
+  ClimateRuntimeDecision decision{};
+  auto input = runtimeInput();
+  input.targets.humidity_enabled = false;
+  input.targets.co2_enabled = false;
+  input.capabilities = {};
+  runtime.step(input, 0U, decision);
+  check(decision.rule_goals.no_equipment == GoalTemperature &&
+            decision.rule_goals.no_usable_route == GoalTemperature,
+        "temperature goal with no outputs");
+  check(!anyActiveForTest(decision.rule.safe), "no phantom output");
+  input.capabilities.heater = true;
+  input.state.measurements.relative_humidity_pct = {};
+  input.state.measurements.air_temperature_c.age_ms = input.sensor_timeout_ms + 1U;
+  runtime.step(input, 1000U, decision);
+  check(decision.rule_goals.measurement_unusable == GoalTemperature &&
+            decision.rule_goals.disabled == (GoalHumidity | GoalCo2) &&
+            decision.rule_goals.unmet == 0U && !anyActiveForTest(decision.rule.raw),
+        "stale requested measurement distinct from disabled missing goals");
+  input.state.measurements.air_temperature_c = {};
+  runtime.step(input, 2000U, decision);
+  check(decision.rule_goals.measurement_unusable == GoalTemperature &&
+            !anyActiveForTest(decision.applied),
+        "no usable inputs");
+  input = runtimeInput();
+  input.targets.co2_enabled = false;
+  input.capabilities = {};
+  input.capabilities.exhaust_fan = true;
+  input.state.measurements.air_temperature_c = {28.0F, true, 0U};
+  input.state.measurements.relative_humidity_pct = {30.0F, true, 0U};
+  input.state.measurements.outside_temperature_c = {20.0F, true, 0U};
+  input.state.measurements.outside_humidity_pct = {10.0F, true, 0U};
+  runtime.step(input, 3000U, decision);
+  check(decision.rule.safe.exhaust_fan > 0.0F &&
+            (decision.rule_goals.conditional_ventilation & GoalTemperature) &&
+            (decision.rule_goals.no_usable_route & GoalHumidity),
+        "shared exhaust cools but does not establish humidity correction");
+  input.state.measurements.relative_humidity_pct = {};
+  ClimateEncoderReport report{};
+  const auto features = ClimateFeatureEncoder::encode(input, &report);
+  namespace fi = growbox::climate::contract;
+  check(feature(features, fi::FeatureIndex::RelativeHumidityValid) == 0.0F &&
+            feature(features, fi::FeatureIndex::RelativeHumidityFresh) == 0.0F &&
+            report.substituted(fi::FeatureIndex::RelativeHumidityPct) &&
+            report.substituted(fi::FeatureIndex::AirVpdKpa),
+        "unavailable RH and VPD carry invalidity/substitution evidence");
+}
+
+void cadenceEvidenceTest() {
+  using namespace growbox::climate;
+  auto input = runtimeInput();
+  ClimateRuntimeController runtime{};
+  ClimateRuntimeDecision decision{};
+  runtime.step(input, 1000U, decision);
+  check(!decision.elapsed_known, "first cycle actual elapsed unknown");
+  runtime.step(input, 1350U, decision);
+  check(decision.elapsed_known && decision.elapsed_ms == 350U, "actual irregular cadence");
+  runtime.step(input, 1350U, decision);
+  check(decision.elapsed_known && decision.elapsed_ms == 0U, "duplicate clock");
+  runtime.step(input, 900U, decision);
+  check(!decision.elapsed_known, "clock rollback actual elapsed unknown");
+  runtime.reset();
+  runtime.step(input, 1500U, decision);
+  check(!decision.elapsed_known, "reset invalidates cadence");
+
+  ClimateTrendEstimator estimator{};
+  ClimateMeasurements measurements{};
+  measurements.air_temperature_c = {20.0F, true, 0U};
+  auto tr = estimator.update(measurements, 1000U);
+  for (std::uint64_t ms = 2000U; ms <= 21000U; ms += 1000U) {
+    measurements.air_temperature_c.age_ms = ms - 1000U;
+    tr = estimator.update(measurements, ms);
+    check(!tr.temperature.available, "repeated sample not distinct trend evidence");
+  }
+  measurements.air_temperature_c = {21.0F, true, 0U};
+  tr = estimator.update(measurements, 22000U);
+  check(tr.temperature.available && near(tr.temperature.rate_per_min, 60.0F / 21.0F, 0.01F),
+        "new sample uses actual elapsed sample time");
 }
 
 void runtimeExecutionReconcileTest() {
@@ -296,6 +452,9 @@ int main() {
   actuatorEstimatorTest();
   trendTest();
   runtimePolicyModeTest();
+  optionalGoalsTest();
+  cadenceEvidenceTest();
+  partialInventoryEvidenceTest();
   runtimeExecutionReconcileTest();
   runtimeSafetyTest();
   if (failures) {

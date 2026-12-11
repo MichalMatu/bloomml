@@ -1,17 +1,23 @@
 # BloomML — aktualny stan
 
+**2026-12-11 — C0/C1 CLOSED_SCOPED; C2 NEXT / NOT STARTED.** Coordinator accepted C1 offline qualification. See [C1 checkpoint](checkpoints/2026-12-11-bloomml-c1-subset-qualification.md), [NEXT_CHAT.md](NEXT_CHAT.md) and [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md). Legacy model 44/6, Rule authority, Shadow only, required-sensor Safety and closed physical admission unchanged. T-only without RH remains intent-only under the current Safety gate; optional-goal ML and adaptation not qualified. Prior UX source and UX checkpoint remain local and unpublished; no firmware deployment. Publication evidence is recorded in the terminal agent-control task result, not inferred from the prior focused regressions.
+
 **2026-12-10 · źródło: `MichalMatu/bloomml` / `main`**
 
 **STATUS: H0 PASS / H1 PARTIAL / IPO ACTIVATION CLOSED.**
 
-## 2026-12-10 — stabilization CLOSED_SCOPED / resume UX (operator direction)
+## 2026-12-11 — active ML-first backend convergence
+
+[ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) and PROJECT_ROADMAP define target and work order. One adaptive ML-primary controller: available Inside/Outside measurements, selected targets, equipment functions. Joint optimization of feasible goals, no manually wired climate processes, no mandatory full inventory. Automatic installation-specific learning and validated persistent state on ESP32. Rule fallback; independent Safety and OutputSupervisor. Offline Kaggle training. Current Rule/Shadow authority and hardware gates unchanged until qualified. Local UX preserved and paused, 249/249 frontend, 32/32 layouts PASS; subsequent engine-table 29/29 focused PASS only. Unpublished; no deployed change. Kaggle current access/quota/GPU not reverified. Next C1 offline subset/optional-goal tests, C2 neutral compiler/migration, C3 learning/quality evidence. No hardware contact in C0-C3.
+
+## 2026-12-10 — historical stabilization closeout (not work order)
 
 Operator ends active stabilization sprint and resumes UX and ordinary read-only use. Retain installed 90% BLE candidate `1359eea23b5cdde5771f837d5aa490ce40cc0b9b` (exact image and rollback below). No more radio tuning, repeated qualification or new firmware installation without a material defect. H0 PASS / H1 PARTIAL / H2-H3 NOT ADMITTED / IPO CLOSED; outputs remain locked, Rule authoritative and ML Shadow only. This is scoped sprint closure, not hardware acceptance or permission to operate actuators.
 
 - Xiaomi BTHome advertisements may carry separate objects; metadata-only packets are expected. Current strict paired climate acceptance and actual timestamps are retained. The next investigation, only if practical symptoms recur, should evaluate independently timestamped T/RH against LampSafety and coherent-pair requirements; never refresh missing fields or merge stale values. Four boot-local unsupported objects at integrated-test end; no established continuity defect from them. Diagnostic capture deferred rather than expanding this sprint.
 - Shelly integrated readback: channel 0 37/37 on each path; channel 1 23/37 direct and 27/37 bridge. Paired audit: 23 both available, 10 both unavailable, four recovered between direct/bridge reads. Nominal eight-second sequential pass period and ten-second measurement lifetime do not prove root cause. Other projects may have installed scripts; do not modify those scripts, counters, network settings or outputs. No blanket fix or claim of full availability.
 - Energy counter is device-reported accumulated active energy in Wh, not consumption since BloomML started. 30849.656 Wh = 30.849656 kWh. Backend already reads `aenergy.total` without scaling. Presentation-only correction: show accumulated energy in kWh with Polish formatting, retaining raw API Wh and missing/zero semantics. No energy reset. No new firmware image or embedded asset deployment as part of this closeout.
-- Next chat: read AGENTS.md and current documentation, verify actual main and agent state, start existing read-only live preview at http://localhost:5174/native-admin.html if needed, review UX screen by screen with operator. Separate concrete UI changes from existing tool-blocked N3/IPO and BLE discovery UI tasks; do not retry or bypass blocked actions. Do not reopen stability sprint without a new observed problem.
+- Historical resume instruction superseded 2026-12-11. Preview remains http://localhost:5174/native-admin.html. Do not retry/bypass blocked N3/IPO or BLE UI actions or reopen stabilization without new evidence.
 
 - Bounded read-only Shelly inventory at closeout (logical channel, script IDs/flags, device energy; no addresses, script code or credentials): [{"channel": 0, "energy_wh": 30849.656, "identity_verified": true, "scripts": []}, {"channel": 1, "energy_wh": 151.0, "identity_verified": true, "scripts": []}]. Incomplete probes are deferred; no output, script or counter changes.
 
@@ -42,11 +48,11 @@ Installed source `1359eea23b5cdde5771f837d5aa490ce40cc0b9b`, app `build/ble-scan
 | ML/MPC | Actual bounded inference PASS in Shadow; decision quality, real-data replay/independent power alignment and safe authority not qualified |
 | H0 / H1 / H2 / H3 / H4 | PASS / PARTIAL / NOT ADMITTED / NOT ADMITTED / LATER |
 
-Priority now: review existing local preview screen by screen and address concrete UX feedback using shared Nova/app-chrome. No repeated stabilization soaks, arbitrary radio changes, output authority, blocked-tool retries or flash without a material defect and applicable admission. Separate future H1 physical work from UX; H2 then H3 are gated, followed by H4 real-data/ML work.
+Priority now: C1-C3 backend convergence and ML/adaptation qualification. No repeated stabilization soaks, arbitrary radio changes, output authority, blocked-tool retries or flash without applicable admission. H1 then H2/H3 separately gated.
 
 ## Architecture and QA closeout
 
-Repository-wide software gate at eb2b25d passed (207 web tests plus type/lint/both builds and normal pre-push gate). Two focused source-only extractions separate Wi-Fi SNTP implementation and read-only console status formatting into their own translation units; public API, single owners, locks and all moved method bodies remain unchanged. See [AUDIT_STATUS.md](AUDIT_STATUS.md) for the explicit disposition of remaining large modules and the terminal closeout receipt. No new firmware deployment, hardware qualification, output or IPO authority. Next work is UX, not refactoring solely for line counts.
+Repository-wide software gate at eb2b25d passed (207 web tests plus type/lint/both builds and normal pre-push gate). Two focused source-only extractions separate Wi-Fi SNTP implementation and read-only console status formatting into their own translation units; public API, single owners, locks and all moved method bodies remain unchanged. See [AUDIT_STATUS.md](AUDIT_STATUS.md) for the explicit disposition of remaining large modules and the terminal closeout receipt. No new firmware deployment, hardware qualification, output or IPO authority. Historical QA evidence; refactoring solely for line counts is not a priority.
 
 ## Historical evidence
 

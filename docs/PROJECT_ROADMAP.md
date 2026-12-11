@@ -1,68 +1,97 @@
-# BloomML — roadmapa rozwoju
+# BloomML — active ML-first roadmap
 
-**2026-12-10 · M01–M06, local HTTP functional MVP, TL08, UX3 technical cleanup and stabilization CLOSED_SCOPED; active priority UX visual review; H1 PARTIAL; H2/H3 NOT ADMITTED.**
+2026-12-11. [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) governs the product.
+Sole active order: backend first; UX paused. Locked Rule/Shadow deployment is
+a temporary baseline, not the product goal.
 
-Cel produktu: autonomiczny ESP32-S3 (native ESP-IDF), rzeczywiste czujniki, deterministyczny Rule, RF433 przez OutputSupervisor, wyświetlacz e-ink, telemetria. ML/MPC nadal Shadow/research. Żadnych nowych silników i paneli administracyjnych zamiast istniejącego IPO.
+Input (Inside/Outside) + enabled Targets + Output functions -> one joint adaptive
+ML controller -> constraints and Rule fallback -> independent Safety ->
+OutputSupervisor -> execution evidence and observations -> local learning.
+Same controller for minimal, intermediate and full supported inventory.
 
-## Stan milestone’ów
+M01-M06, local HTTP MVP, TL08, stabilization and UX3 CLOSED_SCOPED. Semantic
+inputs, output equipment, Rule, graph and host/fake integration exist.
+Local frontend 249/249 and layouts 32/32 PASS; later comparison 29/29 focused
+PASS only. Unpublished. Existing 44/6 inference, calibration, physics/MPC,
+training/export, replay and parity reusable. Prior model quality gates failed.
+C0 and C1 CLOSED_SCOPED (coordinator accepted 2026-12-11). C2 neutral compiler/migration is next, NOT STARTED. Optional-goal ML quality, on-device learning and physical admission remain open.
 
-| Etap | Status | Co oznacza |
+### Reuse the already qualified subset foundations
+
+- [M03 configurable inputs](checkpoints/2026-11-28-bloomml-m03-configurable-inputs.md):
+  exact source 4fc585d3155bddb115d3c5e6a52123f791edaf8c; host coverage for
+  SCD41-only, BLE-only without CO2, mixed sources, priority fallback,
+  missing/invalid/stale data, ID substitution and shared clock. No physical
+  alternate-profile apply.
+- [M04 configurable outputs](checkpoints/2026-11-28-bloomml-m04-configurable-outputs.md):
+  all 128 subsets of seven MVP output roles; host 53/53 + 9/9 PASS,
+  adapter/endpoint/lifecycle/dwell and execution truth; no physical
+  admission of alternative equipment. Keep the existing equipment projection.
+- [M05 multiparameter Rule](checkpoints/2026-11-28-bloomml-m05-multiparameter-rule.md):
+  2560 deterministic decision cases = 64 climate equipment subsets x
+  10 scenarios x 2 humidity modes x 2 light states; host 62/62 PASS,
+  Python parity/runtime 13 PASS, CrowPanel build PASS. This is Rule software
+  quality evidence, not ML model/adaptive quality or physical qualification.
+
+C1 compared the actual code/test inventory to these receipts. [C1 checkpoint](checkpoints/2026-12-11-bloomml-c1-subset-qualification.md) records accepted scoped evidence and limitations. The following qualification criteria are retained for context.
+Do not rerun M03-M05 simply because the product direction changed. Add only
+uncovered target semantics: independently enabled temperature and humidity
+goals (CO2 enable already exists), shared joint objective, T-only and T/RH
+with one available role, missing/disabled goals vs sensor failures,
+partial inventory and ML diagnostics/model coverage. Re-run affected
+existing tests after behavior changes and normal full gate before publication.
+The availability masks alone are not evidence of trained/adapted decision quality.
+
+
+| Gate | Deliverable / evidence |
+| --- | --- |
+| C0 | CLOSED_SCOPED — unified contract, docs and direction reaudit; retain evidence |
+| C1 | CLOSED_SCOPED — targeted offline optional-goal/subset tests: T-only, T/RH, six actuator role subsets, disabled goals, stale/missing, coupled conflicts, no equipment, full set |
+| C2 | NEXT / NOT STARTED — neutral profile compiler, legacy migration and goal/capability diagnostics; unchanged board admission |
+| C3 | Adaptive dynamics and joint decision candidate; real/calibrated evidence, compare fixed/adapted and Rule; justified Kaggle training/evaluation after local pilot; schema, artifacts, host parity |
+| C4 | Hardware and active-profile qualification via H1/H2/H3; no host-only substitute |
+| C5 | Local inference, bounded learning/persistence and qualified ML primary; ESP32 resource/deadline/recovery, H4 real trajectory and supervised evidence; independent Safety and Rule fallback |
+| C6 | UI convergence to Input / Targets / Output and truthful learning/decision diagnostics; full regression, visual acceptance and normal unskipped publication gate |
+
+C1-C3 offline only. C3 and C4 evidence preparation may proceed independently
+but physical gate order unchanged. Predictive dynamics plus bounded joint search
+is a hypothesis, not a preselected algorithm. Existing MLP and Rule baselines.
+[Kaggle](simulator/KAGGLE_EXECUTION.md) offline; ESP32 autonomous. No redundant
+synthetic sweep.
+
+## Detailed technical acceptance
+
+[2026-12-11 source, ESP32-S3 and library review](AUDIT_STATUS.md) defines
+reuse/benchmark criteria subordinate to C1-C6, not another work order.
+C1 includes actual cadence and sample identity. C3a defines objective and
+splits; C3b evaluates bounded installation prediction/learning and validated
+state, C3c compares joint decision methods with justified offline Kaggle and
+C3d chooses a qualified candidate using untouched holdout and resource
+evidence. ESP-DSP is the first math candidate; ESP-DL/esp-nn/TFLM/emlearn
+or TinyMPC/OSQP only on a demonstrated need. Current portable inference is
+the baseline. Measure actual combined locked firmware, not isolated speed.
+Optional Quick Learning simulated/replayed first and separately qualified
+for any physical identification. Normal operation does not require it.
+Existing hardware gates remain unchanged; no physical work in C0-C3.
+
+C3/C5 acceptance also includes evidence-based confidence, drift readaptation, reuse of the existing Digital Twin, independently validated learning progress and measured dual-core resource optimization. See ML_FIRST_CONTRACT.md; these are not additional product workstreams.
+
+## Physical gates (unchanged)
+
+| Gate | Status | Boundary |
 | --- | --- | --- |
-| IPO v2 DeviceProfile / edytor / board readiness B5 | **DONE — draft** | Schema, mapowanie, parser, walidacja; bez runtime apply |
-| Wspólny RAM Rule/lampa, selector, NVS journal, transaction owner | **DONE — source / host-qualified** | Mint aktywny; produkcyjny `ClosedIpoActivationGate` odrzuca apply |
-| Mac C++/Vitest/fault matrix i real-input CrowPanel ESP-IDF build | **PASS — software** | CTest IPO 3/3; Vitest B5 9/9; safety 3/3; ESP-IDF build PASS |
-| General software audit repairs | **DONE — scoped** | Web 114 Vitest + typecheck/lint/build, panel 135 pytest, host/display PASS; physical gates unchanged. [Checkpoint](checkpoints/2026-11-07-bloomml-general-repository-repair.md) |
-| **H0: podłączony autoryzowany CrowPanel i izolacja wyjść** | **PASS** | Port 130 i izolacja potwierdzone |
-| H1: hardware acceptance z fake-locked outputs | **PARTIAL** | SD i stabilność scoped PASS; ostatnie testy 90% BLE 30 min i integracja 15 min PASS w obserwowanym zakresie; Shelly 2 intermittent. Native NVS SKIPPED (tool block); fizyczne stale/invalid, termika i RF OPEN |
-| H2: supervisor-owned safe quiesce + emergency lock | **NOT STARTED** | Oddzielny gate z fizyczną kwalifikacją i uprawnieniem operatora |
-| H3: authenticated IPO preview/activate/status/rollback API + UI | **NOT STARTED** | Dopiero po H0/H1/H2, bez automatycznego apply z NVS |
-| H4: long-run telemetry, real-data calibration, shadow forecasting | **LATER** | Po bezpiecznej działającej ścieżce operatora |
+| H0 | PASS historically | Authorized CrowPanel and isolation; revalidate conditions |
+| H1 | PARTIAL | SD/stability scoped PASS, 90% BLE retained; stale/invalid, thermal and RF receiver/load open; native NVS operator-owned local follow-up (tool-blocked); Shelly intermittent |
+| H2 | NOT ADMITTED | Supervisor-owned safe quiesce/emergency lock, physical qualification and applicable operator authorization |
+| H3 | NOT ADMITTED | Authenticated IPO preview/activate/status/rollback; existing closed gate, no auto-apply from NVS |
+| H4 | LATER | Real trajectories, independent execution/power alignment, adaptation/ML quality and supervised qualification |
 
-**Kolejność bramek sprzętowych H0–H4 pozostaje obowiązująca.** M06 to niezależna integracja software, bez dopuszczenia H2/H3 ani fizycznego apply. Rozbudowa API nie może omijać fizycznej kwalifikacji. Nowe rzeczywiste drivery i ML/MPC to osobne przyszłe etapy.
+M06 host integration is not physical acceptance. Preserve OutputSupervisor,
+independent LampSafety (trip >=28 C; recovery <=26 C continuously 10 min),
+fault locks, dwell, sensor freshness, execution truth and tool restrictions.
+No repeat of blocked NVS, N3/IPO or BLE UI work. No flash/hardware contact in C0-C3.
 
-## Szkielet software MVP
-
-M01 audyt, M02 separacja IPO, M03 wymienne wejścia, M04 wymienne wyjścia, M05 wieloparametrowy Rule — **CLOSED_SCOPED**. [Dowody M05](checkpoints/2026-11-28-bloomml-m05-multiparameter-rule.md).
-
-M06 — **CLOSED_SCOPED** ([checkpoint](checkpoints/2026-12-03-bloomml-m06-software-integration.md)): integracja profilu, istniejącego Rule, skonfigurowanego supervisora i obserwatora host/fake; draft offline, Mint i zamknięta aktywacja zachowane. Granice: [NEXT_CHAT.md](NEXT_CHAT.md).
-
-## Current native local HTTP MVP (separate from H2/H3)
-
-Local HTTP product MVP and TL08 CLOSED_SCOPED, with deferred Wi-Fi physical matrix. Earlier HTTPS/bootstrap plan below is historical, not an active requirement. Retained 90% BLE profile passed the latest bounded continuity tests; no more tuning unless a new problem is observed. Shelly channel 1 intermittency and unsupported Xiaomi objects are deferred, not resolved. Visual UX review and concrete operator feedback are now the active work. See [CURRENT_STATUS.md](CURRENT_STATUS.md) and [NEXT_CHAT.md](NEXT_CHAT.md). No change to hardware qualification gates.
-
-### Historical native acceptance plan (superseded for local HTTP)
-
-The approved ESP32-hosted admin replaces the temporary Web Serial UI. Do not
-expand scope before native evidence: explicit operator-present flash approval,
-exact board/port and secure loads, private local bootstrap, Wi-Fi, browser-trusted
-HTTPS/login/status, read-only Shelly identity and relay evidence, denied Set,
-heap/stack and control-cycle timing. No switching, maintenance entry or IPO/ML
-activation. See [NATIVE_ADMIN.md](NATIVE_ADMIN.md) and [NEXT_CHAT.md](NEXT_CHAT.md).
-
-## Odroczona kwalifikacja sprzętowa H1 — PARTIAL
-
-1. H0 zakończone; aktualny autoryzowany port 130, fizyczna izolacja potwierdzona.
-2. Nie powtarzać pozytywnych prób bez regresji. [Aktualne dowody](checkpoints/2026-11-27-bloomml-hardware-progress.md).
-3. Native NVS/recovery pominięty w ChatGPT na decyzję operatora; lokalny follow-up pozostaje OPEN. Bieżący sprint software zamknięty w zweryfikowanym zakresie; dalsze niezależne prace tylko na nowe zlecenie.
-4. Pozostała kwalifikacja H1: stale/invalid, termika, potwierdzenie odbiorników; SD i 30-minutowa stabilność PASS. [Plan kontynuacji](checkpoints/2026-12-03-bloomml-night-handoff.md). H1 pozostaje PARTIAL, H2/H3 niedopuszczone.
-5. Historyczna regresja bufora telemetrii `a813a25`, 3/3 host suites PASS; nie powtarzać bez regresji. Najnowsze dowody software w checkpoincie M05.
-
-## Nienaruszalne warunki akceptacji
-
-- Rule pozostaje autorytetem; ML/MPC tylko Shadow.
-- OutputSupervisor jest jedynym właścicielem normalnych fizycznych komend; transport RF nie stanowi potwierdzenia fizycznego wykonania.
-- TP357 LampSafety niezależny: ≥28°C trip, ≤26°C przez 10 min recovery. Brak czujnika ma kończyć się bezpiecznie.
-- `stored NVS` nie równa się `active RAM`; brak auto-apply przy boot. Nie odblokowywać `ClosedIpoActivationGate` bez osobnej kwalifikacji i jawnej zgody operatora.
-- Wyświetlacz i UI są obserwatorami; endpoint operatora musi być uwierzytelniony i wpięty w jeden owner transakcji.
-
-## Inne kierunki — zachowane, ale nieaktywne w tym handoffie
-
-- Clay/e-ink: własność framebufferów i async pipeline już zintegrowana; ręczna kwalifikacja pięciu przycisków i SCD41 na fizycznej płytce pozostaje osobna.
-- Realne trajektorie, replay i telemetryczna poprawność decyzji przed kolejną kalibracją symulatora.
-- MPC: historyczna trudna macierz **3/22 PASS, 19/22 FAIL**; zero uprawnień produkcyjnych. [Research status](simulator/RESEARCH_STATUS.md).
-- TimesFM: tylko offline teacher/benchmark; opcjonalny ESP32-sized student dopiero na dowodach z realnych danych, w Shadow, bez sieci w produkcji.
-- Rozszerzanie driverów i efektorów wyłącznie na podstawie realnych potrzeb, capability admission i późniejszej osobnej kwalifikacji.
-
-Historia szczegółowych Bridge 1–4, wcześniejsze plany UI, eksperymenty i zamknięte audyty pozostają w [HISTORY.md](HISTORY.md), [CHANGELOG.md](CHANGELOG.md) oraz checkpointach, **nie jako ponownie otwarte zadania**.
-
-**Źródło wykonawcze dla powrotu:** [NEXT_CHAT.md](NEXT_CHAT.md) · [CURRENT_STATUS.md](CURRENT_STATUS.md) · [finalny checkpoint](checkpoints/2026-11-07-bloomml-documentation-freeze-handoff.md). Branch: `main`; `agent-control` tylko Local Agent; `gh-pages` tylko publikacja. Bez nowych gałęzi, Codex, Work, GitHub Actions i force-push.
+See CURRENT_STATUS, NEXT_CHAT, CONFIGURATION_FLOW, TEST_LAB, ML_DECISION_REPORT,
+HISTORY. [Superseded 2026-12-10 roadmap](https://github.com/MichalMatu/bloomml/blob/9be97900a6ff6b79b2fd9f74548faf7b93cda004/docs/PROJECT_ROADMAP.md)
+preserves prior evidence. Historical research plans are not competing priorities.
+Use main, GitHub Connector + Local Agent; no Codex, Work or GitHub Actions.

@@ -7,9 +7,9 @@ same gates are applied to rule, teacher and ML commands in closed-loop tests.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
-import math
 
 from .climate_input import (
     DEFAULT_SENSOR_TIMEOUT_MS,
@@ -124,7 +124,11 @@ class ClimateRulePolicy:
         humidity_ok = _usable(
             "relative_humidity_pct", state.relative_humidity_pct, statuses, timeout
         )
-        if not temperature_ok or not humidity_ok:
+        if (
+            profile.targets.temperature_enabled
+            and profile.targets.humidity_enabled
+            and (not temperature_ok or not humidity_ok)
+        ):
             return ClimateAction()
 
         cfg = self.config
@@ -132,7 +136,14 @@ class ClimateRulePolicy:
         caps = scenario.actuators
         values = {name: 0.0 for name in ClimateAction().as_dict()}
 
-        temperature_error = state.air_temperature_c - targets.air_temperature_c
+        temperature_goal = (
+            temperature_ok
+            and targets.temperature_enabled
+            and math.isfinite(targets.air_temperature_c)
+        )
+        temperature_error = (
+            state.air_temperature_c - targets.air_temperature_c if temperature_goal else 0.0
+        )
         temperature_level = _level(
             temperature_error,
             cfg.temperature_deadband_c,
@@ -143,11 +154,20 @@ class ClimateRulePolicy:
         elif temperature_error > cfg.temperature_deadband_c and caps.cooler.available:
             values["cooler"] = temperature_level
 
-        humidity_error, humidity_scale = _humidity_error(
-            state.air_temperature_c,
-            state.relative_humidity_pct,
-            targets,
-            profile.humidity_control_mode,
+        humidity_goal = (
+            targets.humidity_enabled
+            and humidity_ok
+            and (profile.humidity_control_mode != "VPD" or temperature_ok)
+        )
+        humidity_error = (
+            _humidity_error(
+                state.air_temperature_c,
+                state.relative_humidity_pct,
+                targets,
+                profile.humidity_control_mode,
+            )[0]
+            if humidity_goal
+            else 0.0
         )
         if profile.humidity_control_mode == "RH":
             humidity_deadband = cfg.humidity_deadband_pct
@@ -160,7 +180,11 @@ class ClimateRulePolicy:
             # High VPD means too dry; low VPD means too humid.
             too_dry = humidity_error > humidity_deadband
             too_humid = humidity_error < -humidity_deadband
+        if not math.isfinite(humidity_error):
+            too_dry = too_humid = False
         humidity_level = _level(humidity_error, humidity_deadband, humidity_full_scale)
+        if not humidity_goal:
+            too_dry = too_humid = False
         if too_dry and caps.humidifier.available:
             values["humidifier"] = humidity_level
         elif too_humid and caps.dehumidifier.available:
@@ -174,13 +198,11 @@ class ClimateRulePolicy:
         )
         if caps.exhaust_fan.available:
             thermal_direction = 0.0
-            if outside_temperature_ok:
+            if temperature_ok and outside_temperature_ok:
                 thermal_direction = state.outside_temperature_c - state.air_temperature_c
                 thermal_benefit = (
                     temperature_error > cfg.temperature_deadband_c and thermal_direction < 0.0
-                ) or (
-                    temperature_error < -cfg.temperature_deadband_c and thermal_direction > 0.0
-                )
+                ) or (temperature_error < -cfg.temperature_deadband_c and thermal_direction > 0.0)
                 if thermal_benefit:
                     values["exhaust_fan"] = _level(
                         min(abs(temperature_error), abs(thermal_direction)),
@@ -190,12 +212,14 @@ class ClimateRulePolicy:
 
             worsens_temperature = (
                 temperature_error > cfg.temperature_deadband_c and thermal_direction > 0.0
-            ) or (
-                temperature_error < -cfg.temperature_deadband_c and thermal_direction < 0.0
-            )
+            ) or (temperature_error < -cfg.temperature_deadband_c and thermal_direction < 0.0)
             if (
                 (too_humid or too_dry)
-                and outside_temperature_ok and outside_humidity_ok and not worsens_temperature
+                and temperature_ok
+                and humidity_ok
+                and outside_temperature_ok
+                and outside_humidity_ok
+                and not worsens_temperature
             ):
                 inside_absolute_humidity = _absolute_humidity_g_m3(
                     state.air_temperature_c, state.relative_humidity_pct
@@ -204,7 +228,8 @@ class ClimateRulePolicy:
                     state.outside_temperature_c, state.outside_humidity_pct
                 )
                 moisture_gap = (
-                    inside_absolute_humidity - intake_absolute_humidity if too_humid
+                    inside_absolute_humidity - intake_absolute_humidity
+                    if too_humid
                     else intake_absolute_humidity - inside_absolute_humidity
                 )
                 if moisture_gap > 0.5:
@@ -214,8 +239,11 @@ class ClimateRulePolicy:
 
         trend = (trends or ClimateTrends()).temperature
         if (
-            math.isfinite(profile.light_level) and profile.light_level > 0.0
-            and trend.available and math.isfinite(trend.rate_per_min)
+            temperature_goal
+            and math.isfinite(profile.light_level)
+            and profile.light_level > 0.0
+            and trend.available
+            and math.isfinite(trend.rate_per_min)
             and 0.0 <= temperature_error <= cfg.temperature_deadband_c
             and trend.rate_per_min > 0.1
         ):
@@ -223,13 +251,20 @@ class ClimateRulePolicy:
             if caps.cooler.available:
                 values["cooler"] = max(values["cooler"], anticipatory)
             elif (
-                caps.exhaust_fan.available and outside_temperature_ok
-                and state.outside_temperature_c < state.air_temperature_c - cfg.temperature_deadband_c
+                caps.exhaust_fan.available
+                and outside_temperature_ok
+                and state.outside_temperature_c
+                < state.air_temperature_c - cfg.temperature_deadband_c
             ):
                 values["exhaust_fan"] = max(values["exhaust_fan"], anticipatory)
 
         co2_ok = _usable("co2_ppm", state.co2_ppm, statuses, timeout)
-        if targets.co2_enabled and co2_ok and math.isfinite(targets.co2_ppm) and targets.co2_ppm > 0:
+        if (
+            targets.co2_enabled
+            and co2_ok
+            and math.isfinite(targets.co2_ppm)
+            and targets.co2_ppm > 0
+        ):
             co2_error = targets.co2_ppm - state.co2_ppm
             if co2_error > cfg.co2_deadband_ppm and caps.co2_doser.available:
                 values["co2_doser"] = _level(

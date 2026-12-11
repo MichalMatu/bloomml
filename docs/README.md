@@ -1,6 +1,6 @@
 # BloomML — documentation map
 
-**Resume point (2026-12-10): stabilization CLOSED_SCOPED; return to UX and ordinary read-only use. H1 remains PARTIAL. Previous checkpoint (2026-12-09): UX3 functional screen cleanup, frontend modularity, M01–M06, local HTTP functional MVP and TL08 CLOSED_SCOPED; full physical and visual acceptance remain open. H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED.** Start with [NEXT_CHAT.md](NEXT_CHAT.md), [NATIVE_ADMIN.md](NATIVE_ADMIN.md) and [TEST_LAB.md](TEST_LAB.md). Native NVS qualification remains operator-owned and skipped.
+**Resume point (2026-12-11): C0/C1 CLOSED_SCOPED; C2 neutral compiler/migration NEXT / NOT STARTED.** [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) is normative; [NEXT_CHAT.md](NEXT_CHAT.md) and [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) own work order. Local UX preserved and paused. H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO CLOSED; deployed authority unchanged; native NVS operator-owned.
 
 Current product docs are authoritative; dated checkpoints preserve implementation evidence. The latest [repository repair checkpoint](checkpoints/2026-11-07-bloomml-general-repository-repair.md) records exact-source web/panel gates and the physical gate still blocked. Historical plans do not reopen closed work.
 
@@ -9,7 +9,7 @@ Current product docs are authoritative; dated checkpoints preserve implementatio
 For normal product work read, in order:
 
 1. `../AGENTS.md` — repository/work-mode and safety rules.
-2. `CURRENT_STATUS.md` — what is finished, what is active, and what must not be reopened without new evidence.
+2. `ML_FIRST_CONTRACT.md` (target) and `CURRENT_STATUS.md` (actual state) — what is finished, what is active, and what must not be reopened without new evidence.
 3. `CONFIGURATION_FLOW.md` — one canonical sensor/parameter/control/output matrix and DeviceProfile v2 draft/driver graph state.
 4. `PRODUCT_DIRECTION.md` — what the operator product is and which panels are only research/developer tools.
 5. `ARCHITECTURE.md` — ownership and runtime boundaries.
@@ -22,6 +22,7 @@ For normal product work read, in order:
 
 | Document | Role |
 | --- | --- |
+| `ML_FIRST_CONTRACT.md` | canonical target, installation adaptation, subset coverage, Kaggle and acceptance gates |
 | `CURRENT_STATUS.md` | current implemented/tested/blocked truth and next hardware action |
 | `CONFIGURATION_FLOW.md` | canonical current IPO contract, runtime owners and activation gate (not phase history) |
 | `PRODUCT_DIRECTION.md` | canonical product UX/contract direction and ML qualification gates |
@@ -71,7 +72,7 @@ They remain because tools and research workflows still use them. They must not b
 
 ## Integrated research tooling (separate from production authority)
 
-The former research branch content is now present on `main`; the research work remains logically isolated, not production-qualified. Current MPC entry point: [research status](simulator/RESEARCH_STATUS.md), [MPC roadmap](simulator/MPC_ROADMAP.md), [Kaggle execution](simulator/KAGGLE_EXECUTION.md), [archived 2026-11-04 checkpoint](checkpoints/2026-11-04-bloomml-mpc-resume-complete.md). Historical branch names inside dated checkpoints are provenance only.
+The former research branch content is now present on `main`; the research work remains logically isolated, not production-qualified. Historical MPC research entry point (not active work order): [research status](simulator/RESEARCH_STATUS.md), [MPC roadmap](simulator/MPC_ROADMAP.md), [Kaggle execution](simulator/KAGGLE_EXECUTION.md), [archived 2026-11-04 checkpoint](checkpoints/2026-11-04-bloomml-mpc-resume-complete.md). Historical branch names inside dated checkpoints are provenance only.
 
 ## History
 

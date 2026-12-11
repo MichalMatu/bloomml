@@ -3,8 +3,8 @@
 #include "ClimateActuatorStateEstimator.h"
 #include "ClimateFeatureEncoder.h"
 #include "ClimatePolicy.h"
-#include "ClimateTrendEstimator.h"
 #include "ClimateProcess.h"
+#include "ClimateTrendEstimator.h"
 
 #include <cstdint>
 
@@ -52,6 +52,8 @@ private:
   ClimateRuntimeConfig config_{};
   ClimateTrendEstimator trend_estimator_{};
   ClimateActuatorStateEstimator effective_estimator_{};
+  bool has_previous_step_ = false;
+  std::uint64_t previous_step_ms_ = 0U;
 };
 
 } // namespace growbox::climate

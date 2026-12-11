@@ -58,6 +58,29 @@ def test_rule_is_default_authority_and_needs_no_model() -> None:
     assert decision.ml_features is None
 
 
+def test_optional_temperature_goal_and_v6_fallback() -> None:
+    episode = _episode()
+    state = episode.scenario.initial_state
+    targets = replace(episode.first_profile.targets, humidity_enabled=False, co2_enabled=False)
+    profile = replace(episode.first_profile, targets=targets)
+    runtime = ClimateRuntimeController(
+        model=_FailingModel(),
+        config=ClimateRuntimeConfig(mode=ClimatePolicyMode.ML_SHADOW),
+    )
+    decision = runtime.step(
+        episode.scenario,
+        state,
+        profile,
+        monotonic_ms=0,
+        status={"relative_humidity_pct": MeasurementStatus(valid=False)},
+    )
+    assert decision.status is ClimateRuntimeStatus.ML_UNSUPPORTED_GOALS
+    assert decision.ml_raw is None and decision.ml_features is None
+    assert decision.rule_raw.humidifier == decision.rule_raw.dehumidifier == 0.0
+    assert decision.applied == ClimateAction()
+    assert decision.authoritative_policy == "rule"
+
+
 def test_ml_shadow_without_model_falls_back_to_rule_with_status() -> None:
     episode = _episode()
     runtime = ClimateRuntimeController(

@@ -1,5 +1,8 @@
 # Architecture
 
+**Target (2026-12-11):** [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md). Backend convergence precedes UX; current deployed Rule/Shadow and hardware gates unchanged until qualified.
+
+
 Current state: [CURRENT_STATUS.md](CURRENT_STATUS.md).
 Product order: [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md).
 Display port contract: [DISPLAY_UI_PORT.md](DISPLAY_UI_PORT.md).
@@ -16,7 +19,7 @@ The portable climate controller is independent from concrete sensor libraries an
 
 Normal configured physical output execution has one owner: `OutputSupervisor`.
 
-Production deterministic Rule control remains authoritative. ML may be evaluated in shadow/research modes but is not qualified as production actuation authority.
+Current deployed Rule remains authoritative; actual ML Shadow-only until qualified. Target is one joint ML-primary decision owner with local adaptation, Rule comparison/fallback and independent safety.
 
 ## IPO implementation ports (M02)
 
@@ -185,7 +188,9 @@ M05: deterministyczne cele wieloparametrowe, kierunkowa ocena wentylacji, obserw
 
 Within that core, `ClimatePolicy.*` owns stateless Rule request generation, capability arbitration, safety evaluation and request normalization. `ClimateRuntimeController.*` owns stateful trend/effective-action estimation, ML mode orchestration and reconciliation from execution truth. Keep these responsibilities separate; new Rule/safety policy should not be appended back into the runtime controller for convenience.
 
-Production real-input composition is statically configured for Rule authority with unqualified ML active control disabled.
+Current real-input composition retains Rule authority, lab-only actual Shadow and unqualified ML active disabled.
+
+Target: neutral profile compiler supplies enabled goals, selected measurements and capability/constraint masks to existing ClimateRuntimeController. Legacy per-goal links are not target flow. Preserve one owner and inference boundary; add bounded installation-state estimation and validated persistence consumed by that owner. Learn only from trustworthy execution evidence and fresh observations. Host replay and Kaggle offline training first. No new runtime owner or physical admission from this specification.
 
 The broader v4 `schemas/environment-controller.json` / 128-feature / 15-output contract belongs to older simulator/tooling workflows and is not the production runtime contract. See `DATA_CONTRACT.md` for the distinction.
 

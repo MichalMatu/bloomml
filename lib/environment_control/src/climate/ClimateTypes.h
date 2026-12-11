@@ -22,9 +22,12 @@ enum class MeasurementStatus : std::uint8_t { Unavailable, Invalid, Stale, Fresh
 
 inline MeasurementStatus measurementStatus(const MeasuredValue& measured,
                                            std::uint64_t timeout_ms) noexcept {
-  if (measured.age_ms == kUnknownMeasurementAgeMs) return MeasurementStatus::Unavailable;
-  if (!measured.valid || !std::isfinite(measured.value)) return MeasurementStatus::Invalid;
-  if (measured.age_ms > timeout_ms) return MeasurementStatus::Stale;
+  if (measured.age_ms == kUnknownMeasurementAgeMs)
+    return MeasurementStatus::Unavailable;
+  if (!measured.valid || !std::isfinite(measured.value))
+    return MeasurementStatus::Invalid;
+  if (measured.age_ms > timeout_ms)
+    return MeasurementStatus::Stale;
   return MeasurementStatus::Fresh;
 }
 
@@ -65,6 +68,9 @@ struct ClimateTargets {
   float air_vpd_kpa = detail::featureDefault(contract::FeatureIndex::TargetAirVpdKpa);
   bool co2_enabled = false;
   float co2_ppm = detail::featureDefault(contract::FeatureIndex::TargetCo2Ppm);
+  // Legacy profiles always request both goals; neutral profile compilation is separate.
+  bool temperature_enabled = true;
+  bool humidity_enabled = true;
 };
 struct ClimateSchedule {
   float light_level = detail::featureDefault(contract::FeatureIndex::LightLevel);
@@ -96,6 +102,8 @@ struct ClimateFeatureVector {
 };
 struct ClimateEncoderReport {
   std::uint64_t substituted_feature_mask = 0U, clamped_feature_mask = 0U;
+  // V6 has no temperature/humidity goal-enable features. Do not infer with this vector.
+  bool goal_selection_representable = true;
   bool substituted(contract::FeatureIndex f) const noexcept {
     return (substituted_feature_mask & (std::uint64_t{1U} << contract::index(f))) != 0U;
   }

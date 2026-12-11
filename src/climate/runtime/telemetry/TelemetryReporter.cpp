@@ -178,12 +178,27 @@ void TelemetryReporter::record(
   const auto& goals = decision.rule_goals;
   if (loop_result.input_sampled) {
     ESP_LOGI(kTag,
-             "climate_goals_v=1 unmet=%u sensor_unusable=%u target_invalid=%u "
-             "no_equipment=%u no_usable_route=%u constrained=%u conditional_ventilation=%u",
+             "climate_goals_v=2 policy=rule unmet=%u sensor_unusable=%u target_invalid=%u "
+             "no_equipment=%u no_usable_route=%u constrained=%u conditional_ventilation=%u "
+             "disabled=%u ventilation_uncertain=%u",
              static_cast<unsigned>(goals.unmet), static_cast<unsigned>(goals.measurement_unusable),
              static_cast<unsigned>(goals.target_invalid), static_cast<unsigned>(goals.no_equipment),
              static_cast<unsigned>(goals.no_usable_route), static_cast<unsigned>(goals.constrained),
-             static_cast<unsigned>(goals.conditional_ventilation));
+             static_cast<unsigned>(goals.conditional_ventilation),
+             static_cast<unsigned>(goals.disabled),
+             static_cast<unsigned>(goals.ventilation_uncertain));
+    if (decision.ml_evaluated) {
+      const auto& ml = decision.ml_goals;
+      ESP_LOGI(kTag,
+               "climate_goals_v=2 policy=ml unmet=%u sensor_unusable=%u target_invalid=%u "
+               "no_equipment=%u no_usable_route=%u constrained=%u conditional_ventilation=%u "
+               "disabled=%u ventilation_uncertain=%u",
+               static_cast<unsigned>(ml.unmet), static_cast<unsigned>(ml.measurement_unusable),
+               static_cast<unsigned>(ml.target_invalid), static_cast<unsigned>(ml.no_equipment),
+               static_cast<unsigned>(ml.no_usable_route), static_cast<unsigned>(ml.constrained),
+               static_cast<unsigned>(ml.conditional_ventilation),
+               static_cast<unsigned>(ml.disabled), static_cast<unsigned>(ml.ventilation_uncertain));
+    }
   }
   snapshot.output = output_execution;
 

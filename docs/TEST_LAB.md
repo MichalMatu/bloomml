@@ -1,5 +1,8 @@
 # BloomML Test Lab — integration plan and scope
 
+Active verification: [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) and PROJECT_ROADMAP. Reuse host/Stage13/replay/fault suites; add missing partial inventory, optional-goal, coupled objective, adaptation/persistence and quality checks. Older TL receipts and scope-specific next steps below are historical evidence. Hardware gates unchanged.
+
+
 Current entrypoints: make test-lab (virtual HIL, fault/safety, IPO, sensor
 recovery and replay), make test-lab-stage13 (optional real-model parity),
 make test-lab-native-admin (native HTTPS/Shelly host boundary). They are
@@ -7,7 +10,7 @@ software-only. TL06 remains scoped, TL07 inference-only CLOSED_SCOPED,
 H1 PARTIAL, H2/H3 NOT ADMITTED. Native hardware acceptance is HOLD.
 Historical initial baseline: c94141c.
 
-2026-12-10: stabilization CLOSED_SCOPED, retained 90% BLE observed continuity PASS in the last 30-minute and integrated 15-minute windows; per-channel Shelly availability remains partial. Do not treat this as H1 closure or repeat nominal soaks without regression. Current resume: visual UX and ordinary read-only use. See CURRENT_STATUS.md for exact evidence; historical next-action text below is not active.
+2026-12-10: stabilization CLOSED_SCOPED, retained 90% BLE observed continuity PASS in the last 30-minute and integrated 15-minute windows; per-channel Shelly availability remains partial. Do not treat this as H1 closure or repeat nominal soaks without regression. Current resume: ML-first C1-C3 offline backend and adaptive qualification; UX paused. See CURRENT_STATUS.md for exact evidence; historical next-action text below is not active.
 
 ## 2026-12-10 — retained 90% BLE scan duty and integrated continuity checkpoint (H1 PARTIAL)
 

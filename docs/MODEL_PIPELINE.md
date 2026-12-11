@@ -1,6 +1,6 @@
 # Model pipeline
 
-Status: research reference. Production remains Rule-authoritative; this document is not the active product roadmap.
+Status: ML-first pipeline with historical model evidence. [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) defines target; deployed Rule/Shadow unchanged.
 
 ## Production climate-v6 ML contract
 
@@ -35,15 +35,32 @@ Do not restart broad training from the same synthetic assumptions without a new 
 
 Safety remains authoritative regardless of policy mode.
 
-## Current useful ML work
+## Active ML-first pipeline
 
-After higher-priority product/display work, useful research includes:
+Reuse encoder, masks, inference, physics, replay, calibration and baselines.
+Audit optional goals/subsets. Develop compact installation dynamics learner and
+joint decision candidate. Fixed lag and trend estimators are not learned
+equipment response. Validate time, identity and actual execution evidence.
+Local pilot before Kaggle; predeclare independent splits and acceptance.
+Compare prediction, coupled tracking, feasibility, energy/proxy, switching,
+faults and worst cases against Rule and fixed ML. Export versioned compact
+artifact, hashes/schema, verify Python/C++ parity and actual ESP32 resource/
+deadline margins. Local bounded learning/persistence, recovery and profile
+invalidation mandatory and missing. Model, adaptation and hardware gates
+separate. No cloud dependency. See [Kaggle](simulator/KAGGLE_EXECUTION.md).
 
-- collect deterministic runtime traces;
-- replay Rule vs ML shadow on real trajectories;
-- calibrate simulator dynamics from hardware evidence;
-- improve Python/C++ parity and explainability;
-- reconsider model architecture only when new data creates a concrete hypothesis.
+### Library and learning choice
+
+See [technical audit](AUDIT_STATUS.md) for existing native FP32 provider,
+emlearn legacy distinction, ESP-DSP/ESP-DL/esp-nn/TFLM and convex MPC solver
+fit and current hardware budget. Reuse trained baselines and calibration,
+do not migrate for library name alone. Explicit goal masks and sample/execution
+time integrity before training; local bounded learner and validated persistent
+state required. Optional Quick Learning must not be required for setup.
+Separate offline training, inference, and installation adaptation; evaluate
+closed loop, not just prediction loss.
+
+Learning quality gates: evidence-based uncertainty, drift/readaptation, chronological validation, comparison to last-known-good, existing simulator/replay as Digital Twin, and measured native resource performance. See ML_FIRST_CONTRACT.md.
 
 ## Separate v4 simulator toolchain
 

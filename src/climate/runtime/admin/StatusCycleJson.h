@@ -53,6 +53,8 @@ inline const char* runtimeName(climate::ClimateRuntimeStatus value) noexcept {
     return "ml_inference_failed";
   case climate::ClimateRuntimeStatus::MlActiveNotAllowed:
     return "ml_active_not_allowed";
+  case climate::ClimateRuntimeStatus::MlUnsupportedGoals:
+    return "ml_unsupported_goals";
   }
   return nullptr;
 }
@@ -188,6 +190,15 @@ inline void writeTargets(StatusJsonWriter& w, const climate::ClimateTargets& tar
   w.raw(",");
   w.key("co2_ppm");
   w.number(targets.co2_ppm);
+  // Absence preserves legacy enabled semantics. Explicitly expose nonlegacy goals.
+  if (!targets.temperature_enabled || !targets.humidity_enabled) {
+    w.raw(",");
+    w.key("temperature_enabled");
+    w.boolean(targets.temperature_enabled);
+    w.raw(",");
+    w.key("humidity_enabled");
+    w.boolean(targets.humidity_enabled);
+  }
   w.raw("}");
 }
 

@@ -146,6 +146,8 @@ def _tracking_terms(
     state, profile, status: dict[str, MeasurementStatus], timeout_ms: int
 ) -> tuple[float, bool, float, float | None, float | None, float | None]:
     targets = profile.targets
+    if not (targets.temperature_enabled and targets.humidity_enabled):
+        raise ValueError("legacy v6 benchmark cannot score optional T/RH goals")
     temperature_error = abs(state.air_temperature_c - targets.air_temperature_c)
     temp_excess = max(0.0, temperature_error - 0.3) / 5.0
     outside = temperature_error > 0.3

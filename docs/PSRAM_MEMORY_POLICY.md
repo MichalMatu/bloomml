@@ -1,5 +1,11 @@
 # N8R8 memory audit — 2026-12-05
 
+For the ML-first target use [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md)
+and [technical audit](AUDIT_STATUS.md). Measurements below are historical
+exact-build observations, not the current free-RAM guarantee. Actual ML and
+learning benchmark must include all concurrent services and respect existing
+internal-memory targets. No speculative SDK/stack migration.
+
 ## Current production-profile measurements — 2026-12-07
 
 Installed bbec718, exact candidate b7e0ada31237095798e684a5a9e9d87b4e9bf7bf50a825ebe94c26f7ece67f17. Earlier linked ELF audit at 6991ae8: DRAM data 26296 B + BSS 43448 B; external BSS 45288 B. Do not count dummy/reservation sections as allocated payload. Current nominal measurements: internal free 70011 B, minimum 66475 B, largest 31744 B; PSRAM free 8010768–8010792 B, minimum 7996024 B. Meets >50 KiB steady internal and >25 KiB largest target. Two complete 18-task snapshots, third valid memory/timing header but one interleaved task line; summary parser failed, not device fault. Main 2652/16384 and HTTP server 1596/8192 warnings; wifi_provision 4640/8192, eink_display 2120/6144 in PSRAM. Three configured stack sizes unknown (shelly_ro, wifi, btController). 0/260 loop overruns, max 374246 us. Keep stack sizes and owner boundaries; no speculative migration. Real AP client load, reconnect and under-load margins open. No repeat capture solely to repair summary parser. [Receipt and exact rollback](https://github.com/MichalMatu/bloomml/blob/1f4b52a5c4d160c9453b1bd2ffee3c4aae69212a/.agent/handoffs/BLOOMML_2026-12-07_WIFI_R3_INSTALLED_CHECKPOINT.md).

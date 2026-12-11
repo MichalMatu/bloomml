@@ -1,8 +1,12 @@
-# BloomML — kanoniczna mapa konfiguracji IPO v2
+# BloomML — target configuration and current IPO v2 compatibility
 
-**Stan: browser DRAFT; host qualification PASS; CrowPanel firmware BUILD PASS; physical apply CLOSED.** Ten dokument opisuje **bieżący kontrakt**, a nie historyczne etapy Bridge 1–4/B5. Historia i dokładne SHA są w [checkpointach](checkpoints/2026-11-07-bloomml-documentation-freeze-handoff.md).
+**Stan: browser DRAFT; host qualification PASS; CrowPanel firmware BUILD PASS; physical apply CLOSED.** This document distinguishes target operator contract from current v2 wire implementation. Historia i dokładne SHA są w [checkpointach](checkpoints/2026-11-07-bloomml-documentation-freeze-handoff.md).
 
-## Co jest aktywne, a co nie
+## Target flow (2026-12-11)
+
+[ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) is normative. One adaptive ML-primary controller: available Inside/Outside measurements, selected targets, equipment functions. Joint optimization of feasible goals, no manually wired climate processes, no mandatory full inventory. Automatic installation-specific learning and validated persistent state on ESP32. Rule fallback; independent Safety and OutputSupervisor. Offline Kaggle training. Current Rule/Shadow authority and hardware gates unchanged until qualified. A neutral compiler derives compatible routes. V2 migration preserves explicit intentions or rejects ambiguity; independently required safety routes remain. Partial inventory can be structurally valid without physical admission.
+
+## Current implementation (legacy v2 compatibility, not target flow)
 
 ```text
 Konfigurator / (DeviceProfile v2, offline JSON)
@@ -30,7 +34,7 @@ Current real-input firmware on boot:
 
 **Zapis w NVS nigdy nie jest wystarczającym dowodem aktywacji.** `stored`, `active RAM`, `requested`, `resolved`, `attempted` i `observed physical` muszą pozostawać odrębne. Samo nadanie RF433 nie potwierdza rzeczywistego przełączenia gniazda.
 
-## Kontrakt DeviceProfile v2
+## Current DeviceProfile v2 compatibility
 
 M05: opcjonalne cele CO₂ dzień/noc (400–1700 ppm, wyłączone domyślnie), profil wire v2 czyta v1 z wyłączonym CO₂. Ocena osiągalności i priorytety Rule są diagnostyką decyzji, nie gwarancją fizycznej realizacji. [Checkpoint M05](checkpoints/2026-11-28-bloomml-m05-multiparameter-rule.md).
 
@@ -89,4 +93,4 @@ W przypadku nieudanego rollbacku transakcja zwraca `Quarantined` i wymaga zatrza
 
 **Zaliczone:** host C++ IPO **3/3**, B5 Vitest **9/9**, host NVS fault matrix (prawdziwy plik adaptera z mock API), safety/lifecycle **3/3**, real-input CrowPanel ESP-IDF **BUILD PASS** na `1a1b3de8`. **H0 PASS, H1 PARTIAL:** odnotowano ograniczone próby sprzętowe na CrowPanel z fake-locked outputs; fizyczny NVS/recovery pominięto. Pozostałe testy urządzeniowe (stale/invalid, termika, stabilność, potwierdzenie odbiorników, SD po włożeniu karty) są odroczone. Output lock i API pozostają niedopuszczone.
 
-**M06 — CLOSED_SCOPED:** integracja draft → walidacja → neutralny plan wykonawczy → host/fake runtime, bez aktywacji. Bieżący krok: UX istniejącego panelu i edytora, bez przyznawania runtime apply. **Osobny następny krok sprzętowy po decyzji operatora:** sprawdzić aktualny autoryzowany port `/dev/cu.usbserial-130` i ponownie potwierdzić izolację przed pozostałą kwalifikacją H1; H2/H3 dopiero po jej zaliczeniu. Nie powtarzać zablokowanego zadania NVS w tym trybie. Szczegółowy plan: [NEXT_CHAT.md](NEXT_CHAT.md).
+**M06 — CLOSED_SCOPED:** integracja draft → walidacja → neutralny plan wykonawczy → host/fake runtime, bez aktywacji. C1 offline subset qualification CLOSED_SCOPED; C2 neutral semantic compiler/migration next, not started; UX paused. No runtime apply. **Osobny następny krok sprzętowy po decyzji operatora:** sprawdzić aktualny autoryzowany port `/dev/cu.usbserial-130` i ponownie potwierdzić izolację przed pozostałą kwalifikacją H1; H2/H3 dopiero po jej zaliczeniu. Nie powtarzać zablokowanego zadania NVS w tym trybie. Szczegółowy plan: [NEXT_CHAT.md](NEXT_CHAT.md).

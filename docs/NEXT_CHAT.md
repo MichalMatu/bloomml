@@ -1,51 +1,57 @@
-# BloomML — current handoff (2026-12-10)
+# BloomML — C2 execution handoff (2026-12-11)
 
-## Current resumption point — 2026-12-10 (supersedes historical installed-image statements below)
+C0 CLOSED_SCOPED; C1 CLOSED_SCOPED (coordinator accepted). C2 NOT STARTED.
+This is the only next execution slice. Begin by verifying live GitHub main HEAD,
+terminal publication receipt and Local Agent state. Do not infer the current SHA
+from historical receipts. The publication task will record the exact qualified
+commit. Preserve all remaining local UX paths and any additional local changes.
 
-## 2026-12-10 — stabilization CLOSED_SCOPED / resume UX (operator direction)
+## Start here
 
-Operator ends active stabilization sprint and resumes UX and ordinary read-only use. Retain installed 90% BLE candidate `1359eea23b5cdde5771f837d5aa490ce40cc0b9b` (exact image and rollback below). No more radio tuning, repeated qualification or new firmware installation without a material defect. H0 PASS / H1 PARTIAL / H2-H3 NOT ADMITTED / IPO CLOSED; outputs remain locked, Rule authoritative and ML Shadow only. This is scoped sprint closure, not hardware acceptance or permission to operate actuators.
+Read AGENTS.md, ML_FIRST_CONTRACT.md, CURRENT_STATUS.md, PROJECT_ROADMAP.md,
+ARCHITECTURE.md, CONFIGURATION_FLOW.md, AUDIT_STATUS.md, MODEL_PIPELINE.md and
+[the C1 checkpoint](checkpoints/2026-12-11-bloomml-c1-subset-qualification.md).
+Use GitHub Connector + Local Agent on canonical BloomML binding
+815cf40f-8d2a-4e1f-b7cc-c0f4e37b6cb5. No Codex, ChatGPT Work, GitHub Actions,
+new product branches, destructive cleanup, flash or physical interaction.
 
-- Xiaomi BTHome advertisements may carry separate objects; metadata-only packets are expected. Current strict paired climate acceptance and actual timestamps are retained. The next investigation, only if practical symptoms recur, should evaluate independently timestamped T/RH against LampSafety and coherent-pair requirements; never refresh missing fields or merge stale values. Four boot-local unsupported objects at integrated-test end; no established continuity defect from them. Diagnostic capture deferred rather than expanding this sprint.
-- Shelly integrated readback: channel 0 37/37 on each path; channel 1 23/37 direct and 27/37 bridge. Paired audit: 23 both available, 10 both unavailable, four recovered between direct/bridge reads. Nominal eight-second sequential pass period and ten-second measurement lifetime do not prove root cause. Other projects may have installed scripts; do not modify those scripts, counters, network settings or outputs. No blanket fix or claim of full availability.
-- Energy counter is device-reported accumulated active energy in Wh, not consumption since BloomML started. 30849.656 Wh = 30.849656 kWh. Backend already reads `aenergy.total` without scaling. Presentation-only correction: show accumulated energy in kWh with Polish formatting, retaining raw API Wh and missing/zero semantics. No energy reset. No new firmware image or embedded asset deployment as part of this closeout.
-- Next chat: read AGENTS.md and current documentation, verify actual main and agent state, start existing read-only live preview at http://localhost:5174/native-admin.html if needed, review UX screen by screen with operator. Separate concrete UI changes from existing tool-blocked N3/IPO and BLE discovery UI tasks; do not retry or bypass blocked actions. Do not reopen stability sprint without a new observed problem.
+## C2 scope (offline only)
 
-- Bounded read-only Shelly inventory at closeout (logical channel, script IDs/flags, device energy; no addresses, script code or credentials): [{"channel": 0, "energy_wh": 30849.656, "identity_verified": true, "scripts": []}, {"channel": 1, "energy_wh": 151.0, "identity_verified": true, "scripts": []}]. Incomplete probes are deferred; no output, script or counter changes.
+1. Audit actual legacy v2 graph, IpoGraph, semantic registry, IpoOutputPlan,
+   ConfiguredOutputEquipment, selector, compiler, persistence/import and their
+   existing host tests. Reuse M03/M04/M05/M06 and C1; no duplicate owner.
+2. Specify and implement neutral semantic role/capability compiler and deterministic
+   migration from the existing graph into one controller's inputs, independent
+   goal enables (T, RH or VPD, CO2), targets, equipment roles and constraints.
+   No manually wired per-goal climate processes in the target representation.
+3. Preserve provenance, source priority/backup, timing, unavailable and stale
+   status, endpoint identity, dwell, lifecycle, independent safety routes and
+   actual execution evidence. Migration must preserve intention or explicitly
+   reject ambiguity; do not silently remove links or relax existing board admission.
+4. Qualify minimal T-only, T/RH, partial/full, zero inputs/outputs, duplicate roles,
+   missing/ambiguous links and unsupported equipment with deterministic host
+   fixtures. Verify legacy v2 round-trip and exact Mint compatibility. Do not
+   claim native activation or a second controller. Run relevant regressions;
+   publish only under coordinator authorization.
+5. Report files, tests, limitations and C2 status. Do not begin C3.
 
-## 2026-12-10 — retained 90% BLE scan duty and integrated continuity checkpoint (H1 PARTIAL)
+C1 evidence: 92 Python, 81 host + 9 display/Clay, five architecture guards,
+CrowPanel build PASS. Six new partial-goal golden cases; legacy v6 model 44/6
+unchanged and not qualified for disabled T/RH; old trace v1 intentionally cannot
+represent these cases. T-only without RH yields diagnostic intent, existing
+Safety remains fail-closed. Actual cycle/sample timing evidence is not adaptive
+learning or qualified closed-loop quality. C3 owns model/trace/adaptive learning
+and quality; physical admission remains a separate C4/C5 decision.
 
-Installed source `1359eea23b5cdde5771f837d5aa490ce40cc0b9b`, app `build/ble-scan-duty90-exact-20261210-v1/growbox_ml_controller.bin`, SHA256 `2c009cd68886365de8a99d79182262e06886abd6c9054a88437d09f37633f24e`, 1805904 B, 57% partition free. Immediate rollback source `132c5cd149cbd5df69f5ec7c7f9116356d1686b1`, app `build/ble-scan-duty83-exact-20261210-v1/growbox_ml_controller.bin`, SHA256 `14572d2be6cc8c7b38839a774869e3c2705c85cdab8d04ffa0840fa9d674c352`. Exact model, partition and eight assets verified; guarded app-only installation and locked boot PASS. [Install receipt](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/la-bloomml-ble-scan-duty90-install-20261210-v1.json).
+## Frozen boundaries
 
-- Retain 60/54 ms (nominal 90%, not measured radio airtime). The matched 600 s test: 121/121 fresh for all five signals, TP357/Xiaomi accepted deltas 185/94, boot maximum valid gaps 23.445/20.075 s, status p95 79.2 ms/max 109.1 ms, discovery max 87.6 ms, zero unsupported objects since boot at that point. CONTINUITY_OBSERVED_PASS and METADATA_CLASSIFICATION_PASS in that window. [Short receipt](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/la-bloomml-ble-scan-duty90-live-20261210-v1.json).
-- Extended 1800 s on same boot 00000000d16a3cc5: 361/361 fresh all signals, ESP ping 31/31, TP357/Xiaomi accepted deltas 541/299 vs 467/265 at 83%; maximum gaps 23.445/20.075 s vs 29.784/30.083 s at 83%. Both 90% maximum gaps were already present at extended-window entry and did not increase. Status p95 73.3 ms/max 225.3 ms vs 86.0/496.7 ms at 83%; no HTTP errors or application scanner/registry drops. CONTINUITY_OBSERVED_PASS. Two unsupported Xiaomi objects accumulated between the short and extended windows, none during the extended window; METADATA_CLASSIFICATION_NOT_QUALIFIED under strict boot-local criterion. Evidence `build/ble-scan-duty90-extended-20261210-v1/observations.ndjson`, SHA256 `1e7db2fd34019638374c76e31c36257a5b74460d2c7573f2841daa8be36ce208`. [Extended receipt](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/la-bloomml-ble-scan-duty90-extended-20261210-v1.json).
-- Integrated 900 s, same boot: direct and loopback bridge status 181/181 each, all five signals fresh at all samples on both paths; network and Shelly schema 37/37 each per path, ESP ping 37/37, BLE discovery 181/181. At least one Shelly meter available at every sampled read on both paths; schema success is not physical output acknowledgement. TP357/Xiaomi accepted deltas 303/152, max gaps 23.445/24.069 s, zero TP357 rejects, Xiaomi 149 metadata-only and two unsupported rejects (four unsupported since boot). Status max direct 156.8 ms/bridge 508.5 ms, discovery max 169.2 ms. No HTTP errors or scanner/registry drops. INTEGRATED_OBSERVED_PASS. Evidence `build/ble-duty90-integrated-20261210-v1/observations.ndjson`, SHA256 `48a8b3f61ba856497cad7ba83e6825ad8f305faf0b07eecd5e3298511d129a6f`. [Integrated receipt](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/la-bloomml-duty90-integrated-20261210-v1.json).
-- Selected 90% based on measured extended and integrated observations, not a proof of all-environment reliability. Stop scan-duty tuning absent material regression. Deferred unless practical symptoms recur: bounded target-only diagnostic capture of unsupported BTHome object IDs/payloads, preserving strict decoder acceptance and true timestamps; do not broaden decoder based on speculation. Preserve read-only discovery, Rule authority, ML Shadow, strict LampSafety, 30 s freshness, boot lock. No network reconfiguration, physical output command, UI tool-block bypass, or H2/H3 admission. H0 PASS / H1 PARTIAL / H2-H3 NOT ADMITTED / IPO CLOSED.
+Current installed firmware unchanged: retained locked 90% BLE image, exact
+image/rollback in CURRENT_STATUS. H0 historical PASS; H1 PARTIAL; H2/H3 NOT
+ADMITTED; native NVS operator-owned follow-up; IPO activation CLOSED;
+Rule authoritative, ML Shadow only, no unqualified ML Active override.
+OutputSupervisor sole normal physical output owner; LampSafety independent.
+No UX edits or publication of local UX; C6 only after backend qualification.
+Do not start Kaggle or C3. Preserve prior negative ML quality evidence.
 
-- Integrated per-channel Shelly availability counts (logical channel, available): {"bridge": {"(0, True)": 37, "(1, False)": 10, "(1, True)": 27}, "direct": {"(0, True)": 37, "(1, False)": 14, "(1, True)": 23}}. No physical output acknowledgement inferred.
-
-## Current functional status (2026-12-10)
-
-| Area | State and evidence boundary |
-| --- | --- |
-| M01–M06 software | CLOSED_SCOPED; IPO graph, inputs, outputs, Rule and host/fake integration |
-| CrowPanel / BLE / SCD41 | Actual measurements on locked board; retained 90% BLE; latest integrated sample window all five measurements fresh 181/181, no scanner/HTTP errors |
-| RTC, SD, e-ink | Historical bounded hardware PASS for clock, SD and display refresh; battery retention, full key/visual and fault acceptance remain open |
-| Local HTTP / Wi-Fi | Functional MVP and TL08 CLOSED_SCOPED; direct/bridge status and ESP ping passed; full mode/recovery matrix deferred |
-| Shelly | Read-only: channel 0 37/37, channel 1 intermittent; both script inventories empty, accumulated Wh counter correct; kWh formatting published in source, not embedded deployment |
-| Web UX | UX3 offline technical checks closed in scope; local read-only preview works; visual acceptance and latest asset deployment open |
-| BLE discovery | Bounded read-only API implemented and measured; previously blocked UI remains deferred |
-| IPO | Draft-only, fixed Mint active; N3 asynchronous import finding tool-blocked; no native apply |
-| Outputs | Supervisor remains sole owner; locked unattended; physical stale/invalid, thermal and RF receiver/load qualification incomplete |
-| ML/MPC | Actual bounded inference PASS in Shadow; decision quality, real-data replay/independent power alignment and safe authority not qualified |
-| H0 / H1 / H2 / H3 / H4 | PASS / PARTIAL / NOT ADMITTED / NOT ADMITTED / LATER |
-
-Priority now: review existing local preview screen by screen and address concrete UX feedback using shared Nova/app-chrome. No repeated stabilization soaks, arbitrary radio changes, output authority, blocked-tool retries or flash without a material defect and applicable admission. Separate future H1 physical work from UX; H2 then H3 are gated, followed by H4 real-data/ML work.
-
-## Architecture and QA closeout
-
-Repository-wide software gate at eb2b25d passed (207 web tests plus type/lint/both builds and normal pre-push gate). Two focused source-only extractions separate Wi-Fi SNTP implementation and read-only console status formatting into their own translation units; public API, single owners, locks and all moved method bodies remain unchanged. See [AUDIT_STATUS.md](AUDIT_STATUS.md) for the explicit disposition of remaining large modules and the terminal closeout receipt. No new firmware deployment, hardware qualification, output or IPO authority. Next work is UX, not refactoring solely for line counts.
-
-## Historical evidence
-
-The full previous handoff/status, including all earlier task receipts, build paths and deferred gates, is preserved at [pinned NEXT_CHAT.md](https://github.com/MichalMatu/bloomml/blob/a8c9a168fbe123d434074b99e449663a45268bdf/docs/NEXT_CHAT.md). Do not use superseded installed-image statements or next-action text as current instructions. See [HISTORY.md](HISTORY.md), [TEST_LAB.md](TEST_LAB.md), [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) and [AUDIT_STATUS.md](AUDIT_STATUS.md).
+Historical handoff and receipts:
+https://github.com/MichalMatu/bloomml/blob/9be97900a6ff6b79b2fd9f74548faf7b93cda004/docs/NEXT_CHAT.md

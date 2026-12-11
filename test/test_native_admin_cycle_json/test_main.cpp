@@ -32,6 +32,15 @@ void testCycle() {
   check(std::strstr(buffer, "\"execution\":{\"heater\":0,\"cooler\":null") != nullptr);
   check(std::strstr(buffer, "\"ml_safe\":null") != nullptr);
 
+  evidence.input.targets.humidity_enabled = false;
+  evidence.mode = climate::ClimatePolicyMode::MlShadow;
+  evidence.result.runtime_status = climate::ClimateRuntimeStatus::MlUnsupportedGoals;
+  StatusJsonWriter partial(buffer, sizeof(buffer));
+  writeCycle(partial, evidence);
+  check(partial.valid());
+  check(std::strstr(buffer, "\"temperature_enabled\":true,\"humidity_enabled\":false") != nullptr);
+  check(std::strstr(buffer, "\"runtime_status\":\"ml_unsupported_goals\"") != nullptr);
+
   evidence.input.targets.co2_ppm = std::numeric_limits<float>::infinity();
   StatusJsonWriter invalid(buffer, sizeof(buffer));
   writeCycle(invalid, evidence);

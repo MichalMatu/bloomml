@@ -65,14 +65,21 @@ ClimatePolicyRequest clippedImpl(const ClimatePolicyRequest& request) noexcept {
 ClimatePolicyRequest ruleRequestImpl(const ClimateControllerInput& input) noexcept {
   ClimatePolicyRequest request{};
   const auto& measurements = input.state.measurements;
-  if (!usable(measurements.air_temperature_c, input.sensor_timeout_ms) ||
-      !usable(measurements.relative_humidity_pct, input.sensor_timeout_ms)) {
+  const bool temp_ok = usable(measurements.air_temperature_c, input.sensor_timeout_ms);
+  const bool humidity_ok = usable(measurements.relative_humidity_pct, input.sensor_timeout_ms);
+  // Preserve the legacy paired-goal behavior. Explicit partial goals can produce
+  // diagnostic intent; the unchanged independent safety stage still gates it.
+  if (input.targets.temperature_enabled && input.targets.humidity_enabled &&
+      (!temp_ok || !humidity_ok)) {
     return request;
   }
 
   const float temperature = measurements.air_temperature_c.value;
   const float humidity = measurements.relative_humidity_pct.value;
-  const float temperature_error = temperature - input.targets.air_temperature_c;
+  const bool temperature_goal = temp_ok && input.targets.temperature_enabled &&
+                                std::isfinite(input.targets.air_temperature_c);
+  const float temperature_error =
+      temperature_goal ? temperature - input.targets.air_temperature_c : 0.0F;
   const float temperature_level =
       level(temperature_error, kTemperatureDeadbandC, kTemperatureFullScaleC);
   if (temperature_error < -kTemperatureDeadbandC && input.capabilities.heater) {
@@ -93,6 +100,12 @@ ClimatePolicyRequest ruleRequestImpl(const ClimateControllerInput& input) noexce
     too_dry = humidity_error > humidity_deadband;
     too_humid = humidity_error < -humidity_deadband;
   }
+  if (!input.targets.humidity_enabled || !humidity_ok ||
+      (input.humidity_control_mode == HumidityControlMode::Vpd && !temp_ok) ||
+      !std::isfinite(humidity_error)) {
+    too_dry = false;
+    too_humid = false;
+  }
   const float humidity_level = level(humidity_error, humidity_deadband, humidity_full_scale);
   if (too_dry && input.capabilities.humidifier) {
     request.humidifier = humidity_level;
@@ -108,15 +121,15 @@ ClimatePolicyRequest ruleRequestImpl(const ClimateControllerInput& input) noexce
     // This is a directional opportunity score, not a prediction of air
     // exchange, chamber temperature, actuator power or response time.
     float thermal_direction = 0.0F;
-    if (outside_temperature_ok) {
+    if (temp_ok && outside_temperature_ok) {
       thermal_direction = measurements.outside_temperature_c.value - temperature;
       const bool thermal_benefit =
           (temperature_error > kTemperatureDeadbandC && thermal_direction < 0.0F) ||
           (temperature_error < -kTemperatureDeadbandC && thermal_direction > 0.0F);
       if (thermal_benefit) {
-        request.exhaust_fan = level(
-            std::min(std::abs(temperature_error), std::abs(thermal_direction)),
-            kTemperatureDeadbandC, kTemperatureFullScaleC);
+        request.exhaust_fan =
+            level(std::min(std::abs(temperature_error), std::abs(thermal_direction)),
+                  kTemperatureDeadbandC, kTemperatureFullScaleC);
       }
     }
 
@@ -126,8 +139,8 @@ ClimatePolicyRequest ruleRequestImpl(const ClimateControllerInput& input) noexce
     const bool worsens_temperature =
         (temperature_error > kTemperatureDeadbandC && thermal_direction > 0.0F) ||
         (temperature_error < -kTemperatureDeadbandC && thermal_direction < 0.0F);
-    if ((too_humid || too_dry) && outside_temperature_ok && outside_humidity_ok &&
-        !worsens_temperature) {
+    if ((too_humid || too_dry) && temp_ok && humidity_ok && outside_temperature_ok &&
+        outside_humidity_ok && !worsens_temperature) {
       const float inside_absolute_humidity = absoluteHumidityGm3(temperature, humidity);
       const float intake_absolute_humidity = absoluteHumidityGm3(
           measurements.outside_temperature_c.value, measurements.outside_humidity_pct.value);
@@ -136,8 +149,7 @@ ClimatePolicyRequest ruleRequestImpl(const ClimateControllerInput& input) noexce
       if (moisture_gap > kAbsoluteHumidityBenefitDeadbandGm3) {
         const float benefit = level(moisture_gap, kAbsoluteHumidityBenefitDeadbandGm3,
                                     kAbsoluteHumidityBenefitFullScaleGm3);
-        request.exhaust_fan =
-            std::max(request.exhaust_fan, std::min(humidity_level, benefit));
+        request.exhaust_fan = std::max(request.exhaust_fan, std::min(humidity_level, benefit));
       }
     }
   }
@@ -146,14 +158,14 @@ ClimatePolicyRequest ruleRequestImpl(const ClimateControllerInput& input) noexce
   // rising temperature trend near the upper target band permits anticipatory
   // cooling. The normalized demand is a heuristic, not watts or a forecast.
   const auto& trend = input.state.trends.temperature;
-  if (std::isfinite(input.schedule.light_level) && input.schedule.light_level > 0.0F &&
-      trend.available && std::isfinite(trend.rate_per_min) &&
+  if (temperature_goal && std::isfinite(input.schedule.light_level) &&
+      input.schedule.light_level > 0.0F && trend.available && std::isfinite(trend.rate_per_min) &&
       temperature_error >= 0.0F && temperature_error <= kTemperatureDeadbandC) {
     constexpr float kRisingTrendDeadbandCPerMin = 0.1F;
     constexpr float kRisingTrendFullScaleCPerMin = 1.0F;
     if (trend.rate_per_min > kRisingTrendDeadbandCPerMin) {
-      const float anticipatory = level(trend.rate_per_min, kRisingTrendDeadbandCPerMin,
-                                       kRisingTrendFullScaleCPerMin);
+      const float anticipatory =
+          level(trend.rate_per_min, kRisingTrendDeadbandCPerMin, kRisingTrendFullScaleCPerMin);
       if (input.capabilities.cooler) {
         request.cooler = std::max(request.cooler, anticipatory);
       } else if (input.capabilities.exhaust_fan && outside_temperature_ok &&
@@ -173,15 +185,16 @@ ClimatePolicyRequest ruleRequestImpl(const ClimateControllerInput& input) noexce
       // A ventilation request is a conditional means of dilution, not a
       // prediction of outdoor CO2 or proof of physical concentration change.
       // At the emergency threshold the independent safety stage owns the override.
-      request.exhaust_fan = std::max(
-          request.exhaust_fan, level(co2_error, kCo2DeadbandPpm, kCo2FullScalePpm));
+      request.exhaust_fan =
+          std::max(request.exhaust_fan, level(co2_error, kCo2DeadbandPpm, kCo2FullScalePpm));
     }
   }
   // Ventilation requested for temperature, moisture or CO2 takes precedence
   // over enrichment. Never deliberately enrich while requesting exhaust.
   // Thermal and moisture compensators may coexist when needed; opposing
   // direct actuators remain handled by the existing shared arbitration.
-  if (request.exhaust_fan > 0.0F) request.co2_doser = 0.0F;
+  if (request.exhaust_fan > 0.0F)
+    request.co2_doser = 0.0F;
   return clippedImpl(request);
 }
 
@@ -323,7 +336,7 @@ void evaluate(const ClimatePolicyRequest& raw, const ClimateControllerInput& inp
   evaluateImpl(raw, input, evaluation);
 }
 ClimateGoalDiagnostics diagnoseGoals(const ClimateControllerInput& input,
-                                      const ClimatePolicyEvaluation& rule) noexcept {
+                                     const ClimatePolicyEvaluation& rule) noexcept {
   ClimateGoalDiagnostics d{};
   const auto& m = input.state.measurements;
   const auto& c = input.capabilities;
@@ -334,13 +347,15 @@ ClimateGoalDiagnostics diagnoseGoals(const ClimateControllerInput& input,
   const bool outside_h = usable(m.outside_humidity_pct, input.sensor_timeout_ms);
   const bool co2_ok = usable(m.co2_ppm, input.sensor_timeout_ms);
   // Report an unmet goal even if another goal prevents action.
-  const auto assess = [&](std::uint8_t goal, bool equipment, bool direct_raw,
-                          bool direct_safe, bool ventilation_route) {
+  const auto assess = [&](std::uint8_t goal, bool equipment, bool direct_raw, bool direct_safe,
+                          bool ventilation_route) {
     d.unmet |= goal;
-    if (!equipment) d.no_equipment |= goal;
+    if (!equipment)
+      d.no_equipment |= goal;
     const bool fan_raw = ventilation_route && rule.raw.exhaust_fan > 0.0F;
     const bool fan_safe = ventilation_route && rule.safe.exhaust_fan > 0.0F;
-    if (fan_safe) d.conditional_ventilation |= goal;
+    if (fan_safe)
+      d.conditional_ventilation |= goal;
     if (!direct_safe && !fan_safe) {
       d.no_usable_route |= goal;
       if (equipment && (direct_raw || fan_raw || !temp_ok || !humidity_ok))
@@ -352,12 +367,19 @@ ClimateGoalDiagnostics diagnoseGoals(const ClimateControllerInput& input,
   const float temperature_error = temperature - t.air_temperature_c;
   const float thermal_direction = m.outside_temperature_c.value - temperature;
   const bool thermal_conflict =
-      (temperature_error > kTemperatureDeadbandC && thermal_direction > 0.0F) ||
-      (temperature_error < -kTemperatureDeadbandC && thermal_direction < 0.0F);
-  if (!std::isfinite(t.air_temperature_c)) d.target_invalid |= GoalTemperature;
-  else if (!temp_ok) d.measurement_unusable |= GoalTemperature;
+      t.temperature_enabled && temp_ok &&
+      ((temperature_error > kTemperatureDeadbandC && thermal_direction > 0.0F) ||
+       (temperature_error < -kTemperatureDeadbandC && thermal_direction < 0.0F));
+  if (!t.temperature_enabled)
+    d.disabled |= GoalTemperature;
+  else if (!std::isfinite(t.air_temperature_c))
+    d.target_invalid |= GoalTemperature;
+  else if (!temp_ok)
+    d.measurement_unusable |= GoalTemperature;
   else if (std::abs(temperature_error) > kTemperatureDeadbandC) {
     const bool cold = temperature_error < 0.0F;
+    if (c.exhaust_fan && !outside_t)
+      d.ventilation_uncertain |= GoalTemperature;
     const bool vent = c.exhaust_fan && outside_t &&
                       (cold ? thermal_direction > kTemperatureDeadbandC
                             : thermal_direction < -kTemperatureDeadbandC);
@@ -367,19 +389,27 @@ ClimateGoalDiagnostics diagnoseGoals(const ClimateControllerInput& input,
   }
   const bool vpd = input.humidity_control_mode == HumidityControlMode::Vpd;
   const float humidity_target = vpd ? t.air_vpd_kpa : t.relative_humidity_pct;
-  if (!std::isfinite(humidity_target)) d.target_invalid |= GoalHumidity;
-  else if (!humidity_ok || (vpd && !temp_ok)) d.measurement_unusable |= GoalHumidity;
+  if (!t.humidity_enabled)
+    d.disabled |= GoalHumidity;
+  else if (!std::isfinite(humidity_target))
+    d.target_invalid |= GoalHumidity;
+  else if (!humidity_ok || (vpd && !temp_ok))
+    d.measurement_unusable |= GoalHumidity;
   else {
-    const float error = vpd ? airVpdKpa(temperature, humidity) - humidity_target
-                            : humidity - humidity_target;
+    const float error =
+        vpd ? airVpdKpa(temperature, humidity) - humidity_target : humidity - humidity_target;
     const float deadband = vpd ? kVpdDeadbandKpa : kHumidityDeadbandPct;
     if (std::abs(error) > deadband) {
       const bool dry = vpd ? error > 0.0F : error < 0.0F;
       bool vent = false;
+      if (c.exhaust_fan && (!temp_ok || !outside_t || !outside_h))
+        d.ventilation_uncertain |= GoalHumidity;
+      if (c.exhaust_fan && temp_ok && outside_t && outside_h && thermal_conflict)
+        d.constrained |= GoalHumidity;
       if (c.exhaust_fan && temp_ok && outside_t && outside_h && !thermal_conflict) {
-        const float gap = absoluteHumidityGm3(m.outside_temperature_c.value,
-                                               m.outside_humidity_pct.value) -
-                          absoluteHumidityGm3(temperature, humidity);
+        const float gap =
+            absoluteHumidityGm3(m.outside_temperature_c.value, m.outside_humidity_pct.value) -
+            absoluteHumidityGm3(temperature, humidity);
         vent = (dry ? gap : -gap) > kAbsoluteHumidityBenefitDeadbandGm3;
       }
       assess(GoalHumidity, (dry ? c.humidifier : c.dehumidifier) || c.exhaust_fan,
@@ -387,17 +417,23 @@ ClimateGoalDiagnostics diagnoseGoals(const ClimateControllerInput& input,
              (dry ? rule.safe.humidifier : rule.safe.dehumidifier) > 0.0F, vent);
     }
   }
-  if (t.co2_enabled) {
-    if (!std::isfinite(t.co2_ppm) || t.co2_ppm <= 0.0F) d.target_invalid |= GoalCo2;
-    else if (!co2_ok) d.measurement_unusable |= GoalCo2;
+  if (!t.co2_enabled)
+    d.disabled |= GoalCo2;
+  else {
+    if (!std::isfinite(t.co2_ppm) || t.co2_ppm <= 0.0F)
+      d.target_invalid |= GoalCo2;
+    else if (!co2_ok)
+      d.measurement_unusable |= GoalCo2;
     else {
       const float error = t.co2_ppm - m.co2_ppm.value;
       if (error > kCo2DeadbandPpm) {
-        assess(GoalCo2, c.co2_doser, rule.raw.co2_doser > 0.0F,
-               rule.safe.co2_doser > 0.0F, false);
-        if (c.co2_doser && rule.raw.exhaust_fan > 0.0F) d.constrained |= GoalCo2;
+        assess(GoalCo2, c.co2_doser, rule.raw.co2_doser > 0.0F, rule.safe.co2_doser > 0.0F, false);
+        if (c.co2_doser && rule.raw.exhaust_fan > 0.0F)
+          d.constrained |= GoalCo2;
       } else if (error < -kCo2DeadbandPpm) {
         // No measured outside CO2, so dilution is only conditional.
+        if (c.exhaust_fan)
+          d.ventilation_uncertain |= GoalCo2;
         assess(GoalCo2, c.exhaust_fan, false, false, c.exhaust_fan);
       }
     }

@@ -1,5 +1,8 @@
 # Performance handoff
 
+Historical subsystem handoff; not active work order. Follow [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) and CURRENT_STATUS. Preserve evidence and hardware boundaries.
+
+
 Status: **2026-09-30 — performance work is paused until the MacBook M1 Pro / 32 GB host is available.** Resume from fresh `main`; do not change ML/build dependencies or concurrency before a fixed baseline.
 
 ## Stable optimizations already merged

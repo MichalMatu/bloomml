@@ -46,6 +46,7 @@ class ClimateRuntimeStatus(str, Enum):
     ML_PROVIDER_MISSING = "ml_provider_missing"
     ML_INFERENCE_FAILED = "ml_inference_failed"
     ML_ACTIVE_NOT_ALLOWED = "ml_active_not_allowed"
+    ML_UNSUPPORTED_GOALS = "ml_unsupported_goals"
 
 
 class ClimateInferenceModel(Protocol):
@@ -212,7 +213,9 @@ class ClimateRuntimeController:
         ):
             runtime_status = ClimateRuntimeStatus.ML_ACTIVE_NOT_ALLOWED
         elif self.config.mode is not ClimatePolicyMode.RULE:
-            if self.model is None:
+            if not (profile.targets.temperature_enabled and profile.targets.humidity_enabled):
+                runtime_status = ClimateRuntimeStatus.ML_UNSUPPORTED_GOALS
+            elif self.model is None:
                 runtime_status = ClimateRuntimeStatus.ML_PROVIDER_MISSING
             else:
                 try:

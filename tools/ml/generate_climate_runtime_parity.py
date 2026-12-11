@@ -66,6 +66,7 @@ STATUS_CODE = {
     ClimateRuntimeStatus.ML_PROVIDER_MISSING: 1,
     ClimateRuntimeStatus.ML_INFERENCE_FAILED: 2,
     ClimateRuntimeStatus.ML_ACTIVE_NOT_ALLOWED: 3,
+    ClimateRuntimeStatus.ML_UNSUPPORTED_GOALS: 4,
 }
 
 
@@ -138,6 +139,69 @@ def _case_specs() -> tuple[CaseSpec, ...]:
     all_on = (1.0, 1.0, 1.0, 1.0, 1.0, 1.0)
     return (
         base,
+        replace(
+            base,
+            name="c1_temperature_only_exhaust",
+            state=replace(base.state, air_temperature_c=30.0),
+            targets=replace(base.targets, humidity_enabled=False, co2_enabled=False),
+            capabilities=(False, False, True, False, False, False),
+            statuses=(
+                MeasurementStatus(),
+                MeasurementStatus(valid=False),
+                MeasurementStatus(valid=False),
+                MeasurementStatus(),
+                MeasurementStatus(valid=False),
+            ),
+        ),
+        replace(
+            base,
+            name="c1_temperature_only_unknown_intake",
+            state=replace(base.state, air_temperature_c=30.0),
+            targets=replace(base.targets, humidity_enabled=False, co2_enabled=False),
+            capabilities=(False, False, True, False, False, False),
+            statuses=(
+                MeasurementStatus(),
+                MeasurementStatus(valid=False),
+                MeasurementStatus(valid=False),
+                MeasurementStatus(valid=False),
+                MeasurementStatus(valid=False),
+            ),
+        ),
+        replace(
+            base,
+            name="c1_humidity_only_single_output",
+            state=replace(base.state, relative_humidity_pct=80.0),
+            targets=replace(base.targets, temperature_enabled=False, co2_enabled=False),
+            capabilities=(False, False, False, False, True, False),
+        ),
+        replace(
+            base,
+            name="c1_vpd_missing_temperature",
+            humidity_mode="VPD",
+            targets=replace(base.targets, temperature_enabled=False, co2_enabled=False),
+            capabilities=(False, False, False, True, False, False),
+            statuses=(
+                MeasurementStatus(valid=False),
+                MeasurementStatus(),
+                MeasurementStatus(),
+                MeasurementStatus(),
+                MeasurementStatus(),
+            ),
+        ),
+        replace(
+            base,
+            name="c1_no_goals",
+            targets=replace(
+                base.targets, temperature_enabled=False, humidity_enabled=False, co2_enabled=False
+            ),
+        ),
+        replace(
+            base,
+            name="c1_legacy_shadow_unsupported_goals",
+            mode=ClimatePolicyMode.ML_SHADOW,
+            model_behavior="fail",
+            targets=replace(base.targets, humidity_enabled=False),
+        ),
         replace(
             base,
             name="ml_shadow_opposition",
@@ -412,6 +476,8 @@ def render_header() -> str:
         "  float target_humidity_pct;",
         "  float target_vpd_kpa;",
         "  bool co2_enabled;",
+        "  bool temperature_enabled;",
+        "  bool humidity_enabled;",
         "  float target_co2_ppm;",
         "  float light_level;",
         "  std::array<bool, 6> capabilities;",
@@ -468,6 +534,8 @@ def render_header() -> str:
                 f"    {_float(spec.targets.relative_humidity_pct)},",
                 f"    {_float(spec.targets.air_vpd_kpa)},",
                 f"    {_bool(spec.targets.co2_enabled)},",
+                f"    {_bool(spec.targets.temperature_enabled)},",
+                f"    {_bool(spec.targets.humidity_enabled)},",
                 f"    {_float(spec.targets.co2_ppm)},",
                 f"    {_float(spec.state.light_level)},",
                 f"    {_bool_array(spec.capabilities)},",

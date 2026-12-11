@@ -71,6 +71,8 @@ class ClimateTargets:
     air_vpd_kpa: float = 1.2
     co2_enabled: bool = False
     co2_ppm: float = 800.0
+    temperature_enabled: bool = True
+    humidity_enabled: bool = True
 
 
 @dataclass(frozen=True)
@@ -358,6 +360,10 @@ def encode_climate_input(
     contract: Contract | None = None,
 ) -> np.ndarray:
     contract = contract or load_contract(CLIMATE_V6_CONTRACT_PATH)
+    if config is not None and not (
+        config.targets.temperature_enabled and config.targets.humidity_enabled
+    ):
+        raise ValueError("climate v6 cannot encode optional temperature/humidity goals")
     record = climate_controller_record(
         scenario,
         state,

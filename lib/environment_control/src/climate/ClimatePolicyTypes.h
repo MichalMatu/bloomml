@@ -38,6 +38,9 @@ struct ClimateGoalDiagnostics {
   std::uint8_t no_usable_route{0U};
   std::uint8_t constrained{0U};
   std::uint8_t conditional_ventilation{0U};
+  std::uint8_t disabled{0U};
+  // Installed exhaust may help, but the environmental direction is unknown.
+  std::uint8_t ventilation_uncertain{0U};
 };
 
 struct ClimatePolicyEvaluation {

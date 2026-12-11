@@ -1,10 +1,10 @@
 # BloomML
 
-Native ESP-IDF controller for an ESP32-S3 growbox with deterministic climate control, real sensors, RF433 outputs, durable telemetry, e-ink operator visibility and TinyML shadow/research tooling.
+Autonomous ML-first environment controller for ESP32-S3: configure sensors, goals and equipment functions; jointly optimize feasible goals and learn installation response. [Target contract](docs/ML_FIRST_CONTRACT.md). Current deployed Rule/Shadow remains locked.
 
 ## Current state
 
-Current 2026-12-10: local HTTP read-only MVP, live sensor/status panel, Wi-Fi setup and Shelly metering are implemented. The installed locked firmware is 1359eea23b5cdde5771f837d5aa490ce40cc0b9b (nominal BLE scan duty 90%); later UX energy-formatting changes are source-only. M01–M06, UX3 technical cleanup, TL08 and stabilization are CLOSED_SCOPED; H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED. Resume visual UX work using the existing local live preview. Historical HTTPS commissioning and physical output authority remain separate and unadmitted. See [current status](docs/CURRENT_STATUS.md) and [handoff](docs/NEXT_CHAT.md).
+Current 2026-12-10: local HTTP read-only MVP, live sensor/status panel, Wi-Fi setup and Shelly metering are implemented. The installed locked firmware is 1359eea23b5cdde5771f837d5aa490ce40cc0b9b (nominal BLE scan duty 90%); later UX energy-formatting changes are source-only. M01–M06, UX3 technical cleanup, TL08 and stabilization are CLOSED_SCOPED; H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED. Backend convergence and adaptive ML qualification are the priority; UX paused. Historical HTTPS commissioning and physical output authority remain separate and unadmitted. See [current status](docs/CURRENT_STATUS.md) and [handoff](docs/NEXT_CHAT.md).
 
 Clay display Phases 1-6 are integrated, including dirty-region partial transfer, native button input and a read-only four-page chooser; outstanding physical qualification is not a software integration failure. The C++20 Clay 0.14 renderer writes into the single SSD1680 backend-owned framebuffer behind the existing asynchronous display transaction.
 
@@ -12,7 +12,7 @@ Clay display Phases 1-6 are integrated, including dirty-region partial transfer,
 
 Canonical source branch: `main` for product code and offline research. The former `research/simulator-fidelity-kaggle-20261103` history was merged in full without enabling experimental MPC on hardware. Keep `agent-control` for Local Agent and `gh-pages` for publication.
 
-**Product direction:** one operator flow for installed sensors/outputs, targets, safe autonomous control and monitoring. Today `tools/panel/` is a local **v4 demo/serial** panel, `web/` offers an **IPO v2 operator draft** on `/`, separate v1/v5 research routes and a geometric 3D preview, while production firmware uses **climate-v6**. These schemas are not interchangeable. See [product direction](docs/PRODUCT_DIRECTION.md), [audit ledger](docs/AUDIT_STATUS.md) and [next-chat handoff](docs/NEXT_CHAT.md).
+**Product direction:** Input (Inside/Outside), selectable Targets, Output functions, autonomous joint ML optimization and installation learning; no manual climate links in the target flow. Today `tools/panel/` is a local **v4 demo/serial** panel, `web/` offers an **IPO v2 operator draft** on `/`, separate v1/v5 research routes and a geometric 3D preview, while production firmware uses **climate-v6**. These schemas are not interchangeable. See [product direction](docs/PRODUCT_DIRECTION.md), [audit ledger](docs/AUDIT_STATUS.md) and [next-chat handoff](docs/NEXT_CHAT.md).
 
 Read first:
 
@@ -26,10 +26,10 @@ Read first:
 
 ## Core architecture
 
-Production control remains conservative:
+Target uses one joint adaptive ML decision owner, Rule fallback and independent Safety. Current deployment remains conservative:
 
-- deterministic Rule control is authoritative;
-- ML remains shadow/research-only;
+- Rule is currently authoritative;
+- ML currently runs only in Shadow until qualified for active authority;
 - `OutputSupervisor` is the only normal configured physical-output owner;
 - requested, resolved, transport-executed and physically observed output state are distinct;
 - unavailable transport must never be presented as successful execution;

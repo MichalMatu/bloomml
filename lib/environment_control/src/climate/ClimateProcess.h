@@ -13,6 +13,7 @@ enum class ClimateRuntimeStatus : std::uint8_t {
   MlProviderMissing,
   MlInferenceFailed,
   MlActiveNotAllowed,
+  MlUnsupportedGoals,
 };
 
 struct ClimateRuntimeDecision {
@@ -23,9 +24,14 @@ struct ClimateRuntimeDecision {
   ClimatePolicyEvaluation rule{};
   ClimateGoalDiagnostics rule_goals{};
   ClimatePolicyEvaluation ml{};
+  // Meaningful only when ml_evaluated is true; never execution evidence.
+  ClimateGoalDiagnostics ml_goals{};
   ClimateFeatureVector ml_features{};
   ClimateEncoderReport encoder_report{};
   ClimateTrends trends{};
+  // Observation of actual cadence; the legacy model's nominal step is unchanged.
+  bool elapsed_known = false;
+  std::uint64_t elapsed_ms = 0U;
   EstimatedEffectiveClimateActions effective_before{};
   ClimatePolicyRequest applied{};
   ClimateExecutionProjection execution{};

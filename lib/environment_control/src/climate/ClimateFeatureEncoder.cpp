@@ -44,6 +44,8 @@ ClimateFeatureVector ClimateFeatureEncoder::encode(const ClimateControllerInput&
   ClimateFeatureVector vector{};
   ClimateEncoderReport local{};
   Writer w(vector, local);
+  local.goal_selection_representable =
+      input.targets.temperature_enabled && input.targets.humidity_enabled;
   const auto& m = input.state.measurements;
   const auto t = statusOf(m.air_temperature_c, input.sensor_timeout_ms),
              rh = statusOf(m.relative_humidity_pct, input.sensor_timeout_ms),

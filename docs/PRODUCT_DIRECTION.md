@@ -1,6 +1,6 @@
 # BloomML — product direction and architecture boundary
 
-Decision date: 2026-11-07. This document describes the intended product and current limitations; it does not authorize ML to actuate hardware.
+Decision date: 2026-12-11. [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) governs the target; no physical authority granted.
 
 ## Native operator administration (2026-12-05)
 
@@ -46,20 +46,15 @@ The operator homepage now edits a bounded, draft-only **DeviceProfile v2**, with
 
 ## Product promise
 
-An operator should be able to:
+One adaptive ML-primary controller: available Inside/Outside measurements, selected targets, equipment functions. Joint optimization of feasible goals, no manually wired climate processes, no mandatory full inventory. Automatic installation-specific learning and validated persistent state on ESP32. Rule fallback; independent Safety and OutputSupervisor. Offline Kaggle training. Current Rule/Shadow authority and hardware gates unchanged until qualified.
 
-1. Describe the real growbox hardware: sensors, physical outputs, mappings, capabilities and availability.
-2. Choose environmental targets, schedules and safety limits.
-3. Start autonomous control without choosing a training algorithm, simulator, model file or firmware build profile.
-4. See current readings, decisions, execution evidence, alarms and safe fallback state.
-
-The machine does the rest **only within proven capabilities**. A transparent deterministic controller remains the safe production fallback; ML/MPC earns control authority through evidence, not through a UI toggle.
+The operator configures only Input / Targets / Output. RH or VPD is one objective; missing measurements or unavailable equipment limit feasible goals. One sensor and one actuator are valid partial inventory. Explain uncertainty and impossible targets; never invent measurement or execution.
 
 ## One product, three deliberately separate surfaces
 
 | Surface | Intended audience | Current implementation | Direction |
 | --- | --- | --- | --- |
-| Production setup + status | Growbox operator | **One offline IPO v2 setup draft** on browser `/`; firmware still fixed Mint and e-ink observer-only | Add safe profile apply/persistence/readback and live status through existing runtime owners |
+| Production setup + status | Growbox operator | **One offline IPO v2 setup draft** on browser `/`; firmware still fixed Mint and e-ink observer-only | Input / Targets / Output and one adaptive ML engine; qualified profile activation via existing owners |
 | Local hardware/demo service | Developer/technician | `tools/panel/`, serial protocol with **research v4** scenario controls | Developer diagnostics only; never represent as the production configuration backend |
 | Research v5 + 3D | Research/design | `web/` now keeps v5 on `/lab/v5`; `/chamber-3d` is optional independent geometry | Keep as clearly marked research/design surfaces, not a physical simulation or device backend |
 | Physics / ML / MPC lab | Research/development | `tools/ml/`, simulator, replay, Kaggle and runtime-isolated MPC | Offline qualification, training, failure analysis; no runtime dependency |
@@ -75,35 +70,33 @@ The v2 **draft** of the operator setup is a bounded, versioned **device/signal/p
 
 ## Runtime authority and safety
 
-```text
-validated operator profile + real measurements + schedules
-                     |
-          deterministic Rule fallback
-                     |
-     optional, measured ML/MPC proposal
-                     |
-      safety/availability/arbitration
-                     |
-     OutputSupervisor -> transport
-                     |
-       execution evidence + logging
-```
+Target: Input + enabled Targets + available Output capabilities -> joint adaptive
+ML decision -> deterministic constraints and Rule fallback -> independent Safety
+-> OutputSupervisor -> transport -> actual execution evidence and observations
+-> local learning. Current Rule authority, actual ML Shadow and closed IPO apply
+remain unchanged. Existing v2 links are compatibility data, not target flow.
+Preserve imported intentions, safety routes, freshness, dwell, single output owner
+and truthful execution provenance. No cloud dependency.
 
-- Rule control is currently authoritative. ML is shadow/research-only on `main`.
-- `OutputSupervisor` is the single configured-output owner. An ML proposal must not bypass safety, thermal interlocks, real sensor validity, persistence or execution-truth checks.
-- Missing/stale sensors, unknown output state, poor model confidence or timed-out inference must fail safely.
-- ESP32-S3 remains autonomous/offline. Mac/Kaggle/GPU are training and development infrastructure only, never a production control dependency.
-- The preserved 2026-11-04 MPC research has a limited success case but **19/22 hard scenario failures**. Safety retest on the latest research patch is not yet independently confirmed. Do not enable MPC on hardware from these results.
+Optional Quick Learning can be user-started and cancelled to accelerate
+installation identification after separate qualification. Normal Continuous
+Learning remains automatic; the same controller works without calibration.
+See ML_FIRST_CONTRACT.md. No experiment or output authority is implied.
 
 ## Product sequencing
 
-M01–M06 software milestones are CLOSED_SCOPED; the current local HTTP MVP and UX3 technical cleanup are closed in scope. Active priority is the operator's visual UX review and ordinary read-only use (see [NEXT_CHAT.md](NEXT_CHAT.md)). IPO remains draft-only; alternative equipment configurations are not physically qualified. **H0 passed on 2026-11-27; H1 remains partial and deferred. Resume only after operator preparation and fresh isolation confirmation; supervisor-owned lock and authenticated apply API remain blocked.** See [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) and [NEXT_CHAT.md](NEXT_CHAT.md). Real-data telemetry and ML shadow qualification follow a proven operator path, not vice versa.
+Only active order: [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md). M01-M06,
+local HTTP MVP, TL08 and stabilization CLOSED_SCOPED; local UX unpublished,
+preserved and paused. H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED. Separate
+portable configuration, model quality, adaptation and hardware admission.
+Native NVS tool-blocked work remains operator-owned.
 
 ## Immediate non-goals
 
-The 110-commit research history is now merged into `main`, but the research remains runtime-isolated. No forced integration of v4/v5/v6; no deletion of panels or old evaluation evidence; no new model training solely to increase scores; no new cloud/runtime dependency; no new firmware output authority.
-
-See `AUDIT_STATUS.md` for what has been tested in this audit, and `NEXT_CHAT.md` for the next bounded, closable sprint.
+No duplicate controller, research schema conflation, broad retraining without
+a hypothesis, premature UX, unqualified physical authority or cloud runtime
+dependency. Preserve historical failures and measurements. Standard publication
+gate remains required.
 
 ## Operator sockets module — implementation boundary
 One application, an explicit USB-local socket service surface, no second automation
@@ -126,7 +119,7 @@ Source, comments, documentation and operator-facing UI strings are English.
 Existing non-English text is migration debt, not a precedent for new modules.
 The operator chat language does not set the product language.
 
-The Sockets page is the single operator surface for RF433 and future Shelly
+The Output page is the target single operator surface for RF433 and future Shelly
 Gen3/Gen4 channels. Distinguish an independent read-only power meter from a
 controllable actuator. A meter must never be treated as an actuator or master
 cutoff by discovery. Bind each switch channel by verified device identity and

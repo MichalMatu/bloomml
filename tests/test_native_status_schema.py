@@ -87,6 +87,15 @@ def fallback_step():
     return data
 
 
+def test_partial_goals_and_unsupported_legacy_ml_status():
+    data = fallback_step()
+    data["cycle"]["input"]["targets"].update(temperature_enabled=True, humidity_enabled=False)
+    data["cycle"]["decision"].update(mode="ml_shadow", runtime_status="ml_unsupported_goals")
+    VALIDATOR.validate(data)
+    data["cycle"]["input"]["targets"]["humidity_enabled"] = "false"
+    assert not VALIDATOR.is_valid(data)
+
+
 def test_schema_is_valid():
     Draft202012Validator.check_schema(SCHEMA)
 

@@ -1,8 +1,8 @@
 #include "climate/ClimateV6FakeRuntime.h"
 
-#include "climate/ClimateRuntimeController.h"
 #include "climate/ClimateDeterministicFake.h"
 #include "climate/ClimateDiagnostics.h"
+#include "climate/ClimateRuntimeController.h"
 #include "climate/application/ClimateApplication.h"
 #include "demo/protocol/JsonLineWriter.h"
 
@@ -84,6 +84,8 @@ const char* runtimeStatusName(::growbox::climate::ClimateRuntimeStatus status) n
     return "ml-inference-failed";
   case ::growbox::climate::ClimateRuntimeStatus::MlActiveNotAllowed:
     return "ml-active-not-allowed";
+  case ::growbox::climate::ClimateRuntimeStatus::MlUnsupportedGoals:
+    return "ml-unsupported-goals";
   }
   return "unknown";
 }

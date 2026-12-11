@@ -1,5 +1,8 @@
 # Stabilization handoff
 
+Historical subsystem handoff; not active work order. Follow [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) and CURRENT_STATUS. Preserve evidence and hardware boundaries.
+
+
 Updated: 2026-09-21
 Repository: `MichalMatu/bloomml`
 Canonical source branch: `main`
