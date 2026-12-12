@@ -1,5 +1,7 @@
 # BloomML — active ML-first roadmap
 
+**2026-12-12 — C3d offline execution CLOSED_SCOPED / QUALIFICATION HOLD.** C2 published at main@769c7c772cf52dc13039783bc8d48a6b8d6d2764. C3a–C3c research retained; C3d 216/216 DEV episodes, 33/33 focused tests, host scalar FP32 parity PASS; none of three candidates passes all DEV gates. Targeted intermediate duty, objective and cadence experiments did not resolve the joint energy/tracking/switching criteria. T-only stays locked without RH; no FINAL, hardware or UX changes. See [C3d closeout](simulator/C3D_OFFLINE_QUALIFICATION.md). Research publication pending normal unskipped gate; Rule authoritative, ML Shadow.
+
 2026-12-11. [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) governs the product.
 Sole active order: backend first; UX paused. Locked Rule/Shadow deployment is
 a temporary baseline, not the product goal.
@@ -14,7 +16,7 @@ inputs, output equipment, Rule, graph and host/fake integration exist.
 Local frontend 249/249 and layouts 32/32 PASS; later comparison 29/29 focused
 PASS only. Unpublished. Existing 44/6 inference, calibration, physics/MPC,
 training/export, replay and parity reusable. Prior model quality gates failed.
-C0 and C1 CLOSED_SCOPED (coordinator accepted 2026-12-11). C2 CLOSED_SCOPED offline execution; coordinator review/publication pending. See [C2 checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md). Optional-goal ML quality, on-device learning and physical admission remain open.
+C0 and C1 CLOSED_SCOPED (coordinator accepted 2026-12-11). C2 CLOSED_SCOPED and published at 769c7c772cf52dc13039783bc8d48a6b8d6d2764. See [C2 checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md). Optional-goal ML quality, on-device learning and physical admission remain open.
 
 ### Reuse the already qualified subset foundations
 
@@ -47,8 +49,8 @@ The availability masks alone are not evidence of trained/adapted decision qualit
 | --- | --- |
 | C0 | CLOSED_SCOPED — unified contract, docs and direction reaudit; retain evidence |
 | C1 | CLOSED_SCOPED — targeted offline optional-goal/subset tests: T-only, T/RH, six actuator role subsets, disabled goals, stale/missing, coupled conflicts, no equipment, full set |
-| C2 | CLOSED_SCOPED — offline neutral profile compiler, deterministic legacy migration and host goal/capability qualification; unchanged board admission; coordinator review/publication pending |
-| C3 | Adaptive dynamics and joint decision candidate; real/calibrated evidence, compare fixed/adapted and Rule; justified Kaggle training/evaluation after local pilot; schema, artifacts, host parity |
+| C2 | CLOSED_SCOPED — offline neutral profile compiler, deterministic legacy migration and host goal/capability qualification; unchanged board admission; published |
+| C3 | HOLD — C3d DEV gate failures; see C3d closeout. Adaptive dynamics and joint decision candidate; real/calibrated evidence, compare fixed/adapted and Rule; justified Kaggle training/evaluation after local pilot; schema, artifacts, host parity |
 | C4 | Hardware and active-profile qualification via H1/H2/H3; no host-only substitute |
 | C5 | Local inference, bounded learning/persistence and qualified ML primary; ESP32 resource/deadline/recovery, H4 real trajectory and supervised evidence; independent Safety and Rule fallback |
 | C6 | UI convergence to Input / Targets / Output and truthful learning/decision diagnostics; full regression, visual acceptance and normal unskipped publication gate |

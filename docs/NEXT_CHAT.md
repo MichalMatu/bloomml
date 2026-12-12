@@ -1,3 +1,11 @@
+# BloomML — C3d qualification HOLD / coordinator handoff (2026-12-12)
+
+**2026-12-12 — C3d offline execution CLOSED_SCOPED / QUALIFICATION HOLD.** C2 published at main@769c7c772cf52dc13039783bc8d48a6b8d6d2764. C3a–C3c research retained; C3d 216/216 DEV episodes, 33/33 focused tests, host scalar FP32 parity PASS; none of three candidates passes all DEV gates. Targeted intermediate duty, objective and cadence experiments did not resolve the joint energy/tracking/switching criteria. T-only stays locked without RH; no FINAL, hardware or UX changes. See [C3d closeout](simulator/C3D_OFFLINE_QUALIFICATION.md). Research publication pending normal unskipped gate; Rule authoritative, ML Shadow.
+
+Reverify live HEAD, Local Agent terminal result and local worktree. Do not repeat C0–C3c or C3d completed experiments. Preserve 78 unpublished UX paths. Current recovery bundle: build/c3d-closeout-20261212-v1/c3-research-recovery.tar.gz SHA256 f2bb29d94d0975b0a48693348d61f61db5aa854acddb2f3af33505e290cb9887. Next: verify scoped research publication gates and coordinator review of the new evidence requirement. No final evaluation, physical contact, activation, safety or UX changes. See AGENTS.md, ML_FIRST_CONTRACT.md and PROJECT_ROADMAP.md.
+
+## Historical C2 handoff (superseded)
+
 # BloomML — C2 execution closeout / coordinator handoff (2026-12-11)
 
 C0/C1 CLOSED_SCOPED, coordinator accepted. C2 CLOSED_SCOPED (offline execution),
