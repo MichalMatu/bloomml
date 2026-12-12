@@ -1,0 +1,14 @@
+{
+  "event": "task_started",
+  "task_id": "bloomml-c4-h3-neutral-publication-20261212-v1",
+  "task_digest": "7726998c26ca5d5c79f6ee7921b9205c9373dbdca883edbe00bde4d74927abd5",
+  "idle_timeout": 900,
+  "task_timeout": 10800,
+  "memory_limit_mb": 4096,
+  "started_at": "2026-12-12T15:29:18.456128+00:00",
+  "attempt_id": "b229f4d42f297bf313ca0b15",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 69551,
+  "updated_at": "2026-12-12T15:29:18.456234+00:00",
+  "pid": 69551
+}
