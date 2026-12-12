@@ -1,0 +1,14 @@
+{
+  "event": "task_started",
+  "task_id": "bloomml-c4-h3-neutral-readback-and-outcome-20261212-v1",
+  "task_digest": "5d2a557fc7bc8df47a58795c9f759a12af6ccf0fa20c3a10f1e8f2b62bb59fe6",
+  "idle_timeout": 120,
+  "task_timeout": 600,
+  "memory_limit_mb": 4096,
+  "started_at": "2026-12-12T15:23:54.505108+00:00",
+  "attempt_id": "7dcfe7f36fe094268c5abdb5",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 63492,
+  "updated_at": "2026-12-12T15:23:54.505219+00:00",
+  "pid": 63492
+}
