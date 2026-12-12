@@ -12,6 +12,8 @@ C4 telemetry execution evidence and seven-endpoint capacity fixes pass focused t
 
 C4 supervisor resumed independent offline work. New H2/H3 corrections and owner-side API pass focused tests; see CURRENT_STATUS and exact publication receipt. The active runtime still uses immutable Mint equipment and input bindings; do not claim flexible graph activation or production HTTP authentication. Reuse existing neutral compiler; no second configuration format/owner. Preserve closed gate and physical interlocks. Physical follow-up needs actual USB/power setup and independent H1 evidence; native NVS remains operator-owned. No C5, Q2, C3 research or UX changes.
 
+C4 neutral draft V3 and rollback evidence pass focused tests; see CURRENT_STATUS and publication receipt. Stored-only, existing journal and compiler, no physical write or production transport. Older firmware cannot decode V3, so native rollback compatibility must be qualified before physical use. Continue only missing safety/activation work: distinguish deliberate absence of RH from loss of required measurement, keep independent thermal and output interlocks, do not claim T-only physical operation. H1 PARTIAL, H2/H3 NOT ADMITTED, IPO CLOSED, Rule authoritative and ML Shadow. Preserve 78 UX paths.
+
 ## Historical C2 handoff (superseded)
 
 # BloomML — C2 execution closeout / coordinator handoff (2026-12-11)

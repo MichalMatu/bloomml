@@ -484,6 +484,72 @@ void testFullTypedWireRoundtripAndCorruption() {
   assert(blob.size == 0U);
 }
 
+void testNeutralDraftWireRoundtrip() {
+  using Kind = profile::IpoStoredProfileKind;
+  using Codec = profile::IpoProfileCodecStatus;
+  profile::NeutralClimateProfile draft{};
+  draft.temperature_enabled = true;
+  draft.humidity_enabled = false;
+  draft.schedule.day.temperature_c = 25.0F;
+  draft.schedule.night.relative_humidity_pct = 63.0F;
+  draft.schedule.day.co2_enabled = true;
+  draft.schedule.day.co2_ppm = 900.0F;
+  // A single temperature sensor and two binary outputs, no manual processes.
+  auto& inv = draft.inventory;
+  inv.devices[inv.device_count++] = {1U, ipo::Driver::Tp357, 1U, true};
+  inv.devices[inv.device_count++] = {2U, ipo::Driver::GpioRelay, 2U, true};
+  inv.devices[inv.device_count++] = {3U, ipo::Driver::GpioRelay, 3U, true};
+  inv.signals[inv.signal_count++] = {ipo::SignalRole::InsideTemperature, 1U,
+                                     ipo::Channel::Temperature, 0U};
+  inv.actuators[inv.actuator_count++] = {
+      21U, 2U, ipo::Channel::Switch, ipo::OutputRole::Heater, true, 5000U, 6000U};
+  inv.actuators[inv.actuator_count++] = {
+      22U, 3U, ipo::Channel::Switch, ipo::OutputRole::Exhaust, true, 7000U, 8000U};
+  profile::DurableIpoProfile record{}, decoded{};
+  assert(profile::makeNeutralDraftRecord(draft, 3U, record));
+  assert(record.kind == Kind::NeutralDraft && record.graph.process_count == 0U &&
+         record.graph.link_count == 0U);
+  assert(profile::validateDurableIpoProfile(record) == Codec::UnsupportedBoard);
+  assert(!profile::compileLegacyClimateProfile(record).valid());
+  profile::EncodedIpoProfile bytes{}, again{};
+  assert(profile::encodeIpoProfile(record, bytes) == Codec::Ok);
+  assert(bytes.bytes[4] == 3U && bytes.size < profile::kMaximumProfileWireBytes);
+  assert(profile::decodeIpoProfile(bytes.bytes.data(), bytes.size, decoded) == Codec::Ok);
+  profile::NeutralClimateProfile restored{};
+  assert(profile::restoreNeutralDraft(decoded, restored));
+  assert(restored.source_generation == 3U && restored.temperature_enabled &&
+         !restored.humidity_enabled);
+  assert(restored.schedule.day.temperature_c == 25.0F &&
+         restored.schedule.night.relative_humidity_pct == 63.0F &&
+         restored.schedule.day.co2_enabled && restored.schedule.day.co2_ppm == 900.0F);
+  const auto compiled = profile::compileNeutralProfile(restored);
+  assert(compiled.valid() && compiled.output_plan.count == 2U);
+  assert(compiled.output_plan.find(ipo::OutputRole::Heater)->min_off_ms == 6000U);
+  assert(compiled.output_plan.find(ipo::OutputRole::Exhaust)->min_on_ms == 7000U);
+  assert(restored.inventory.signal_count == 1U);
+  assert(profile::encodeIpoProfile(decoded, again) == Codec::Ok && bytes.size == again.size &&
+         bytes.bytes == again.bytes);
+  auto bad = bytes;
+  // Boolean field follows the unchanged V2 schedule and availability bytes.
+  constexpr std::size_t goal_offset = 4 + 2 + 4 + 5 + 2 + 1 + 1 + 1 + 8 + 24 + 10 + 2;
+  bad.bytes[goal_offset] = 2U;
+  const auto crc = profile::profileCrc32(bad.bytes.data(), bad.size - 4U);
+  for (unsigned i = 0U; i < 4U; ++i)
+    bad.bytes[bad.size - 4U + i] = static_cast<std::uint8_t>(crc >> (8U * i));
+  assert(profile::decodeIpoProfile(bad.bytes.data(), bad.size, decoded) == Codec::InvalidSchedule);
+  assert(profile::decodeIpoProfile(bytes.bytes.data(), bytes.size - 1U, decoded) != Codec::Ok);
+  record.graph.process_count = 1U;
+  assert(profile::encodeIpoProfile(record, again) == Codec::InvalidGraph && again.size == 0U);
+  // A desired goal survives a draft with no installed equipment.
+  draft.inventory = {};
+  assert(profile::makeNeutralDraftRecord(draft, 4U, record));
+  assert(profile::encodeIpoProfile(record, bytes) == Codec::Ok);
+  assert(profile::decodeIpoProfile(bytes.bytes.data(), bytes.size, decoded) == Codec::Ok);
+  assert(profile::restoreNeutralDraft(decoded, restored));
+  assert(restored.temperature_enabled && restored.inventory.actuator_count == 0U);
+  assert(restored.schedule.day.temperature_c == 25.0F);
+}
+
 void testStoredProfileIsNotActiveProfileEvidence() {
   runtime::RuntimeScheduleProfileOwner active{};
   profile::IpoJournalReadResult store{};
@@ -535,6 +601,7 @@ int main() {
   testSymbolicOnlyArbitration();
   testScheduleBoundariesAndOwner();
   testFullTypedWireRoundtripAndCorruption();
+  testNeutralDraftWireRoundtrip();
   testStoredProfileIsNotActiveProfileEvidence();
   return 0;
 }

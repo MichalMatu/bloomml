@@ -51,7 +51,8 @@ public:
     // when the candidate CRC and base generation are exactly the same.
     if (preview_epoch_ != 0U &&
         (preview_epoch_ != request.epoch || preview_service_ != request.service)) {
-      discard();
+      transaction_.forgetPreview();
+      preview_epoch_ = preview_service_ = 0U;
     }
     IpoAdminResponse response{};
     switch (request.operation) {
@@ -72,6 +73,7 @@ public:
                                   &admission);
       // One activation attempt per authorized preview. The transaction
       // performs rollback itself; do not erase its result on completion.
+      transaction_.forgetPreview();
       preview_epoch_ = preview_service_ = 0U;
       break;
     case IpoAdminOperation::DiscardPreview:
@@ -81,7 +83,8 @@ public:
       return {IpoAdminStatus::InvalidRequest};
     }
     if (!isAdmitted(&admission)) {
-      discard();
+      transaction_.forgetPreview();
+      preview_epoch_ = preview_service_ = 0U;
       return {};
     }
     response.status = IpoAdminStatus::Handled;

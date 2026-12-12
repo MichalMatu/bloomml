@@ -40,11 +40,21 @@ public:
   IpoJournalStatus commit(const DurableIpoProfile& candidate,
                           std::uint32_t expected_generation) noexcept;
 
+  // Stored-only typed draft, using the SAME journal, generation and slots.
+  // No production transport calls this method; native writes and downgrade
+  // compatibility require H3 qualification before use on hardware.
+  IpoJournalStatus commitNeutralDraft(const NeutralClimateProfile& draft,
+                                      std::uint32_t expected_generation) noexcept;
+
   // Roll back only the last committed successor under the single-owner gate.
   // Generation 0 means the namespace was empty before the transaction.
   // This does NOT apply or actuate an output.
   IpoJournalStatus rollbackTo(std::uint32_t expected_current_generation,
                               std::uint32_t previous_generation) noexcept;
+
+private:
+  IpoJournalStatus commitRecord(const DurableIpoProfile& candidate,
+                                std::uint32_t expected_generation) noexcept;
 };
 
 } // namespace growbox::app::climate_io::runtime::profile

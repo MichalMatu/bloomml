@@ -2,7 +2,7 @@
 
 #include "IpoBoardAdmission.h"
 #include "IpoGraph.h"
-#include "climate/runtime/schedule/RuntimeScheduleProfile.h"
+#include "climate/runtime/profile/NeutralClimateProfileCore.h"
 
 #include <array>
 #include <cstddef>
@@ -17,14 +17,20 @@ namespace growbox::app::climate_io::runtime::profile {
 // This codec is for the fully validated graph + day/night schedule, not v4/v5/v6
 // inference tensors. Firmware admission is required before any persisted apply.
 constexpr std::uint32_t kProfileMagic = 0x324F5049U; // IPO2 little endian
-constexpr std::uint16_t kProfileWireVersion = 2U;
+constexpr std::uint16_t kProfileWireVersion = 2U;    // unchanged legacy execution record
+constexpr std::uint16_t kNeutralDraftWireVersion = 3U;
 constexpr std::size_t kMaximumProfileWireBytes = 1536U;
 static_assert(sizeof(float) == 4U, "IpoProfileWire requires IEEE-754 32-bit float");
+
+enum class IpoStoredProfileKind : std::uint8_t { LegacyExecution, NeutralDraft };
 
 struct DurableIpoProfile {
   ::growbox::ipo::Graph graph{};
   RuntimeScheduleProfile schedule{};
   std::uint32_t generation{1U};
+  IpoStoredProfileKind kind{IpoStoredProfileKind::LegacyExecution};
+  bool neutral_temperature_enabled{false};
+  bool neutral_humidity_enabled{false};
 };
 struct EncodedIpoProfile {
   std::array<std::uint8_t, kMaximumProfileWireBytes> bytes{};
@@ -154,6 +160,8 @@ private:
 };
 
 inline IpoProfileCodecStatus validateDurableIpoProfile(const DurableIpoProfile& snapshot) noexcept {
+  if (snapshot.kind != IpoStoredProfileKind::LegacyExecution)
+    return IpoProfileCodecStatus::UnsupportedBoard;
   if (snapshot.generation == 0U ||
       ::growbox::ipo::validateGraph(snapshot.graph) != ::growbox::ipo::GraphStatus::Ok)
     return IpoProfileCodecStatus::InvalidGraph;
@@ -168,17 +176,73 @@ inline IpoProfileCodecStatus validateDurableIpoProfile(const DurableIpoProfile& 
   return IpoProfileCodecStatus::Ok;
 }
 
+// Storage validity is distinct from execution admission. V3 stores only
+// the existing neutral inventory and independent targets, never process links
+// or activation authority. V1/V2 execution admission remains unchanged.
+inline IpoProfileCodecStatus validateIpoStoredRecord(const DurableIpoProfile& snapshot) noexcept {
+  if (snapshot.kind == IpoStoredProfileKind::LegacyExecution)
+    return validateDurableIpoProfile(snapshot);
+  if (snapshot.kind != IpoStoredProfileKind::NeutralDraft || snapshot.generation == 0U ||
+      snapshot.graph.process_count != 0U || snapshot.graph.link_count != 0U)
+    return IpoProfileCodecStatus::InvalidGraph;
+  ::growbox::ipo::OutputPlan plan{};
+  const auto status = validateNeutralProfile(snapshot.graph, snapshot.schedule, plan);
+  if (status == NeutralProfileStatus::InvalidSchedule)
+    return IpoProfileCodecStatus::InvalidSchedule;
+  if (status != NeutralProfileStatus::Ok)
+    return IpoProfileCodecStatus::InvalidGraph;
+  using ::growbox::ipo::OutputRole;
+  if (snapshot.schedule.exhaust_fan_available != (plan.find(OutputRole::Exhaust) != nullptr) ||
+      snapshot.schedule.humidifier_available != (plan.find(OutputRole::Humidifier) != nullptr))
+    return IpoProfileCodecStatus::InvalidSchedule;
+  return IpoProfileCodecStatus::Ok;
+}
+
+inline bool makeNeutralDraftRecord(const NeutralClimateProfile& draft, std::uint32_t generation,
+                                   DurableIpoProfile& record) noexcept {
+  record = {};
+  ::growbox::ipo::OutputPlan plan{};
+  if (!generation ||
+      validateNeutralProfile(draft.inventory, draft.schedule, plan) != NeutralProfileStatus::Ok)
+    return false;
+  static_cast<::growbox::ipo::Inventory&>(record.graph) = draft.inventory;
+  static_cast<RuntimeScheduleSettings&>(record.schedule) = draft.schedule;
+  using ::growbox::ipo::OutputRole;
+  record.schedule.exhaust_fan_available = plan.find(OutputRole::Exhaust) != nullptr;
+  record.schedule.humidifier_available = plan.find(OutputRole::Humidifier) != nullptr;
+  record.kind = IpoStoredProfileKind::NeutralDraft;
+  record.generation = generation;
+  record.neutral_temperature_enabled = draft.temperature_enabled;
+  record.neutral_humidity_enabled = draft.humidity_enabled;
+  return true;
+}
+
+inline bool restoreNeutralDraft(const DurableIpoProfile& record,
+                                NeutralClimateProfile& draft) noexcept {
+  draft = {};
+  if (record.kind != IpoStoredProfileKind::NeutralDraft ||
+      validateIpoStoredRecord(record) != IpoProfileCodecStatus::Ok)
+    return false;
+  draft.inventory = record.graph;
+  draft.schedule = record.schedule;
+  draft.source_generation = record.generation;
+  draft.temperature_enabled = record.neutral_temperature_enabled;
+  draft.humidity_enabled = record.neutral_humidity_enabled;
+  return true;
+}
+
 inline IpoProfileCodecStatus encodeIpoProfile(const DurableIpoProfile& snapshot,
                                               EncodedIpoProfile& encoded) noexcept {
   encoded = {};
-  const auto admission = validateDurableIpoProfile(snapshot);
+  const auto admission = validateIpoStoredRecord(snapshot);
   if (admission != IpoProfileCodecStatus::Ok)
     return admission;
   const auto& g = snapshot.graph;
   const auto& p = snapshot.schedule;
   ProfileWriter w(encoded);
   w.u32(kProfileMagic);
-  w.u16(kProfileWireVersion);
+  const bool neutral = snapshot.kind == IpoStoredProfileKind::NeutralDraft;
+  w.u16(neutral ? kNeutralDraftWireVersion : kProfileWireVersion);
   w.u32(snapshot.generation);
   w.u8(g.device_count);
   w.u8(g.signal_count);
@@ -201,6 +265,10 @@ inline IpoProfileCodecStatus encodeIpoProfile(const DurableIpoProfile& snapshot,
   }
   w.u8(static_cast<std::uint8_t>(p.exhaust_fan_available ? 1U : 0U));
   w.u8(static_cast<std::uint8_t>(p.humidifier_available ? 1U : 0U));
+  if (neutral) {
+    w.u8(snapshot.neutral_temperature_enabled ? 1U : 0U);
+    w.u8(snapshot.neutral_humidity_enabled ? 1U : 0U);
+  }
   for (std::size_t i = 0; i < g.device_count; ++i) {
     const auto& d = g.devices[i];
     w.u16(d.id);
@@ -263,9 +331,13 @@ inline IpoProfileCodecStatus decodeIpoProfile(const std::uint8_t* data, std::siz
   if (r.u32() != kProfileMagic)
     return IpoProfileCodecStatus::InvalidMagic;
   const auto wire_version = r.u16();
-  if (wire_version != 1U && wire_version != kProfileWireVersion)
+  if (wire_version != 1U && wire_version != kProfileWireVersion &&
+      wire_version != kNeutralDraftWireVersion)
     return IpoProfileCodecStatus::UnsupportedVersion;
   DurableIpoProfile incoming{};
+  const bool neutral = wire_version == kNeutralDraftWireVersion;
+  if (neutral)
+    incoming.kind = IpoStoredProfileKind::NeutralDraft;
   incoming.generation = r.u32();
   auto& g = incoming.graph;
   g.device_count = r.u8();
@@ -290,7 +362,7 @@ inline IpoProfileCodecStatus decodeIpoProfile(const std::uint8_t* data, std::siz
   p.night.temperature_c = r.f32();
   p.night.relative_humidity_pct = r.f32();
   p.night.air_vpd_kpa = r.f32();
-  if (wire_version == kProfileWireVersion) {
+  if (wire_version != 1U) {
     for (auto* t : {&p.day, &p.night}) {
       const auto enabled = r.u8();
       if (enabled > 1U)
@@ -305,6 +377,14 @@ inline IpoProfileCodecStatus decodeIpoProfile(const std::uint8_t* data, std::siz
     return IpoProfileCodecStatus::InvalidSchedule;
   p.exhaust_fan_available = exhaust_available == 1U;
   p.humidifier_available = humidifier_available == 1U;
+  if (neutral) {
+    const auto temperature = r.u8();
+    const auto humidity = r.u8();
+    if (temperature > 1U || humidity > 1U)
+      return IpoProfileCodecStatus::InvalidSchedule;
+    incoming.neutral_temperature_enabled = temperature == 1U;
+    incoming.neutral_humidity_enabled = humidity == 1U;
+  }
   for (std::size_t i = 0; i < g.device_count; ++i) {
     auto& d = g.devices[i];
     d.id = r.u16();
@@ -352,7 +432,7 @@ inline IpoProfileCodecStatus decodeIpoProfile(const std::uint8_t* data, std::siz
   }
   if (!r.valid() || r.remaining() != 0U)
     return IpoProfileCodecStatus::InvalidLength;
-  const auto status = validateDurableIpoProfile(incoming);
+  const auto status = validateIpoStoredRecord(incoming);
   if (status != IpoProfileCodecStatus::Ok)
     return status;
   snapshot = incoming;

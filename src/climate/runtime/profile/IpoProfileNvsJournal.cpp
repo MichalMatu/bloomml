@@ -124,6 +124,23 @@ IpoJournalStatus IpoProfileNvsJournal::commit(const DurableIpoProfile& candidate
     return IpoJournalStatus::InvalidCandidate;
   }
 
+  return commitRecord(candidate, expected_generation);
+}
+
+IpoJournalStatus
+IpoProfileNvsJournal::commitNeutralDraft(const NeutralClimateProfile& draft,
+                                         std::uint32_t expected_generation) noexcept {
+  if (draft.source_generation != expected_generation ||
+      expected_generation == std::numeric_limits<std::uint32_t>::max())
+    return IpoJournalStatus::GenerationConflict;
+  DurableIpoProfile candidate{};
+  if (!makeNeutralDraftRecord(draft, expected_generation + 1U, candidate))
+    return IpoJournalStatus::InvalidCandidate;
+  return commitRecord(candidate, expected_generation);
+}
+
+IpoJournalStatus IpoProfileNvsJournal::commitRecord(const DurableIpoProfile& candidate,
+                                                    std::uint32_t expected_generation) noexcept {
   const IpoJournalReadResult current = load();
   if (current.status != IpoJournalStatus::Ok && current.status != IpoJournalStatus::NotFound) {
     return current.status == IpoJournalStatus::StorageUnavailable
@@ -169,7 +186,7 @@ IpoJournalStatus IpoProfileNvsJournal::commit(const DurableIpoProfile& candidate
   DurableIpoProfile verified{};
   if (!matchesEncoded(handle, next_slot, bytes) ||
       decodeSlot(handle, next_slot, verified) != IpoProfileCodecStatus::Ok ||
-      verified.generation != candidate.generation) {
+      verified.generation != candidate.generation || verified.kind != candidate.kind) {
     nvs_close(handle);
     return IpoJournalStatus::ReadbackFailed;
   }

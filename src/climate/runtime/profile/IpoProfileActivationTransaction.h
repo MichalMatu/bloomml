@@ -81,6 +81,12 @@ public:
     last_ = IpoActivationResult::Idle;
   }
 
+  // Forget a consumed or revoked preview without losing transaction evidence.
+  // Never changes the active profile, journal or independent safety state.
+  void forgetPreview() noexcept {
+    cancelPrepared();
+  }
+
   IpoActivationResult activate(std::uint32_t base_generation, std::uint32_t candidate_crc32,
                                bool (*admitted)(const void*) noexcept = nullptr,
                                const void* admission_context = nullptr) noexcept {
@@ -186,11 +192,12 @@ public:
       return rollback(IpoActivationResult::SafetyChanged, true);
 
     observed_store_ = journal_.load();
-    const bool stored_matches = observed_store_.status == IpoJournalStatus::Ok &&
-                                observed_store_.stored &&
-                                observed_store_.stored_fingerprint_valid &&
-                                observed_store_.profile.generation == candidate.generation &&
-                                observed_store_.stored_record_fingerprint == candidate_crc32;
+    const bool stored_matches =
+        observed_store_.status == IpoJournalStatus::Ok && observed_store_.stored &&
+        observed_store_.profile.kind == IpoStoredProfileKind::LegacyExecution &&
+        observed_store_.stored_fingerprint_valid &&
+        observed_store_.profile.generation == candidate.generation &&
+        observed_store_.stored_record_fingerprint == candidate_crc32;
     const bool ram_matches = runtime_.valid() &&
                              runtime_.generation() == expected_runtime_generation_ + 1U &&
                              runtimeScheduleFingerprint(runtime_.active()) ==
@@ -218,7 +225,8 @@ public:
   IpoProfileReadback readback() const noexcept {
     IpoProfileReadback out = buildIpoProfileReadback(runtime_, observed_store_);
     const bool verified = origin_v2_ && out.runtime_valid && out.stored_record_valid &&
-                          !out.stored_is_backup && out.stored_fingerprint_valid &&
+                          !out.stored_is_backup && !out.stored_is_neutral_draft &&
+                          out.stored_fingerprint_valid &&
                           out.active_ram_generation == verified_runtime_generation_ &&
                           out.active_schedule_hash == verified_runtime_hash_ &&
                           out.stored_generation == verified_store_generation_ &&
@@ -242,7 +250,8 @@ private:
     if (a.status == IpoJournalStatus::NotFound)
       return b.status == IpoJournalStatus::NotFound;
     return a.status == IpoJournalStatus::Ok && b.status == IpoJournalStatus::Ok && a.stored &&
-           b.stored && a.profile.generation == b.profile.generation && a.stored_fingerprint_valid &&
+           b.stored && a.profile.kind == b.profile.kind &&
+           a.profile.generation == b.profile.generation && a.stored_fingerprint_valid &&
            b.stored_fingerprint_valid && a.stored_record_fingerprint == b.stored_record_fingerprint;
   }
   void cancelPrepared() noexcept {

@@ -5,64 +5,6 @@
 
 namespace growbox::app::climate_io::runtime::profile {
 
-// Offline configuration only. No process wiring, transport, mutable runtime
-// state, board admission, active profile or ML authority.
-struct NeutralClimateProfile {
-  ::growbox::ipo::Inventory inventory{};
-  RuntimeScheduleSettings schedule{};
-  bool temperature_enabled{false};
-  bool humidity_enabled{false};
-  std::uint32_t source_generation{0U}; // zero for a new draft
-};
-
-enum class NeutralProfileStatus : std::uint8_t {
-  Ok,
-  InvalidInventory,
-  InvalidSchedule,
-  InvalidLegacyGraph,
-  InvalidGeneration,
-  UnsupportedEquipment,
-  DuplicateProcess,
-  UnsupportedProcess,
-  AmbiguousRoute,
-  ConflictingGoal,
-  ConflictingAvailability
-};
-
-struct NeutralCompilation {
-  NeutralProfileStatus status{NeutralProfileStatus::InvalidInventory};
-  ::growbox::ipo::OutputPlan output_plan{};
-  NeutralClimateProfile profile{};
-  bool valid() const noexcept {
-    return status == NeutralProfileStatus::Ok;
-  }
-};
-
-// Reuse the bounded inventory and existing semantic output plan. Empty or
-// incomplete inventories are valid drafts; configured roles are not evidence
-// of an admitted adapter, fresh measurement, or an executable action.
-inline NeutralCompilation compileNeutralProfile(const NeutralClimateProfile& profile) noexcept {
-  using namespace ::growbox::ipo;
-  if (validateInventory(profile.inventory) != GraphStatus::Ok)
-    return {};
-  // Backups must be distinct physical sources, not repeated references to
-  // the same device/channel under different priorities.
-  const auto& inventory = profile.inventory;
-  for (std::size_t i = 0; i < inventory.signal_count; ++i)
-    for (std::size_t j = 0; j < i; ++j) {
-      const auto& a = inventory.signals[i];
-      const auto& b = inventory.signals[j];
-      if (a.role == b.role && a.device_id == b.device_id && a.channel == b.channel)
-        return {};
-    }
-  if (!validateRuntimeScheduleProfile(profile.schedule))
-    return {NeutralProfileStatus::InvalidSchedule, {}};
-  const auto plan = buildOutputPlan(profile.inventory);
-  if (!plan.valid())
-    return {NeutralProfileStatus::UnsupportedEquipment, plan};
-  return {NeutralProfileStatus::Ok, plan, profile};
-}
-
 struct NeutralMigration {
   NeutralProfileStatus status{NeutralProfileStatus::InvalidLegacyGraph};
   NeutralClimateProfile profile{};
@@ -115,6 +57,8 @@ inline NeutralCompilation compileLegacyClimateProfile(const DurableIpoProfile& l
   const auto reject = [](NeutralProfileStatus status) {
     return NeutralCompilation{status, {}, {}};
   };
+  if (legacy.kind != IpoStoredProfileKind::LegacyExecution)
+    return reject(NeutralProfileStatus::InvalidLegacyGraph);
   if (legacy.generation == 0U)
     return reject(NeutralProfileStatus::InvalidGeneration);
   const auto& graph = legacy.graph;

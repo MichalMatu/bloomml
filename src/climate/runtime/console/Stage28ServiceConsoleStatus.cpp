@@ -205,14 +205,17 @@ void Stage28ServiceConsoleSystemCommands::printStatus(std::uint64_t now_ms) noex
     sink_.writeFormatted("ipo_readback active_kind=%s active_ram_generation=%lu "
                          "active_schedule_hash=%08lx stored_generation=%lu "
                          "stored_record_crc32=%08lx stored_crc_valid=%d backup=%d "
-                         "store_status=%s operator_v2_applied=%d can_apply=0\r\n",
+                         "store_status=%s operator_v2_applied=%d can_apply=0 stored_kind=%s\r\n",
                          active_kind, static_cast<unsigned long>(truth.active_ram_generation),
                          static_cast<unsigned long>(truth.active_schedule_hash),
                          static_cast<unsigned long>(truth.stored_generation),
                          static_cast<unsigned long>(truth.stored_record_fingerprint),
                          truth.stored_fingerprint_valid, truth.stored_is_backup,
                          profile::journalStatusName(truth.journal_status),
-                         truth.active_is_operator_v2);
+                         truth.active_is_operator_v2,
+                         !truth.stored_record_valid      ? "none"
+                         : truth.stored_is_neutral_draft ? "neutral_draft"
+                                                         : "legacy_execution");
   }
   if (config_.profile_store != nullptr) {
     const auto& store = *config_.profile_store;

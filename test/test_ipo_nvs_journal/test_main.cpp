@@ -2,6 +2,7 @@
 #include "climate/runtime/network/LocalWifiNvsStore.h"
 #include "climate/runtime/network/LocalWifiPersistenceDecision.h"
 #include "climate/runtime/profile/IpoProfileNvsJournal.h"
+#include "climate/runtime/profile/IpoProfileReadback.h"
 #include "climate/runtime/schedule/RuntimeScheduleProfile.h"
 #include "nvs.h"
 
@@ -241,6 +242,65 @@ void testCorruptSelectionBackupAndBothSlots() {
   corrupt("gb_ipoprof", "slot_a");
   assert(journal.load().status == profile::IpoJournalStatus::Corrupt);
 }
+void testNeutralDraftUsesExistingJournal() {
+  using Kind = profile::IpoStoredProfileKind;
+  using Status = profile::IpoJournalStatus;
+  reset();
+  persistent["gb_outstate"]["keep"] = Bytes{42U, 77U};
+  profile::IpoProfileNvsJournal journal;
+  seededGeneration1(journal);
+  const auto legacy = journal.load();
+  profile::NeutralClimateProfile draft{};
+  draft.source_generation = 1U;
+  draft.temperature_enabled = true;
+  draft.schedule.day.temperature_c = 27.0F;
+  profile::DurableIpoProfile record{};
+  assert(profile::makeNeutralDraftRecord(draft, 2U, record));
+  const auto count = commit_counter;
+  // The execution-candidate API must never accept a stored-only draft.
+  assert(journal.commit(record, 1U) == Status::InvalidCandidate);
+  assert(journal.commitNeutralDraft(draft, 0U) == Status::GenerationConflict);
+  assert(commit_counter == count);
+  assert(journal.commitNeutralDraft(draft, 1U) == Status::Ok);
+  reboot();
+  auto stored = journal.load();
+  assert(stored.status == Status::Ok && stored.profile.kind == Kind::NeutralDraft);
+  assert(stored.profile.generation == 2U && stored.stored_fingerprint_valid);
+  profile::NeutralClimateProfile restored{};
+  assert(profile::restoreNeutralDraft(stored.profile, restored));
+  assert(restored.temperature_enabled && restored.inventory.device_count == 0U);
+  assert(restored.schedule.day.temperature_c == 27.0F);
+  runtime::RuntimeScheduleProfileOwner ram;
+  const auto truth = profile::buildIpoProfileReadback(ram, stored);
+  assert(truth.stored_is_neutral_draft && truth.stored_record_valid &&
+         truth.active_is_builtin_mint && !truth.active_is_operator_v2);
+  assert(ram.generation() == 0U);
+  // A failed selector commit cannot promote a partially written draft.
+  restored.schedule.day.temperature_c = 29.0F;
+  failCommit(2U, false);
+  assert(journal.commitNeutralDraft(restored, 2U) == Status::WriteFailed);
+  reboot();
+  assert(journal.load().stored_record_fingerprint == stored.stored_record_fingerprint);
+  failCommit(0U, false);
+  // Previous slot can be overwritten by the unsuccessful new successor.
+  // Test rollback across versions in a fresh fixture with exactly one successor.
+  reset();
+  persistent["gb_outstate"]["keep"] = Bytes{42U, 77U};
+  seededGeneration1(journal);
+  assert(journal.commitNeutralDraft(draft, 1U) == Status::Ok);
+  assert(journal.rollbackTo(2U, 1U) == Status::Ok);
+  reboot();
+  stored = journal.load();
+  assert(stored.status == Status::Ok && stored.profile.kind == Kind::LegacyExecution);
+  assert(stored.stored_record_fingerprint == legacy.stored_record_fingerprint);
+  assert(persistent.at("gb_outstate").at("keep") == (Bytes{42U, 77U}));
+  reset();
+  draft.source_generation = 0U;
+  assert(journal.commitNeutralDraft(draft, 0U) == Status::Ok);
+  assert(journal.rollbackTo(1U, 0U) == Status::Ok);
+  assert(journal.load().status == Status::NotFound);
+}
+
 void testConflictAndRollbackGuards() {
   reset();
   profile::IpoProfileNvsJournal journal;
@@ -454,6 +514,7 @@ int main(int argc, char** argv) {
   testAfterFlipRequiresRollback();
   testInterruptedFirstEverWrite();
   testCorruptSelectionBackupAndBothSlots();
+  testNeutralDraftUsesExistingJournal();
   testConflictAndRollbackGuards();
   return 0;
 }

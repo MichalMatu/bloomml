@@ -285,11 +285,41 @@ void testAuthenticatedOwnerApi(const std::string& full) {
   activate.base_generation = preview.preview.base_generation;
   activate.candidate_crc32 = preview.preview.candidate_crc32;
   assert(qualified_api.handle(activate).status == Status::Denied);
+  // A denied response must not erase the actual rollback outcome.
+  assert(qualified.lastResult() == profile::IpoActivationResult::RolledBack);
+  assert(qualified.lastFailure() == profile::IpoActivationResult::SafetyChanged);
+  sessions.publish({6U, 17U, 600U});
+  status.epoch = 6U;
+  const auto after_revocation = qualified_api.handle(status);
+  assert(after_revocation.status == Status::Handled);
+  assert(after_revocation.result == profile::IpoActivationResult::RolledBack);
+  assert(after_revocation.failure == profile::IpoActivationResult::SafetyChanged);
   assert(journal.load().profile.generation == 1U);
   assert(!qualified.readback().active_is_operator_v2);
   assert(qualified.readback().active_is_builtin_mint);
   assert(runtime::runtimeScheduleFingerprint(ram.active()) ==
          runtime::runtimeScheduleFingerprint(runtime::makeMintRuntimeScheduleProfile()));
+  // Typed draft persistence shares the same journal. A later closed-gate
+  // execution preview can report its base but cannot apply or overwrite it.
+  reset();
+  profile::NeutralClimateProfile draft{};
+  draft.temperature_enabled = true;
+  assert(journal.commitNeutralDraft(draft, 0U) == profile::IpoJournalStatus::Ok);
+  auto draft_store = journal.load();
+  runtime::RuntimeScheduleProfileOwner draft_ram;
+  profile::IpoProfileActivationTransaction draft_txn(journal, draft_ram, draft_store, closed);
+  admin::IpoAdminApi draft_api(draft_txn, sessions, read, &live);
+  req.epoch = 6U;
+  const auto draft_preview = draft_api.handle(req);
+  assert(draft_preview.preview.valid_candidate && draft_preview.preview.base_generation == 1U);
+  assert(draft_preview.readback.stored_is_neutral_draft);
+  assert(!draft_preview.readback.active_is_operator_v2);
+  activate.epoch = 6U;
+  activate.base_generation = draft_preview.preview.base_generation;
+  activate.candidate_crc32 = draft_preview.preview.candidate_crc32;
+  assert(draft_api.handle(activate).result == profile::IpoActivationResult::QualificationMissing);
+  assert(journal.load().profile.kind == profile::IpoStoredProfileKind::NeutralDraft);
+  assert(draft_ram.generation() == 0U);
   std::cout << "C4_IPO_AUTHENTICATED_OWNER_CLOSED_AND_REVOKED_PASS\n";
 }
 

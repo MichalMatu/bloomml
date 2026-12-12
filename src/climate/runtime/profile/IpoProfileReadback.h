@@ -12,20 +12,20 @@ namespace growbox::app::climate_io::runtime::profile {
 struct IpoProfileReadback final {
   bool runtime_valid{false};
   bool active_is_builtin_mint{true};
-  bool active_is_operator_v2{false};  // only a qualified transaction may prove this
+  bool active_is_operator_v2{false}; // only a qualified transaction may prove this
   std::uint32_t active_ram_generation{0U};
   std::uint32_t active_schedule_hash{0U};
   IpoJournalStatus journal_status{IpoJournalStatus::StorageUnavailable};
   bool stored_record_valid{false};
   bool stored_is_backup{false};
+  bool stored_is_neutral_draft{false};
   std::uint32_t stored_generation{0U};
   std::uint32_t stored_record_fingerprint{0U};
   bool stored_fingerprint_valid{false};
 };
 
-inline IpoProfileReadback buildIpoProfileReadback(
-    const RuntimeScheduleProfileOwner& active,
-    const IpoJournalReadResult& store) noexcept {
+inline IpoProfileReadback buildIpoProfileReadback(const RuntimeScheduleProfileOwner& active,
+                                                  const IpoJournalReadResult& store) noexcept {
   IpoProfileReadback result{};
   result.runtime_valid = active.valid();
   result.active_is_builtin_mint = active.bootDefaultMint();
@@ -34,11 +34,12 @@ inline IpoProfileReadback buildIpoProfileReadback(
     result.active_schedule_hash = runtimeScheduleFingerprint(active.active());
   }
   result.journal_status = store.status;
-  result.stored_record_valid = store.stored &&
-      (store.status == IpoJournalStatus::Ok ||
-       store.status == IpoJournalStatus::RecoveredFromBackup);
+  result.stored_record_valid =
+      store.stored && (store.status == IpoJournalStatus::Ok ||
+                       store.status == IpoJournalStatus::RecoveredFromBackup);
   result.stored_is_backup = result.stored_record_valid && store.selected_backup;
   if (result.stored_record_valid) {
+    result.stored_is_neutral_draft = store.profile.kind == IpoStoredProfileKind::NeutralDraft;
     result.stored_generation = store.profile.generation;
     result.stored_fingerprint_valid = store.stored_fingerprint_valid;
     if (result.stored_fingerprint_valid) {
