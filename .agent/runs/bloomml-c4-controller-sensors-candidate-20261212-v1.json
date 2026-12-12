@@ -1,0 +1,14 @@
+{
+  "event": "task_started",
+  "task_id": "bloomml-c4-controller-sensors-candidate-20261212-v1",
+  "task_digest": "6d968bbd60b270197f81b9374a922d86dd1a2cc991d4d69574b477c6bb833896",
+  "idle_timeout": 300,
+  "task_timeout": 2100,
+  "memory_limit_mb": 4096,
+  "started_at": "2026-12-12T16:21:07.646575+00:00",
+  "attempt_id": "a7eb3f25b417d6c3ecbcf2e7",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 46714,
+  "updated_at": "2026-12-12T16:21:07.646659+00:00",
+  "pid": 46714
+}
