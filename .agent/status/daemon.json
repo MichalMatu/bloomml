@@ -1,9 +1,9 @@
 {
   "version": 1,
   "daemon_version": "4.20.16",
-  "state": "running",
+  "state": "idle",
   "pid": 68857,
-  "updated_at": "2026-12-12T16:36:03.985779+00:00",
+  "updated_at": "2026-12-12T16:37:14.594790+00:00",
   "self_revision": "9ab848727149eda5eff8061f28a6d9a5a256283d",
   "poll_seconds": 15,
   "self_update_seconds": 60,
@@ -16,7 +16,7 @@
   "memory_limit_mb_default": 4096,
   "memory_limit_mb_min": 0,
   "memory_limit_mb_max": 16384,
-  "current_task_id": "bloomml-c4-controller-sensors-http-20261212-v2",
+  "current_task_id": null,
   "current_attempt_id": null,
   "current_task_digest": null,
   "active_workers_observed": false,
@@ -30,6 +30,6 @@
   "execution_model": "multi_repository_worker",
   "worker_pid": 68857,
   "supervisor_pid": 48136,
-  "active_resources": [],
+  "last_task_id": "bloomml-c4-controller-sensors-http-20261212-v2",
   "execution_variant": "parallel"
 }
