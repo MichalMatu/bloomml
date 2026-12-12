@@ -6,6 +6,10 @@ Reverify live HEAD, Local Agent terminal result and local worktree. Do not repea
 
 C4 offline H2/H3 repairs passed focused tests (5+3 suites and two negative controls). See CURRENT_STATUS for receipts. After exact publication and workspace reconciliation, prepare the locked local HTTP hardware candidate with exact rollback; address H1 gaps without repeating nominal stability or bypassing NVS restrictions. T-only safety dependency analysis remains open.
 
+C4 observer published and workspace reconciled at 7f6b9cc; locked deployed image remains a4186e1. See CURRENT_STATUS for exact image/rollback, results and POWERON reset evidence. Reuse host fault/thermal tests; physical H1 gaps remain, no serial probing or new actuation pending safe admission. H2/H3 closed. Audit existing telemetry correlation/meaning before any further changes; no parallel logger, no new UX, no C5/C6, no NVS tool workaround.
+
+C4 telemetry execution evidence and seven-endpoint capacity fixes pass focused tests; see CURRENT_STATUS. Finish exact publication and reconciliation, then close safe offline scope with physical qualification explicitly pending if remaining stimuli/independent observations cannot be obtained. Do not equate transport completion or logged applied values with physical state. No repeated nominal soaks or serial probing.
+
 ## Historical C2 handoff (superseded)
 
 # BloomML — C2 execution closeout / coordinator handoff (2026-12-11)

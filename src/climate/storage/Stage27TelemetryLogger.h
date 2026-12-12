@@ -3,7 +3,7 @@
 #include "climate/storage/FlashStorageBackend.h"
 #include "climate/storage/SdStorageBackend.h"
 #include "climate/storage/Stage27StorageTypes.h"
-#include "climate/telemetry/Stage27Telemetry.h"
+#include "climate/telemetry/Stage27LogFormat.h"
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
@@ -76,7 +76,7 @@ private:
   char firmware_sha_[48]{};
 
   // Worker-owned scratch; both storage backends consume it synchronously.
-  static constexpr std::size_t kRecordBufferBytes = 1024U;
+  static constexpr std::size_t kRecordBufferBytes = telemetry::kStage27RecordBufferBytes;
   static constexpr std::size_t kSessionBufferBytes = 512U;
   char format_buffer_[kRecordBufferBytes]{};
 

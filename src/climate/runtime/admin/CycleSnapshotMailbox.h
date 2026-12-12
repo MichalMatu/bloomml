@@ -73,9 +73,7 @@ makeCycleEvidence(const ::growbox::climate::ClimateStepObservation& step,
   }
   evidence.arbitration_interventions = decision.rule.arbitration_interventions;
   evidence.safety_interventions = decision.rule.safety_interventions;
-  if (result.command_applied &&
-      (result.io_status == ::growbox::climate::ClimateLoopIoStatus::Ok ||
-       result.io_status == ::growbox::climate::ClimateLoopIoStatus::InputUnavailable))
+  if (::growbox::climate::hasNormalExecutionEvidence(result))
     evidence.execution = decision.execution;
   return evidence;
 }

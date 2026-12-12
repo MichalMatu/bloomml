@@ -26,6 +26,12 @@ struct ClimateLoopResult {
   bool fail_safe_applied = false;
 };
 
+// Fail-safe success is not confirmation of the normal climate command.
+inline bool hasNormalExecutionEvidence(const ClimateLoopResult& result) noexcept {
+  return result.command_applied && (result.io_status == ClimateLoopIoStatus::Ok ||
+                                    result.io_status == ClimateLoopIoStatus::InputUnavailable);
+}
+
 // Caller-owned, optional evidence of the input supplied to the process.
 // A cycle without a process step leaves process_ran false.
 struct ClimateStepObservation {

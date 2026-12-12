@@ -3,6 +3,7 @@
 #include "climate/telemetry/Stage27Telemetry.h"
 
 #include <cassert>
+#include <cstdio>
 #include <cstring>
 
 using growbox::app::climate_io::storage::Stage27StorageBackendKind;
@@ -64,6 +65,7 @@ int main() {
   snapshot.ml_safety_interventions = 32U;
   snapshot.ml_safe_exhaust_fan = 0.41F;
   snapshot.ml_safe_humidifier = 0.22F;
+  snapshot.execution_known_mask = 4U;
   snapshot.applied_exhaust_fan = 1.0F;
   snapshot.applied_humidifier = 0.0F;
 
@@ -125,6 +127,7 @@ int main() {
   assert(std::strstr(sample_buffer, "\"out\":{\"v\":2,\"m\":2,\"ta\":1") != nullptr);
   assert(std::strstr(sample_buffer, "\"ep\":[[2,0,0.000,1,1.000") != nullptr);
   assert(std::strstr(sample_buffer, "\"ml\":[1,16,32,0.290,0.140,0.410,0.220]") != nullptr);
+  assert(std::strstr(sample_buffer, "\"ek\":4") != nullptr);
   assert(std::strstr(sample_buffer, "\"physical_light\"") == nullptr);
 
   Stage27StorageStatus storage{};
@@ -159,6 +162,65 @@ int main() {
   assert(formatStage27SessionNdjson(scratch, sizeof(session_buffer), session) == session_length);
   assert(std::strlen(scratch) == session_length);
   assert(std::strcmp(scratch, session_buffer) == 0);
+
+  // All supported roles and the lamp may be configured at once.
+  // Exercise realistic normalized levels and the full endpoint ID range.
+  auto full = snapshot;
+  full.output.endpoint_count = output::kOutputEndpointCapacity;
+  for (std::size_t n = 0; n < full.output.endpoint_count; ++n) {
+    auto& e = full.output.endpoints[n];
+    e = endpoint;
+    e.endpoint = static_cast<output::OutputEndpointId>(65528U + n);
+    e.control = {true, 0.75F};
+    e.manual = {true, 0.25F};
+  }
+  full.execution_known_mask = 63U;
+  char full_sample[growbox::app::climate_io::telemetry::kStage27RecordBufferBytes]{};
+  char full_health[sizeof(full_sample)]{};
+  const auto fs = formatStage27SampleNdjson(full_sample, sizeof(full_sample), full);
+  const auto fh = formatStage27HealthNdjson(full_health, sizeof(full_health), full, storage);
+  std::fprintf(stderr, "C4_FULL_TELEMETRY_BYTES sample=%zu health=%zu\\n", fs, fh);
+  assert(fs > 0U && fh > 0U);
+  assert(fs < sizeof(full_sample) && fh < sizeof(full_health));
+  assert(std::strstr(full_sample, "\"ek\":63") != nullptr);
+  assert(std::strstr(full_sample, "[65534,") != nullptr);
+  assert(std::strstr(full_health, "[65534,") != nullptr);
+  assert(formatStage27SampleNdjson(full_sample, fs, full) == 0U);
+  assert(full_sample[0] == '\0');
+  assert(formatStage27SampleNdjson(full_sample, fs + 1U, full) == fs);
+  assert(formatStage27HealthNdjson(full_health, fh, full, storage) == 0U);
+  assert(full_health[0] == '\0');
+  assert(formatStage27HealthNdjson(full_health, fh + 1U, full, storage) == fh);
+  // Full-width legal counters and timestamps exercise the record budget.
+  full.uptime_ms = full.unix_time_s = UINT64_MAX;
+  full.scd_age_ms = full.tp_age_ms = full.xiaomi_age_ms = UINT64_MAX;
+  full.rtc_last_success_ms = full.rtc_last_trusted_ms = UINT64_MAX;
+  full.heap_internal = full.heap_internal_min = full.heap_internal_largest = UINT32_MAX;
+  full.heap_psram = full.heap_psram_min = full.heap_psram_largest = UINT32_MAX;
+  full.stack_free = full.scd_read_errors = full.scd_invalid = full.scd_samples = UINT32_MAX;
+  full.rtc_reads = full.rtc_read_errors = full.rtc_untrusted = UINT32_MAX;
+  full.ble_scan_starts = full.ble_scan_errors = full.ble_scan_restarts = UINT32_MAX;
+  full.ble_scan_completes = full.ble_adv_lock_drops = UINT32_MAX;
+  full.tp_packets = full.tp_accepted = full.tp_rejected = UINT32_MAX;
+  full.xiaomi_packets = full.xiaomi_accepted = full.xiaomi_rejected = UINT32_MAX;
+  full.rule_arbitration_interventions = full.rule_safety_interventions = UINT32_MAX;
+  full.ml_arbitration_interventions = full.ml_safety_interventions = UINT32_MAX;
+  full.output.safety_reason_code = UINT32_MAX;
+  storage.sd_mount_errors = storage.flash_mount_errors = storage.write_errors = UINT32_MAX;
+  storage.queue_drops = storage.records_written = storage.records_skipped = UINT32_MAX;
+  storage.fallback_activations = storage.sd_recoveries = UINT32_MAX;
+  storage.last_write_ms = UINT64_MAX;
+  const auto max_sample = formatStage27SampleNdjson(full_sample, sizeof(full_sample), full);
+  const auto max_health =
+      formatStage27HealthNdjson(full_health, sizeof(full_health), full, storage);
+  std::fprintf(stderr, "C4_FULL_WIDTH_BYTES sample=%zu health=%zu\n", max_sample, max_health);
+  assert(max_sample > 0U && max_health > 0U);
+  assert(max_sample < sizeof(full_sample) && max_health < sizeof(full_health));
+  full.output.endpoint_count = output::kOutputEndpointCapacity + 1U;
+  assert(formatStage27SampleNdjson(full_sample, sizeof(full_sample), full) == 0U);
+  assert(full_sample[0] == '\0');
+  assert(formatStage27HealthNdjson(full_health, sizeof(full_health), full, storage) == 0U);
+  assert(full_health[0] == '\0');
 
   char too_small[32]{};
   assert(formatStage27SessionNdjson(too_small, sizeof(too_small), session) == 0U);

@@ -167,6 +167,9 @@ void TelemetryReporter::record(
   snapshot.ml_safety_interventions = decision.ml.safety_interventions;
   snapshot.ml_safe_exhaust_fan = decision.ml.safe.exhaust_fan;
   snapshot.ml_safe_humidifier = decision.ml.safe.humidifier;
+  snapshot.execution_known_mask = ::growbox::climate::hasNormalExecutionEvidence(loop_result)
+                                      ? decision.execution.known_mask
+                                      : 0U;
   snapshot.applied_heater = decision.applied.heater;
   snapshot.applied_cooler = decision.applied.cooler;
   snapshot.applied_exhaust_fan = decision.applied.exhaust_fan;
@@ -229,7 +232,7 @@ void TelemetryReporter::logRecord(const telemetry::Stage27TelemetrySnapshot& sna
       "tp_rejected=%u xiaomi_sample=%d xiaomi_t=%.2f xiaomi_rh=%.2f "
       "xiaomi_age_ms=%llu xiaomi_packets=%u xiaomi_accepted=%u xiaomi_rejected=%u "
       "runtime_status=%u runtime_mode=%u rule_arb=%u rule_safety=%u "
-      "requested_fan=%.3f requested_humidifier=%.3f "
+      "requested_fan=%.3f requested_humidifier=%.3f execution_known_mask=%u "
       "applied_heater=%.3f applied_cooler=%.3f applied_fan=%.3f applied_humidifier=%.3f "
       "applied_dehumidifier=%.3f applied_co2=%.3f "
       "output_v=%u supervisor_mode=%u transport_active=%d lifecycle_active=%d "
@@ -263,6 +266,7 @@ void TelemetryReporter::logRecord(const telemetry::Stage27TelemetrySnapshot& sna
       snapshot.runtime_mode, snapshot.rule_arbitration_interventions,
       snapshot.rule_safety_interventions, static_cast<double>(snapshot.requested_exhaust_fan),
       static_cast<double>(snapshot.requested_humidifier),
+      static_cast<unsigned>(snapshot.execution_known_mask),
       static_cast<double>(snapshot.applied_heater), static_cast<double>(snapshot.applied_cooler),
       static_cast<double>(snapshot.applied_exhaust_fan),
       static_cast<double>(snapshot.applied_humidifier),

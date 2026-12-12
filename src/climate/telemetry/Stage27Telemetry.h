@@ -73,6 +73,8 @@ struct Stage27TelemetrySnapshot {
   std::uint32_t ml_safety_interventions = 0U;
   float ml_safe_exhaust_fan = 0.0F;
   float ml_safe_humidifier = 0.0F;
+  // Role bits of the normal command projection, not independent feedback.
+  std::uint8_t execution_known_mask = 0U;
   float applied_heater = 0.0F;
   float applied_cooler = 0.0F;
   float applied_exhaust_fan = 0.0F;

@@ -115,12 +115,26 @@ def _logged_decisions(row: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("invalid controller array")
     if not isinstance(ml, list) or len(ml) != len(_ML_FIELDS):
         raise ValueError("invalid ML diagnostic array")
+    io_status = _integer(i[1])
+    controller = {
+        name: _integer(v) if n < 4 else _logged_number(v)
+        for n, (name, v) in enumerate(zip(_CONTROLLER_FIELDS, c, strict=True))
+    }
+    # Legacy records cannot establish per-role command truth. Do not infer
+    # execution from a zero request or even successful transport elsewhere.
+    mask = None
+    if "ek" in row:
+        mask = row["ek"]
+        if type(mask) is not int or not 0 <= mask <= 63 or (io_status not in (0, 1) and mask):
+            raise ValueError("invalid execution known mask")
     return {
         "input_sampled": _flag(i[0]),
-        "io_status": _integer(i[1]),
-        "controller": {
-            name: _integer(v) if n < 4 else _logged_number(v)
-            for n, (name, v) in enumerate(zip(_CONTROLLER_FIELDS, c, strict=True))
+        "io_status": io_status,
+        "controller": controller,
+        "execution_known_mask": mask,
+        "command_execution": {
+            name: controller[name] if mask is not None and mask & (1 << bit) else None
+            for bit, name in enumerate(_CONTROLLER_FIELDS[4:])
         },
         "ml": {
             name: (_flag(v) if n == 0 else _integer(v) if n < 3 else _logged_number(v))
@@ -306,6 +320,13 @@ def _crosscheck_sd_console(sd: dict[str, Any], serial_path: Path) -> dict[str, A
         decision = f["logged_decisions"]
         compare(u, "input_sampled", int(decision["input_sampled"]), r["input_sampled"])
         compare(u, "io_status", decision["io_status"], r["io_status"])
+        if decision["execution_known_mask"] is not None or "execution_known_mask" in r:
+            compare(
+                u,
+                "execution_known_mask",
+                decision["execution_known_mask"],
+                r.get("execution_known_mask"),
+            )
         for n, k in enumerate(_CONTROLLER_FIELDS):
             compare(u, k, decision["controller"][k], r[k], 0.0011 if n >= 4 else 0)
         # Only these two ML diagnostic fields appear in serial soak v3.

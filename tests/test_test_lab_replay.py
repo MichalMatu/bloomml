@@ -243,3 +243,49 @@ def test_crosscheck_rejects_duplicate_serial_evidence(tmp_path):
     q.write_text(raw)
     with pytest.raises(ValueError, match="duplicate JSON key: io_status"):
         crosscheck_sd_console(p, q)
+
+
+def test_command_execution_evidence_does_not_promote_legacy_or_failed_requests(tmp_path):
+    r = sample(10000, [1, 24.0, 60.0, 100])
+    r["c"][4] = 0.8
+    r["c"][6] = 1.0
+    p = write_rows(tmp_path / "s.JL", [header(), r])
+    d = prepare_sd_capture(p)["frames"][0]["logged_decisions"]
+    assert d["execution_known_mask"] is None
+    assert all(value is None for value in d["command_execution"].values())
+    r["ek"] = 0
+    d = prepare_sd_capture(write_rows(p, [header(), r]))["frames"][0]["logged_decisions"]
+    assert d["execution_known_mask"] == 0
+    assert all(value is None for value in d["command_execution"].values())
+    r["i"][1] = 0
+    r["ek"] = 4
+    d = prepare_sd_capture(write_rows(p, [header(), r]))["frames"][0]["logged_decisions"]
+    assert d["command_execution"]["applied_fan"] == 1.0
+    assert d["command_execution"]["applied_heater"] is None
+    assert d["controller"]["applied_heater"] == 0.8
+    assert not d["physical_execution_verified"]
+
+
+@pytest.mark.parametrize("mask,io_status", [(64, 0), (True, 0), (-1, 0), (1, 2), (1, 3)])
+def test_invalid_command_execution_mask_rejected(tmp_path, mask, io_status):
+    r = sample(10000, [1, 24.0, 60.0, 100])
+    r["i"][1] = io_status
+    r["ek"] = mask
+    with pytest.raises(ValueError, match="execution known mask"):
+        prepare_sd_capture(write_rows(tmp_path / "s.JL", [header(), r]))
+
+
+def test_crosscheck_command_execution_mask_when_present(tmp_path):
+    r = sample(10000, [1, 24.0, 60.0, 100])
+    r["ek"] = 0
+    p = write_rows(tmp_path / "s.JL", [header(), r])
+    c = console_sample(10000)
+    c["execution_known_mask"] = 0
+    q = write_rows(tmp_path / "serial.ndjson", [c])
+    result = crosscheck_sd_console(p, q)
+    assert result["passed"] and result["comparisons"] == 35
+    c["execution_known_mask"] = 1
+    write_rows(q, [c])
+    result = crosscheck_sd_console(p, q)
+    assert not result["passed"]
+    assert [m["field"] for m in result["mismatches"]] == ["execution_known_mask"]
