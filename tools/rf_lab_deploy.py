@@ -21,8 +21,8 @@ from tools.rf_lab_deployment_transaction import deploy
 from tools.rf_lab_image_admission import admit, digest, require
 
 ROOT = Path(__file__).resolve().parents[1]
-PORT = "/dev/cu.usbserial-130"
-TTY = "/dev/tty.usbserial-130"
+PORT = "/dev/cu.usbserial-110"
+TTY = "/dev/tty.usbserial-110"
 REGISTERED_MAC = "a0:85:e3:f9:fc:14"
 BASE = "http://192.168.0.19"
 MAX_HTTP = 262144
@@ -165,11 +165,14 @@ class LabBackend:
             "--port",
             PORT,
             "--baud",
-            "460800",
+            "115200",
             *args,
         ]
-        result = subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=120)
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
         output = result.stdout + result.stderr
+        if result.returncode:
+            print(output, flush=True)
+            result.check_returncode()
         require(
             "ESP32-S3" in output and f"MAC: {self.args.target_mac}" in output,
             "registered chip identity mismatch",

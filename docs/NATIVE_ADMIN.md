@@ -1360,3 +1360,15 @@ network data and five architecture gates. ESP32-S3 build passed with 63%
 app partition remaining. Receipts la-bloomml-wifi-mvp-integration-20261205-v1
 and v2. Actual radio association, display readability, request interface
 admission, reconnection and heap/tick behavior remain physical gates.
+
+### Isolated lab transport — 2026-12-12
+
+The operator moved the registered CrowPanel (MAC `a0:85:e3:f9:fc:14`) to
+`/dev/cu.usbserial-110`. The guarded app-only installer uses this exact port
+at 115200 baud; the former -130 port is no longer admitted. The serial monitor
+must be closed. The actual running baseline `e6b982e7cc015474ebfa2a98513a94fb593fcd63`
+was verified against the retained app SHA-256
+`f15189912c1b0f7ae817b203cb9974dd21d6a4136dfa5a8b834dae0bf6c7048f`
+and unchanged partition table, with all eight HTTP assets matching. This is
+rollback evidence, not physical output admission. No NVS access or output
+commands are authorized. Do not retry on a failed exact verification.

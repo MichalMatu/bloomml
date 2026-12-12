@@ -28,8 +28,8 @@ if [[ "${BLOOMML_LOCAL_HTTP:-0}" == "1" ]]; then
   if [[ "$COMMAND" != "build" && "$COMMAND" != "configure" ]]; then
     if [[ ( "$COMMAND" != "flash" && "$COMMAND" != "rf-lab-install" ) ||
           "${BLOOMML_LOCAL_HTTP_HARDWARE_ACCEPTANCE:-0}" != "1" ||
-          "${PORT:-}" != "/dev/cu.usbserial-130" ]]; then
-      echo "Local HTTP flash requires explicit isolated acceptance and port /dev/cu.usbserial-130" >&2
+          "${PORT:-}" != "/dev/cu.usbserial-110" ]]; then
+      echo "Local HTTP flash requires explicit isolated acceptance and port /dev/cu.usbserial-110" >&2
       exit 2
     fi
     if [[ ! "${BLOOMML_LOCAL_HTTP_IMAGE_SHA256:-}" =~ ^[0-9a-f]{64}$ ||
@@ -215,7 +215,7 @@ case "$COMMAND" in
     resolve_crowpanel_port
     if [[ "${BLOOMML_LOCAL_HTTP:-0}" == "1" ]]; then
       test -c "$resolved_port"
-      if lsof "$resolved_port" /dev/tty.usbserial-130; then
+      if lsof "$resolved_port" /dev/tty.usbserial-110; then
         echo "Authorized serial device is busy" >&2
         exit 2
       fi

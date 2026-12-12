@@ -80,6 +80,11 @@ def test_registered_target_is_not_arbitrary(monkeypatch):
         monkeypatch.setenv(key, value)
     args = SimpleNamespace(target_mac=REGISTERED_MAC, idf_python="/usr/bin/python3")
     guarded_environment(args)
+    assert PORT == "/dev/cu.usbserial-110"
+    monkeypatch.setenv("PORT", "/dev/cu.usbserial-130")
+    with pytest.raises(ValueError, match="invalid lab environment: PORT"):
+        guarded_environment(args)
+    monkeypatch.setenv("PORT", PORT)
     args.target_mac = "00:00:00:00:00:00"
     with pytest.raises(ValueError, match="registered target MAC"):
         guarded_environment(args)

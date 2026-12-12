@@ -32,7 +32,7 @@ def lab(tmp_path):
         "GROWBOX_RF433_LOOPBACK_ENABLED": "1",
         "BLOOMML_LOCAL_HTTP_HARDWARE_ACCEPTANCE": "1",
         "BLOOMML_LOCAL_HTTP_IMAGE_SHA256": "b" * 64,
-        "PORT": "/dev/cu.usbserial-130",
+        "PORT": "/dev/cu.usbserial-110",
         "STAGE27C_BUILD_DIR": "build/isolated",
     }
     return target, env
@@ -43,6 +43,11 @@ def lab(tmp_path):
     [
         ("flash", {}, "ordinary flash remains prohibited"),
         ("rf-lab-install", {"PORT": "/dev/invalid"}, "requires explicit isolated acceptance"),
+        (
+            "rf-lab-install",
+            {"PORT": "/dev/cu.usbserial-130"},
+            "requires explicit isolated acceptance",
+        ),
         (
             "rf-lab-install",
             {"BLOOMML_LOCAL_HTTP_HARDWARE_ACCEPTANCE": "0"},

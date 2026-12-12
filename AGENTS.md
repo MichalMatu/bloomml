@@ -194,7 +194,7 @@ If the change introduces an architectural problem, fix that problem before decla
 
 ## Hardware boundaries
 
-Authorized growbox serial device: `/dev/cu.usbserial-130` (operator update 2026-11-27). No automatic substitution of another port.
+Authorized growbox serial device: `/dev/cu.usbserial-110` (operator update 2026-12-12; same registered MAC a0:85:e3:f9:fc:14, replacing the former -130 port). No automatic substitution of another port.
 
 Never open, probe, monitor, reset or flash `/dev/cu.usbserial-10`.
 Do not use `/dev/cu.usbserial-1120` without explicit authorization.
@@ -203,7 +203,7 @@ For unattended qualification keep physical outputs disabled unless the operator 
 
 ### Standing operator authorization — MVP FAST FLOW (2026-12-06)
 
-The operator explicitly reconfirmed standing authorization for the already approved BloomML MVP and designated isolated lab. Continue the approved work autonomously through analysis, implementation, focused tests, builds, publication and bounded hardware qualification, including installing qualified images and restoring the exact verified rollback on the authorized `/dev/cu.usbserial-130`. The existing operator-approved isolation and test scope remain in force unless changed or contradicted by new evidence. Do not request repeated approval or repeated verbal confirmation of unchanged lab conditions for each iteration. A status-poll message means check the terminal receipt and fresh GitHub/daemon state, then continue if the next step stays within that scope; it is not a request to stop after reporting status. Carry this rule across chat handoffs.
+The operator explicitly reconfirmed standing authorization for the already approved BloomML MVP and designated isolated lab. Continue the approved work autonomously through analysis, implementation, focused tests, builds, publication and bounded hardware qualification, including installing qualified images and restoring the exact verified rollback on the authorized `/dev/cu.usbserial-110`. The existing operator-approved isolation and test scope remain in force unless changed or contradicted by new evidence. Do not request repeated approval or repeated verbal confirmation of unchanged lab conditions for each iteration. A status-poll message means check the terminal receipt and fresh GitHub/daemon state, then continue if the next step stays within that scope; it is not a request to stop after reporting status. Carry this rule across chat handoffs.
 
 Before hardware work, verify the registered target, exclusive access, exact candidate and rollback hashes, current source provenance and applicable safety preconditions. Stop only for an actual new blocker, contradictory evidence, a changed target or isolation condition, or work outside standing authorization. Do not invent a fresh operator-confirmation gate merely because a new candidate or chat exists. Keep unattended outputs locked, Rule authoritative, ML Shadow only, LampSafety and existing interlocks intact, IPO activation closed, and unknown Shelly roles read-only. This authorization does not waive safety checks, authorize new physical actuation, permit unapproved devices, or override a real tool restriction. Do not bypass blocked tools. Prefer FAST FLOW and do not repeat already-qualified tests without a material regression reason.
 
