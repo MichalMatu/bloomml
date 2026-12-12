@@ -31,6 +31,21 @@ void testCycle() {
         nullptr);
   check(std::strstr(buffer, "\"execution\":{\"heater\":0,\"cooler\":null") != nullptr);
   check(std::strstr(buffer, "\"ml_safe\":null") != nullptr);
+  check(std::strstr(buffer, "\"ml_goals\":null") != nullptr);
+  evidence.rule_goals.measurement_unusable = climate::GoalTemperature;
+  evidence.ml_evaluated = true;
+  evidence.ml_goals.no_equipment = climate::GoalHumidity;
+  StatusJsonWriter goals(buffer, sizeof(buffer));
+  writeCycle(goals, evidence);
+  check(goals.valid());
+  check(std::strstr(buffer, "\"rule_goals\":{\"unmet\":0,\"measurement_unusable\":1") != nullptr);
+  check(std::strstr(buffer, "\"ml_goals\":{\"unmet\":0,\"measurement_unusable\":0,\"target_"
+                            "invalid\":0,\"no_equipment\":2") != nullptr);
+  evidence.ml_goals.no_equipment = 8U;
+  StatusJsonWriter unknown(buffer, sizeof(buffer));
+  writeCycle(unknown, evidence);
+  check(!unknown.valid() && buffer[0] == '\0');
+  evidence.ml_evaluated = false;
 
   evidence.input.targets.humidity_enabled = false;
   evidence.mode = climate::ClimatePolicyMode::MlShadow;

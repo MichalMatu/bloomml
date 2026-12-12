@@ -754,6 +754,68 @@
         }
       }
     },
+    "goal_diagnostics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unmet",
+        "measurement_unusable",
+        "target_invalid",
+        "no_equipment",
+        "no_usable_route",
+        "constrained",
+        "conditional_ventilation",
+        "disabled",
+        "ventilation_uncertain"
+      ],
+      "properties": {
+        "unmet": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "measurement_unusable": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "target_invalid": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "no_equipment": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "no_usable_route": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "constrained": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "conditional_ventilation": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "disabled": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "ventilation_uncertain": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        }
+      }
+    },
     "decision": {
       "type": "object",
       "additionalProperties": false,
@@ -804,6 +866,15 @@
           "minimum": 0,
           "maximum": 4294967295
         },
+        "rule_goals": {
+          "$ref": "#/$defs/goal_diagnostics"
+        },
+        "ml_goals": {
+          "anyOf": [
+            {"$ref": "#/$defs/goal_diagnostics"},
+            {"type": "null"}
+          ]
+        },
         "runtime_status": {
           "enum": [
             "ok",
@@ -814,6 +885,12 @@
           ]
         }
       },
+      "allOf": [
+        {
+          "if": {"properties": {"ml_safe": {"type": "null"}}},
+          "then": {"properties": {"ml_goals": {"type": "null"}}}
+        }
+      ],
       "if": {
         "properties": {
           "authoritative_ml": {

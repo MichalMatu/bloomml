@@ -252,6 +252,47 @@ inline void writeControlInput(StatusJsonWriter& w,
   w.raw("}");
 }
 
+inline void writeGoalDiagnostics(StatusJsonWriter& w,
+                                 const climate::ClimateGoalDiagnostics& goals) noexcept {
+  constexpr std::uint8_t known =
+      climate::GoalTemperature | climate::GoalHumidity | climate::GoalCo2;
+  if ((goals.unmet | goals.measurement_unusable | goals.target_invalid | goals.no_equipment |
+       goals.no_usable_route | goals.constrained | goals.conditional_ventilation | goals.disabled |
+       goals.ventilation_uncertain) &
+      ~known) {
+    w.reject();
+    return;
+  }
+  w.raw("{");
+  w.key("unmet");
+  w.integer(goals.unmet);
+  w.raw(",");
+  w.key("measurement_unusable");
+  w.integer(goals.measurement_unusable);
+  w.raw(",");
+  w.key("target_invalid");
+  w.integer(goals.target_invalid);
+  w.raw(",");
+  w.key("no_equipment");
+  w.integer(goals.no_equipment);
+  w.raw(",");
+  w.key("no_usable_route");
+  w.integer(goals.no_usable_route);
+  w.raw(",");
+  w.key("constrained");
+  w.integer(goals.constrained);
+  w.raw(",");
+  w.key("conditional_ventilation");
+  w.integer(goals.conditional_ventilation);
+  w.raw(",");
+  w.key("disabled");
+  w.integer(goals.disabled);
+  w.raw(",");
+  w.key("ventilation_uncertain");
+  w.integer(goals.ventilation_uncertain);
+  w.raw("}");
+}
+
 inline void writeDecision(StatusJsonWriter& w, const CycleEvidence& evidence) noexcept {
   if (evidence.authoritative_ml &&
       (evidence.mode != climate::ClimatePolicyMode::MlActive || !evidence.ml_evaluated)) {
@@ -279,6 +320,12 @@ inline void writeDecision(StatusJsonWriter& w, const CycleEvidence& evidence) no
   w.raw(",");
   w.key("safety_interventions");
   w.integer(evidence.safety_interventions);
+  w.raw(",");
+  w.key("rule_goals");
+  writeGoalDiagnostics(w, evidence.rule_goals);
+  w.raw(",");
+  w.key("ml_goals");
+  evidence.ml_evaluated ? writeGoalDiagnostics(w, evidence.ml_goals) : w.null();
   w.raw(",");
   w.key("runtime_status");
   w.token(runtimeName(evidence.result.runtime_status));

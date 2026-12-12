@@ -56,6 +56,8 @@ void testCycleEvidenceProjection() {
   ClimateLoopResult result{};
   ClimateRuntimeDecision decision{};
   decision.rule.safe.heater = 0.5F;
+  decision.rule_goals.measurement_unusable = GoalTemperature;
+  decision.ml_goals.no_equipment = GoalHumidity;
   decision.ml_evaluated = true;
   decision.ml.safe.heater = 0.75F;
   decision.execution.known_mask = ClimateExecutionKnownHeater;
@@ -70,6 +72,12 @@ void testCycleEvidenceProjection() {
   evidence = makeCycleEvidence(step, result, decision);
   check(evidence.process_ran && evidence.ml_evaluated);
   check(evidence.rule_safe.heater == 0.5F && evidence.ml_safe.heater == 0.75F);
+  check(evidence.rule_goals.measurement_unusable == GoalTemperature);
+  check(evidence.ml_goals.no_equipment == GoalHumidity);
+  decision.ml_evaluated = false;
+  const auto rule_only = makeCycleEvidence(step, result, decision);
+  check(rule_only.rule_goals.measurement_unusable == GoalTemperature);
+  check(rule_only.ml_goals.no_equipment == 0U);
   check(evidence.execution.known(ClimateExecutionKnownHeater));
   check(evidence.input.state.measurements.air_temperature_c.value == 20.0F);
   result.io_status = ClimateLoopIoStatus::ActuatorFaultLatched;

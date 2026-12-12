@@ -168,3 +168,38 @@ def test_failure_cannot_claim_unattempted_failsafe_success():
     data = frame()
     data["cycle"].update(fail_safe_attempted=False, fail_safe_applied=True)
     assert not VALIDATOR.is_valid(data)
+
+
+def test_optional_goal_diagnostics_preserve_old_frames_and_reject_unknown_bits():
+    data = fallback_step()
+    VALIDATOR.validate(data)
+    decision = data["cycle"]["decision"]
+    goals = dict.fromkeys(
+        (
+            "unmet",
+            "measurement_unusable",
+            "target_invalid",
+            "no_equipment",
+            "no_usable_route",
+            "constrained",
+            "conditional_ventilation",
+            "disabled",
+            "ventilation_uncertain",
+        ),
+        0,
+    )
+    goals.update(unmet=3, measurement_unusable=1, no_equipment=2)
+    decision.update(rule_goals=goals, ml_goals=None)
+    VALIDATOR.validate(data)
+    decision["rule_goals"]["unmet"] = 8
+    assert not VALIDATOR.is_valid(data)
+    decision["rule_goals"]["unmet"] = 3
+    decision["rule_goals"]["unmet"] = True
+    assert not VALIDATOR.is_valid(data)
+    decision["rule_goals"]["unmet"] = 3
+    decision["ml_goals"] = dict(goals)
+    assert not VALIDATOR.is_valid(data)
+    decision.update(mode="ml_shadow", ml_safe=dict.fromkeys(ROLES, 0))
+    VALIDATOR.validate(data)
+    del decision["ml_goals"]["disabled"]
+    assert not VALIDATOR.is_valid(data)

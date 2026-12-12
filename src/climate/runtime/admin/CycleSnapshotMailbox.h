@@ -31,6 +31,8 @@ struct CycleEvidence {
   ::growbox::climate::ClimateLoopResult result{};
   ::growbox::climate::ClimateControllerInput input{};
   ::growbox::climate::ClimatePolicyRequest rule_safe{};
+  ::growbox::climate::ClimateGoalDiagnostics rule_goals{};
+  ::growbox::climate::ClimateGoalDiagnostics ml_goals{};
   ::growbox::climate::ClimateExecutionProjection execution{};
   ::growbox::climate::ClimatePolicyMode mode = ::growbox::climate::ClimatePolicyMode::Rule;
   bool ml_evaluated = false;
@@ -61,11 +63,14 @@ makeCycleEvidence(const ::growbox::climate::ClimateStepObservation& step,
     return evidence;
   evidence.input = step.input;
   evidence.rule_safe = decision.rule.safe;
+  evidence.rule_goals = decision.rule_goals;
   evidence.mode = decision.mode;
   evidence.ml_evaluated = decision.ml_evaluated;
   evidence.authoritative_ml = decision.authoritative_ml;
-  if (decision.ml_evaluated)
+  if (decision.ml_evaluated) {
     evidence.ml_safe = decision.ml.safe;
+    evidence.ml_goals = decision.ml_goals;
+  }
   evidence.arbitration_interventions = decision.rule.arbitration_interventions;
   evidence.safety_interventions = decision.rule.safety_interventions;
   if (result.command_applied &&
