@@ -3,7 +3,7 @@
 **2026-12-12 — C3d offline execution CLOSED_SCOPED / QUALIFICATION HOLD.** C2 published at main@769c7c772cf52dc13039783bc8d48a6b8d6d2764. C3a–C3c research retained; C3d 216/216 DEV episodes, 33/33 focused tests, host scalar FP32 parity PASS; none of three candidates passes all DEV gates. Targeted intermediate duty, objective and cadence experiments did not resolve the joint energy/tracking/switching criteria. T-only stays locked without RH; no FINAL, hardware or UX changes. See [C3d closeout](simulator/C3D_OFFLINE_QUALIFICATION.md). Research publication verified; see [CURRENT_STATUS.md](CURRENT_STATUS.md). Rule authoritative, ML Shadow.
 
 2026-12-11. [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) governs the product.
-Q1 published and accepted in scope (PUBLISHED_SOFTWARE_GATE_PASS / Q1_PARTIAL_ENVIRONMENT_AND_METRICS). Q2 not started. Current assigned slice P1: integrate C2 compilation with existing preview/transaction, host/fake cross-boundary evidence and concrete C4 preparation. No new ML research, physical tests or UX work; stop at coordinator acceptance before C4. See [P1/C4 boundary](P1_BACKEND_INTEGRATION.md). Locked Rule/Shadow deployment is a temporary baseline, not the product goal.
+Q1 published and accepted in scope (PUBLISHED_SOFTWARE_GATE_PASS / Q1_PARTIAL_ENVIRONMENT_AND_METRICS). Q2 not started. P1 CLOSED_SCOPED and accepted; [terminal verification](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-p1-final-verification-20261212-v1.json). Current assigned slice C4. Evolution, not revolution (80/20): reuse existing code and evidence, close material MVP gaps, avoid new frameworks and speculative limitations. No new ML research or UX work. See [P1/C4 boundary](P1_BACKEND_INTEGRATION.md). Locked Rule/Shadow deployment is a temporary baseline, not the product goal.
 
 Input (Inside/Outside) + enabled Targets + Output functions -> one joint adaptive
 ML controller -> constraints and Rule fallback -> independent Safety ->
@@ -50,9 +50,9 @@ The availability masks alone are not evidence of trained/adapted decision qualit
 | C1 | CLOSED_SCOPED — targeted offline optional-goal/subset tests: T-only, T/RH, six actuator role subsets, disabled goals, stale/missing, coupled conflicts, no equipment, full set |
 | C2 | CLOSED_SCOPED — offline neutral profile compiler, deterministic legacy migration and host goal/capability qualification; unchanged board admission; published |
 | C3 | HOLD — C3d DEV gate failures; see C3d closeout. Adaptive dynamics and joint decision candidate; real/calibrated evidence, compare fixed/adapted and Rule; justified Kaggle training/evaluation after local pilot; schema, artifacts, host parity |
-| C4 | Hardware and active-profile qualification via H1/H2/H3; no host-only substitute |
-| C5 | Local inference, bounded learning/persistence and qualified ML primary; ESP32 resource/deadline/recovery, H4 real trajectory and supervised evidence; independent Safety and Rule fallback |
-| C6 | UI convergence to Input / Targets / Output and truthful learning/decision diagnostics; full regression, visual acceptance and normal unskipped publication gate |
+| C4 | Hardware and active-profile qualification via H1/H2/H3; correlate actual consumed input, configuration identity, safety/denial and output execution evidence using existing telemetry; no host-only substitute |
+| C5 | Local inference, bounded learning/persistence and qualified ML primary; ESP32 resource/deadline/recovery, H4 real trajectory and supervised evidence; independent Safety and Rule fallback; correlate predictions, observed effects and validated learning/model changes |
+| C6 | UI convergence to Input / Targets / Output and truthful learning/decision diagnostics; history, charts and simple diagnostic export from existing data; full regression, visual acceptance and normal unskipped publication gate |
 
 C1-C3 offline only. C3 and C4 evidence preparation may proceed independently
 but physical gate order unchanged. Predictive dynamics plus bounded joint search

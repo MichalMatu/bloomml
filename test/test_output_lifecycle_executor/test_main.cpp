@@ -86,7 +86,7 @@ void testAllSupportedEndpointCountsBootSafe() {
     config.count = count;
     std::array<output::OutputEndpointId, output::kOutputEndpointCapacity> endpoints{};
     for (std::size_t i = 0; i < count; ++i) {
-      endpoints[i] = static_cast<output::OutputEndpointId>(20U+i);
+      endpoints[i] = static_cast<output::OutputEndpointId>(20U + i);
       policy.endpoints[i].endpoint = endpoints[i];
       policy.endpoints[i].role = static_cast<output::OutputEndpointRole>(i);
       for (auto& action : policy.endpoints[i].lifecycle)
@@ -102,12 +102,12 @@ void testAllSupportedEndpointCountsBootSafe() {
     assert(executor.start(beginBoot(lifecycle), 100U));
     for (std::size_t i = 0; i < count; ++i) {
       const auto result = executor.tick(100U);
-      assert(transport.sent_count == i+1U);
+      assert(transport.sent_count == i + 1U);
       assert(transport.sent[i].endpoint == endpoints[i]);
       assert(transport.sent[i].state == output::BinaryOutputState::Off);
       assert(state.find(endpoints[i])->physical.state == output::PhysicalOutputState::Unknown);
-      assert(result.status == (i+1U == count ? output::OutputLifecycleExecutionStatus::Completed
-                                             : output::OutputLifecycleExecutionStatus::Pending));
+      assert(result.status == (i + 1U == count ? output::OutputLifecycleExecutionStatus::Completed
+                                               : output::OutputLifecycleExecutionStatus::Pending));
     }
   }
 }
@@ -244,6 +244,46 @@ void testRetryExhaustionEntersBoundedFaultContainment() {
   assert(!fan.known());
 }
 
+// A failed endpoint must not prevent the remaining configured fault actions.
+void testFaultContainmentContinuesAfterEndpointExhaustion() {
+  auto policy = makePolicy();
+  auto store = makeStore();
+  output::BinaryActuatorPolicy fan;
+  output::BinaryActuatorPolicy humidifier;
+  output::OutputSupervisorLifecycle lifecycle(policy);
+  ScriptedTransport transport;
+  transport.scripted_count = 2U;
+  for (std::size_t i = 0; i < transport.scripted_count; ++i) {
+    transport.scripted[i] = {output::TransportStatus::Failed, output::TransportError::IoFailure};
+  }
+  output::OutputLifecycleExecutor executor(policy, lifecycle, transport, store,
+                                           makeResolverConfig(fan, humidifier));
+  reachAutomatic(lifecycle);
+  const auto transition = lifecycle.apply(output::OutputLifecycleCommand::EnterFault);
+  assert(executor.start(transition, 3000U));
+  assert(executor.tick(3000U).active);
+  const auto failed = executor.tick(3001U);
+  assert(failed.active && failed.containment_active && failed.terminal_failures == 1U);
+  assert(lifecycle.mode() == output::SupervisorMode::FaultLocked);
+  assert(transport.sent_count == 2U);
+  assert(!store.find(kLamp)->has_successful_command);
+  assert(executor.tick(3002U).active);
+  const auto done = executor.tick(3003U);
+  assert(!done.active && done.status == output::OutputLifecycleExecutionStatus::FaultLocked);
+  assert(done.terminal_failures == 1U);
+  assert(transport.sent_count == 4U);
+  assert(transport.sent[0].endpoint == kLamp && transport.sent[1].endpoint == kLamp);
+  assert(transport.sent[2].endpoint == kFan && transport.sent[3].endpoint == kHumidifier);
+  for (std::size_t i = 0; i < transport.sent_count; ++i) {
+    assert(transport.sent[i].state == output::BinaryOutputState::Off);
+    assert(transport.sent[i].reason == output::OutputReason::FaultContainment);
+    assert(store.find(transport.sent[i].endpoint)->physical.state ==
+           output::PhysicalOutputState::Unknown);
+  }
+  assert(executor.tick(3004U).status == output::OutputLifecycleExecutionStatus::FaultLocked);
+  assert(transport.sent_count == 4U);
+}
+
 void testAutomationOffApplyScheduleUsesLifecycleCommandTruth() {
   auto policy = makePolicy();
   const std::size_t off =
@@ -357,6 +397,7 @@ int main() {
   testDelayedStepIsNotEarlyAcrossMonotonicWrap();
   testRetryDoesNotAdvanceBinaryTruthUntilSuccess();
   testRetryExhaustionEntersBoundedFaultContainment();
+  testFaultContainmentContinuesAfterEndpointExhaustion();
   testAutomationOffApplyScheduleUsesLifecycleCommandTruth();
   testRecoveryRestoreLastCommandRetransmitsWithoutPhysicalAssumption();
   testRetransmitFalseDedupesFromSuccessfulCommandTruth();

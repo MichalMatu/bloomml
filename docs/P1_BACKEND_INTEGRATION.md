@@ -1,6 +1,6 @@
 # P1 product backend integration / C4 boundary
 
-2026-12-12. Input + Targets + Output -> neutral profile -> validation and C2 compilation -> existing plan, preview and activation transaction. Q1 accepted in scope, no Q2. C3d CLOSED_SCOPED / QUALIFICATION HOLD. P1 is software-only; this document does not itself constitute an exact-source publication receipt.
+2026-12-12. Input + Targets + Output -> neutral profile -> validation and C2 compilation -> existing plan, preview and activation transaction. Q1 accepted in scope, no Q2. C3d CLOSED_SCOPED / QUALIFICATION HOLD. P1 is software-only, CLOSED_SCOPED and coordinator accepted. [Exact-source terminal verification](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-p1-final-verification-20261212-v1.json).
 
 ## Reused and integrated
 
@@ -23,7 +23,7 @@
 
 P1.1 targeted host evidence: [2/2 CTest and protected 78](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-p1-neutral-preview-20261212-v1.json). Final P1 evidence is the terminal exact-source gate/verification, not this document or a build alone.
 
-## C4 sequence — not authorized in P1
+## C4 sequence — assigned after P1 acceptance
 
 | Gate | Already retained | Remaining implementation | Physical evidence / operator decision |
 | --- | --- | --- | --- |
@@ -32,4 +32,4 @@ P1.1 targeted host evidence: [2/2 CTest and protected 78](https://github.com/Mic
 | H2 NOT ADMITTED | Host lifecycle and rollback/quarantine seam, sole OutputSupervisor | Real supervisor-owned serialized quiesce/all-OFF proof and persistent emergency lock; do not equate transport completion with physical evidence | H1 closure for selected equipment; operator admission, independent output evidence and supervised safety validation |
 | H3 NOT ADMITTED | Existing closed transaction, wire/journal, token/CRC, RAM/readback/rollback; host/fake integration | Authenticated bounded preview/activation/readback/rollback path to the single owner; qualify alternative driver/role bindings and durable neutral representation if needed, not a second transaction | H2 sign-off; actual NVS and RAM/stack/power-loss evidence, exact-SHA device readback and rollback; explicit operator authorization for activation |
 
-Use retained [current status](CURRENT_STATUS.md), [test lab](TEST_LAB.md), [activation checkpoint](checkpoints/2026-11-07-bloomml-ipo-v2-activation-transaction.md) and [ML-first contract](ML_FIRST_CONTRACT.md). No new physical run in P1, no tool-block workaround, no flash. H1 remains PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED. Rule authoritative; ML Shadow only. C3 HOLD and no FINAL. UX frozen. Stop at coordinator review after P1 publication, not autonomous C4.
+Use retained [current status](CURRENT_STATUS.md), [test lab](TEST_LAB.md), [activation checkpoint](checkpoints/2026-11-07-bloomml-ipo-v2-activation-transaction.md) and [ML-first contract](ML_FIRST_CONTRACT.md). No new physical run in P1, no tool-block workaround, no flash. H1 remains PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED. Rule authoritative; ML Shadow only. C3 HOLD and no FINAL. UX frozen. P1 review completed; current C4 execution follows CURRENT_STATUS and NEXT_CHAT, with all physical admission and tool restrictions retained.

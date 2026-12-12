@@ -320,12 +320,9 @@ OutputLifecycleExecutionReport OutputLifecycleExecutor::tick(std::uint64_t monot
 
   ++terminal_failures_;
   ++cursor_;
-  if (containment_active_) {
-    active_ = false;
-    status_ = OutputLifecycleExecutionStatus::FaultLocked;
-    return report();
-  }
-  if (terminal_failures_ >= policy_.max_transition_failures) {
+  // Stay fault-locked, but attempt the rest of the bounded containment plan.
+  // A failed endpoint is not evidence that the remaining endpoints are safe.
+  if (!containment_active_ && terminal_failures_ >= policy_.max_transition_failures) {
     beginFaultContainment(monotonic_ms);
     return report();
   }

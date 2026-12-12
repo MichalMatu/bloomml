@@ -188,6 +188,9 @@ public:
                                  runtimeScheduleFingerprint(candidate.schedule);
     if (!stored_matches || !ram_matches)
       return rollback(IpoActivationResult::ReadbackFailed, true);
+    // Final readback can take time; do not report success after safety is lost.
+    if (!gate_.stillSafe())
+      return rollback(IpoActivationResult::SafetyChanged, true);
 
     origin_mint_ = false;
     origin_v2_ = true;

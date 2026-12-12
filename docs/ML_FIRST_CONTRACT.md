@@ -287,12 +287,21 @@ independent results. Negative evidence stays negative.
 C4: qualify each supported hardware configuration and profile activation using the
 existing H1/H2/H3 gates. H1 partial, native NVS operator-owned local follow-up,
 H2/H3 not admitted at present; no claim that software qualification closes them.
+Evolve the existing implementation (80/20), not a parallel architecture. Inputs,
+Targets and Output remain independent; missing equipment never erases saved goals.
+Assess the existing RH safety dependency for T-only by actual function-specific
+risk and evidence; retain all current interlocks until separately qualified.
+Use existing telemetry to correlate consumed measurements, configuration, cycle,
+blocking reason and attempted/observed execution, without blocking the control loop.
 No physical commands, gate relaxation or firmware change in C0-C3.
 C5: qualify ML primary with deterministic fallback and independent Safety in a
 separate approved progression; no activation until both model quality and hardware
 prerequisites are demonstrated. H4 real-data work and supervised acceptance as
-applicable. If failed, record failure; maintain safe current runtime.
-C6: align UI to proven runtime capabilities and real targets/decisions. End-to-end
+applicable. Correlate model identity, predictions, later observed effects and
+validated learning progress using existing telemetry and replay. If failed, record
+failure; maintain safe current runtime.
+C6: align UI to proven runtime capabilities and real targets/decisions; reuse
+existing recorded data for history, charts and simple diagnostic export. End-to-end
 regression and standard publication gate.
 
 ## Drift prevention

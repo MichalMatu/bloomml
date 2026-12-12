@@ -231,6 +231,23 @@ void testFailAfterRamApplyRestoresBoth() {
   assert(!txn.readback().active_is_operator_v2);
 }
 
+void testSafetyLostDuringFinalReadbackRollsBack() {
+  reset();
+  profile::IpoProfileNvsJournal journal;
+  runtime::RuntimeScheduleProfileOwner ram;
+  auto observed = journal.load();
+  FakeGate gate;
+  gate.fail_safe_at = 4U; // after final readback, before success
+  profile::IpoProfileActivationTransaction txn(journal, ram, observed, gate);
+  const auto p = txn.preview("ok", 2U);
+  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
+         profile::IpoActivationResult::RolledBack);
+  assert(txn.lastFailure() == profile::IpoActivationResult::SafetyChanged);
+  assert(ram.generation() == 2U && !profile::fake.has_record);
+  assert(profile::fake.rollbacks == 1U && gate.ends == 1U);
+  assert(txn.readback().active_is_builtin_mint && !txn.readback().active_is_operator_v2);
+}
+
 void testPowerLossSimulationAndCRCFailure() {
   reset();
   profile::IpoProfileNvsJournal journal;
@@ -458,6 +475,7 @@ int main() {
   testTokenAndGenerationConflictNoWrites();
   testFailAfterStoredCommitRollsBackToEmpty();
   testFailAfterRamApplyRestoresBoth();
+  testSafetyLostDuringFinalReadbackRollsBack();
   testPowerLossSimulationAndCRCFailure();
   testFailedRollbackQuarantinesOutputs();
   testRollbackToPreviousGoodGeneration();
