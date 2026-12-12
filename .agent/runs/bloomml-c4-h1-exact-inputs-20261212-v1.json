@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-h1-exact-inputs-20261212-v1",
+  "task_digest": "cdc933a9b193e1df4df90434ae73aaa8ff312020d3f7bde3703515b9859c39e8",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-12T12:50:54.146223+00:00",
+  "attempt_id": "627d88bac5e392089963a57b",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 1868,
+  "updated_at": "2026-12-12T12:50:54.167703+00:00",
+  "pid": 1868
+}

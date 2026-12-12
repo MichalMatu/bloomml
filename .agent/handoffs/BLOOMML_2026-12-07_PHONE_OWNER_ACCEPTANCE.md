@@ -1,0 +1,7 @@
+# Owner phone acceptance — 2026-12-07
+
+Owner was instructed to disable cellular data, connect to the existing open BloomML AP, browse http://192.168.4.1/, check Dashboard, Sockets, IPO, Network, responsiveness, layout and displayed clock, without configuration writes, output commands or power disconnection. Owner replied "wszystko dziala" (everything works). Record scoped owner-reported physical phone AP/HTTP and UI acceptance PASS on the currently installed panel; no independently captured DHCP lease, timing metrics, screenshots or individual measurements. DHCP protocol evidence remains separate if required. No claim for the new uninstalled candidate or network configuration transitions.
+
+Main checked 196af9687ff0d0fdeb41c698e768c967c8c13181. Recorded installed source 217a905e4f5b6353a1874a2b76476dccfecfdb97. Daemon idle, no workers. See BLOOMML_2026-12-07_MORNING_INTEGRATION_CHECKPOINT.md for exact candidate and rollback hashes, verified LAN preflight, SNTP preflight and deployment guard discrepancy.
+
+H1 PARTIAL; battery retention, SNTP hourly/reconnect, physical output gates remain open. No actuation, no flash, no N3 retry. Next operator-assisted step: plan RTC battery retention with actual pre/post clock evidence and confirmation of complete board power removal, not merely USB disconnect if another supply exists. Keep outputs isolated; do not change wiring or battery. Do not claim retention if board remained powered.

@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-observer-goal-evidence-20261212-v2",
+  "task_digest": "585aec1f0f4f0cf5ba8114e4b4b9dd46ea4ccc96101be3c38cbca787d41d21b9",
+  "status": "failed",
+  "failure_reason": "command_failed",
+  "finished_at": "2026-12-12T13:17:46.486583+00:00",
+  "attempt_id": "f7d4fa7c959427953a0fb0eb",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 44819,
+  "updated_at": "2026-12-12T13:17:46.528758+00:00",
+  "pid": 44819
+}

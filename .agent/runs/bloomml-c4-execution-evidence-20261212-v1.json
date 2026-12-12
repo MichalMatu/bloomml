@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-execution-evidence-20261212-v1",
+  "task_digest": "ed6a5633904b5908d2c5243860d830a4792ee424a371b66cf0ad76ee255d6219",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-12T13:52:28.831640+00:00",
+  "attempt_id": "e4fd7cecfdd357cde7705ba3",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 3637,
+  "updated_at": "2026-12-12T13:52:28.851127+00:00",
+  "pid": 3637
+}

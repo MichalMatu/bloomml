@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-h1-reset-evidence-20261212-v1",
+  "task_digest": "96a9e020e77c71fec00d02f4131501d2fbe5bc0546cf0e6da279e803e57078f3",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-12T13:13:26.907510+00:00",
+  "attempt_id": "7c85d83c5244bee3becedee8",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 39321,
+  "updated_at": "2026-12-12T13:13:26.928196+00:00",
+  "pid": 39321
+}

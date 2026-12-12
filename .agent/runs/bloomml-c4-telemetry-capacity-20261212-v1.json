@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-telemetry-capacity-20261212-v1",
+  "task_digest": "92b1b18692c8ce30aedf45a70a16b5b85c2e8bbd0e78113c5a57b5f0e2291b77",
+  "status": "failed",
+  "failure_reason": "command_failed",
+  "finished_at": "2026-12-12T13:55:17.703424+00:00",
+  "attempt_id": "b9a309b5fddee408050b873b",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 7224,
+  "updated_at": "2026-12-12T13:55:17.731947+00:00",
+  "pid": 7224
+}

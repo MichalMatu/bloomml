@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-h1-guarded-install-20261212-v1",
+  "task_digest": "3f29efc6b6c7d2357c38f3713cd9a772eadb2adf8d8a7256aec70fbd84657a06",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-12T12:56:50.954386+00:00",
+  "attempt_id": "c89571816d2f7efe6c67786b",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 17073,
+  "updated_at": "2026-12-12T12:56:50.980991+00:00",
+  "pid": 17073
+}

@@ -1,0 +1,10 @@
+# RTC battery retention attempt — 2026-12-07
+
+Owner confirmed ESP32 powered exclusively via USB and replied "gotowe" after instructed 60-second USB removal/reconnection. Actual power-off duration is owner-reported, not independently instrumented.
+
+Pre-poweroff receipt la-bloomml-mvp-rtc-battery-before-poweroff-20261207-v1 done exit 0: valid progressing clock, boot ID 00000000763807db, host skew 2.716/1.769 s, no last NTP write this boot; outputs locked. Last baseline host UTC 08:02:55.768509, RTC 1796630574.
+Post-poweroff receipt la-bloomml-mvp-rtc-battery-after-poweroff-20261207-v1 failed exit 1 solely at independent retention assertion: changed boot ID 0000000001ccf482, stable across three samples, valid progressing RTC, host skew 1.198/1.270/1.347 s, output_ready false and boot_locked, ML Shadow non-authoritative; NTP successful RTC write UTC epoch 1796631028 during new boot. No reason for correction captured. Thus normal power-cycle and automatic RTC synchronization observed; independent battery retention INCONCLUSIVE, not battery failure or PASS. No code change, flash, manual clock write or network configuration change.
+
+Next: operator-assisted offline boot with public SNTP inaccessible (temporary WAN isolation only if practical and safe for other users, or use phone direct AP while home Wi-Fi unavailable). Record correct time and null last NTP write before restoring internet, compare against independent phone time. Do not change ESP credentials or clear RTC. No repeated online power cycle or assumption that null is sufficient if internet is restored first. If isolation is not practical, retain INCONCLUSIVE and choose a supported pre-SNTP observation method. Hourly SNTP and reconnect lifecycle still open; do not infer them from this boot.
+
+Main 196af9687ff0d0fdeb41c698e768c967c8c13181 unchanged, latest daemon idle no workers. H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED. Candidate uninstalled; existing deployment guard discrepancy and N3 restrictions remain.

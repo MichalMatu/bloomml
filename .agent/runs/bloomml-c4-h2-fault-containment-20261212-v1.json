@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-h2-fault-containment-20261212-v1",
+  "task_digest": "f3ee47adf669ac61af8330f0a2edd360cf6612565806edc4a2916d5417410c79",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-12T12:08:32.164031+00:00",
+  "attempt_id": "3439fa718d8281eb2a577bc9",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 12997,
+  "updated_at": "2026-12-12T12:08:32.183388+00:00",
+  "pid": 12997
+}

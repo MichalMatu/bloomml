@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-software-slice-publication-20261212-v1",
+  "task_digest": "2be045e7f651ec775c42d790b630d691be882df7f4ae37644f41a88ce6a99620",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-12T12:20:03.955596+00:00",
+  "attempt_id": "a2810b1e295c8f6a7335e8df",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 20114,
+  "updated_at": "2026-12-12T12:20:03.975524+00:00",
+  "pid": 20114
+}

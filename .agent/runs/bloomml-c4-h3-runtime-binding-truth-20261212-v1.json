@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-h3-runtime-binding-truth-20261212-v1",
+  "task_digest": "aca72aecc3231f187bb0835e250c51d500f1ecb43c39057c07db20e387a5b3da",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-12T14:46:38.977212+00:00",
+  "attempt_id": "245165da7450162443eed426",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 191,
+  "updated_at": "2026-12-12T14:46:38.998110+00:00",
+  "pid": 191
+}

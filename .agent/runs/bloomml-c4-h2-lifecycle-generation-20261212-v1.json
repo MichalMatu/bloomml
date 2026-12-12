@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-h2-lifecycle-generation-20261212-v1",
+  "task_digest": "31abd28e3bd51e80aa64afd9fb50432d58492aea317f3e96d6a06397e50b392a",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-12T14:36:46.123883+00:00",
+  "attempt_id": "87807b725b40d02a6649a961",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 87627,
+  "updated_at": "2026-12-12T14:36:46.144111+00:00",
+  "pid": 87627
+}

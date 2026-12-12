@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-h3-authenticated-owner-api-20261212-v1",
+  "task_digest": "e134e287a8e7b711629fcf6ef001c004eab406d635007fe9c9df772766ae0709",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-12T14:40:19.575563+00:00",
+  "attempt_id": "9ce90fba21322eac25b82808",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 92678,
+  "updated_at": "2026-12-12T14:40:19.595023+00:00",
+  "pid": 92678
+}

@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-h1-locked-candidate-20261212-v1",
+  "task_digest": "c6a799e61ed9490faafaa61379effef6e73dd0ddb7003ff26da58c501c5045c9",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-12T12:53:40.128259+00:00",
+  "attempt_id": "531210f926da550c6a08cb5e",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 7391,
+  "updated_at": "2026-12-12T12:53:40.149853+00:00",
+  "pid": 7391
+}

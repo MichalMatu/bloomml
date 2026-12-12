@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-h3-profile-fingerprint-20261212-v1",
+  "task_digest": "20046cd95e8f8d1dc9f0ca07f797ccb46152c941c52ddbbb80edbe7f782524ca",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-12T14:43:27.314969+00:00",
+  "attempt_id": "77fc9b02be279d62ad4d78e9",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 96290,
+  "updated_at": "2026-12-12T14:43:27.334393+00:00",
+  "pid": 96290
+}

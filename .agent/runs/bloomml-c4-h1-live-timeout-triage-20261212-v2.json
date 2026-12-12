@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-h1-live-timeout-triage-20261212-v2",
+  "task_digest": "473d563dfda11666228a214408ee9e4582860f0e81624884e6af8aba9e61483d",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-12T13:04:17.328886+00:00",
+  "attempt_id": "7ad3b5739e38edd956895ee5",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 28482,
+  "updated_at": "2026-12-12T13:04:17.356727+00:00",
+  "pid": 28482
+}

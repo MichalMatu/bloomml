@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-p1-publication-20261212-v2",
+  "task_digest": "5c62b1160c5004257dc56afd094a18838b6f09d9a15e677003a3363414cf62fa",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-12T11:47:30.017664+00:00",
+  "attempt_id": "164603148e9c83b7cc07439e",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 66709,
+  "updated_at": "2026-12-12T11:47:30.037218+00:00",
+  "pid": 66709
+}

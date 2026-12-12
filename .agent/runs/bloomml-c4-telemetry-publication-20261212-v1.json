@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-telemetry-publication-20261212-v1",
+  "task_digest": "a9d620dbd935e848fa07fd8dc0eda9559fb3ace864c1b0615033e596a8ba01ec",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-12T14:06:56.506217+00:00",
+  "attempt_id": "b07f0c10ac72802d3b5cfb97",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 21736,
+  "updated_at": "2026-12-12T14:06:56.530185+00:00",
+  "pid": 21736
+}

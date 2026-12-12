@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-h1-passive-resource-evidence-20261212-v1",
+  "task_digest": "f078b0cf1e10fbc2436980feceb791b85458112f3773c1406e91df4dce279b1b",
+  "status": "failed",
+  "failure_reason": "command_failed",
+  "finished_at": "2026-12-12T13:08:01.861892+00:00",
+  "attempt_id": "175d1922ad4de68864df5c6c",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 32669,
+  "updated_at": "2026-12-12T13:08:01.899898+00:00",
+  "pid": 32669
+}

@@ -1,0 +1,14 @@
+{
+  "event": "task_started",
+  "task_id": "bloomml-c4-software-reconcile-verify-20261212-v1",
+  "task_digest": "1498bb690cbf6065835f2c060f6fab70b4811ff3b8341c70b4c0b5e323c37f7b",
+  "idle_timeout": 60,
+  "task_timeout": 300,
+  "memory_limit_mb": 4096,
+  "started_at": "2026-12-12T12:32:10.615650+00:00",
+  "attempt_id": "1e90a4b90da0b99d70616f6e",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 56940,
+  "updated_at": "2026-12-12T12:32:10.615850+00:00",
+  "pid": 56940
+}

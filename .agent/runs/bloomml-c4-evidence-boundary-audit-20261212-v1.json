@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-c4-evidence-boundary-audit-20261212-v1",
+  "task_digest": "8bdc21e5be64fcf67b923a7be399898007293fdaf82b4616807cd6b18a35b303",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-12T13:49:35.615222+00:00",
+  "attempt_id": "19a45424f0546e6ca5408b25",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 99629,
+  "updated_at": "2026-12-12T13:49:35.638115+00:00",
+  "pid": 99629
+}
