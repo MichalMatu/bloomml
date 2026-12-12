@@ -1,9 +1,9 @@
 {
   "version": 1,
   "daemon_version": "4.20.16",
-  "state": "running",
+  "state": "idle",
   "pid": 3025,
-  "updated_at": "2026-12-12T14:48:37.540314+00:00",
+  "updated_at": "2026-12-12T14:49:01.113824+00:00",
   "self_revision": "9ab848727149eda5eff8061f28a6d9a5a256283d",
   "poll_seconds": 15,
   "self_update_seconds": 60,
@@ -16,7 +16,7 @@
   "memory_limit_mb_default": 4096,
   "memory_limit_mb_min": 0,
   "memory_limit_mb_max": 16384,
-  "current_task_id": "bloomml-c4-h2-h3-publication-20261212-v1",
+  "current_task_id": null,
   "current_attempt_id": null,
   "current_task_digest": null,
   "active_workers_observed": false,
@@ -30,6 +30,6 @@
   "execution_model": "multi_repository_worker",
   "worker_pid": 3025,
   "supervisor_pid": 98403,
-  "active_resources": [],
+  "last_task_id": "bloomml-c4-h2-h3-publication-20261212-v1",
   "execution_variant": "parallel"
 }
