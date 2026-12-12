@@ -36,7 +36,7 @@ export function NativeStatusCards({ sections }: { sections: StatusSection[] }) {
                     as="summary"
                     layout="cursorPointerTextSmFontMedium"
                   >
-                    Porównanie Rule / Shadow
+                    Rule / Shadow comparison
                   </AppStyled>
                   <StatusRows
                     rows={section.rows.filter((field) => field.detail)}

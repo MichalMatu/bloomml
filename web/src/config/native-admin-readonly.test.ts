@@ -59,24 +59,34 @@ describe("native-admin local read-only bridge", () => {
     ])
       expect(() => controllerOrigin(value)).toThrow()
   })
-  it.each(["/api/v1/status", "/api/v1/shelly", "/api/v1/network/scan", "/api/v1/ble/discovery"])(
-    "forwards a read without credentials: %s",
-    async (path) => {
-      const r = await run(path, {
-        headers: { cookie: "secret", authorization: "secret" },
+  it.each([
+    "/api/v1/status",
+    "/api/v1/shelly",
+    "/api/v1/network/scan",
+    "/api/v1/ble/discovery",
+  ])("forwards a read without credentials: %s", async (path) => {
+    const r = await run(path, {
+      headers: { cookie: "secret", authorization: "secret" },
+    })
+    expect(r.res.statusCode).toBe(200)
+    expect(r.upstream).toHaveBeenCalledWith(
+      "http://192.168.1.10" + path,
+      expect.objectContaining({
+        method: "GET",
+        headers: { Accept: "application/json" },
+        credentials: "omit",
+        redirect: "error",
       })
-      expect(r.res.statusCode).toBe(200)
-      expect(r.upstream).toHaveBeenCalledWith(
-        "http://192.168.1.10" + path,
-        expect.objectContaining({
-          method: "GET",
-          headers: { Accept: "application/json" },
-          credentials: "omit",
-          redirect: "error",
-        })
-      )
-    }
-  )
+    )
+  })
+  it("forwards release identity read-only", async () => {
+    const r = await run("/api/v1/release")
+    expect(r.res.statusCode).toBe(200)
+    expect(r.upstream).toHaveBeenCalledWith(
+      "http://192.168.1.10/api/v1/release",
+      expect.objectContaining({ method: "GET", credentials: "omit" })
+    )
+  })
   it("never grants network setup authority", async () => {
     const r = await run("/api/v1/network", {
       response: Response.json({
@@ -93,6 +103,7 @@ describe("native-admin local read-only bridge", () => {
   })
   it.each([
     ["/api/v1/status", "POST"],
+    ["/api/v1/release", "POST"],
     ["/api/v1/ble/discovery", "POST"],
     ["/api/v1/network/config", "GET"],
     ["/api/v1/network/config", "POST"],

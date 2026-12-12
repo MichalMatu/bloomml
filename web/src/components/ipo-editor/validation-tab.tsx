@@ -1,14 +1,17 @@
 import type { RefObject } from "react"
 import {
   AppActionRow,
+  AppNavbarActions,
   AppErrorList,
   AppFormField,
   AppStyled,
+  AppStack,
 } from "@/components/app-chrome"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
   Card,
+  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -28,7 +31,14 @@ export function IpoValidationTab({
   downloadDraft,
   importFile,
   resetProfile,
+  navbar = false,
+  activeProfileEvidence,
+  storageLabel,
 }: {
+  navbar?: boolean
+  activeProfileEvidence?: string
+  storageLabel?: string
+
   profile: Pick<
     IpoProfileV2,
     "profile_id" | "devices" | "signals" | "actuators" | "links"
@@ -46,82 +56,74 @@ export function IpoValidationTab({
 }) {
   return (
     <>
-      <Card>
+      <Card size={navbar ? "sm" : undefined}>
         <CardHeader>
-          <CardTitle>Walidacja i zapis</CardTitle>
-          <CardDescription>
-            Eksport v2 i jawny import/migracja v1. Firmware posiada NVS i
-            readback v2; ten edytor jest offline. Fizyczne apply pozostaje
-            niedostępne.
-          </CardDescription>
+          <CardTitle>
+            {navbar ? "Draft profile" : "Validation and export"}
+          </CardTitle>
+          {!navbar && (
+            <CardDescription>
+              Export v2 or import and migrate v1. This editor is offline;
+              hardware activation is unavailable.
+            </CardDescription>
+          )}
         </CardHeader>
         <AppStyled as="CardContent" layout="spaceY4">
-          <AppFormField label="Profil ID" htmlFor="ipo_profile_id">
+          {navbar && storageLabel && (
+            <AppStyled as="p" role="status" layout="textXsTextMutedForeground">
+              {storageLabel}
+            </AppStyled>
+          )}
+          <AppFormField label="Profile ID" htmlFor="ipo_profile_id">
             <Input
               id="ipo_profile_id"
               value={profile.profile_id}
               onChange={(e) => changeProfileId(e.target.value)}
             />
           </AppFormField>
-          <AppStyled as="div" layout="gridGap3MdGridCols4">
-            <AppStyled as="div" layout="roundedLgBorderP3">
-              <AppStyled as="p" layout="text2xlFontSemibold">
-                {profile.devices.length}
+          <AppStyled layout="gridGap3SmGridCols2">
+            {[
+              ["Devices", profile.devices.length],
+              ["Signal roles", profile.signals.length],
+              ["Outputs", profile.actuators.length],
+              ["Links", profile.links.length],
+            ].map(([label, count]) => (
+              <AppStyled key={label} layout="flexItemsCenterJustifyBetween">
+                <AppStyled as="span" layout="textXsTextMutedForeground">
+                  {label}
+                </AppStyled>
+                <AppStyled as="span" layout="textSmFontSemibold">
+                  {count}
+                </AppStyled>
               </AppStyled>
-              <AppStyled as="p" layout="textXsTextMutedForeground">
-                Urządzenia
-              </AppStyled>
-            </AppStyled>
-            <AppStyled as="div" layout="roundedLgBorderP3">
-              <AppStyled as="p" layout="text2xlFontSemibold">
-                {profile.signals.length}
-              </AppStyled>
-              <AppStyled as="p" layout="textXsTextMutedForeground">
-                Role sygnałów
-              </AppStyled>
-            </AppStyled>
-            <AppStyled as="div" layout="roundedLgBorderP3">
-              <AppStyled as="p" layout="text2xlFontSemibold">
-                {profile.actuators.length}
-              </AppStyled>
-              <AppStyled as="p" layout="textXsTextMutedForeground">
-                Wyjścia
-              </AppStyled>
-            </AppStyled>
-            <AppStyled as="div" layout="roundedLgBorderP3">
-              <AppStyled as="p" layout="text2xlFontSemibold">
-                {profile.links.length}
-              </AppStyled>
-              <AppStyled as="p" layout="textXsTextMutedForeground">
-                Powiązania IPO
-              </AppStyled>
-            </AppStyled>
+            ))}
           </AppStyled>
           {valid ? (
             <AppStyled as="p" layout="textSmFontMedium">
-              Graf i dane szkicu: poprawne strukturalnie. To NIE jest
-              kwalifikacja do sterowania sprzętem.
+              {navbar
+                ? "Valid draft"
+                : "Draft structure is valid. This does not qualify hardware control."}
             </AppStyled>
           ) : (
             <AppErrorList errors={errors} />
           )}
-          <AppStyled as="div" layout="spaceY2RoundedLgBorderP3">
+          <AppStack gap="sm">
             <AppStyled as="p" layout="textSmFontSemibold">
-              Zgodność z obecnym firmware CrowPanel
+              Current CrowPanel firmware compatibility
             </AppStyled>
             <AppStyled as="p" layout="textSmTextMutedForeground">
               {firmwareReadiness.matchesCurrentFirmware
-                ? "Profil mieści się w aktualnych możliwościach referencyjnej mapy Mint."
+                ? "Profile matches the current Mint reference mapping."
                 : firmwareReadiness.structurallyValid
-                  ? "Poprawny szkic IPO, niezgodny z aktualnym firmware."
-                  : "Szkic zawiera błędy strukturalne."}{" "}
-              Rozmiar JSON: {firmwareReadiness.jsonBytes} bajtów. Aktywacja na
-              urządzeniu: niedostępna; brak kwalifikowanego apply.
+                  ? "Valid draft, incompatible with current firmware."
+                  : "Draft contains structural errors."}{" "}
+              JSON size: {firmwareReadiness.jsonBytes} bytes. Hardware
+              activation is unavailable.
             </AppStyled>
             {!firmwareReadiness.matchesCurrentFirmware ? (
               <details>
                 <AppStyled as="summary" layout="cursorPointerTextSmFontMedium">
-                  Przyczyny niezgodności ({firmwareReadiness.reasons.length})
+                  Compatibility issues ({firmwareReadiness.reasons.length})
                 </AppStyled>
                 <AppStyled
                   as="ul"
@@ -133,10 +135,10 @@ export function IpoValidationTab({
                 </AppStyled>
               </details>
             ) : null}
-          </AppStyled>
-          <AppStyled as="details" layout="roundedLgBorderP3">
+          </AppStack>
+          <AppStyled as="details" layout="spaceY2">
             <AppStyled as="summary" layout="cursorPointerTextSmFontMedium">
-              Zastrzeżenia sprzętowe i gotowość
+              Warnings ({warnings.length})
             </AppStyled>
             <AppStyled
               as="ul"
@@ -147,24 +149,42 @@ export function IpoValidationTab({
               ))}
             </AppStyled>
           </AppStyled>
-          <AppStyled as="p" layout="textSmTextMutedForeground">
-            Profil NIE jest zastosowany. Brak danych z fizycznego urządzenia,
-            brak potwierdzonych stanów RF433. Zabezpieczenia i wyjścia należą
-            nadal wyłącznie do aktywnego firmware.
-          </AppStyled>
+          {!navbar && (
+            <AppStyled as="p" layout="textSmTextMutedForeground">
+              Profile is not applied. The active firmware retains control and
+              safety authority.
+            </AppStyled>
+          )}
+          {navbar ? (
+            <AppNavbarActions page="validation">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => inputFile.current?.click()}
+              >
+                Import
+              </Button>
+              <Button type="button" disabled={!valid} onClick={downloadDraft}>
+                Export
+              </Button>
+            </AppNavbarActions>
+          ) : (
+            <AppActionRow>
+              <Button type="button" disabled={!valid} onClick={downloadDraft}>
+                Download DeviceProfile v2
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => inputFile.current?.click()}
+              >
+                Import v2 or migrate v1
+              </Button>
+            </AppActionRow>
+          )}
           <AppActionRow>
-            <Button type="button" disabled={!valid} onClick={downloadDraft}>
-              Pobierz DeviceProfile v2
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => inputFile.current?.click()}
-            >
-              Wczytaj v2 lub migruj v1
-            </Button>
             <Button type="button" variant="ghost" onClick={resetProfile}>
-              Przywróć Mint
+              {navbar ? "Reset draft" : "Reset Mint"}
             </Button>
             <input
               ref={inputFile}
@@ -181,6 +201,26 @@ export function IpoValidationTab({
           <AppErrorList errors={importErrors} />
         </AppStyled>
       </Card>
+      {navbar && (
+        <Card size="sm">
+          <CardHeader>
+            <CardTitle>Controller profile</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <AppStack gap="sm">
+              <AppStyled as="p" layout="textSmFontMedium">
+                {activeProfileEvidence ?? "Unavailable"}
+              </AppStyled>
+              <AppStyled as="p" layout="textXsTextMutedForeground">
+                Firmware readback · draft is not applied
+              </AppStyled>
+              <AppStyled as="p" layout="textXsTextMutedForeground">
+                Activation unavailable
+              </AppStyled>
+            </AppStack>
+          </CardContent>
+        </Card>
+      )}
     </>
   )
 }

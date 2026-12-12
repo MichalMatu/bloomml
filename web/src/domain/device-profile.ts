@@ -1,16 +1,60 @@
 import defaultProfile from "../../../profiles/crowpanel-mint.v1.json"
 
 export const SENSOR_DEFINITIONS = [
-  { id: "tp357_inside", label: "TP357 · wewnątrz", signals: "Temperatura, RH", role: "Sterowanie T/RH/VPD i bezpieczeństwo", required: true },
-  { id: "scd41_inside", label: "SCD41 · wewnątrz", signals: "CO₂", role: "Monitoring CO₂; T/RH z SCD41 nie zastępują dziś TP357", required: false },
-  { id: "xiaomi_nearby", label: "Xiaomi BLE · otoczenie", signals: "Temperatura, RH poza komorą", role: "Kontekst wymiany powietrza", required: false },
-  { id: "ds3231_clock", label: "DS3231 · zegar", signals: "Czas lokalny", role: "Wybór trybu dzień/noc i harmonogram lampy", required: true },
+  {
+    id: "tp357_inside",
+    label: "TP357 · wewnątrz",
+    signals: "Temperatura, RH",
+    role: "Sterowanie T/RH/VPD i bezpieczeństwo",
+    required: true,
+  },
+  {
+    id: "scd41_inside",
+    label: "SCD41 · wewnątrz",
+    signals: "CO₂",
+    role: "Monitoring CO₂; T/RH z SCD41 nie zastępują dziś TP357",
+    required: false,
+  },
+  {
+    id: "xiaomi_nearby",
+    label: "Xiaomi BLE · otoczenie",
+    signals: "Temperatura, RH poza komorą",
+    role: "Kontekst wymiany powietrza",
+    required: false,
+  },
+  {
+    id: "ds3231_clock",
+    label: "DS3231 · zegar",
+    signals: "Czas lokalny",
+    role: "Wybór trybu dzień/noc i harmonogram lampy",
+    required: true,
+  },
 ] as const
 
 export const OUTPUT_DEFINITIONS = [
-  { id: "exhaust_fan", label: "Wyciąg", endpoint: "rf433_socket_1", description: "Wymiana powietrza: wpływ na T, RH/VPD i CO₂ zależnie od otoczenia", kind: "rule" },
-  { id: "scheduled_light", label: "Lampa", endpoint: "rf433_socket_2", description: "Harmonogram dzień/noc + niezależny termiczny interlock; bez sterowania ML", kind: "schedule" },
-  { id: "humidifier", label: "Nawilżacz", endpoint: "rf433_socket_3", description: "Podnosi RH / obniża VPD, z minimalnymi czasami pracy/przerwy", kind: "rule" },
+  {
+    id: "exhaust_fan",
+    label: "Wyciąg",
+    endpoint: "rf433_socket_1",
+    description:
+      "Wymiana powietrza: wpływ na T, RH/VPD i CO₂ zależnie od otoczenia",
+    kind: "rule",
+  },
+  {
+    id: "scheduled_light",
+    label: "Lampa",
+    endpoint: "rf433_socket_2",
+    description:
+      "Harmonogram dzień/noc + niezależny termiczny interlock; bez sterowania ML",
+    kind: "schedule",
+  },
+  {
+    id: "humidifier",
+    label: "Nawilżacz",
+    endpoint: "rf433_socket_3",
+    description: "Podnosi RH / obniża VPD, z minimalnymi czasami pracy/przerwy",
+    kind: "rule",
+  },
 ] as const
 
 export type SensorId = (typeof SENSOR_DEFINITIONS)[number]["id"]
@@ -54,7 +98,7 @@ function objectAt(
   value: unknown,
   path: string,
   keys: readonly string[],
-  errors: string[],
+  errors: string[]
 ): Record<string, unknown> | null {
   if (!isRecord(value)) {
     errors.push(path + ": wymagany obiekt")
@@ -77,7 +121,7 @@ function numberAt(
   min: number,
   max: number,
   errors: string[],
-  integer = false,
+  integer = false
 ): void {
   if (
     typeof value !== "number" ||
@@ -86,7 +130,14 @@ function numberAt(
     value < min ||
     value > max
   ) {
-    errors.push(path + ": dozwolony zakres " + min + "–" + max + (integer ? " (liczba całkowita)" : ""))
+    errors.push(
+      path +
+        ": allowed range " +
+        min +
+        "–" +
+        max +
+        (integer ? " (integer)" : "")
+    )
   }
 }
 
@@ -94,67 +145,146 @@ function numberAt(
 export function validateDeviceProfile(value: unknown): string[] {
   const errors: string[] = []
   const root = objectAt(
-    value, "profile",
-    ["kind", "schema_version", "deployment_status", "profile_id", "hardware", "control"],
-    errors,
+    value,
+    "profile",
+    [
+      "kind",
+      "schema_version",
+      "deployment_status",
+      "profile_id",
+      "hardware",
+      "control",
+    ],
+    errors
   )
   if (!root) return errors
-  if (root.kind !== "bloomml.device-profile" || root.schema_version !== 1 ||
-      root.deployment_status !== "draft_not_applied") {
-    errors.push("profile: nieznana wersja/rodzaj lub próba zmiany statusu wdrożenia")
+  if (
+    root.kind !== "bloomml.device-profile" ||
+    root.schema_version !== 1 ||
+    root.deployment_status !== "draft_not_applied"
+  ) {
+    errors.push(
+      "profile: unsupported version/type or attempted deployment status change"
+    )
   }
-  if (typeof root.profile_id !== "string" ||
-      !/^[a-z0-9][a-z0-9-]{1,39}$/.test(root.profile_id)) {
-    errors.push("profile_id: 2–40 małych liter, cyfr i myślników")
+  if (
+    typeof root.profile_id !== "string" ||
+    !/^[a-z0-9][a-z0-9-]{1,39}$/.test(root.profile_id)
+  ) {
+    errors.push("profile_id: 2–40 lowercase letters, digits and hyphens")
   }
 
-  const hardware = objectAt(root.hardware, "hardware", ["board", "sensors", "outputs"], errors)
+  const hardware = objectAt(
+    root.hardware,
+    "hardware",
+    ["board", "sensors", "outputs"],
+    errors
+  )
   if (hardware) {
     if (hardware.board !== "crowpanel-esp32s3-2_9-n8r8") {
-      errors.push("hardware.board: nieobsługiwany profil sprzętowy")
+      errors.push("hardware.board: unsupported hardware profile")
     }
-    const sensors = objectAt(hardware.sensors, "hardware.sensors", SENSOR_DEFINITIONS.map((x) => x.id), errors)
+    const sensors = objectAt(
+      hardware.sensors,
+      "hardware.sensors",
+      SENSOR_DEFINITIONS.map((x) => x.id),
+      errors
+    )
     if (sensors) {
       for (const item of SENSOR_DEFINITIONS) {
-        const sensor = objectAt(sensors[item.id], "hardware.sensors." + item.id, ["installed"], errors)
+        const sensor = objectAt(
+          sensors[item.id],
+          "hardware.sensors." + item.id,
+          ["installed"],
+          errors
+        )
         if (sensor && typeof sensor.installed !== "boolean") {
-          errors.push(item.id + ".installed: wymagana wartość boolean")
+          errors.push(item.id + ".installed: boolean required")
         }
       }
     }
-    const outputs = objectAt(hardware.outputs, "hardware.outputs", OUTPUT_DEFINITIONS.map((x) => x.id), errors)
+    const outputs = objectAt(
+      hardware.outputs,
+      "hardware.outputs",
+      OUTPUT_DEFINITIONS.map((x) => x.id),
+      errors
+    )
     if (outputs) {
       for (const item of OUTPUT_DEFINITIONS) {
-        const output = objectAt(outputs[item.id], "hardware.outputs." + item.id, ["installed", "endpoint"], errors)
+        const output = objectAt(
+          outputs[item.id],
+          "hardware.outputs." + item.id,
+          ["installed", "endpoint"],
+          errors
+        )
         if (output) {
-          if (typeof output.installed !== "boolean") errors.push(item.id + ".installed: wymagana wartość boolean")
+          if (typeof output.installed !== "boolean")
+            errors.push(item.id + ".installed: boolean required")
           if (output.endpoint !== item.endpoint) {
-            errors.push(item.id + ": endpoint niezgodny z obecnym hardware (wymagany " + item.endpoint + ")")
+            errors.push(
+              item.id +
+                ": endpoint niezgodny z obecnym hardware (wymagany " +
+                item.endpoint +
+                ")"
+            )
           }
         }
       }
     }
   }
 
-  const control = objectAt(root.control, "control", ["humidity_mode", "sensor_timeout_ms", "schedule", "targets"], errors)
+  const control = objectAt(
+    root.control,
+    "control",
+    ["humidity_mode", "sensor_timeout_ms", "schedule", "targets"],
+    errors
+  )
   if (control) {
     if (control.humidity_mode !== "RH" && control.humidity_mode !== "VPD") {
       errors.push("control.humidity_mode: RH albo VPD")
     }
-    numberAt(control.sensor_timeout_ms, "control.sensor_timeout_ms", 5000, 300000, errors, true)
-    const schedule = objectAt(control.schedule, "control.schedule", ["day_start_hour", "night_start_hour"], errors)
+    numberAt(
+      control.sensor_timeout_ms,
+      "control.sensor_timeout_ms",
+      5000,
+      300000,
+      errors,
+      true
+    )
+    const schedule = objectAt(
+      control.schedule,
+      "control.schedule",
+      ["day_start_hour", "night_start_hour"],
+      errors
+    )
     if (schedule) {
       numberAt(schedule.day_start_hour, "day_start_hour", 0, 23, errors, true)
-      numberAt(schedule.night_start_hour, "night_start_hour", 0, 23, errors, true)
+      numberAt(
+        schedule.night_start_hour,
+        "night_start_hour",
+        0,
+        23,
+        errors,
+        true
+      )
       if (schedule.day_start_hour === schedule.night_start_hour) {
-        errors.push("schedule: początek dnia i nocy musi być różny")
+        errors.push("schedule: day and night start must differ")
       }
     }
-    const targets = objectAt(control.targets, "control.targets", ["day", "night"], errors)
+    const targets = objectAt(
+      control.targets,
+      "control.targets",
+      ["day", "night"],
+      errors
+    )
     if (targets) {
       for (const period of ["day", "night"] as const) {
-        const t = objectAt(targets[period], "targets." + period,
-          ["air_temperature_c", "relative_humidity_pct", "air_vpd_kpa"], errors)
+        const t = objectAt(
+          targets[period],
+          "targets." + period,
+          ["air_temperature_c", "relative_humidity_pct", "air_vpd_kpa"],
+          errors
+        )
         if (t) {
           numberAt(t.air_temperature_c, period + ".temperature", 10, 40, errors)
           numberAt(t.relative_humidity_pct, period + ".rh", 20, 90, errors)
@@ -170,19 +300,32 @@ export function validateDeviceProfile(value: unknown): string[] {
 export function assessDeviceProfile(profile: DeviceProfile): string[] {
   const warnings: string[] = []
   if (!profile.hardware.sensors.tp357_inside.installed) {
-    warnings.push("Brak TP357: firmware nie ma obecnie alternatywnego źródła T/RH dla sterowania.")
+    warnings.push(
+      "Brak TP357: firmware nie ma obecnie alternatywnego źródła T/RH dla sterowania."
+    )
   }
   if (!profile.hardware.sensors.ds3231_clock.installed) {
-    warnings.push("Brak DS3231: nie ma wiarygodnej podstawy harmonogramu dzień/noc.")
+    warnings.push(
+      "Brak DS3231: nie ma wiarygodnej podstawy harmonogramu dzień/noc."
+    )
   }
   if (!profile.hardware.sensors.scd41_inside.installed) {
-    warnings.push("Bez SCD41 pomiar CO₂ będzie niedostępny (dozownik CO₂ nie jest podłączony).")
+    warnings.push(
+      "Bez SCD41 pomiar CO₂ będzie niedostępny (dozownik CO₂ nie jest podłączony)."
+    )
   }
   if (!profile.hardware.sensors.xiaomi_nearby.installed) {
-    warnings.push("Bez Xiaomi BLE brak kontekstu temperatury i wilgotności otoczenia.")
+    warnings.push(
+      "Bez Xiaomi BLE brak kontekstu temperatury i wilgotności otoczenia."
+    )
   }
-  if (!profile.hardware.outputs.exhaust_fan.installed && !profile.hardware.outputs.humidifier.installed) {
-    warnings.push("Brak urządzeń do regulacji klimatu: sam wybór nastaw nie zapewni ich osiągnięcia.")
+  if (
+    !profile.hardware.outputs.exhaust_fan.installed &&
+    !profile.hardware.outputs.humidifier.installed
+  ) {
+    warnings.push(
+      "Brak urządzeń do regulacji klimatu: sam wybór nastaw nie zapewni ich osiągnięcia."
+    )
   }
   return warnings
 }

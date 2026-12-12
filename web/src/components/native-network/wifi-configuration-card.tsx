@@ -69,7 +69,7 @@ export function WifiConfigurationCard({
   const selectionUnavailable =
     mode !== "ap" && selected !== "manual" && !selectedNetwork?.supported
   return (
-    <Card>
+    <Card size="sm">
       <CardHeader>
         <CardTitle>Wi-Fi configuration</CardTitle>
         <CardDescription>

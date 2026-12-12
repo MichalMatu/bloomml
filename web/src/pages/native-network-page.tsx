@@ -211,7 +211,7 @@ export function NativeNetworkPage() {
           </Badge>
         }
       />
-      <AppStyled layout="gridGap4MdGridCols2">
+      <AppStyled layout="gridGap3MdGridCols2">
         <AppStack>
           <NetworkStatusCard
             status={status}

@@ -16,6 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from tools.native_admin_assets import source_fingerprint
 from tools.rf_lab_deployment_transaction import deploy
 from tools.rf_lab_image_admission import admit, digest, require
 
@@ -94,9 +95,20 @@ def verify_bundle(root, manifest):
     package = root / "package"
     packed = (package / "manifest.json").read_bytes()
     require(digest(packed) == manifest["assets_manifest_sha256"], "asset manifest mismatch")
-    assets = json.loads(packed)["assets"]
+    package_manifest = json.loads(packed)
+    assets = package_manifest["assets"]
     require(len(assets) == 8 and len({a["path"] for a in assets}) == 8, "invalid asset inventory")
     image = (root / "growbox_ml_controller.bin").read_bytes()
+    if "frontend_source_sha256" in package_manifest:
+        fingerprint = package_manifest["frontend_source_sha256"]
+        require(
+            isinstance(fingerprint, str) and re.fullmatch(r"[0-9a-f]{64}", fingerprint),
+            "invalid frontend source",
+        )
+        require(
+            fingerprint.encode() in image and digest(packed).encode() in image,
+            "embedded release identity mismatch",
+        )
     for asset in assets:
         path = (package / asset["path"]).resolve()
         require(path.is_relative_to(package.resolve()), "invalid asset path")
@@ -125,6 +137,11 @@ class LabBackend:
             a.rollback_source,
             a.rollback_sha,
             a.partition_sha,
+        )
+        candidate_package = json.loads((a.candidate / "package/manifest.json").read_text())
+        require(
+            candidate_package.get("frontend_source_sha256") == source_fingerprint(ROOT / "web"),
+            "candidate frontend source mismatch",
         )
         for root in (a.candidate, a.rollback):
             verify_bundle(root, json.loads((root / "manifest.json").read_text()))

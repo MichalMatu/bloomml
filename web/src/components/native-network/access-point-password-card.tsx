@@ -35,7 +35,7 @@ export function AccessPointPasswordCard({
   changeApPassword: (value: string) => Promise<void>
 }) {
   return (
-    <Card>
+    <Card size="sm">
       <CardHeader>
         <CardTitle>Access point password</CardTitle>
         <CardDescription>Protect the BloomML access point.</CardDescription>

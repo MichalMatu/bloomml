@@ -23,28 +23,28 @@ const frame = (channel = sample) => ({
 describe("local Shelly dashboard", () => {
   it("distinguishes real zero, OFF and missing measurement", () => {
     const rows = projectShellyMeters(frame())[0].rows
-    expect(rows.find((r) => r.label === "Moc")?.value).toBe("0 W")
-    expect(rows.find((r) => r.label === "Przekaźnik")?.value).toBe("OFF")
-    expect(rows.find((r) => r.label === "Temperatura")?.value).toBe(
-      "Niedostępne"
+    expect(rows.find((r) => r.label === "Power")?.value).toBe("0 W")
+    expect(rows.find((r) => r.label === "Relay")?.value).toBe("OFF")
+    expect(rows.find((r) => r.label === "Temperature")?.value).toBe(
+      "Unavailable"
     )
   })
   it("displays the accumulated Wh counter in kWh without changing the input", () => {
     const energy = (energy_wh: number) =>
       projectShellyMeters(frame({ ...sample, energy_wh }))[0].rows.find(
-        (row) => row.label === "Energia łącznie"
+        (row) => row.label === "Total energy"
       )?.value
-    expect(energy(30849.656)).toBe("30,85 kWh")
-    expect(energy(151)).toBe("0,151 kWh")
+    expect(energy(30849.656)).toBe("30.85 kWh")
+    expect(energy(151)).toBe("0.151 kWh")
     expect(energy(0)).toBe("0 kWh")
   })
   it("clears every value on disconnect or unavailable response", () => {
     const rows = projectShellyMeters(frame({ ...sample, available: false }))[0]
       .rows
-    expect(rows.every((r) => r.value === "Niedostępne")).toBe(true)
+    expect(rows.every((r) => r.value === "Unavailable")).toBe(true)
     expect(
       unavailableShellyMeters(projectShellyMeters(frame()))[0].rows.every(
-        (r) => r.value === "Niedostępne"
+        (r) => r.value === "Unavailable"
       )
     ).toBe(true)
   })

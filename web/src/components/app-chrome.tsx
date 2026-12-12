@@ -2,6 +2,7 @@
 export {
   AppPage,
   AppPageHeader,
+  AppNavbarActions,
   AppPageFooter,
   AppPageLoading,
   AppMutedText,

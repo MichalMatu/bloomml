@@ -1,4 +1,7 @@
+import { useContext } from "react"
 import type { ReactNode } from "react"
+import { createPortal } from "react-dom"
+import { NavbarContext } from "./navbar-context"
 
 import { cn } from "@/lib/utils"
 
@@ -16,11 +19,13 @@ export function AppPage({
   width?: AppPageWidth
   children: ReactNode
 }) {
+  const navbar = useContext(NavbarContext)
   return (
     <div
       className={cn(
-        "mx-auto flex min-h-svh w-full min-w-0 flex-col gap-6 p-6",
-        PAGE_WIDTH_CLASS[width],
+        "mx-auto flex w-full min-w-0 flex-col gap-6 p-6",
+        !navbar && "min-h-svh",
+        PAGE_WIDTH_CLASS[width]
       )}
     >
       {children}
@@ -39,6 +44,28 @@ export function AppPageHeader({
   description?: ReactNode
   actions?: ReactNode
 }) {
+  const navbar = useContext(NavbarContext)
+  if (navbar) {
+    if (title !== navbar.title) return null
+    return (
+      <>
+        {navbar.target && (badges != null || actions != null)
+          ? createPortal(
+              <>
+                {badges}
+                {actions}
+              </>,
+              navbar.target
+            )
+          : null}
+        {description != null ? (
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {description}
+          </p>
+        ) : null}
+      </>
+    )
+  }
   return (
     <header className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -46,7 +73,9 @@ export function AppPageHeader({
         {badges}
       </div>
       {description != null ? (
-        <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {description}
+        </p>
       ) : null}
       {actions != null ? <div>{actions}</div> : null}
     </header>
@@ -54,14 +83,16 @@ export function AppPageHeader({
 }
 
 export function AppPageFooter({ children }: { children: ReactNode }) {
-  return <footer className="pb-8 text-xs text-muted-foreground">{children}</footer>
+  return (
+    <footer className="pb-8 text-xs text-muted-foreground">{children}</footer>
+  )
 }
 
 export function AppPageLoading({ children }: { children?: ReactNode }) {
   return (
     <AppPage>
       <div className="flex flex-1 items-center justify-center py-24 text-sm text-muted-foreground">
-        {children ?? "Ładowanie…"}
+        {children ?? "Loading…"}
       </div>
     </AppPage>
   )

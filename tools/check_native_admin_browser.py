@@ -90,6 +90,23 @@ class OfflineRoutes:
                 else:
                     route.fulfill(status=200, json=payload)
                 return
+            if url.path == "/api/v1/release":
+                match = re.search(
+                    rb'<meta name="bloomml-frontend-source" content="([0-9a-f]{64})"',
+                    self.assets["/"][0],
+                )
+                if match is None:
+                    route.abort()
+                else:
+                    route.fulfill(
+                        status=200,
+                        json={
+                            "firmware_git_sha": "a" * 40,
+                            "frontend_source_sha256": match[1].decode(),
+                            "package_sha256": "c" * 64,
+                        },
+                    )
+                return
             if url.path == "/favicon.ico":
                 route.abort()
                 return
@@ -117,63 +134,158 @@ def navigate(page, label):
         expect(page.get_by_role("dialog")).to_have_count(0)
 
 
+def add_sensor(page, selector, name):
+    page.get_by_role("button", name="Add sensor", exact=True).click()
+    sheet = page.get_by_role("dialog")
+    expect(sheet).to_be_visible()
+    sheet.get_by_role("combobox", name=selector, exact=True).click()
+    page.get_by_role("option", name=name, exact=False).click()
+    sheet.get_by_role("button", name="Add sensor", exact=True).click()
+    expect(sheet).to_have_count(0)
+
+
 def ipo_roundtrip(page, name):
-    navigate(page, "Urządzenia")
-    expect(page.get_by_text("Szkic offline · bez apply", exact=True)).to_be_visible()
-    navigate(page, "Profil")
-    expect(
-        page.get_by_text("Profil mieści się w aktualnych możliwościach referencyjnej mapy Mint.")
-    ).to_be_visible()
+    navigate(page, "Input")
+    expect(page.get_by_text("No sensors added.", exact=True)).to_be_visible()
+    add_sensor(page, "Discovered sensors", "TP357-4455")
+    add_sensor(page, "Onboard sensors", "SCD41")
+    changed = "Inside test " + name
+    page.get_by_role("button", name="Edit TP357-4455").click()
+    sheet = page.get_by_role("dialog")
+    sheet.get_by_label("Name", exact=True).fill(changed)
+    sheet.get_by_role("button", name="Save", exact=True).click()
+    expect(sheet).to_have_count(0)
+    role = page.get_by_role("combobox", name="Role for " + changed, exact=True)
+    role.click()
+    page.get_by_role("option", name="Inside", exact=True).click()
+    expect(role).to_contain_text("Inside")
+    page.get_by_role("button", name="Edit " + changed, exact=True).click()
+    sheet = page.get_by_role("dialog")
+    sheet.get_by_role("switch", name="Enabled").click()
+    sheet.get_by_role("button", name="Save", exact=True).click()
+    expect(role).to_be_disabled()
+    page.get_by_role("button", name="Edit " + changed, exact=True).click()
+    sheet.get_by_role("switch", name="Enabled").click()
+    sheet.get_by_role("button", name="Save", exact=True).click()
+    expect(role).to_be_enabled()
+
+    navigate(page, "Output")
+    page.get_by_role("button", name="Add output", exact=True).click()
+    sheet.get_by_role("textbox", name="Name", exact=True).fill("Spare fan")
+    sheet.get_by_role("textbox", name="Address", exact=True).fill("socket:4")
+    sheet.get_by_role("button", name="Add output", exact=True).click()
+    expect(sheet).to_have_count(0)
+    expect(page.get_by_role("button", name="Edit Spare fan")).to_be_visible()
+    # Edits from the process card use the same source graph as Input.
+    navigate(page, "Processing")
+    page.get_by_role("button", name="Edit Temperature control", exact=True).click()
+    temperature = sheet.get_by_role("combobox", name="Inside temperature primary", exact=True)
+    temperature.click()
+    page.get_by_role("option", name="Remove source", exact=True).click()
+    expect(temperature).to_contain_text("Select primary")
+    temperature.click()
+    page.get_by_role("option", name=changed, exact=True).click()
+    expect(temperature).to_contain_text(changed)
+    # A backup does not replace the primary or the humidity assignment.
+    backup = sheet.get_by_role("combobox", name="Inside temperature backup 1", exact=True)
+    backup.click()
+    page.get_by_role("option", name="SCD41", exact=True).click()
+    expect(backup).to_contain_text("SCD41")
+    backup.click()
+    page.get_by_role("option", name="Remove source", exact=True).click()
+    expect(backup).to_contain_text("Add backup 1")
+    expect(sheet.locator("#ipo_t_day")).to_be_visible()
+    expect(sheet.locator("#ipo_h_day")).to_have_count(0)
+    expect(sheet.locator("#ipo_day")).to_have_count(0)
+    sheet.locator("#ipo_t_day").fill("25")
+    sheet.get_by_role("button", name="Save targets", exact=True).click()
+    expect(sheet.get_by_role("button", name="Save targets", exact=True)).to_be_disabled()
+    page.keyboard.press("Escape")
+    expect(sheet).to_have_count(0)
+    expect(page.get_by_text("25°C", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Edit RH/VPD control", exact=True).click()
+    expect(sheet.locator("#ipo_h_day")).to_be_visible()
+    expect(sheet.locator("#ipo_t_day")).to_have_count(0)
+    sheet.locator("#ipo_h_day").fill("60")
+    sheet.get_by_role("button", name="Save targets", exact=True).click()
+    page.keyboard.press("Escape")
+    expect(sheet).to_have_count(0)
+    expect(page.get_by_text("60% RH", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Edit light schedule", exact=False).click()
+    expect(sheet.locator("#ipo_day")).to_be_visible()
+    expect(sheet.locator("#ipo_t_day")).to_have_count(0)
+    sheet.locator("#ipo_day").fill("7")
+    sheet.get_by_role("button", name="Save targets", exact=True).click()
+    page.keyboard.press("Escape")
+    expect(sheet).to_have_count(0)
+    # All edits remain the same validated draft when opened from Day.
+    page.get_by_role("button", name="Edit day targets and schedule", exact=True).click()
+    expect(sheet.locator("#ipo_t_day")).to_have_value("25")
+    expect(sheet.locator("#ipo_h_day")).to_have_value("60")
+    expect(sheet.locator("#ipo_day")).to_have_value("7")
+    expect(sheet.locator("#ipo_night")).to_have_count(0)
+    expect(sheet.locator("#ipo_t_night")).to_have_count(0)
+    expect(sheet.locator("#humidity_mode_v2")).to_have_count(0)
+    sheet.locator("#ipo_day").fill("")
+    expect(sheet.get_by_role("button", name="Save", exact=True)).to_be_disabled()
+    sheet.locator("#ipo_day").fill("7")
+    page.keyboard.press("Escape")
+    expect(sheet).to_have_count(0)
+    page.get_by_role("button", name="Edit night targets and schedule", exact=True).click()
+    expect(sheet.locator("#ipo_t_day")).to_have_count(0)
+    expect(sheet.locator("#ipo_day")).to_have_count(0)
+    expect(sheet.locator("#ipo_night")).to_have_value("22")
+    expect(sheet.locator("#ipo_t_night")).to_have_value("21.5")
+    page.keyboard.press("Escape")
+    expect(sheet).to_have_count(0)
+    navigate(page, "Input")
+    expect(role).to_contain_text("Inside")
+    navigate(page, "Profile")
     profile_id = page.locator("#ipo_profile_id")
     original_id = profile_id.input_value()
     changed_id = "offline_test_" + name
     profile_id.fill(changed_id)
-    navigate(page, "Cele")
-    expect(profile_id).to_have_count(0)
-    expect(page.locator("#ipo_day")).to_be_visible()
-    navigate(page, "Profil")
-    expect(profile_id).to_have_value(changed_id)
-    expect(page.locator("#ipo_day")).to_have_count(0)
-    navigate(page, "Urządzenia")
-    field = page.locator("#tp357_label")
-    original = field.input_value()
-    changed = "TP357 test offline " + name
-    field.fill(changed)
-    navigate(page, "Dashboard")
-    navigate(page, "Urządzenia")
-    expect(field).to_have_value(changed)
-    navigate(page, "Profil")
+    expect(page.get_by_text("Saved in this browser", exact=True)).to_be_visible()
     with page.expect_download() as info:
-        page.get_by_role("button", name="Pobierz DeviceProfile v2", exact=True).click()
+        page.get_by_role("button", name="Export", exact=True).click()
     draft = json.loads(info.value.path().read_bytes())
     assert draft["schema_version"] == 2 and draft["deployment_status"] == "draft_not_applied"
     assert draft["profile_id"] == changed_id
-    assert next(x for x in draft["devices"] if x["id"] == "tp357")["label"] == changed
-    assert tuple(len(draft[k]) for k in ("devices", "signals", "actuators", "links")) == (
-        7,
-        6,
-        3,
-        5,
+    sensor = next(x for x in draft["devices"] if x["label"] == changed)
+    assert sensor["locator"] == "ble:00:11:22:33:44:55" and sensor["enabled"]
+    assert all(
+        any(
+            src["device_id"] == sensor["id"]
+            for src in next(s for s in draft["signals"] if s["role"] == role)["sources"]
+        )
+        for role in ("inside.temperature_c", "inside.humidity_pct")
     )
-    page.get_by_role("button", name="Przywróć Mint", exact=True).click()
+    assert any(d["locator"] == "socket:4" and d["label"] == "Spare fan" for d in draft["devices"])
+    assert draft["control"]["targets"]["day"]["air_temperature_c"] == 25
+    assert draft["control"]["targets"]["day"]["relative_humidity_pct"] == 60
+    assert draft["control"]["schedule"]["day_start_hour"] == 7
+    page.reload(wait_until="domcontentloaded")
+    navigate(page, "Profile")
+    expect(profile_id).to_have_value(changed_id)
+    navigate(page, "Input")
+    expect(page.get_by_role("button", name="Edit " + changed, exact=True)).to_be_visible()
+    navigate(page, "Profile")
+    page.get_by_role("button", name="Reset draft", exact=True).click()
     expect(profile_id).to_have_value(original_id)
-    navigate(page, "Urządzenia")
-    expect(field).to_have_value(original)
-    navigate(page, "Profil")
+    navigate(page, "Input")
+    expect(page.get_by_text("No sensors added.", exact=True)).to_be_visible()
+    navigate(page, "Profile")
     upload = page.locator('input[type="file"]')
     upload.set_input_files(
         {"name": "draft.json", "mimeType": "application/json", "buffer": json.dumps(draft).encode()}
     )
     expect(profile_id).to_have_value(changed_id)
-    navigate(page, "Urządzenia")
-    expect(field).to_have_value(changed)
-    navigate(page, "Profil")
     upload.set_input_files(
         {"name": "bad.json", "mimeType": "application/json", "buffer": b"{invalid"}
     )
-    expect(page.get_by_text("Import odrzucony.", exact=False)).to_be_visible()
-    navigate(page, "Urządzenia")
-    expect(field).to_have_value(changed)
+    expect(page.get_by_text("Import rejected.", exact=False)).to_be_visible()
+    navigate(page, "Input")
+    expect(page.get_by_role("button", name="Edit " + changed, exact=True)).to_be_visible()
 
 
 def run_ipo(browser, assets):
@@ -183,7 +295,12 @@ def run_ipo(browser, assets):
         )
         try:
             routes = OfflineRoutes(
-                assets, {"/api/v1/status": lambda: None, "/api/v1/shelly": lambda: None}
+                assets,
+                {
+                    "/api/v1/status": lambda: None,
+                    "/api/v1/shelly": lambda: None,
+                    "/api/v1/ble/discovery": lambda: synthetic_payloads()["/api/v1/ble/discovery"],
+                },
             )
             context.route("**/*", routes.handle)
             page = context.new_page()
@@ -266,6 +383,21 @@ def synthetic_payloads():
     return {
         "/api/v1/status": status,
         "/api/v1/shelly": meters,
+        "/api/v1/ble/discovery": {
+            "schema_version": 1,
+            "devices": [
+                {
+                    "mac": "00:11:22:33:44:55",
+                    "kind": "tp357",
+                    "accepted": 1,
+                    "last_valid_age_ms": 1000,
+                    "temperature_c": 24,
+                    "humidity_pct": 55,
+                    "reported_battery_pct": 100,
+                    "rssi_dbm": -42,
+                }
+            ],
+        },
         "/api/v1/network": network,
         "/api/v1/network/scan": scan,
     }
@@ -304,7 +436,7 @@ def run_inventory(browser, assets):
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(ORIGIN + "/", wait_until="domcontentloaded")
-            navigate(page, "Sockets")
+            navigate(page, "Output")
 
             def card(title):
                 return page.locator('[data-slot="card"]:visible').filter(
@@ -316,36 +448,36 @@ def run_inventory(browser, assets):
 
             def available():
                 for i in [1, 2]:
-                    expect(row(f"Shelly {i}", "Moc")).to_have_text("0 W", timeout=12000)
-                    expect(row(f"Shelly {i}", "Przekaźnik")).to_have_text("ON" if i == 1 else "OFF")
-                    expect(row(f"Shelly {i}", "Napięcie")).to_have_text("245 V")
+                    expect(row(f"Shelly {i}", "Power")).to_have_text("0 W", timeout=12000)
+                    expect(row(f"Shelly {i}", "Relay")).to_have_text("ON" if i == 1 else "OFF")
+                    expect(row(f"Shelly {i}", "Voltage")).to_have_text("245 V")
                 for i in [1, 2, 3]:
-                    expect(row(f"Wyjście {i}", "Odczyt fizyczny")).to_have_text("Niedostępne")
-                    expect(row(f"Wyjście {i}", "Ostatnia komenda")).to_have_text("ON · odtworzona")
+                    expect(row(f"Output {i}", "Physical readback")).to_have_text("Unavailable")
+                    expect(row(f"Output {i}", "Last command")).to_have_text("ON · restored")
                 expect(page.get_by_role("button", name="Refresh RF permission")).to_be_enabled()
 
             available()
             phase = "meter_failure"
-            expect(row("Shelly 1", "Moc")).to_have_text("Niedostępne", timeout=12000)
-            expect(row("Shelly 2", "Przekaźnik")).to_have_text("Niedostępne")
-            expect(row("Wyjście 1", "Rozstrzygnięcie")).to_have_text("OFF")
+            expect(row("Shelly 1", "Power")).to_have_text("Unavailable", timeout=12000)
+            expect(row("Shelly 2", "Relay")).to_have_text("Unavailable")
+            expect(row("Output 1", "Resolution")).to_have_text("OFF")
             phase = "offline"
             expect(page.get_by_role("button", name="Refresh RF permission")).to_be_disabled(
                 timeout=12000
             )
-            expect(card("Wyjścia")).to_be_visible()
-            expect(card("Wyjście 1")).to_have_count(0)
+            expect(card("Outputs")).to_be_visible()
+            expect(card("Output 1")).to_have_count(0)
             for i in [1, 2]:
-                expect(row(f"Shelly {i}", "Moc")).to_have_text("Niedostępne")
+                expect(row(f"Shelly {i}", "Power")).to_have_text("Unavailable")
             phase = "recovered"
             available()
             phase = "malformed"
             expect(page.get_by_role("button", name="Refresh RF permission")).to_be_disabled(
                 timeout=12000
             )
-            expect(card("Wyjście 1")).to_have_count(0)
+            expect(card("Output 1")).to_have_count(0)
             for i in [1, 2]:
-                expect(row(f"Shelly {i}", "Moc")).to_have_text("Niedostępne")
+                expect(row(f"Shelly {i}", "Power")).to_have_text("Unavailable")
             phase = "recovered"
             available()
             assert ("malformed", "/api/v1/status") in observed
@@ -407,49 +539,44 @@ def run_dashboard(browser, assets):
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(ORIGIN + "/", wait_until="domcontentloaded")
-            expect(page.get_by_text("24 °C", exact=True)).to_be_visible(timeout=12000)
-            expect(page.get_by_text("Stan zabezpieczeń", exact=True)).to_be_visible()
-            expect(
-                page.get_by_text("boot_locked · actuator_fault_latched", exact=True)
-            ).to_be_visible()
-            expect(page.get_by_text("ML Shadow", exact=True)).to_be_visible()
-            detail = page.get_by_text("Wyciąg (Rule / Shadow)", exact=True)
-            expect(detail).to_be_hidden()
-            summary = page.get_by_text("Porównanie Rule / Shadow", exact=True)
-            expect(summary).to_be_visible()
-            summary.focus()
-            page.keyboard.press("Enter")
-            expect(detail).to_be_visible()
-            expect(detail.locator("..").locator("dd")).to_have_text("25% / 50%")
-            summary.focus()
-            page.keyboard.press("Enter")
-            expect(detail).to_be_hidden()
-            expect(page.get_by_text("Stan zabezpieczeń", exact=True)).to_be_visible()
-            rtc = page.get_by_text("Zegar RTC", exact=True).and_(page.locator(":visible"))
-            expect(rtc).to_have_count(0)
-            navigate(page, "Diagnostyka")
-            expect(page.get_by_role("heading", name="Diagnostyka", exact=True)).to_be_visible()
-            expect(rtc).to_be_visible()
-            expect(
-                page.get_by_text("Adres IP uzyskany", exact=True).and_(page.locator(":visible"))
-            ).to_be_visible(timeout=12000)
+
+            def visible(text):
+                return page.get_by_text(text, exact=True).and_(page.locator(":visible"))
+
+            expect(visible("24 °C")).to_be_visible(timeout=12000)
+            expect(visible("boot_locked · actuator_fault_latched")).to_be_visible()
+            expect(visible("Clock")).to_be_visible()
+            navigate(page, "Processing")
+            table = page.get_by_role("table", name="Control engine output comparison")
+            expect(table).to_be_visible()
+            expect(table.get_by_role("columnheader", name="ML Shadow", exact=True)).to_be_visible()
+            expect(table.get_by_role("columnheader", name="Rule", exact=True)).to_be_visible()
+            print("ENGINE_TABLE", name, table.inner_text(), flush=True)
+            header = table.get_by_role("rowheader", name="Exhaust", exact=True)
+            expect(header).to_have_count(1)
+            row = header.locator("..")
+            expect(row.get_by_role("cell")).to_have_text(["50%", "25%"])
+            expect(visible("Decision levels · not physical output states")).to_be_visible()
+            navigate(page, "Safety")
+            expect(visible("boot_locked · actuator_fault_latched")).to_be_visible()
+            expect(visible("≥28°C")).to_be_visible()
+            expect(visible("≤26°C")).to_be_visible()
+            navigate(page, "Diagnostics")
+            expect(page.get_by_role("heading", name="Diagnostics", exact=True)).to_be_visible()
+            expect(visible("RTC clock")).to_be_visible()
+            expect(visible("Release identity")).to_be_visible()
+            expect(visible("Match")).to_be_visible(timeout=12000)
+            expect(visible("IP address acquired")).to_be_visible(timeout=12000)
             phase = "offline"
-            expect(
-                page.get_by_text("Adres IP uzyskany", exact=True).and_(page.locator(":visible"))
-            ).to_have_count(0, timeout=12000)
-            expect(
-                page.get_by_text("Wi-Fi", exact=True)
-                .and_(page.locator(":visible"))
-                .locator("..")
-                .locator("dd")
-            ).to_have_text("Niedostępne")
-            phase = "healthy"
-            expect(
-                page.get_by_text("Adres IP uzyskany", exact=True).and_(page.locator(":visible"))
-            ).to_be_visible(timeout=12000)
+            expect(visible("IP address acquired")).to_have_count(0, timeout=12000)
+            expect(visible("Wi-Fi").locator("..").locator("dd")).to_have_text("Unavailable")
             navigate(page, "Dashboard")
-            expect(rtc).to_have_count(0)
-            expect(page.get_by_text("Stan zabezpieczeń", exact=True)).to_be_visible()
+            expect(visible("24 °C")).to_have_count(0)
+            phase = "healthy"
+            expect(visible("24 °C")).to_be_visible(timeout=12000)
+            expect(visible("boot_locked · actuator_fault_latched")).to_be_visible()
+            navigate(page, "Diagnostics")
+            expect(visible("IP address acquired")).to_be_visible(timeout=12000)
             routes.verify(errors)
             print("OFFLINE_DASHBOARD_HIERARCHY_PASS", name, flush=True)
             print("OFFLINE_DIAGNOSTICS_RECOVERY_PASS", name, flush=True)
@@ -493,40 +620,35 @@ def run_layout(browser, assets):
                     print("MOBILE_MENU_ESCAPE_PASS", theme, flush=True)
                     expect(trigger).to_be_focused()
                     print("MOBILE_MENU_FOCUS_RETURN_PASS", theme, flush=True)
-                    navigate(page, "Diagnostyka")
+                    navigate(page, "Diagnostics")
                     expect(trigger).to_be_focused()
                     print("MOBILE_MENU_NAVIGATION_FOCUS_RETURN_PASS", theme, flush=True)
                 else:
                     trigger.click()
                     expect(
-                        page.get_by_role("button", name="Diagnostyka", exact=True)
+                        page.get_by_role("button", name="Diagnostics", exact=True)
                     ).to_be_visible()
                     trigger.click()
+                navigate(page, "Input")
+                add_sensor(page, "Discovered sensors", "TP357-4455")
+                add_sensor(page, "Onboard sensors", "SCD41")
                 for tab, marker in [
-                    ("Dashboard", "Stan zabezpieczeń"),
-                    ("Diagnostyka", "Zegar RTC"),
-                    ("Sockets", "Manual RF control (lab)"),
-                    ("Urządzenia", "Szkic offline · bez apply"),
-                    ("Sygnały", "Szkic offline · bez apply"),
-                    ("Wyjścia", "Szkic offline · bez apply"),
-                    ("Procesy", "Szkic offline · bez apply"),
-                    ("Cele", "Szkic offline · bez apply"),
-                    ("Profil", "Szkic offline · bez apply"),
+                    ("Dashboard", "Climate"),
+                    ("Input", "TP357-4455"),
+                    ("Processing", "Day"),
+                    ("Output", "Live observations"),
+                    ("Safety", "Lamp thermal protection"),
+                    ("Diagnostics", "RTC clock"),
                     ("Network", "Wi-Fi status"),
+                    ("Profile", "Draft profile"),
                 ]:
                     navigate(page, tab)
+                    expect(page.get_by_role("heading", name=tab, exact=True)).to_be_visible()
                     expect(
                         page.get_by_text(marker, exact=True).and_(page.locator(":visible"))
                     ).to_be_visible(timeout=12000)
-                    if tab in ("Urządzenia", "Sygnały", "Wyjścia", "Procesy", "Cele", "Profil"):
-                        expect(page.get_by_role("heading", name=tab, exact=True)).to_be_visible()
-                        expect(page.get_by_role("tablist")).to_have_count(0)
-                        expect(
-                            page.locator('[data-slot="card-title"]')
-                            .filter(has_text=re.compile("^" + tab + "$"))
-                            .and_(page.locator(":visible"))
-                        ).to_have_count(0)
-                    if tab == "Sockets":
+                    expect(page.get_by_role("tablist")).to_have_count(0)
+                    if tab == "Output":
                         expect(
                             page.get_by_text("Shelly 1", exact=True).and_(page.locator(":visible"))
                         ).to_be_visible(timeout=12000)
@@ -546,7 +668,7 @@ def run_layout(browser, assets):
                 routes.verify(errors)
             finally:
                 context.close()
-    assert cases == 40, cases
+    assert cases == 32, cases
     assert not issues, issues
     print("LAYOUT_AUDIT_PASS", cases, flush=True)
 
@@ -653,12 +775,12 @@ def run_network(browser, assets):
 
 
 def run_dialog(browser, assets):
-    """Confirm and cancel a dependent device deletion without a native dialog."""
     for name, viewport in VIEWPORTS.items():
-        context = browser.new_context(viewport=viewport, locale="pl-PL", service_workers="block")
+        context = browser.new_context(viewport=viewport, locale="en-GB", service_workers="block")
         try:
+            payloads = synthetic_payloads()
             routes = OfflineRoutes(
-                assets, {"/api/v1/status": lambda: None, "/api/v1/shelly": lambda: None}
+                assets, {path: lambda path=path: payloads[path] for path in payloads}
             )
             context.route("**/*", routes.handle)
             page = context.new_page()
@@ -666,45 +788,43 @@ def run_dialog(browser, assets):
             native_dialogs = []
             page.on("pageerror", lambda error: errors.append(str(error)))
 
-            def reject_native(dialog):
-                native_dialogs.append(dialog.message)
+            def reject_dialog(dialog):
+                native_dialogs.append(dialog.type)
                 dialog.dismiss()
 
-            page.on("dialog", reject_native)
+            page.on("dialog", reject_dialog)
             page.goto(ORIGIN + "/", wait_until="domcontentloaded")
-            navigate(page, "Urządzenia")
-            field = page.locator("#tp357_label")
-            expect(field).to_be_visible()
-            remove = (
-                page.locator("div")
-                .filter(has=field)
-                .filter(has=page.get_by_role("button", name="Usuń", exact=True))
-                .last.get_by_role("button", name="Usuń", exact=True)
-            )
+            navigate(page, "Input")
+            add_sensor(page, "Discovered sensors", "TP357-4455")
+            role = page.get_by_role("combobox", name="Role for TP357-4455")
+            role.click()
+            page.get_by_role("option", name="Inside", exact=True).click()
+            remove = page.get_by_role("button", name="Remove TP357-4455", exact=True)
             dialog = page.get_by_role("alertdialog")
             remove.click()
             expect(dialog).to_be_visible()
-            dialog.get_by_role("button", name="Anuluj", exact=True).click()
+            dialog.get_by_role("button", name="Cancel", exact=True).click()
             expect(dialog).to_have_count(0)
-            expect(field).to_be_visible()
             expect(remove).to_be_focused()
             remove.click()
             expect(dialog).to_be_visible()
             page.keyboard.press("Escape")
             expect(dialog).to_have_count(0)
-            expect(field).to_be_visible()
+            expect(remove).to_be_visible()
             remove.click()
-            dialog.get_by_role("button", name="Usuń urządzenie", exact=True).click()
+            dialog.get_by_role("button", name="Remove", exact=True).click()
             expect(dialog).to_have_count(0)
-            expect(field).to_have_count(0)
-            expect(
-                page.get_by_role("status").filter(
-                    has_text="Usunięto urządzenie i zależne powiązania wyłącznie ze szkicu."
-                )
-            ).to_be_visible()
+            expect(remove).to_have_count(0)
+            expect(page.get_by_text("No sensors added.", exact=True)).to_be_visible()
+            navigate(page, "Profile")
+            draft = page.evaluate(
+                "JSON.parse(localStorage.getItem('bloomml.native.ipo-draft.v1')).profile"
+            )
+            assert not any(d["locator"] == "ble:00:11:22:33:44:55" for d in draft["devices"])
+            assert not any(s["sources"] for s in draft["signals"])
             assert not native_dialogs, native_dialogs
             routes.verify(errors)
-            print("OFFLINE_IPO_ALERT_DIALOG_PASS", name, flush=True)
+            print("OFFLINE_SENSOR_DELETE_DIALOG_PASS", name, flush=True)
         finally:
             context.close()
 

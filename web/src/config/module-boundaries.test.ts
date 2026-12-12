@@ -86,7 +86,9 @@ function layerViolations(graph: Map<string, Set<string>>): string[] {
   for (const [file, edges] of graph) {
     for (const target of edges) {
       if (
-        (file.startsWith("domain/") && /^(pages|components)\//.test(target)) ||
+        (file.startsWith("domain/") &&
+          /^(pages|components|hooks)\//.test(target)) ||
+        (file.startsWith("hooks/") && /^(pages|components)\//.test(target)) ||
         (file.startsWith("components/") && target.startsWith("pages/"))
       ) {
         violations.push(file + " -> " + target)
@@ -126,6 +128,7 @@ describe("frontend module boundaries", () => {
       "components/native-admin/",
       "components/native-network/",
       "components/ipo-editor/",
+      "hooks/",
     ]) {
       expect(
         [...graph.keys()].some((file) => file.startsWith(prefix)),
@@ -134,16 +137,43 @@ describe("frontend module boundaries", () => {
     }
     expect(graph.has("domain/ipo-draft-graph.ts")).toBe(true)
     expect(graph.get("pages/ipo-setup-page.tsx")).toContain(
+      "hooks/use-ipo-editor.ts"
+    )
+    expect(graph.get("pages/ipo-setup-page.tsx")).not.toContain(
       "domain/ipo-draft-graph.ts"
+    )
+    expect(graph.get("hooks/use-ipo-editor.ts")).toContain(
+      "domain/ipo-draft-graph.ts"
+    )
+    expect(graph.get("hooks/use-ipo-editor.ts")).toContain(
+      "hooks/use-ipo-draft.ts"
+    )
+    expect(graph.get("hooks/use-ipo-draft.ts")).toContain(
+      "domain/ipo-draft-storage.ts"
     )
   })
 
-  it("keeps the domain independent of pages and components, and components independent of pages", () => {
+  it("keeps the domain independent of UI and hooks; hooks independent of UI; components independent of pages", () => {
     expect(layerViolations(graph)).toEqual([])
   })
 
   it("has no cycles in source-local static or literal dynamic imports", () => {
     expect(findCycles(graph)).toEqual([])
+  })
+
+  it("rejects reverse dependencies across the new hook boundary", () => {
+    const bad = new Map([
+      ["domain/model.ts", new Set(["hooks/use-model.ts"])],
+      [
+        "hooks/use-model.ts",
+        new Set(["pages/editor.tsx", "components/view.tsx"]),
+      ],
+    ])
+    expect(layerViolations(bad)).toEqual([
+      "domain/model.ts -> hooks/use-model.ts",
+      "hooks/use-model.ts -> components/view.tsx",
+      "hooks/use-model.ts -> pages/editor.tsx",
+    ])
   })
 
   it("detects prohibited reverse dependencies and cycles in a synthetic graph", () => {

@@ -1,10 +1,12 @@
 import { withNativeRequestTimeout } from "./native-request-timeout"
 import { readShellyMeters } from "./native-shelly-meters"
 import { projectNativeStatus } from "./native-status-view"
-import type { StatusSection } from "./native-status-view"
+import type { NativeStatusEvidence, StatusSection } from "./native-status-view"
 import { assertNativeStatusEvidence } from "./native-status-evidence"
 
-export function decodeLocalStatus(value: unknown): StatusSection[] {
+export function decodeLocalStatusEvidence(
+  value: unknown
+): NativeStatusEvidence {
   if (
     !value ||
     typeof value !== "object" ||
@@ -19,12 +21,15 @@ export function decodeLocalStatus(value: unknown): StatusSection[] {
   )
     throw new Error("Invalid controller status")
   assertNativeStatusEvidence(value)
-  return projectNativeStatus(value)
+  return value
+}
+export function decodeLocalStatus(value: unknown): StatusSection[] {
+  return projectNativeStatus(decodeLocalStatusEvidence(value))
 }
 
-export async function readLocalStatus(
+export async function readLocalStatusEvidence(
   signal: AbortSignal
-): Promise<StatusSection[]> {
+): Promise<NativeStatusEvidence> {
   return withNativeRequestTimeout(
     4000,
     async (requestSignal) => {
@@ -41,10 +46,16 @@ export async function readLocalStatus(
         !response.headers.get("content-type")?.includes("application/json")
       )
         throw new Error("Controller unavailable")
-      return decodeLocalStatus(await response.json())
+      return decodeLocalStatusEvidence(await response.json())
     },
     signal
   )
+}
+
+export async function readLocalStatus(
+  signal: AbortSignal
+): Promise<StatusSection[]> {
+  return projectNativeStatus(await readLocalStatusEvidence(signal))
 }
 
 // One read-only observation cycle: never overlap the two requests or

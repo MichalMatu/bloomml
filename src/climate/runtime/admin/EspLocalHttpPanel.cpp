@@ -1,4 +1,5 @@
 #include "climate/runtime/admin/EspLocalHttpPanel.h"
+#include "climate/runtime/RuntimeBuildConfig.h"
 #include "climate/runtime/admin/BleDiscoveryJson.h"
 
 #include "climate/runtime/network/LocalWifiConfigRequest.h"
@@ -13,6 +14,10 @@
 namespace growbox::app::climate_io::runtime::admin {
 namespace {
 constexpr char kTag[] = "local_http";
+bool isHexIdentity(std::string_view value, std::size_t length) noexcept {
+  return value.size() == length &&
+         value.find_first_not_of("0123456789abcdef") == std::string_view::npos;
+}
 std::uint64_t nowMs() noexcept {
   return static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U;
 }
@@ -22,7 +27,9 @@ bool EspLocalHttpPanel::begin() noexcept {
   if (task_)
     return false;
   assets_ = bloomml_native_admin_assets(count_);
-  if (!assets_ || count_ == 0U || count_ > 32U || !findAsset("/"))
+  if (!assets_ || count_ == 0U || count_ > 32U || !findAsset("/") ||
+      !isHexIdentity(bloomml_native_admin_source_sha256(), 64U) ||
+      !isHexIdentity(bloomml_native_admin_package_sha256(), 64U))
     return false;
   // The HTTP handler owns this large CPU-only response buffer.
   response_ =
@@ -384,6 +391,19 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
       if (httpd_resp_set_status(request, "503 Service Unavailable") == ESP_OK)
         (void)httpd_resp_sendstr(request, "BLE discovery unavailable");
     } else if (httpd_resp_set_type(request, "application/json") == ESP_OK)
+      (void)httpd_resp_send(request, self.response_, size);
+  } else if (target == "/api/v1/release") {
+    const auto* firmware = runtime_config::kFirmwareGitSha;
+    if (!isHexIdentity(firmware, 40U))
+      firmware = "unavailable";
+    const auto size = std::snprintf(
+        self.response_, kResponseBytes,
+        "{\"firmware_git_sha\":\"%s\",\"frontend_source_sha256\":\"%s\",\"package_sha256\":\"%s\"}",
+        firmware, bloomml_native_admin_source_sha256(), bloomml_native_admin_package_sha256());
+    if (admitted() != service)
+      return ESP_FAIL;
+    if (size > 0 && static_cast<std::size_t>(size) < kResponseBytes &&
+        httpd_resp_set_type(request, "application/json") == ESP_OK)
       (void)httpd_resp_send(request, self.response_, size);
   } else if (target == "/api/v1/status") {
     const auto result =

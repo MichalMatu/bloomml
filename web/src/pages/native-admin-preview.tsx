@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react"
-import { isIpoSection } from "@/config/ipo-sections"
+import { isIpoGroup } from "@/config/ipo-sections"
 import type { DashboardPage } from "@/components/app-chrome"
 import {
   NativeDashboard,
   NativeDiagnostics,
+  NativeProcessingStatus,
+  NativeSafetyPage,
 } from "@/components/native-admin/dashboard"
 import { LocalSocketsOverview } from "@/components/native-admin/local-sockets-overview"
 
@@ -29,7 +31,13 @@ import { Input } from "@/components/ui/input"
 import { nativeSession, validNativePassword } from "@/domain/native-session"
 
 function observesLocalStatus(page: DashboardPage) {
-  return page === "status" || page === "sockets" || page === "diagnostics"
+  return (
+    page === "status" ||
+    (isIpoGroup(page) && page !== "input") ||
+    page === "validation" ||
+    page === "safety" ||
+    page === "diagnostics"
+  )
 }
 
 function NativeAdminPanel({
@@ -76,6 +84,7 @@ function NativeAdminPanel({
     }
   }, [observe])
   const currentMeters = connected ? meters : unavailableShellyMeters(meters)
+  const group = isIpoGroup(page) ? page : undefined
   function navigate(next: typeof page) {
     if (!observe && localHttp && observesLocalStatus(next)) {
       setConnected(false)
@@ -105,17 +114,8 @@ function NativeAdminPanel({
           localHttp={localHttp}
         />
       </div>
-      {localHttp && page === "sockets" && (
-        <LocalSocketsOverview
-          sections={sections}
-          currentMeters={currentMeters}
-          connected={connected}
-        >
-          <LocalRfSocketControls connected={connected} />
-        </LocalSocketsOverview>
-      )}
       {!localHttp && (
-        <div hidden={page !== "sockets"}>
+        <div hidden={page !== "output"}>
           <NativeSocketsPage onSessionExpired={onSessionExpired} />
         </div>
       )}
@@ -123,10 +123,36 @@ function NativeAdminPanel({
       {localHttp && page === "diagnostics" && (
         <NativeDiagnostics sections={sections} connected={connected} />
       )}
-      <div hidden={!isIpoSection(page)}>
+      {page === "safety" && (
+        <NativeSafetyPage sections={sections} connected={connected} />
+      )}
+      <div hidden={!group && page !== "validation"}>
         <IpoSetupPage
           showResearchLinks={false}
-          section={isIpoSection(page) ? page : "devices"}
+          section={page === "validation" ? "validation" : "devices"}
+          nativeGroup={group}
+          liveBle={localHttp && page === "input"}
+          controllerSections={localHttp && connected ? sections : []}
+          activeProfileEvidence={
+            localHttp && connected
+              ? sections
+                  .find((section) => section.title === "Controller")
+                  ?.rows.find((row) => row.label === "Active profile")?.value
+              : undefined
+          }
+          liveOverview={
+            localHttp && page === "processing" ? (
+              <NativeProcessingStatus sections={sections} />
+            ) : localHttp && page === "output" ? (
+              <LocalSocketsOverview
+                sections={sections}
+                currentMeters={currentMeters}
+                connected={connected}
+              >
+                <LocalRfSocketControls connected={connected} />
+              </LocalSocketsOverview>
+            ) : undefined
+          }
         />
       </div>
     </AppDashboardShell>

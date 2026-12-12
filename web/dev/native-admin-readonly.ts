@@ -4,6 +4,7 @@ import type { Plugin } from "vite"
 
 const readPaths = new Set([
   "/api/v1/status",
+  "/api/v1/release",
   "/api/v1/shelly",
   "/api/v1/network",
   "/api/v1/network/scan",

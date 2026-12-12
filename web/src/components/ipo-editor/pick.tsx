@@ -23,7 +23,7 @@ export function Pick({
     <AppFormField label={label} htmlFor={id}>
       <Select value={value || undefined} onValueChange={onChange}>
         <AppSelectTrigger id={id}>
-          <SelectValue placeholder="Wybierz" />
+          <SelectValue placeholder="Select" />
         </AppSelectTrigger>
         <SelectContent>
           {options.map((o) => (

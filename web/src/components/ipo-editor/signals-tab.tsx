@@ -28,11 +28,10 @@ export function IpoSignalsTab({
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Źródła pomiarów</CardTitle>
+          <CardTitle>Measurement sources</CardTitle>
           <CardDescription>
-            Jedna rola może korzystać z kilku czujników. Kolejność: główny →
-            rezerwowy. Zgodność jednostek i kanałów jest obowiązkowa. SCD41 T/RH
-            jest dopiero planowanym fallbackiem w firmware.
+            Each role may have several compatible sources, ordered primary to
+            backup. SCD41 T/RH fallback is not yet qualified.
           </CardDescription>
         </CardHeader>
         <AppStyled as="CardContent" layout="gridGap3LgGridCols2">
@@ -46,14 +45,14 @@ export function IpoSignalsTab({
                 )
               )
             )
-            const choices = [option("none", "Brak źródła"), ...possible]
+            const choices = [option("none", "No source"), ...possible]
             return (
               <AppStyled key={role} as="div" layout="spaceY3RoundedLgBorderP3">
                 <AppStyled as="p" layout="textSmFontMedium">
                   {SIGNAL_ROLES[role].label}
                 </AppStyled>
                 <AppStyled as="p" layout="textXsTextMutedForeground">
-                  Rola: {role} · {SIGNAL_ROLES[role].unit}
+                  Role: {role} · {SIGNAL_ROLES[role].unit}
                 </AppStyled>
                 <AppStyled as="div" layout="gridGap3SmGridCols2">
                   {Array.from(
@@ -70,7 +69,7 @@ export function IpoSignalsTab({
                           key={priority}
                           id={role + "_source_" + priority}
                           label={
-                            priority === 0 ? "Główny" : "Rezerwowy " + priority
+                            priority === 0 ? "Primary" : "Backup " + priority
                           }
                           value={
                             source

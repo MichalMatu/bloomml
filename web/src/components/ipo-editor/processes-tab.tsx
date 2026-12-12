@@ -36,7 +36,9 @@ export function IpoProcessesTab({
   canAddLink,
   addLink,
   removeLink,
+  hideAdd = false,
 }: {
+  hideAdd?: boolean
   processes: readonly Process[]
   actuators: readonly Actuator[]
   links: readonly ProcessLink[]
@@ -59,12 +61,11 @@ export function IpoProcessesTab({
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Reguły i powiązania</CardTitle>
+          <CardTitle>Processes and links</CardTitle>
           <CardDescription>
-            Jeden wentylator może realizować żądania od temperatury, wilgotności
-            i ochrony CO₂. Dla zgodnych efektów propozycje łączy arbiter MAX,
-            natomiast Safety i OutputSupervisor mają nadrzędność. ML Shadow nie
-            wysyła komend.
+            Multiple processes can request one output. The arbiter combines
+            compatible requests; Safety and OutputSupervisor retain authority.
+            ML Shadow does not issue commands.
           </CardDescription>
         </CardHeader>
         <AppStyled as="CardContent" layout="spaceY4">
@@ -83,14 +84,12 @@ export function IpoProcessesTab({
                     </AppStyled>
                     <AppStyled as="p" layout="textXsTextMutedForeground">
                       {p.id} · {definition.status}{" "}
-                      {definition.protected
-                        ? "· zabezpieczenie nieusuwalne"
-                        : ""}
+                      {definition.protected ? "· protected" : ""}
                     </AppStyled>
                   </div>
                   <AppStyled as="div" layout="flexItemsCenterGap2">
                     <Switch
-                      aria-label={"Proces: " + p.id}
+                      aria-label={"Process: " + p.id}
                       checked={p.enabled}
                       disabled={definition.protected}
                       onCheckedChange={(enabled) =>
@@ -103,7 +102,7 @@ export function IpoProcessesTab({
                         variant="ghost"
                         onClick={() => removeProcess(p.id)}
                       >
-                        Usuń
+                        Remove
                       </Button>
                     ) : null}
                   </AppStyled>
@@ -111,35 +110,37 @@ export function IpoProcessesTab({
               )
             })}
           </AppStyled>
-          <AppStyled as="div" layout="flexFlexWrapItemsEndGap3">
-            <AppStyled as="div" layout="minW48Flex1">
-              <Pick
-                id="new_process_kind"
-                label="Nowy typ procesu"
-                value={newProcessKind}
-                options={PROCESS_KIND_IDS.map((id) =>
-                  option(
-                    id,
-                    PROCESS_CATALOG[id].label +
-                      (PROCESS_CATALOG[id].status === "proposed"
-                        ? " · planowany"
-                        : "")
-                  )
-                )}
-                onChange={(value) => setNewProcessKind(value as ProcessKind)}
-              />
+          {!hideAdd && (
+            <AppStyled as="div" layout="flexFlexWrapItemsEndGap3">
+              <AppStyled as="div" layout="minW48Flex1">
+                <Pick
+                  id="new_process_kind"
+                  label="Process type"
+                  value={newProcessKind}
+                  options={PROCESS_KIND_IDS.map((id) =>
+                    option(
+                      id,
+                      PROCESS_CATALOG[id].label +
+                        (PROCESS_CATALOG[id].status === "proposed"
+                          ? " · planned"
+                          : "")
+                    )
+                  )}
+                  onChange={(value) => setNewProcessKind(value as ProcessKind)}
+                />
+              </AppStyled>
+              <Button
+                type="button"
+                disabled={!canAddProcess}
+                onClick={addProcess}
+              >
+                Add process
+              </Button>
             </AppStyled>
-            <Button
-              type="button"
-              disabled={!canAddProcess}
-              onClick={addProcess}
-            >
-              Dodaj proces
-            </Button>
-          </AppStyled>
+          )}
           <AppStyled as="div" layout="spaceY2">
             <AppStyled as="p" layout="fontSemibold">
-              Mapa powiązań
+              Links
             </AppStyled>
             {links.map((link, index) => (
               <AppStyled
@@ -165,7 +166,7 @@ export function IpoProcessesTab({
                   variant="ghost"
                   onClick={() => removeLink(index)}
                 >
-                  Usuń
+                  Remove
                 </Button>
               </AppStyled>
             ))}
@@ -176,7 +177,7 @@ export function IpoProcessesTab({
           >
             <Pick
               id="link_process"
-              label="Proces"
+              label="Processing"
               value={newLinkProcess}
               options={processes.map((p) =>
                 option(p.id, PROCESS_CATALOG[p.kind].label)
@@ -185,7 +186,7 @@ export function IpoProcessesTab({
             />
             <Pick
               id="link_output"
-              label="Wyjście"
+              label="Output"
               value={newLinkOutput}
               options={actuators.map((a) =>
                 option(a.id, a.id + " · " + OUTPUT_ROLES[a.role])
@@ -198,8 +199,8 @@ export function IpoProcessesTab({
               onClick={addLink}
             >
               {candidateEffect
-                ? "Połącz: " + EFFECT_LABELS[candidateEffect]
-                : "Niekompatybilne"}
+                ? "Link: " + EFFECT_LABELS[candidateEffect]
+                : "Incompatible"}
             </Button>
           </AppStyled>
         </AppStyled>

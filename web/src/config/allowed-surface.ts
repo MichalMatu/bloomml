@@ -26,6 +26,7 @@
 export const ALLOWED_APP_CHROME_EXPORTS = [
   "AppPage",
   "AppPageHeader",
+  "AppNavbarActions",
   "AppPageFooter",
   "AppPageLoading",
   "AppMutedText",

@@ -23,7 +23,9 @@ export function IpoOutputsTab({
   addActuator,
   changeActuator,
   removeActuator,
+  hideAdd = false,
 }: {
+  hideAdd?: boolean
   actuators: readonly Actuator[]
   outputDevices: readonly Device[]
   newOutputRole: OutputRole
@@ -37,12 +39,10 @@ export function IpoOutputsTab({
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Mapowanie wyjść</CardTitle>
+          <CardTitle>Output mapping</CardTitle>
           <CardDescription>
-            Oddzielamy rolę (np. wyciąg) od fizycznego endpointu (np. RF433
-            socket:1). Można dodać kolejne kanały i funkcje, ale runtime w tej
-            chwili obsługuje tylko stałą mapę trzech gniazd. Stan bezpieczny
-            wyjścia to OFF.
+            Map each logical output to a physical device. Current firmware uses
+            three fixed RF433 outputs. The safe state is OFF.
           </CardDescription>
         </CardHeader>
         <AppStyled as="CardContent" layout="spaceY4">
@@ -58,13 +58,13 @@ export function IpoOutputsTab({
                     variant="ghost"
                     onClick={() => removeActuator(a.id)}
                   >
-                    Usuń
+                    Remove
                   </Button>
                 </AppStyled>
                 <AppStyled as="div" layout="gridGap3SmGridCols2">
                   <Pick
                     id={a.id + "_role"}
-                    label="Funkcja"
+                    label="Role"
                     value={a.role}
                     options={Object.entries(OUTPUT_ROLES).map(
                       ([value, label]) => option(value, label)
@@ -75,7 +75,7 @@ export function IpoOutputsTab({
                   />
                   <Pick
                     id={a.id + "_device"}
-                    label="Urządzenie fizyczne"
+                    label="Physical device"
                     value={a.device_id}
                     options={outputDevices.map((d) =>
                       option(d.id, d.label + " · " + d.locator)
@@ -124,32 +124,34 @@ export function IpoOutputsTab({
                   </AppFormField>
                 </AppStyled>
                 <AppStyled as="p" layout="textXsTextMutedForeground">
-                  Kanał: {a.channel} · fail-safe OFF · bez bezpośrednich komend
+                  Channel: {a.channel} · fail-safe OFF · no direct commands
                   GPIO/RF
                 </AppStyled>
               </AppStyled>
             ))}
           </AppStyled>
-          <AppStyled as="div" layout="flexFlexWrapItemsEndGap3">
-            <AppStyled as="div" layout="minW48Flex1">
-              <Pick
-                id="new_output_role"
-                label="Funkcja nowego wyjścia"
-                value={newOutputRole}
-                options={Object.entries(OUTPUT_ROLES).map(([value, label]) =>
-                  option(value, label)
-                )}
-                onChange={(value) => setNewOutputRole(value as OutputRole)}
-              />
+          {!hideAdd && (
+            <AppStyled as="div" layout="flexFlexWrapItemsEndGap3">
+              <AppStyled as="div" layout="minW48Flex1">
+                <Pick
+                  id="new_output_role"
+                  label="New output role"
+                  value={newOutputRole}
+                  options={Object.entries(OUTPUT_ROLES).map(([value, label]) =>
+                    option(value, label)
+                  )}
+                  onChange={(value) => setNewOutputRole(value as OutputRole)}
+                />
+              </AppStyled>
+              <Button
+                type="button"
+                disabled={!canAddActuator || outputDevices.length === 0}
+                onClick={addActuator}
+              >
+                Add output
+              </Button>
             </AppStyled>
-            <Button
-              type="button"
-              disabled={!canAddActuator || outputDevices.length === 0}
-              onClick={addActuator}
-            >
-              Dodaj wyjście
-            </Button>
-          </AppStyled>
+          )}
         </AppStyled>
       </Card>
     </>

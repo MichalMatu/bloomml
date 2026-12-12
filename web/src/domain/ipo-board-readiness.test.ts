@@ -1,13 +1,21 @@
 import { describe, expect, it } from "vitest"
-import { assessCrowPanelProfile, MAX_FIRMWARE_IPO_JSON_BYTES } from "./ipo-board-readiness"
-import { assessIpoProfile, createDefaultIpoProfile, createIpoDevice, validateIpoProfile } from "./ipo-profile"
+import {
+  assessCrowPanelProfile,
+  MAX_FIRMWARE_IPO_JSON_BYTES,
+} from "./ipo-board-readiness"
+import {
+  assessIpoProfile,
+  createDefaultIpoProfile,
+  createIpoDevice,
+  validateIpoProfile,
+} from "./ipo-profile"
 
 describe("DeviceProfile v2 / physical CrowPanel admission preview", () => {
   it("reports implemented NVS/readback without promising profile activation", () => {
     const warnings = assessIpoProfile(createDefaultIpoProfile()).join(" ")
-    expect(warnings).toContain("NVS i readback v2")
-    expect(warnings).toContain("aktywacja profilu jest zablokowana")
-    expect(warnings).not.toContain("brak NVS/apply/readback")
+    expect(warnings).toContain("NVS and v2 readback")
+    expect(warnings).toContain("profile activation is locked")
+    expect(warnings).not.toContain("no NVS/apply/readback")
   })
 
   it("admits only the compiled Mint hardware reference, without granting apply", () => {
@@ -58,8 +66,11 @@ describe("DeviceProfile v2 / physical CrowPanel admission preview", () => {
   it("supports future driver descriptions as drafts, not as CrowPanel hardware", () => {
     const p = createDefaultIpoProfile()
     p.devices.push({
-      id: "soil_1", label: "Gleba", driver: "adc.soil",
-      locator: "adc:0", enabled: false,
+      id: "soil_1",
+      label: "Gleba",
+      driver: "adc.soil",
+      locator: "adc:0",
+      enabled: false,
     })
     expect(validateIpoProfile(p)).toEqual([])
     const status = assessCrowPanelProfile(p)
@@ -83,8 +94,14 @@ describe("DeviceProfile v2 / physical CrowPanel admission preview", () => {
     p.devices.push(createIpoDevice("meter_1", "shelly.meter"))
     expect(p.devices[p.devices.length - 1].locator).toBe("shelly:meter_1")
     p.signals.push(
-      { role: "electrical.active_power_w", sources: [{ device_id: "meter_1", channel: "active_power_w" }] },
-      { role: "electrical.energy_wh", sources: [{ device_id: "meter_1", channel: "energy_wh" }] },
+      {
+        role: "electrical.active_power_w",
+        sources: [{ device_id: "meter_1", channel: "active_power_w" }],
+      },
+      {
+        role: "electrical.energy_wh",
+        sources: [{ device_id: "meter_1", channel: "energy_wh" }],
+      }
     )
     expect(validateIpoProfile(p)).toEqual([])
     expect(assessCrowPanelProfile(p).matchesCurrentFirmware).toBe(false)
@@ -97,12 +114,23 @@ describe("DeviceProfile v2 / physical CrowPanel admission preview", () => {
     const p = createDefaultIpoProfile()
     p.devices.push(createIpoDevice("dual_1", "shelly.switch_meter"))
     p.signals.push(
-      { role: "electrical.active_power_w", sources: [{ device_id: "dual_1", channel: "active_power_w" }] },
-      { role: "electrical.energy_wh", sources: [{ device_id: "dual_1", channel: "energy_wh" }] },
+      {
+        role: "electrical.active_power_w",
+        sources: [{ device_id: "dual_1", channel: "active_power_w" }],
+      },
+      {
+        role: "electrical.energy_wh",
+        sources: [{ device_id: "dual_1", channel: "energy_wh" }],
+      }
     )
     p.actuators.push({
-      id: "heater_1", device_id: "dual_1", channel: "switch", role: "heater",
-      safe_state: "off", min_on_ms: 1000, min_off_ms: 1000,
+      id: "heater_1",
+      device_id: "dual_1",
+      channel: "switch",
+      role: "heater",
+      safe_state: "off",
+      min_on_ms: 1000,
+      min_off_ms: 1000,
     })
     expect(validateIpoProfile(p)).toEqual([])
     expect(assessCrowPanelProfile(p).matchesCurrentFirmware).toBe(false)
@@ -125,8 +153,13 @@ describe("DeviceProfile v2 / physical CrowPanel admission preview", () => {
   it("never confuses an arbitrary valid IPO output role with actual RF hardware", () => {
     const p = createDefaultIpoProfile()
     p.actuators.push({
-      id: "heater_1", device_id: "fan_socket", channel: "switch",
-      role: "heater", safe_state: "off", min_on_ms: 120000, min_off_ms: 120000,
+      id: "heater_1",
+      device_id: "fan_socket",
+      channel: "switch",
+      role: "heater",
+      safe_state: "off",
+      min_on_ms: 120000,
+      min_off_ms: 120000,
     })
     expect(validateIpoProfile(p).length).toBeGreaterThan(0) // duplicate physical channel
     const status = assessCrowPanelProfile(p)
@@ -140,14 +173,16 @@ describe("DeviceProfile v2 / physical CrowPanel admission preview", () => {
     expect(validateIpoProfile(p)).toEqual([])
     const status = assessCrowPanelProfile(p)
     expect(status.matchesCurrentFirmware).toBe(false)
-    expect(status.reasons.join(" ")).toContain("80 bajtów")
+    expect(status.reasons.join(" ")).toContain("80 UTF-8 byte")
   })
 
   it("the parser size budget is defined in UTF-8 bytes, not JS UTF-16 chars", () => {
     const p = createDefaultIpoProfile()
     p.devices[0].label = "Wewnątrz — mięta"
     const status = assessCrowPanelProfile(p)
-    expect(status.jsonBytes).toBe(new TextEncoder().encode(JSON.stringify(p)).length)
+    expect(status.jsonBytes).toBe(
+      new TextEncoder().encode(JSON.stringify(p)).length
+    )
     expect(status.applyEnabled).toBe(false)
   })
 })

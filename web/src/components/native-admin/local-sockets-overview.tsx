@@ -1,13 +1,12 @@
 import type { ReactNode } from "react"
 import {
-  AppPage,
-  AppPageHeader,
+  AppStack,
   AppSection,
   AppSectionTitle,
   AppStyled,
 } from "@/components/app-chrome"
 import { Badge } from "@/components/ui/badge"
-import { projectDeviceSections } from "@/domain/native-status-view"
+import { liveOutputSections } from "@/domain/native-overview"
 import type { StatusSection } from "@/domain/native-status-view"
 import { NativeStatusCards } from "./status-cards"
 
@@ -22,29 +21,19 @@ export function LocalSocketsOverview({
   connected: boolean
   children: ReactNode
 }) {
+  const observations = liveOutputSections(sections, currentMeters, connected)
   return (
-    <AppPage width="wide">
-      <AppPageHeader
-        title="Sockets"
-        badges={
-          <Badge variant="outline">{connected ? "Connected" : "Offline"}</Badge>
-        }
-      />
-      {currentMeters.length > 0 && (
-        <AppSection>
-          <AppSectionTitle>Gniazdka Shelly</AppSectionTitle>
-          <AppStyled layout="gridGap4MdGridCols2">
-            <NativeStatusCards sections={currentMeters} />
-          </AppStyled>
-        </AppSection>
-      )}
+    <AppStack>
       <AppSection>
-        <AppSectionTitle>Wyjścia sterownika</AppSectionTitle>
-        <AppStyled layout="gridGap4MdGridCols2">
-          <NativeStatusCards sections={projectDeviceSections(sections, [])} />
+        <AppStyled layout="flexItemsCenterJustifyBetween">
+          <AppSectionTitle>Live observations</AppSectionTitle>
+          <Badge variant="outline">{connected ? "Connected" : "Offline"}</Badge>
+        </AppStyled>
+        <AppStyled layout="gridGap3MdGridCols2">
+          <NativeStatusCards sections={observations} />
         </AppStyled>
       </AppSection>
       {children}
-    </AppPage>
+    </AppStack>
   )
 }

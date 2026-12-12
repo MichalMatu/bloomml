@@ -1,11 +1,13 @@
-import {
-  AppActionRow,
-  AppCardBody,
-  AppMutedText,
-  AppStyled,
-} from "@/components/app-chrome"
+import { AppCardBody, AppMutedText, AppStyled } from "@/components/app-chrome"
+import { RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardAction,
+} from "@/components/ui/card"
 import { wifiModeLabels } from "@/domain/native-network"
 import type { NetworkStatus } from "@/domain/native-network"
 
@@ -36,9 +38,20 @@ export function NetworkStatusCard({
   ]
   const previous = lastStatus?.operation === "saved" ? lastStatus.sta_ip : null
   return (
-    <Card>
+    <Card size="sm">
       <CardHeader>
         <CardTitle>Wi-Fi status</CardTitle>
+        <CardAction>
+          <Button
+            variant="ghost"
+            type="button"
+            size="icon"
+            aria-label="Refresh"
+            onClick={refresh}
+          >
+            <RefreshCw />
+          </Button>
+        </CardAction>
       </CardHeader>
       <CardContent>
         <AppCardBody variant="stack">
@@ -52,11 +65,6 @@ export function NetworkStatusCard({
               </AppStyled>
             ))}
           </dl>
-          <AppActionRow>
-            <Button variant="outline" type="button" onClick={refresh}>
-              Refresh
-            </Button>
-          </AppActionRow>
           {previous && (
             <AppMutedText>
               Last confirmed station address:{" "}

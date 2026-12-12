@@ -29,6 +29,8 @@ import { option } from "./select-option"
 
 export function IpoDevicesTab({
   devices,
+  driverIds = DRIVER_IDS,
+  title = "Devices",
   newDriver,
   setNewDriver,
   canAddDevice,
@@ -36,8 +38,12 @@ export function IpoDevicesTab({
   changeDevice,
   deviceIsUsed,
   removeDevice,
+  hideAdd = false,
 }: {
+  hideAdd?: boolean
   devices: readonly Device[]
+  driverIds?: readonly DriverId[]
+  title?: string
   newDriver: DriverId
   setNewDriver: (driver: DriverId) => void
   canAddDevice: boolean
@@ -50,20 +56,19 @@ export function IpoDevicesTab({
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Lista urządzeń</CardTitle>
+          <CardTitle>{title}</CardTitle>
           <CardDescription>
-            Dowolne instancje z katalogu driverów, każde z własnym ID, adresem i
-            kanałami. „Driver obecny” nie oznacza obsługi dynamicznego profilu w
-            ESP32.
+            Devices from the driver catalog. Driver availability does not imply
+            live profile activation.
           </CardDescription>
         </CardHeader>
         <AppStyled as="CardContent" layout="spaceY4">
           <AppStyled as="div" layout="gridGap3LgGridCols2">
             {devices.map((d) => {
               const driver = DRIVER_CATALOG[d.driver]
-              const mode = driver.channels.some((c) => c.direction === "input")
-                ? "INPUT"
-                : "OUTPUT"
+              const mode = driver.channels.some((c) => c.direction === "output")
+                ? "OUTPUT"
+                : "INPUT"
               return (
                 <AppStyled
                   key={d.id}
@@ -82,7 +87,7 @@ export function IpoDevicesTab({
                     </AppStyled>
                     <AppStyled as="div" layout="flexItemsCenterGap2">
                       <Switch
-                        aria-label={"Aktywne: " + d.id}
+                        aria-label={"Enabled: " + d.id}
                         checked={d.enabled}
                         onCheckedChange={(checked) =>
                           changeDevice(d.id, { enabled: checked })
@@ -92,25 +97,25 @@ export function IpoDevicesTab({
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
                             <Button type="button" variant="ghost">
-                              Usuń
+                              Remove
                             </Button>
                           </AlertDialogTrigger>
                           <AlertDialogContent>
                             <AlertDialogHeader>
                               <AlertDialogTitle>
-                                Usunąć urządzenie?
+                                Remove device?
                               </AlertDialogTitle>
                               <AlertDialogDescription>
-                                {d.label} · Usunięcie obejmie zależne powiązania
-                                sygnałów, wyjść i procesów wyłącznie w szkicu.
+                                {d.label} · Removes related signals, outputs and
+                                process links from the draft only.
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
-                              <AlertDialogCancel>Anuluj</AlertDialogCancel>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
                               <AlertDialogAction
                                 onClick={() => removeDevice(d.id)}
                               >
-                                Usuń urządzenie
+                                Remove device
                               </AlertDialogAction>
                             </AlertDialogFooter>
                           </AlertDialogContent>
@@ -121,7 +126,7 @@ export function IpoDevicesTab({
                           variant="ghost"
                           onClick={() => removeDevice(d.id)}
                         >
-                          Usuń
+                          Remove
                         </Button>
                       )}
                     </AppStyled>
@@ -129,11 +134,11 @@ export function IpoDevicesTab({
                   <AppStyled as="p" layout="textSmFontMedium">
                     {driver.label} ·{" "}
                     {driver.status === "proposed"
-                      ? "driver planowany"
-                      : "driver w firmware"}
+                      ? "planned driver"
+                      : "driver in firmware"}
                   </AppStyled>
                   <AppStyled as="div" layout="gridGap3SmGridCols2">
-                    <AppFormField label="Nazwa" htmlFor={d.id + "_label"}>
+                    <AppFormField label="Name" htmlFor={d.id + "_label"}>
                       <Input
                         id={d.id + "_label"}
                         value={d.label}
@@ -143,7 +148,7 @@ export function IpoDevicesTab({
                       />
                     </AppFormField>
                     <AppFormField
-                      label="Adres / identyfikator"
+                      label="Address / identifier"
                       htmlFor={d.id + "_locator"}
                     >
                       <Input
@@ -156,7 +161,7 @@ export function IpoDevicesTab({
                     </AppFormField>
                   </AppStyled>
                   <AppStyled as="p" layout="textXsTextMutedForeground">
-                    Kanały:{" "}
+                    Channels:{" "}
                     {driver.channels
                       .map((c) => c.id + " [" + c.unit + "]")
                       .join(", ")}
@@ -165,28 +170,34 @@ export function IpoDevicesTab({
               )
             })}
           </AppStyled>
-          <AppStyled as="div" layout="flexFlexWrapItemsEndGap3">
-            <AppStyled as="div" layout="minW64Flex1">
-              <Pick
-                id="add_driver"
-                label="Nowe urządzenie · typ drivera"
-                value={newDriver}
-                onChange={(v) => setNewDriver(v as DriverId)}
-                options={DRIVER_IDS.map((id) =>
-                  option(
-                    id,
-                    DRIVER_CATALOG[id].label +
-                      (DRIVER_CATALOG[id].status === "proposed"
-                        ? " · planowany"
-                        : "")
-                  )
-                )}
-              />
+          {!hideAdd && (
+            <AppStyled as="div" layout="flexFlexWrapItemsEndGap3">
+              <AppStyled as="div" layout="minW64Flex1">
+                <Pick
+                  id="add_driver"
+                  label="Device type"
+                  value={newDriver}
+                  onChange={(v) => setNewDriver(v as DriverId)}
+                  options={driverIds.map((id) =>
+                    option(
+                      id,
+                      DRIVER_CATALOG[id].label +
+                        (DRIVER_CATALOG[id].status === "proposed"
+                          ? " · planned"
+                          : "")
+                    )
+                  )}
+                />
+              </AppStyled>
+              <Button
+                type="button"
+                disabled={!canAddDevice}
+                onClick={addDevice}
+              >
+                Add device
+              </Button>
             </AppStyled>
-            <Button type="button" disabled={!canAddDevice} onClick={addDevice}>
-              Dodaj urządzenie
-            </Button>
-          </AppStyled>
+          )}
         </AppStyled>
       </Card>
     </>

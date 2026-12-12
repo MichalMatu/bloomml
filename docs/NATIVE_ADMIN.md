@@ -17,6 +17,37 @@ unless explicitly reopened; their existing compile-only guards remain unchanged.
 
 Stabilization is CLOSED_SCOPED. The retained 90% BLE firmware passed the latest bounded integrated read-only test. Current UX source includes accumulated Shelly kWh formatting; it has not been embedded in a new firmware image. Further UX paused pending [ML-first backend convergence](ML_FIRST_CONTRACT.md); preserve preview; no repeat of blocked N3/IPO or BLE UI work. Historical sections are evidence, not active plans.
 
+## Native admin release synchronization — 2026-12-12
+
+The accepted React/shadcn sidebar (Dashboard, Input, Processing, Output, Safety,
+Network, Diagnostics, Profile) is the same native entry for the local Vite
+preview and the embedded ESP32 panel. Preserve its shared theme and layout.
+The existing Diagnostics page shows the firmware Git SHA, panel and controller
+frontend source fingerprints, package manifest SHA-256, and source match status.
+The read-only GET /api/v1/release uses the existing HTTP listener and preview
+allowlist, with no additional control authority. Unavailable identity is not a
+match. Fingerprints include current tracked and non-ignored web inputs; restart
+or reload the development preview when needed.
+
+Build a fresh isolated native admin dist from the exact clean candidate, then
+package it with the existing packager and explicit --verify-source. A stale
+dist is rejected; the release installer independently checks the candidate
+source fingerprint and embedded package identities. The rollback package may
+predate this metadata. Do not copy a previous firmware's WWW package into a new
+candidate. Preserve the existing eight-resource inventory and byte budgets.
+
+Offline evidence: [baseline](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-native-admin-sync-baseline-20261212-v1.json),
+[browser triage](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-native-admin-sync-browser-triage-20261212-v1.json),
+[dashboard correction](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-native-admin-sync-dashboard-repair-20261212-v2.json),
+[release identity](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-native-admin-sync-provenance-repair-20261212-v1.json).
+Baseline 100 targeted frontend tests, six browser scenarios, 32 layout cells;
+release identity 24 targeted frontend tests, 18 Python tests, real old bundle
+rejected, desktop/mobile diagnostics and 32 layout cells passed. This is
+software evidence only. Exact publication, app-only firmware admission and
+live desktop/mobile acceptance remain separate gates. H1 PARTIAL, H2/H3 NOT
+ADMITTED, IPO CLOSED, Rule authoritative and ML Shadow; no physical output or
+V3 NVS write authority is added.
+
 ## Local development preview with real readings — 2026-12-09
 
 The current MVP layout is accepted as a basis for further development. To develop

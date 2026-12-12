@@ -1,0 +1,397 @@
+import { useState } from "react"
+import { Plug, Pencil, Plus, Trash2 } from "lucide-react"
+import {
+  AppNavbarActions,
+  AppFormField,
+  AppStack,
+  AppStyled,
+} from "@/components/app-chrome"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardAction,
+  CardContent,
+} from "@/components/ui/card"
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+  SheetBody,
+  SheetFooter,
+  SheetTrigger,
+} from "@/components/ui/sheet"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { DRIVER_CATALOG, OUTPUT_ROLES } from "@/domain/ipo-catalog"
+import type { DriverId, OutputRole } from "@/domain/ipo-catalog"
+import {
+  createIpoDevice,
+  MAX_IPO_DEVICES,
+  MAX_IPO_ACTUATORS,
+} from "@/domain/ipo-profile"
+import type { Device, IpoProfileV2 } from "@/domain/ipo-profile"
+import {
+  draftOutputDevices,
+  outputDrivers,
+  outputMinSeconds,
+} from "@/domain/ipo-output-settings"
+import type { OutputSettings } from "@/domain/ipo-output-settings"
+import { SensorSelect } from "./sensor-select"
+
+type Save = (id: string | null, settings: OutputSettings) => string | null
+type Props = { profile: IpoProfileV2; save: Save; remove: (id: string) => void }
+
+function OutputForm({
+  profile,
+  device,
+  save,
+  close,
+}: {
+  profile: IpoProfileV2
+  device?: Device
+  save: Save
+  close: () => void
+}) {
+  const mapping = device
+    ? profile.actuators.find((a) => a.device_id === device.id)
+    : undefined
+  const [driver, setDriver] = useState<DriverId>(
+    device?.driver ?? "rf433.binary_socket"
+  )
+  const [name, setName] = useState(
+    device?.label ?? DRIVER_CATALOG[driver].label
+  )
+  const [locator, setLocator] = useState(
+    device?.locator ?? createIpoDevice("device", driver).locator
+  )
+  const [enabled, setEnabled] = useState(device?.enabled ?? true)
+  const [role, setRole] = useState<OutputRole>(mapping?.role ?? "exhaust_fan")
+  const [minOn, setMinOn] = useState(
+    String(mapping ? mapping.min_on_ms / 1000 : outputMinSeconds(role))
+  )
+  const [minOff, setMinOff] = useState(
+    String(mapping ? mapping.min_off_ms / 1000 : outputMinSeconds(role))
+  )
+  const [error, setError] = useState<string | null>(null)
+  const id = device?.id ?? "new-output"
+  const multiple =
+    device &&
+    profile.actuators.filter((a) => a.device_id === device.id).length > 1
+  return (
+    <>
+      <SheetBody>
+        <AppStack>
+          {!device && (
+            <AppStack gap="sm">
+              <AppStyled as="p" layout="textSmFontMedium">
+                Device type
+              </AppStyled>
+              <SensorSelect
+                label="Device type"
+                value={driver}
+                options={outputDrivers.map((d) => ({
+                  value: d,
+                  label:
+                    DRIVER_CATALOG[d].label +
+                    (DRIVER_CATALOG[d].status === "proposed"
+                      ? " · planned"
+                      : ""),
+                }))}
+                change={(value) => {
+                  const next = value as DriverId
+                  setDriver(next)
+                  setName(DRIVER_CATALOG[next].label)
+                  setLocator(
+                    next === "shelly.switch_meter"
+                      ? ""
+                      : createIpoDevice("device", next).locator
+                  )
+                }}
+              />
+            </AppStack>
+          )}
+          <AppFormField label="Name" htmlFor={id + "-label"}>
+            <Input
+              id={id + "-label"}
+              maxLength={80}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </AppFormField>
+          <AppFormField label="Address" htmlFor={id + "-locator"}>
+            <Input
+              id={id + "-locator"}
+              value={locator}
+              onChange={(e) => setLocator(e.target.value)}
+            />
+          </AppFormField>
+          <AppStyled layout="flexItemsCenterJustifyBetween">
+            <label htmlFor={id + "-enabled"}>Enabled</label>
+            <Switch
+              id={id + "-enabled"}
+              checked={enabled}
+              onCheckedChange={setEnabled}
+            />
+          </AppStyled>
+          <AppStack gap="sm">
+            <AppStyled as="p" layout="textSmFontMedium">
+              Role
+            </AppStyled>
+            <SensorSelect
+              label="Output role"
+              value={role}
+              options={Object.entries(OUTPUT_ROLES).map(([value, label]) => ({
+                value,
+                label,
+              }))}
+              change={(value) => {
+                const next = value as OutputRole
+                setRole(next)
+                if (!mapping) {
+                  setMinOn(String(outputMinSeconds(next)))
+                  setMinOff(String(outputMinSeconds(next)))
+                }
+              }}
+            />
+          </AppStack>
+          <AppStyled layout="gridGap3SmGridCols2">
+            <AppFormField label="Minimum ON (s)" htmlFor={id + "-on"}>
+              <Input
+                id={id + "-on"}
+                type="number"
+                min={0}
+                max={3600}
+                step="any"
+                value={minOn}
+                onChange={(e) => setMinOn(e.target.value)}
+              />
+            </AppFormField>
+            <AppFormField label="Minimum OFF (s)" htmlFor={id + "-off"}>
+              <Input
+                id={id + "-off"}
+                type="number"
+                min={0}
+                max={3600}
+                step="any"
+                value={minOff}
+                onChange={(e) => setMinOff(e.target.value)}
+              />
+            </AppFormField>
+          </AppStyled>
+          <AppStyled as="p" layout="textXsTextMutedForeground">
+            Fail-safe OFF ·{" "}
+            {DRIVER_CATALOG[driver].status === "proposed"
+              ? "Planned driver"
+              : "Draft mapping"}
+          </AppStyled>
+          {multiple && (
+            <p role="alert">
+              Multiple mappings need review in the legacy editor.
+            </p>
+          )}
+          {error && <p role="alert">{error}</p>}
+        </AppStack>
+      </SheetBody>
+      <SheetFooter>
+        <Button
+          disabled={
+            !name.trim() ||
+            !locator.trim() ||
+            !minOn.trim() ||
+            !minOff.trim() ||
+            multiple
+          }
+          onClick={() => {
+            const message = save(device?.id ?? null, {
+              driver,
+              label: name,
+              locator,
+              enabled,
+              role,
+              minOn: Number(minOn),
+              minOff: Number(minOff),
+            })
+            if (message) setError(message)
+            else close()
+          }}
+        >
+          {device ? "Save" : "Add output"}
+        </Button>
+      </SheetFooter>
+    </>
+  )
+}
+function OutputSheet({
+  profile,
+  device,
+  save,
+}: {
+  profile: IpoProfileV2
+  device?: Device
+  save: Save
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        {device ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={"Edit " + device.label}
+          >
+            <Pencil />
+          </Button>
+        ) : (
+          <Button
+            disabled={
+              profile.devices.length >= MAX_IPO_DEVICES ||
+              profile.actuators.length >= MAX_IPO_ACTUATORS
+            }
+          >
+            <Plus />
+            Add output
+          </Button>
+        )}
+      </SheetTrigger>
+      <SheetContent>
+        <SheetHeader>
+          <SheetTitle>{device ? "Edit output" : "Add output"}</SheetTitle>
+          <SheetDescription>
+            Changes are saved to the draft only.
+          </SheetDescription>
+        </SheetHeader>
+        {open && (
+          <OutputForm
+            profile={profile}
+            device={device}
+            save={save}
+            close={() => setOpen(false)}
+          />
+        )}
+      </SheetContent>
+    </Sheet>
+  )
+}
+function OutputCard({
+  device,
+  profile,
+  save,
+  remove,
+}: { device: Device } & Props) {
+  const mappings = profile.actuators.filter((a) => a.device_id === device.id)
+  const count = profile.links.filter((l) =>
+    mappings.some((a) => a.id === l.actuator_id)
+  ).length
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle>
+          <AppStyled layout="flexItemsCenterGap2">
+            <Plug size={16} />
+            <span>{device.label}</span>
+          </AppStyled>
+        </CardTitle>
+        <CardAction>
+          <AppStyled layout="flexItemsCenterGap2">
+            <OutputSheet profile={profile} device={device} save={save} />
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={"Remove " + device.label}
+                >
+                  <Trash2 />
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Remove output?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Removes the device and its links from the draft. The
+                    controller is unchanged.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => remove(device.id)}>
+                    Remove
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </AppStyled>
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        <AppStack gap="sm">
+          <AppStyled layout="flexItemsCenterJustifyBetween">
+            <AppStyled as="span" layout="textSmFontSemibold">
+              {mappings.map((a) => OUTPUT_ROLES[a.role]).join(", ") ||
+                "Unassigned"}
+            </AppStyled>
+            <AppStyled as="span" layout="textSmFontSemibold">
+              {device.enabled ? "Enabled" : "Disabled"}
+            </AppStyled>
+          </AppStyled>
+          <AppStyled layout="flexItemsCenterJustifyBetween">
+            <AppStyled as="span" layout="textXsTextMutedForeground">
+              {device.locator}
+            </AppStyled>
+            <AppStyled as="span" layout="textXsTextMutedForeground">
+              {count} {count === 1 ? "link" : "links"}
+            </AppStyled>
+          </AppStyled>
+          <AppStyled layout="flexItemsCenterJustifyBetween">
+            <AppStyled as="span" layout="textXsTextMutedForeground">
+              {DRIVER_CATALOG[device.driver].status === "proposed"
+                ? "Planned"
+                : "Draft"}
+            </AppStyled>
+            <AppStyled as="span" layout="textXsTextMutedForeground">
+              {mappings.length === 1
+                ? "ON / OFF min. " +
+                  mappings[0].min_on_ms / 1000 +
+                  " / " +
+                  mappings[0].min_off_ms / 1000 +
+                  " s"
+                : "Fail-safe OFF"}
+            </AppStyled>
+          </AppStyled>
+        </AppStack>
+      </CardContent>
+    </Card>
+  )
+}
+export function NativeOutputCards(props: Props) {
+  const devices = draftOutputDevices(props.profile)
+  return (
+    <AppStack>
+      <AppNavbarActions page="output">
+        <OutputSheet profile={props.profile} save={props.save} />
+      </AppNavbarActions>
+      <AppStyled layout="gridGap3MdGridCols2">
+        {devices.map((device) => (
+          <OutputCard key={device.id} device={device} {...props} />
+        ))}
+      </AppStyled>
+      {!devices.length && <p>No outputs configured.</p>}
+    </AppStack>
+  )
+}

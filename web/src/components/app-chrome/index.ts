@@ -31,3 +31,5 @@ export { AppErrorList } from "./errors"
 export { AppStyled } from "./styled"
 export { AppDashboardShell } from "./dashboard-shell"
 export type { DashboardPage } from "./dashboard-shell"
+
+export { AppNavbarActions } from "./navbar-context"

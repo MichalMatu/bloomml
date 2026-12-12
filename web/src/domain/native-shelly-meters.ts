@@ -1,13 +1,13 @@
 import { withNativeRequestTimeout } from "./native-request-timeout"
 import type { StatusSection } from "./native-status-view"
 
-const unavailable = "Niedostępne"
+const unavailable = "Unavailable"
 const fields = [
-  ["power_w", "Moc", "W"],
-  ["voltage_v", "Napięcie", "V"],
-  ["current_a", "Prąd", "A"],
-  ["energy_wh", "Energia łącznie", "kWh"],
-  ["temperature_c", "Temperatura", "°C"],
+  ["power_w", "Power", "W"],
+  ["voltage_v", "Voltage", "V"],
+  ["current_a", "Current", "A"],
+  ["energy_wh", "Total energy", "kWh"],
+  ["temperature_c", "Temperature", "°C"],
 ] as const
 
 function record(value: unknown): Record<string, unknown> {
@@ -42,9 +42,9 @@ export function projectShellyMeters(value: unknown): StatusSection[] {
     return {
       title: "Shelly " + (index + 1),
       rows: [
-        { label: "Stan odczytu", value: fresh ? "Dostępny" : unavailable },
+        { label: "Read status", value: fresh ? "Available" : unavailable },
         {
-          label: "Przekaźnik",
+          label: "Relay",
           value: fresh ? (channel.output ? "ON" : "OFF") : unavailable,
         },
         ...fields.map(([key, label, unit]) => {
@@ -62,7 +62,7 @@ export function projectShellyMeters(value: unknown): StatusSection[] {
                 ? (key === "energy_wh"
                     ? measurement / 1000
                     : measurement
-                  ).toLocaleString("pl-PL", {
+                  ).toLocaleString("en-GB", {
                     maximumFractionDigits: 3,
                   }) +
                   " " +

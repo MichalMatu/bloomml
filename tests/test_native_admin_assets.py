@@ -70,7 +70,6 @@ def test_refuses_existing_or_nested_destination(source, tmp_path):
         assets.package(source, tmp_path)
 
 
-
 def test_embed_exact_deterministic_payloads(source, tmp_path):
     packed = tmp_path / "packed"
     manifest = assets.package(source, packed)
@@ -91,3 +90,20 @@ def test_embed_exact_deterministic_payloads(source, tmp_path):
     (packed / manifest["assets"][0]["path"]).write_bytes(b"tampered")
     with pytest.raises(ValueError, match="changed"):
         assets.emit_cpp(packed, manifest, tmp_path / "bad.cpp")
+
+
+def test_source_provenance_and_stale_bundle_rejection(source, tmp_path):
+    fingerprint = "b" * 64
+    (source / "native-admin.html").write_text(
+        f'<meta name="bloomml-frontend-source" content="{fingerprint}">'
+    )
+    with pytest.raises(ValueError, match="frontend source mismatch"):
+        assets.package(source, tmp_path / "stale", expected_source="a" * 64)
+    assert not (tmp_path / "stale").exists()
+    packed = tmp_path / "packed"
+    manifest = assets.package(source, packed, expected_source=fingerprint)
+    assert manifest["frontend_source_sha256"] == fingerprint
+    cpp = tmp_path / "bundle.cpp"
+    assets.emit_cpp(packed, manifest, cpp)
+    assert fingerprint in cpp.read_text()
+    assert hashlib.sha256((packed / "manifest.json").read_bytes()).hexdigest() in cpp.read_text()

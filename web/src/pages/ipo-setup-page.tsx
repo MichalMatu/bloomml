@@ -1,357 +1,161 @@
-import { useMemo, useRef, useState } from "react"
-import type { ReactNode } from "react"
-import { IPO_SECTION_LABELS } from "@/config/ipo-sections"
-import type { IpoSection } from "@/config/ipo-sections"
+import { Plus } from "lucide-react"
 import {
-  removeDraftDevice,
-  updateDraftSignalSource,
-  removeDraftActuator,
-  removeDraftProcessLinks,
-  removeDraftLink,
-} from "@/domain/ipo-draft-graph"
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+  SheetBody,
+  SheetFooter,
+  SheetTrigger,
+} from "@/components/ui/sheet"
+import { Pick } from "@/components/ipo-editor/pick"
+import { option } from "@/components/ipo-editor/select-option"
+import { PROCESS_KIND_IDS } from "@/domain/ipo-catalog"
+import type { ReactNode } from "react"
+import { IPO_GROUP_LABELS, IPO_SECTION_LABELS } from "@/config/ipo-sections"
+import type { IpoGroup, IpoSection } from "@/config/ipo-sections"
 import { IpoOutputsTab } from "@/components/ipo-editor/outputs-tab"
 import { IpoProcessesTab } from "@/components/ipo-editor/processes-tab"
 import { IpoTargetsTab } from "@/components/ipo-editor/targets-tab"
 import { IpoValidationTab } from "@/components/ipo-editor/validation-tab"
+import { NativeInputCards } from "@/components/native-admin/input-cards"
+import { NativeProcessCards } from "@/components/native-admin/process-cards"
+import { NativeOutputCards } from "@/components/native-admin/output-cards"
 import { IpoDevicesTab } from "@/components/ipo-editor/devices-tab"
 import { IpoSignalsTab } from "@/components/ipo-editor/signals-tab"
 import {
   AppActionRow,
+  AppNavbarActions,
   AppPage,
   AppPageFooter,
   AppPageHeader,
   AppTabsList,
   AppStyled,
+  AppStack,
 } from "@/components/app-chrome"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsTrigger, TabsContent } from "@/components/ui/tabs"
-import {
-  DRIVER_CATALOG,
-  EFFECT_ROLE,
-  PROCESS_CATALOG,
-} from "@/domain/ipo-catalog"
-import type {
-  DriverId,
-  OutputRole,
-  ProcessKind,
-  SignalRole,
-} from "@/domain/ipo-catalog"
-import {
-  assessIpoProfile,
-  createDefaultIpoProfile,
-  createIpoDevice,
-  outputChannels,
-  readIpoDraftFile,
-  validateIpoProfile,
-} from "@/domain/ipo-profile"
-import type {
-  Actuator,
-  Device,
-  IpoProfileV2,
-  Process,
-  ProcessLink,
-  Targets,
-} from "@/domain/ipo-profile"
-import { assessCrowPanelProfile } from "@/domain/ipo-board-readiness"
 import { navigate, ROUTES } from "@/lib/routing"
 
-const idFromCount = (prefix: string, ids: readonly string[]): string => {
-  let n = 1
-  while (ids.includes(prefix + n)) n += 1
-  return prefix + n
-}
+import { useState } from "react"
+import type { StatusSection } from "@/domain/native-status-view"
+import { useIpoEditor } from "@/hooks/use-ipo-editor"
+import { DRIVER_IDS, PROCESS_CATALOG } from "@/domain/ipo-catalog"
+import type { DriverId, ProcessKind } from "@/domain/ipo-catalog"
+import type { Device } from "@/domain/ipo-profile"
 
 export function IpoSetupPage({
   showResearchLinks = true,
   section,
-}: { showResearchLinks?: boolean; section?: IpoSection } = {}) {
-  const [profile, setProfile] = useState<IpoProfileV2>(createDefaultIpoProfile)
-  const [newDriver, setNewDriver] = useState<DriverId>("rf433.binary_socket")
-  const [newOutputRole, setNewOutputRole] = useState<OutputRole>("exhaust_fan")
-  const [newProcessKind, setNewProcessKind] =
-    useState<ProcessKind>("circulation")
-  const [newLinkProcess, setNewLinkProcess] = useState("temperature")
-  const [newLinkOutput, setNewLinkOutput] = useState("exhaust")
-  const [message, setMessage] = useState<string | null>(null)
-  const [importErrors, setImportErrors] = useState<string[]>([])
-  const inputFile = useRef<HTMLInputElement>(null)
-  const errors = useMemo(() => validateIpoProfile(profile), [profile])
-  const warnings = useMemo(() => assessIpoProfile(profile), [profile])
-  const valid = errors.length === 0
-  const firmwareReadiness = useMemo(
-    () => assessCrowPanelProfile(profile),
-    [profile]
-  )
+  nativeGroup,
+  liveOverview,
+  liveBle = false,
+  activeProfileEvidence,
+  controllerSections = [],
+}: {
+  showResearchLinks?: boolean
+  section?: IpoSection
+  nativeGroup?: IpoGroup
+  liveOverview?: ReactNode
+  liveBle?: boolean
+  activeProfileEvidence?: string
+  controllerSections?: readonly StatusSection[]
+} = {}) {
+  const {
+    profile,
+    storageLabel,
+    newDriver,
+    setNewDriver,
+    newOutputRole,
+    setNewOutputRole,
+    newProcessKind,
+    setNewProcessKind,
+    newLinkProcess,
+    setNewLinkProcess,
+    newLinkOutput,
+    setNewLinkOutput,
+    message,
+    importErrors,
+    inputFile,
+    errors,
+    warnings,
+    valid,
+    firmwareReadiness,
+    inputDevices,
+    outputDevices,
+    canAddDevice,
+    canAddActuator,
+    canAddProcess,
+    canAddLink,
+    changeDevice,
+    changeActuator,
+    changeProcess,
+    addDevice,
+    deviceIsUsed,
+    removeDevice,
+    updateSource,
+    addActuator,
+    saveOutputSettings,
+    removeActuator,
+    addProcess,
+    removeProcess,
+    candidateEffect,
+    linkProcessOutput,
+    changeProcessInput,
+    addLink,
+    removeLink,
+    changeProfileId,
+    resetProfile,
+    updateControl,
+    updateTarget,
+    importFile,
+    downloadDraft,
+    addOnboardSensor,
+    changeBoardAssignment,
+    addBleSensor,
+    saveSensorSettings,
+    changeSensorAssignment,
+  } = useIpoEditor(showResearchLinks)
+  // One draft owner, different compositions; do not fork the profile or its actions.
 
-  const inputDevices = profile.devices.filter((d) =>
-    DRIVER_CATALOG[d.driver].channels.some((c) => c.direction === "input")
-  )
-  const outputDevices = profile.devices.filter((d) =>
-    DRIVER_CATALOG[d.driver].channels.some((c) => c.direction === "output")
-  )
-  const canAddDevice = profile.devices.length < 24
-  const canAddActuator = profile.actuators.length < 24
-  const canAddProcess = profile.processes.length < 16
-  const canAddLink = profile.links.length < 48
-
-  function changeDevice(id: string, patch: Partial<Device>) {
-    setProfile((previous) => ({
-      ...previous,
-      devices: previous.devices.map((d) =>
-        d.id === id ? { ...d, ...patch } : d
-      ),
-    }))
-    setMessage(null)
-  }
-  function changeActuator(id: string, patch: Partial<Actuator>) {
-    setProfile((previous) => ({
-      ...previous,
-      actuators: previous.actuators.map((a) =>
-        a.id === id ? { ...a, ...patch } : a
-      ),
-    }))
-    setMessage(null)
-  }
-  function changeProcess(id: string, patch: Partial<Process>) {
-    setProfile((previous) => ({
-      ...previous,
-      processes: previous.processes.map((p) =>
-        p.id === id ? { ...p, ...patch } : p
-      ),
-    }))
-    setMessage(null)
-  }
-  function addDevice() {
-    if (!canAddDevice) return
-    const id = idFromCount(
-      "device_",
-      profile.devices.map((d) => d.id)
-    )
-    const created = createIpoDevice(id, newDriver)
-    setProfile((previous) => ({
-      ...previous,
-      devices: [...previous.devices, created],
-    }))
-    setMessage(
-      "Dodano urządzenie. Sprawdź adres; nowe urządzenia wymagają implementacji adaptera firmware."
-    )
-  }
-  function deviceIsUsed(id: string) {
-    return (
-      profile.signals.some((signal) =>
-        signal.sources.some((source) => source.device_id === id)
-      ) || profile.actuators.some((actuator) => actuator.device_id === id)
-    )
-  }
-  function removeDevice(id: string) {
-    setProfile((previous) => removeDraftDevice(previous, id))
-    setMessage("Usunięto urządzenie i zależne powiązania wyłącznie ze szkicu.")
-  }
-  function updateSource(role: SignalRole, priority: number, selected: string) {
-    setProfile((previous) =>
-      updateDraftSignalSource(previous, role, priority, selected)
-    )
-    setMessage(null)
-  }
-  function addActuator() {
-    if (!canAddActuator || outputDevices.length === 0) return
-    const used = new Set(
-      profile.actuators.map((a) => a.device_id + "|" + a.channel)
-    )
-    const device = outputDevices.find((d) =>
-      outputChannels(d.driver).some(
-        (channel) => !used.has(d.id + "|" + channel)
-      )
-    )
-    if (!device) {
-      setMessage(
-        "Nie ma wolnego kanału wyjściowego. Dodaj urządzenie wykonawcze."
-      )
-      return
-    }
-    const channel = outputChannels(device.driver).find(
-      (c) => !used.has(device.id + "|" + c)
-    )
-    if (!channel) return
-    const item: Actuator = {
-      id: idFromCount(
-        "output_",
-        profile.actuators.map((a) => a.id)
-      ),
-      device_id: device.id,
-      channel,
-      role: newOutputRole,
-      safe_state: "off",
-      min_on_ms: 0,
-      min_off_ms: 0,
-    }
-    setProfile((previous) => ({
-      ...previous,
-      actuators: [...previous.actuators, item],
-    }))
-    setMessage(
-      "Dodano logiczne wyjście. Wybierz rolę i czas minimum; nie zmienia to fizycznych wyjść."
-    )
-  }
-  function removeActuator(id: string) {
-    setProfile((previous) => removeDraftActuator(previous, id))
-    setMessage("Usunięto logiczne wyjście wraz z jego powiązaniami.")
-  }
-  function addProcess() {
-    if (!canAddProcess) return
-    if (
-      newProcessKind === "co2_safety" &&
-      profile.processes.some((p) => p.kind === "co2_safety")
-    )
-      return
-    const created: Process = {
-      id: idFromCount(
-        "process_",
-        profile.processes.map((p) => p.id)
-      ),
-      kind: newProcessKind,
-      enabled: true,
-    }
-    setProfile((previous) => ({
-      ...previous,
-      processes: [...previous.processes, created],
-    }))
-    setMessage(
-      "Dodano proces do szkicu IPO. Obsługa nowych procesów w firmware wymaga implementacji."
-    )
-  }
-  function removeProcess(id: string) {
-    const process = profile.processes.find((p) => p.id === id)
-    if (!process || PROCESS_CATALOG[process.kind].protected) return
-    setProfile((previous) => removeDraftProcessLinks(previous, id))
-    setMessage("Usunięto proces i jego połączenia.")
-  }
-  const linkProcess = profile.processes.find((p) => p.id === newLinkProcess)
-  const linkActuator = profile.actuators.find((a) => a.id === newLinkOutput)
-  const candidateEffect =
-    linkProcess && linkActuator
-      ? PROCESS_CATALOG[linkProcess.kind].effects.find(
-          (effect) => EFFECT_ROLE[effect] === linkActuator.role
-        )
-      : undefined
-  function addLink() {
-    if (!candidateEffect || !canAddLink || !linkProcess || !linkActuator) return
-    const created: ProcessLink = {
-      process_id: linkProcess.id,
-      actuator_id: linkActuator.id,
-      effect: candidateEffect,
-    }
-    if (
-      profile.links.some(
-        (l) =>
-          l.process_id === created.process_id &&
-          l.actuator_id === created.actuator_id &&
-          l.effect === created.effect
-      )
-    ) {
-      setMessage("To połączenie już istnieje.")
-      return
-    }
-    setProfile((previous) => ({
-      ...previous,
-      links: [...previous.links, created],
-    }))
-    setMessage(
-      "Dodano powiązanie. Ostateczne żądania muszą przechodzić przez OutputSupervisor."
-    )
-  }
-  function removeLink(index: number) {
-    setProfile((previous) => removeDraftLink(previous, index))
-  }
-  function changeProfileId(id: string) {
-    setProfile((p) => ({ ...p, profile_id: id }))
-    setMessage(null)
-  }
-  function resetProfile() {
-    setProfile(createDefaultIpoProfile())
-    setImportErrors([])
-    setMessage("Przywrócono przykładowy profil Mint IPO v2.")
-  }
-  function updateControl(patch: Partial<IpoProfileV2["control"]>) {
-    setProfile((previous) => ({
-      ...previous,
-      control: { ...previous.control, ...patch },
-    }))
-    setMessage(null)
-  }
-  function updateTarget(
-    period: "day" | "night",
-    field: keyof Targets,
-    value: number | boolean
+  function devicePanel(
+    devices: readonly Device[],
+    driverIds: readonly DriverId[] = DRIVER_IDS,
+    title?: string
   ) {
-    setProfile((previous) => ({
-      ...previous,
-      control: {
-        ...previous.control,
-        targets: {
-          ...previous.control.targets,
-          [period]: {
-            ...previous.control.targets[period],
-            [field]: value,
-            ...(field === "co2_enabled" ? { co2_ppm: value ? 900 : 0 } : {}),
-          },
-        },
-      },
-    }))
-    setMessage(null)
-  }
-  async function importFile(file: File) {
-    const imported = await readIpoDraftFile(file)
-    if (!imported.success) {
-      setImportErrors(imported.errors)
-      setMessage(
-        "Import odrzucony. Obsługiwane są wyłącznie profile v2 i jawna migracja v1."
-      )
-      return
-    }
-    setProfile(imported.profile)
-    setImportErrors([])
-    setMessage(
-      imported.migrated
-        ? "Zaimportowano v1 i jawnie przekonwertowano na szkic IPO v2. Zweryfikuj nowe powiązania."
-        : "Zaimportowano szkic IPO v2. Nie wysłano go do kontrolera."
-    )
-  }
-  function downloadDraft() {
-    if (!valid) {
-      setMessage("Najpierw popraw błędy konfiguracji.")
-      return
-    }
-    // Compact JSON is the form bounded by the ESP32 firmware parser, unlike
-    // pretty-printed drafts whose whitespace can exceed the device limit.
-    const blob = new Blob([JSON.stringify(profile)], {
-      type: "application/json",
-    })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = profile.profile_id + ".ipo-v2.draft.json"
-    a.click()
-    URL.revokeObjectURL(url)
-    setMessage(
-      "Zapisano szkic IPO v2 na komputer. Urządzenie ESP32-S3 pozostało bez zmian."
-    )
-  }
-
-  const panels: Record<IpoSection, ReactNode> = {
-    devices: (
+    const driver = driverIds.includes(newDriver)
+      ? newDriver
+      : (driverIds[0] ?? newDriver)
+    return (
       <IpoDevicesTab
-        devices={profile.devices}
-        newDriver={newDriver}
+        devices={devices}
+        driverIds={driverIds}
+        hideAdd={nativeGroup === "output"}
+        title={title}
+        newDriver={driver}
         setNewDriver={setNewDriver}
         canAddDevice={canAddDevice}
-        addDevice={addDevice}
+        addDevice={() => addDevice(driver)}
         changeDevice={changeDevice}
         deviceIsUsed={deviceIsUsed}
         removeDevice={removeDevice}
       />
-    ),
+    )
+  }
+
+  const [addProcessOpen, setAddProcessOpen] = useState(false)
+  const processChoices = PROCESS_KIND_IDS.filter(
+    (id) =>
+      !PROCESS_CATALOG[id].protected ||
+      !profile.processes.some((p) => p.kind === id)
+  )
+  const selectedKind = processChoices.includes(newProcessKind)
+    ? newProcessKind
+    : processChoices[0]
+
+  const panels: Record<IpoSection, ReactNode> = {
+    devices: devicePanel(profile.devices),
     signals: (
       <IpoSignalsTab
         signals={profile.signals}
@@ -361,6 +165,7 @@ export function IpoSetupPage({
     ),
     outputs: (
       <IpoOutputsTab
+        hideAdd={nativeGroup === "output"}
         actuators={profile.actuators}
         outputDevices={outputDevices}
         newOutputRole={newOutputRole}
@@ -373,13 +178,14 @@ export function IpoSetupPage({
     ),
     processes: (
       <IpoProcessesTab
+        hideAdd={nativeGroup === "processing"}
         processes={profile.processes}
         actuators={profile.actuators}
         links={profile.links}
         newProcessKind={newProcessKind}
         setNewProcessKind={setNewProcessKind}
         canAddProcess={canAddProcess}
-        addProcess={addProcess}
+        addProcess={() => addProcess()}
         changeProcess={changeProcess}
         removeProcess={removeProcess}
         newLinkProcess={newLinkProcess}
@@ -394,6 +200,7 @@ export function IpoSetupPage({
     ),
     targets: (
       <IpoTargetsTab
+        compact={nativeGroup === "processing"}
         control={profile.control}
         updateControl={updateControl}
         updateTarget={updateTarget}
@@ -412,6 +219,9 @@ export function IpoSetupPage({
         downloadDraft={downloadDraft}
         importFile={importFile}
         resetProfile={resetProfile}
+        navbar={!showResearchLinks}
+        activeProfileEvidence={activeProfileEvidence}
+        storageLabel={storageLabel}
       />
     ),
   }
@@ -419,12 +229,12 @@ export function IpoSetupPage({
   return (
     <AppPage width="wide">
       <AppPageHeader
-        title={section ? IPO_SECTION_LABELS[section] : "BloomML · mapa IPO"}
-        badges={
-          <>
-            <Badge variant="secondary">Profil v2</Badge>
-            <Badge variant="outline">Szkic offline · bez apply</Badge>
-          </>
+        title={
+          nativeGroup
+            ? IPO_GROUP_LABELS[nativeGroup]
+            : section
+              ? IPO_SECTION_LABELS[section]
+              : "BloomML · IPO map"
         }
         actions={
           showResearchLinks ? (
@@ -434,21 +244,21 @@ export function IpoSetupPage({
                 variant="outline"
                 onClick={() => navigate(ROUTES.chamber3d)}
               >
-                Wizualizacja 3D
+                3D view
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 onClick={() => navigate(ROUTES.profileV1)}
               >
-                Archiwalny profil v1
+                Legacy profile v1
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 onClick={() => navigate(ROUTES.legacyV5)}
               >
-                Laboratorium v5
+                V5 lab
               </Button>
             </AppActionRow>
           ) : undefined
@@ -461,7 +271,95 @@ export function IpoSetupPage({
         </AppStyled>
       )}
 
-      {section ? (
+      {nativeGroup ? (
+        <AppStack>
+          {nativeGroup === "processing" && (
+            <AppNavbarActions page="processing">
+              <Sheet open={addProcessOpen} onOpenChange={setAddProcessOpen}>
+                <SheetTrigger asChild>
+                  <Button disabled={!canAddProcess}>
+                    <Plus />
+                    Add process
+                  </Button>
+                </SheetTrigger>
+                <SheetContent>
+                  <SheetHeader>
+                    <SheetTitle>Add process</SheetTitle>
+                    <SheetDescription>Choose a process type.</SheetDescription>
+                  </SheetHeader>
+                  <SheetBody>
+                    <Pick
+                      id="navbar_process_kind"
+                      label="Process type"
+                      value={selectedKind}
+                      options={processChoices.map((id) =>
+                        option(
+                          id,
+                          PROCESS_CATALOG[id].label +
+                            (PROCESS_CATALOG[id].status === "proposed"
+                              ? " · planned"
+                              : "")
+                        )
+                      )}
+                      onChange={(value) =>
+                        setNewProcessKind(value as ProcessKind)
+                      }
+                    />
+                  </SheetBody>
+                  <SheetFooter>
+                    <Button
+                      disabled={!canAddProcess}
+                      onClick={() => {
+                        if (addProcess(selectedKind)) setAddProcessOpen(false)
+                      }}
+                    >
+                      Add process
+                    </Button>
+                  </SheetFooter>
+                </SheetContent>
+              </Sheet>
+            </AppNavbarActions>
+          )}
+          {nativeGroup !== "output" && liveOverview}
+          {nativeGroup === "input" && (
+            <NativeInputCards
+              profile={profile}
+              live={liveBle}
+              add={addBleSensor}
+              addBoard={addOnboardSensor}
+              assignBoard={changeBoardAssignment}
+              save={saveSensorSettings}
+              remove={removeDevice}
+              assign={changeSensorAssignment}
+            />
+          )}
+          {nativeGroup === "processing" && (
+            <>
+              <NativeProcessCards
+                profile={profile}
+                controllerSections={controllerSections}
+                updateControl={updateControl}
+                changeProcess={changeProcess}
+                removeProcess={removeProcess}
+                addLink={linkProcessOutput}
+                removeLink={removeLink}
+                editInput={changeProcessInput}
+              />
+              {panels.targets}
+            </>
+          )}
+          {nativeGroup === "output" && (
+            <>
+              <NativeOutputCards
+                profile={profile}
+                save={saveOutputSettings}
+                remove={removeDevice}
+              />
+              {liveOverview}
+            </>
+          )}
+        </AppStack>
+      ) : section ? (
         <AppStyled layout="textSm">{panels[section]}</AppStyled>
       ) : (
         <Tabs defaultValue="devices">
@@ -480,10 +378,12 @@ export function IpoSetupPage({
         </Tabs>
       )}
 
-      <AppPageFooter>
-        Źródło: <code>schemas/device-profile.v2.schema.json</code> ·
-        <code>docs/CONFIGURATION_FLOW.md</code>. ML Shadow wyłącznie obserwuje.
-      </AppPageFooter>
+      {showResearchLinks && (
+        <AppPageFooter>
+          Source: <code>schemas/device-profile.v2.schema.json</code> · ML Shadow
+          is observation only.
+        </AppPageFooter>
+      )}
     </AppPage>
   )
 }

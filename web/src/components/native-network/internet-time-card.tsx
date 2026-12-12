@@ -32,7 +32,7 @@ export function InternetTimeCard({
 }) {
   const timeState = status?.internet_time_enabled ?? null
   return (
-    <Card>
+    <Card size="sm">
       <CardHeader>
         <CardTitle>Internet time</CardTitle>
         <CardDescription>
