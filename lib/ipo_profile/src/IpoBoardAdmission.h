@@ -238,4 +238,58 @@ inline CrowPanelAdmission assessCrowPanelReference(const Graph& graph) noexcept 
   return result;
 }
 
+// Compatibility of the current immutable Mint input/output composition.
+// A schedule-only transaction cannot claim that any changed inventory or
+// dwell has been applied. This is intentionally not general graph admission.
+inline bool matchesCrowPanelFixedRuntimeBindings(const Graph& candidate) noexcept {
+  if (!assessCrowPanelReference(candidate).matches_compiled_board)
+    return false;
+  const auto reference = makeCrowPanelMintReferenceGraph();
+  if (candidate.device_count != reference.device_count ||
+      candidate.signal_count != reference.signal_count ||
+      candidate.actuator_count != reference.actuator_count ||
+      candidate.process_count != reference.process_count ||
+      candidate.link_count != reference.link_count)
+    return false;
+  const auto sameDevice = [](const Device* a, const Device* b) {
+    return a && b && a->driver == b->driver && a->physical_locator == b->physical_locator &&
+           a->enabled == b->enabled;
+  };
+  for (std::size_t i = 0; i < reference.device_count; ++i) {
+    bool found = false;
+    for (std::size_t j = 0; j < candidate.device_count; ++j)
+      found = found || sameDevice(&reference.devices[i], &candidate.devices[j]);
+    if (!found)
+      return false;
+  }
+  for (std::size_t i = 0; i < reference.signal_count; ++i) {
+    const auto& a = reference.signals[i];
+    bool found = false;
+    for (std::size_t j = 0; j < candidate.signal_count; ++j) {
+      const auto& b = candidate.signals[j];
+      found = found || (a.role == b.role && a.channel == b.channel && a.priority == b.priority &&
+                         sameDevice(findDevice(reference, a.device_id),
+                                    findDevice(candidate, b.device_id)));
+    }
+    if (!found)
+      return false;
+  }
+  for (std::size_t i = 0; i < reference.actuator_count; ++i) {
+    const auto& a = reference.actuators[i];
+    bool found = false;
+    for (std::size_t j = 0; j < candidate.actuator_count; ++j) {
+      const auto& b = candidate.actuators[j];
+      found = found || (a.role == b.role && a.channel == b.channel && a.safe_off == b.safe_off &&
+                         a.min_on_ms == b.min_on_ms && a.min_off_ms == b.min_off_ms &&
+                         sameDevice(findDevice(reference, a.device_id),
+                                    findDevice(candidate, b.device_id)));
+    }
+    if (!found)
+      return false;
+  }
+  // Existing board admission requires all five exact semantic routes and
+  // all four enabled process kinds. Equal counts exclude additional wiring.
+  return true;
+}
+
 } // namespace growbox::ipo

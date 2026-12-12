@@ -2,6 +2,7 @@
 
 #include "climate/ClimatePolicy.h"
 #include "climate/output/ConfiguredOutputEquipment.h"
+#include "climate/runtime/admin/IpoAdminApi.h"
 #include "climate/runtime/profile/IpoProfileActivationTransaction.h"
 #include "climate/runtime/profile/NeutralClimateProjection.h"
 #include <cJSON.h>
@@ -120,11 +121,186 @@ struct ProductHostGate final : profile::IpoActivationSafetyGate {
   void end() noexcept override {}
 };
 
+// Same stored base, different validated draft. A stale preview must never
+// authorize the replacement draft. Use real parser and fake NVS only.
+void testDistinctPreviewFingerprints(const std::string& full) {
+  reset();
+  profile::IpoProfileNvsJournal journal;
+  seededGeneration1(journal);
+  const auto saved = persistent;
+  const auto writes = commit_counter;
+  runtime::RuntimeScheduleProfileOwner ram;
+  auto stored = journal.load();
+  ProductHostGate gate;
+  profile::IpoProfileActivationTransaction txn(journal, ram, stored, gate);
+  const auto first = txn.preview(full.data(), full.size());
+  auto changed = full;
+  const auto pos = changed.find("24.5");
+  assert(pos != std::string::npos);
+  changed.replace(pos, 4U, "26.0");
+  const auto second = txn.preview(changed.data(), changed.size());
+  assert(first.valid_candidate && second.valid_candidate);
+  assert(first.base_generation == second.base_generation);
+  assert(first.candidate_generation == second.candidate_generation);
+  assert(first.candidate_crc32 != second.candidate_crc32);
+  assert(txn.activate(first.base_generation, first.candidate_crc32) ==
+         profile::IpoActivationResult::TokenConflict);
+  assert(persistent == saved && commit_counter == writes && ram.generation() == 0U);
+  assert(txn.activate(second.base_generation, second.candidate_crc32) ==
+         profile::IpoActivationResult::AppliedVerified);
+  assert(txn.readback().stored_record_fingerprint == second.candidate_crc32);
+  assert(ram.active().day.temperature_c == 26.0F);
+}
+
+// The existing RAM owner applies schedule settings only. A durable graph
+// that changes actual equipment or input bindings cannot become active truth.
+void testScheduleOnlyOwnerRejectsUnappliedBindings(const std::string& full) {
+  reset();
+  profile::IpoProfileNvsJournal journal;
+  seededGeneration1(journal);
+  const auto saved = persistent;
+  const auto writes = commit_counter;
+  runtime::RuntimeScheduleProfileOwner ram;
+  auto stored = journal.load();
+  ProductHostGate gate;
+  profile::IpoProfileActivationTransaction txn(journal, ram, stored, gate);
+  auto changed = full;
+  const auto dwell = changed.find("120000");
+  assert(dwell != std::string::npos);
+  changed.replace(dwell, 6U, "240000");
+  const auto p = txn.preview(changed.data(), changed.size());
+  assert(p.valid_candidate && p.neutral_compiled && !p.fixed_runtime_bindings_match);
+  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
+         profile::IpoActivationResult::QualificationMissing);
+  assert(persistent == saved && commit_counter == writes && ram.generation() == 0U);
+  assert(!txn.readback().active_is_operator_v2);
+  std::unique_ptr<cJSON, decltype(&cJSON_Delete)> json(cJSON_Parse(full.c_str()), cJSON_Delete);
+  assert(json);
+  auto* signals = cJSON_GetObjectItemCaseSensitive(json.get(), "signals");
+  assert(signals && cJSON_GetArraySize(signals) == 6);
+  cJSON_DeleteItemFromArray(signals, 4);
+  cJSON_DeleteItemFromArray(signals, 3);
+  char* raw = cJSON_PrintUnformatted(json.get());
+  assert(raw);
+  const std::string subset(raw);
+  cJSON_free(raw);
+  const auto q = txn.preview(subset.data(), subset.size());
+  assert(q.valid_candidate && q.neutral_compiled && !q.fixed_runtime_bindings_match);
+  assert(txn.activate(q.base_generation, q.candidate_crc32) ==
+         profile::IpoActivationResult::QualificationMissing);
+  assert(persistent == saved && commit_counter == writes && ram.generation() == 0U);
+  const auto good = txn.preview(full.data(), full.size());
+  assert(good.valid_candidate && good.fixed_runtime_bindings_match);
+  assert(txn.activate(good.base_generation, good.candidate_crc32) ==
+         profile::IpoActivationResult::AppliedVerified);
+  assert(txn.readback().active_is_operator_v2);
+}
+
+void testAuthenticatedOwnerApi(const std::string& full) {
+  namespace admin = growbox::app::climate_io::runtime::admin;
+  reset();
+  profile::IpoProfileNvsJournal journal;
+  seededGeneration1(journal);
+  const auto original = persistent;
+  const auto commits = commit_counter;
+  runtime::RuntimeScheduleProfileOwner ram;
+  auto stored = journal.load();
+  profile::ClosedIpoActivationGate closed;
+  profile::IpoProfileActivationTransaction transaction(journal, ram, stored, closed);
+  admin::SessionAdmissionMailbox sessions;
+  admin::LoginObservation live{100U, 17U};
+  const auto read = [](const void* ctx) noexcept {
+    return *static_cast<const admin::LoginObservation*>(ctx);
+  };
+  admin::IpoAdminApi api(transaction, sessions, read, &live);
+  using Operation = admin::IpoAdminOperation;
+  using Status = admin::IpoAdminStatus;
+  admin::IpoAdminRequest req{Operation::Preview, full, 0U, 0U, 17U, 3U, 500U};
+  assert(api.handle(req).status == Status::Denied);
+  sessions.publish({3U, 17U, 400U});
+  auto preview = api.handle(req);
+  assert(preview.status == Status::Handled && preview.preview.valid_candidate);
+  assert(preview.readback.active_is_builtin_mint && !preview.readback.active_is_operator_v2);
+  assert(preview.readback.stored_generation == 1U);
+  const auto token = preview.preview;
+  auto activate = admin::IpoAdminRequest{
+      Operation::Activate, {}, token.base_generation, token.candidate_crc32, 17U, 3U, 500U};
+  auto denied = api.handle(activate);
+  assert(denied.status == Status::Handled &&
+         denied.result == profile::IpoActivationResult::QualificationMissing);
+  assert(api.handle(activate).status == Status::PreviewRequired);
+  assert(api.handle(req).preview.valid_candidate);
+  sessions.publish({4U, 17U, 400U});
+  assert(api.handle(activate).status == Status::Denied);
+  activate.epoch = 4U;
+  assert(api.handle(activate).status == Status::PreviewRequired);
+  req.epoch = 4U;
+  assert(api.handle(req).preview.valid_candidate);
+  live.now_ms = 400U;
+  assert(api.handle(activate).status == Status::Denied);
+  live.now_ms = 401U;
+  sessions.publish({5U, 17U, 600U});
+  req.epoch = activate.epoch = 5U;
+  req.deadline_ms = activate.deadline_ms = 500U;
+  assert(api.handle(activate).status == Status::PreviewRequired);
+  std::string too_large(profile::kMaximumIpoProfileJsonBytes + 1U, 'x');
+  req.body = too_large;
+  assert(api.handle(req).status == Status::InvalidRequest);
+  req.body = full;
+  assert(api.handle(req).preview.valid_candidate);
+  auto cancel = admin::IpoAdminRequest{Operation::DiscardPreview, {}, 0U, 0U, 17U, 5U, 500U};
+  assert(api.handle(cancel).status == Status::Handled);
+  assert(api.handle(activate).status == Status::PreviewRequired);
+  auto status = cancel;
+  status.operation = Operation::Status;
+  assert(api.handle(status).readback.stored_generation == 1U);
+  assert(persistent == original && commit_counter == commits && ram.generation() == 0U);
+  assert(!transaction.readback().active_is_operator_v2);
+
+  // Authorization disappears while the existing transaction is in progress.
+  // This uses real cJSON/journal with the existing fake NVS, never a device.
+  struct RevokingGate final : profile::IpoActivationSafetyGate {
+    admin::SessionAdmissionMailbox& sessions;
+    unsigned checks{};
+    explicit RevokingGate(admin::SessionAdmissionMailbox& s) : sessions(s) {}
+    bool begin(const profile::DurableIpoProfile&) noexcept override {
+      checks = 0;
+      return true;
+    }
+    bool stillSafe() noexcept override {
+      if (++checks == 3U)
+        sessions.publish({});
+      return true;
+    }
+    void emergencyLock() noexcept override {
+      assert(false);
+    }
+    void end() noexcept override {}
+  } gate(sessions);
+  profile::IpoProfileActivationTransaction qualified(journal, ram, stored, gate);
+  admin::IpoAdminApi qualified_api(qualified, sessions, read, &live);
+  sessions.publish({5U, 17U, 600U});
+  preview = qualified_api.handle(req);
+  assert(preview.preview.valid_candidate);
+  activate.base_generation = preview.preview.base_generation;
+  activate.candidate_crc32 = preview.preview.candidate_crc32;
+  assert(qualified_api.handle(activate).status == Status::Denied);
+  assert(journal.load().profile.generation == 1U);
+  assert(!qualified.readback().active_is_operator_v2);
+  assert(qualified.readback().active_is_builtin_mint);
+  assert(runtime::runtimeScheduleFingerprint(ram.active()) ==
+         runtime::runtimeScheduleFingerprint(runtime::makeMintRuntimeScheduleProfile()));
+  std::cout << "C4_IPO_AUTHENTICATED_OWNER_CLOSED_AND_REVOKED_PASS\n";
+}
+
 void testProductIntegration(const char* fixture_path) {
   using growbox::ipo::OutputRole;
   std::ifstream input(fixture_path);
   assert(input);
   const std::string full((std::istreambuf_iterator<char>(input)), {});
+  testDistinctPreviewFingerprints(full);
+  testScheduleOnlyOwnerRejectsUnappliedBindings(full);
+  testAuthenticatedOwnerApi(full);
   reset();
   profile::IpoProfileNvsJournal journal;
   seededGeneration1(journal);

@@ -10,8 +10,15 @@ namespace growbox::app::climate_io::runtime::profile {
 // No global NVS init or erase here: RuntimeNvsOwner remains sole owner.
 // Production boot reads this journal for diagnostics; physical apply remains gated.
 enum class IpoJournalStatus : std::uint8_t {
-  Ok, NotFound, RecoveredFromBackup, StorageUnavailable,
-  Corrupt, InvalidCandidate, GenerationConflict, WriteFailed, ReadbackFailed
+  Ok,
+  NotFound,
+  RecoveredFromBackup,
+  StorageUnavailable,
+  Corrupt,
+  InvalidCandidate,
+  GenerationConflict,
+  WriteFailed,
+  ReadbackFailed
 };
 
 struct IpoJournalReadResult {
@@ -19,7 +26,7 @@ struct IpoJournalReadResult {
   DurableIpoProfile profile{};
   bool stored{false};
   bool selected_backup{false};
-  std::uint32_t stored_record_fingerprint{0U}; // CRC32 of complete encoded record
+  std::uint32_t stored_record_fingerprint{0U}; // CRC32 of validated payload, excluding CRC trailer
   bool stored_fingerprint_valid{false};
 };
 

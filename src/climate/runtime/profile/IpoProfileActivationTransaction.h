@@ -66,6 +66,9 @@ public:
   IpoStagePreview preview(const char* json, std::size_t length,
                           NeutralCompilation* neutral = nullptr) noexcept {
     preview_ = staging_.prepare(json, length, neutral);
+    const auto* prepared = staging_.preparedProfile();
+    preview_.fixed_runtime_bindings_match =
+        prepared && ::growbox::ipo::matchesCrowPanelFixedRuntimeBindings(prepared->graph);
     expected_runtime_generation_ = runtime_.generation();
     expected_runtime_hash_ = runtimeScheduleFingerprint(runtime_.active());
     last_ = preview_.valid_candidate ? IpoActivationResult::Prepared
@@ -78,8 +81,12 @@ public:
     last_ = IpoActivationResult::Idle;
   }
 
-  IpoActivationResult activate(std::uint32_t base_generation,
-                               std::uint32_t candidate_crc32) noexcept {
+  IpoActivationResult activate(std::uint32_t base_generation, std::uint32_t candidate_crc32,
+                               bool (*admitted)(const void*) noexcept = nullptr,
+                               const void* admission_context = nullptr) noexcept {
+    const auto authorized = [&]() noexcept { return !admitted || admitted(admission_context); };
+    if (!authorized())
+      return finish(IpoActivationResult::QualificationMissing);
     if (!preview_.valid_candidate || !staging_.hasPreparedCandidate() ||
         staging_.preparedProfile() == nullptr)
       return finish(IpoActivationResult::NotPrepared);
@@ -97,6 +104,8 @@ public:
       cancelPrepared();
       return finish(IpoActivationResult::InvalidCandidate);
     }
+    if (!preview_.fixed_runtime_bindings_match)
+      return finish(IpoActivationResult::QualificationMissing);
     if (!gate_.begin(candidate))
       return finish(IpoActivationResult::QualificationMissing);
 
@@ -111,7 +120,7 @@ public:
       cancelPrepared();
       return finish(IpoActivationResult::GenerationConflict);
     }
-    if (!gate_.stillSafe()) {
+    if (!gate_.stillSafe() || !authorized()) {
       gate_.end();
       cancelPrepared();
       return finish(IpoActivationResult::SafetyChanged);
@@ -166,14 +175,14 @@ public:
     observed_store_ = journal_.load();
     if (saved != IpoStagingStatus::StoredNotApplied)
       return rollback(IpoActivationResult::StorageFailed, false);
-    if (!gate_.stillSafe())
+    if (!gate_.stillSafe() || !authorized())
       return rollback(IpoActivationResult::SafetyChanged, false);
 
     // Only the shared schedule/Rule RAM owner is modified here. No direct
     // OutputSupervisor, RF433, GPIO, lamp-safety or ML command is created.
     if (!runtime_.replaceValidated(candidate.schedule, expected_runtime_generation_))
       return rollback(IpoActivationResult::RuntimeApplyFailed, false);
-    if (!gate_.stillSafe())
+    if (!gate_.stillSafe() || !authorized())
       return rollback(IpoActivationResult::SafetyChanged, true);
 
     observed_store_ = journal_.load();
@@ -189,7 +198,7 @@ public:
     if (!stored_matches || !ram_matches)
       return rollback(IpoActivationResult::ReadbackFailed, true);
     // Final readback can take time; do not report success after safety is lost.
-    if (!gate_.stillSafe())
+    if (!gate_.stillSafe() || !authorized())
       return rollback(IpoActivationResult::SafetyChanged, true);
 
     origin_mint_ = false;

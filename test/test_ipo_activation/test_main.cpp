@@ -42,7 +42,7 @@ IpoJournalReadResult IpoProfileNvsJournal::load() noexcept {
   result.profile = fake.record;
   EncodedIpoProfile encoded{};
   assert(encodeIpoProfile(fake.record, encoded) == IpoProfileCodecStatus::Ok);
-  result.stored_record_fingerprint = profileCrc32(encoded.bytes.data(), encoded.size);
+  result.stored_record_fingerprint = profileRecordFingerprint(encoded);
   if (fake.falsify_crc)
     result.stored_record_fingerprint ^= 1U;
   result.stored_fingerprint_valid = true;

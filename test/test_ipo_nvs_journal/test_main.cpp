@@ -175,10 +175,10 @@ void testStoreRebootAndIsolatedRollback() {
   assert(saved.stored && saved.stored_fingerprint_valid && !saved.selected_backup);
   profile::EncodedIpoProfile encoded{};
   assert(profile::encodeIpoProfile(candidate(1), encoded) == profile::IpoProfileCodecStatus::Ok);
-  assert(saved.stored_record_fingerprint ==
-         profile::profileCrc32(encoded.bytes.data(), encoded.size));
+  assert(saved.stored_record_fingerprint == profile::profileRecordFingerprint(encoded));
   reboot();
   assert(journal.load().profile.generation == 1U);
+  assert(journal.load().stored_record_fingerprint == saved.stored_record_fingerprint);
   assert(journal.rollbackTo(1U, 0U) == profile::IpoJournalStatus::Ok);
   reboot();
   assert(journal.load().status == profile::IpoJournalStatus::NotFound);

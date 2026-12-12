@@ -212,6 +212,7 @@ bool OutputLifecycleExecutor::beginFaultContainment(std::uint64_t monotonic_ms) 
   }
 
   event_ = OutputLifecycleEvent::Fault;
+  plan_generation_ = lifecycle_.generation();
   containment_active_ = true;
   if (!buildPlan(event_, monotonic_ms, schedule_snapshot_)) {
     active_ = false;
@@ -244,6 +245,7 @@ bool OutputLifecycleExecutor::start(const OutputLifecycleTransitionReport& trans
 
   schedule_snapshot_ = schedule;
   event_ = transition.policy_event;
+  plan_generation_ = transition.generation;
   containment_active_ =
       event_ == OutputLifecycleEvent::Fault && lifecycle_.mode() == SupervisorMode::FaultLocked;
   if (!buildPlan(event_, monotonic_ms, schedule_snapshot_)) {
@@ -257,6 +259,17 @@ bool OutputLifecycleExecutor::start(const OutputLifecycleTransitionReport& trans
 
 OutputLifecycleExecutionReport OutputLifecycleExecutor::tick(std::uint64_t monotonic_ms) noexcept {
   if (!active_) {
+    return report();
+  }
+  // Existing owners can invalidate a plan between ticks. Never send a step
+  // under a different lifecycle generation; the current fault policy owns
+  // containment, not the superseded schedule or recovery request.
+  if (plan_generation_ != lifecycle_.generation()) {
+    if (containment_active_) {
+      failClosed(OutputLifecycleExecutionStatus::FaultLocked);
+    } else {
+      (void)beginFaultContainment(monotonic_ms);
+    }
     return report();
   }
 

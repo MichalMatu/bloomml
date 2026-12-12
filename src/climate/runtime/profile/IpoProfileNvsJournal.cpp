@@ -24,13 +24,12 @@ bool keyPresent(nvs_handle_t handle, const char* key) noexcept {
   return nvs_get_blob(handle, key, nullptr, &size) == ESP_OK;
 }
 
-IpoProfileCodecStatus decodeSlot(nvs_handle_t handle, std::uint8_t slot,
-                                 DurableIpoProfile& profile,
+IpoProfileCodecStatus decodeSlot(nvs_handle_t handle, std::uint8_t slot, DurableIpoProfile& profile,
                                  std::uint32_t* fingerprint = nullptr) noexcept {
   profile = {};
   std::size_t size = 0U;
-  if (nvs_get_blob(handle, slotKey(slot), nullptr, &size) != ESP_OK ||
-      size == 0U || size > kMaximumProfileWireBytes) {
+  if (nvs_get_blob(handle, slotKey(slot), nullptr, &size) != ESP_OK || size == 0U ||
+      size > kMaximumProfileWireBytes) {
     return IpoProfileCodecStatus::InvalidLength;
   }
   EncodedIpoProfile bytes{};
@@ -44,7 +43,7 @@ IpoProfileCodecStatus decodeSlot(nvs_handle_t handle, std::uint8_t slot,
   if (status == IpoProfileCodecStatus::Ok && fingerprint != nullptr) {
     // Cached at NVS boot read so status/diagnostics do not allocate or encode
     // a second large profile buffer on the service-console task stack.
-    *fingerprint = profileCrc32(bytes.bytes.data(), bytes.size);
+    *fingerprint = profileRecordFingerprint(bytes);
   }
   return status;
 }
@@ -52,12 +51,13 @@ IpoProfileCodecStatus decodeSlot(nvs_handle_t handle, std::uint8_t slot,
 bool matchesEncoded(nvs_handle_t handle, std::uint8_t slot,
                     const EncodedIpoProfile& expected) noexcept {
   std::size_t size = 0U;
-  if (nvs_get_blob(handle, slotKey(slot), nullptr, &size) != ESP_OK ||
-      size != expected.size) return false;
+  if (nvs_get_blob(handle, slotKey(slot), nullptr, &size) != ESP_OK || size != expected.size)
+    return false;
   EncodedIpoProfile on_disk{};
   std::size_t read_size = size;
   if (nvs_get_blob(handle, slotKey(slot), on_disk.bytes.data(), &read_size) != ESP_OK ||
-      read_size != size) return false;
+      read_size != size)
+    return false;
   return std::memcmp(on_disk.bytes.data(), expected.bytes.data(), size) == 0;
 }
 
@@ -71,14 +71,16 @@ IpoJournalReadResult IpoProfileNvsJournal::load() noexcept {
     result.status = IpoJournalStatus::NotFound;
     return result;
   }
-  if (open != ESP_OK) return result;
+  if (open != ESP_OK)
+    return result;
 
   std::uint8_t active = 0U;
   const esp_err_t marker = nvs_get_u8(handle, kActiveKey, &active);
   if (marker == ESP_ERR_NVS_NOT_FOUND) {
     // Distinguish a genuinely new namespace from a torn/corrupt transaction.
     result.status = !keyPresent(handle, kSlotA) && !keyPresent(handle, kSlotB)
-                        ? IpoJournalStatus::NotFound : IpoJournalStatus::Corrupt;
+                        ? IpoJournalStatus::NotFound
+                        : IpoJournalStatus::Corrupt;
     nvs_close(handle);
     return result;
   }
@@ -116,17 +118,17 @@ IpoJournalReadResult IpoProfileNvsJournal::load() noexcept {
   return result;
 }
 
-IpoJournalStatus IpoProfileNvsJournal::commit(
-    const DurableIpoProfile& candidate, std::uint32_t expected_generation) noexcept {
+IpoJournalStatus IpoProfileNvsJournal::commit(const DurableIpoProfile& candidate,
+                                              std::uint32_t expected_generation) noexcept {
   if (validateDurableIpoProfile(candidate) != IpoProfileCodecStatus::Ok) {
     return IpoJournalStatus::InvalidCandidate;
   }
 
   const IpoJournalReadResult current = load();
-  if (current.status != IpoJournalStatus::Ok &&
-      current.status != IpoJournalStatus::NotFound) {
+  if (current.status != IpoJournalStatus::Ok && current.status != IpoJournalStatus::NotFound) {
     return current.status == IpoJournalStatus::StorageUnavailable
-               ? IpoJournalStatus::StorageUnavailable : IpoJournalStatus::Corrupt;
+               ? IpoJournalStatus::StorageUnavailable
+               : IpoJournalStatus::Corrupt;
   }
   const std::uint32_t active_generation =
       current.status == IpoJournalStatus::Ok ? current.profile.generation : 0U;
@@ -157,9 +159,9 @@ IpoJournalStatus IpoProfileNvsJournal::commit(
 
   // Phase 1: write+commit inactive slot only. Active record still points at
   // known-good data. Verify exact bytes and codec before selector flip.
-  esp_err_t error = nvs_set_blob(handle, slotKey(next_slot),
-                                 bytes.bytes.data(), bytes.size);
-  if (error == ESP_OK) error = nvs_commit(handle);
+  esp_err_t error = nvs_set_blob(handle, slotKey(next_slot), bytes.bytes.data(), bytes.size);
+  if (error == ESP_OK)
+    error = nvs_commit(handle);
   if (error != ESP_OK) {
     nvs_close(handle);
     return IpoJournalStatus::WriteFailed;
@@ -175,7 +177,8 @@ IpoJournalStatus IpoProfileNvsJournal::commit(
   // Phase 2: flip selector. A power loss before this point keeps the previous
   // slot active; after commit, a read-back is mandatory for success.
   error = nvs_set_u8(handle, kActiveKey, next_slot);
-  if (error == ESP_OK) error = nvs_commit(handle);
+  if (error == ESP_OK)
+    error = nvs_commit(handle);
   if (error != ESP_OK) {
     nvs_close(handle);
     return IpoJournalStatus::WriteFailed;
@@ -191,9 +194,8 @@ IpoJournalStatus IpoProfileNvsJournal::commit(
   return IpoJournalStatus::Ok;
 }
 
-IpoJournalStatus IpoProfileNvsJournal::rollbackTo(
-    std::uint32_t expected_current_generation,
-    std::uint32_t previous_generation) noexcept {
+IpoJournalStatus IpoProfileNvsJournal::rollbackTo(std::uint32_t expected_current_generation,
+                                                  std::uint32_t previous_generation) noexcept {
   const auto before = load();
   if (before.status != IpoJournalStatus::Ok ||
       before.profile.generation != expected_current_generation ||
@@ -226,17 +228,20 @@ IpoJournalStatus IpoProfileNvsJournal::rollbackTo(
     }
     result = nvs_set_u8(handle, kActiveKey, other);
   }
-  if (result == ESP_OK) result = nvs_commit(handle);
+  if (result == ESP_OK)
+    result = nvs_commit(handle);
   nvs_close(handle);
-  if (result != ESP_OK) return IpoJournalStatus::WriteFailed;
+  if (result != ESP_OK)
+    return IpoJournalStatus::WriteFailed;
 
   const auto verified = load();
   if (previous_generation == 0U)
-    return verified.status == IpoJournalStatus::NotFound
-               ? IpoJournalStatus::Ok : IpoJournalStatus::ReadbackFailed;
+    return verified.status == IpoJournalStatus::NotFound ? IpoJournalStatus::Ok
+                                                         : IpoJournalStatus::ReadbackFailed;
   return verified.status == IpoJournalStatus::Ok &&
                  verified.profile.generation == previous_generation
-             ? IpoJournalStatus::Ok : IpoJournalStatus::ReadbackFailed;
+             ? IpoJournalStatus::Ok
+             : IpoJournalStatus::ReadbackFailed;
 }
 
 } // namespace growbox::app::climate_io::runtime::profile

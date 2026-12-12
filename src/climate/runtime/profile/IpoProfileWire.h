@@ -31,12 +31,17 @@ struct EncodedIpoProfile {
   std::size_t size{0U};
 };
 enum class IpoProfileCodecStatus : std::uint8_t {
-  Ok, InvalidLength, InvalidMagic, UnsupportedVersion, ChecksumMismatch,
-  InvalidGraph, InvalidSchedule, UnsupportedBoard
+  Ok,
+  InvalidLength,
+  InvalidMagic,
+  UnsupportedVersion,
+  ChecksumMismatch,
+  InvalidGraph,
+  InvalidSchedule,
+  UnsupportedBoard
 };
 
-inline std::uint32_t profileCrc32(const std::uint8_t* data,
-                                  std::size_t size) noexcept {
+inline std::uint32_t profileCrc32(const std::uint8_t* data, std::size_t size) noexcept {
   std::uint32_t crc = 0xFFFFFFFFU;
   for (std::size_t i = 0; i < size; ++i) {
     crc ^= data[i];
@@ -47,13 +52,25 @@ inline std::uint32_t profileCrc32(const std::uint8_t* data,
   return ~crc;
 }
 
+// Call only on a successfully encoded or decoded (CRC-validated) record.
+// The trailer is the CRC of the preceding payload; including it in a second
+// CRC yields a constant residue for all valid records.
+inline std::uint32_t profileRecordFingerprint(const EncodedIpoProfile& record) noexcept {
+  if (record.size <= sizeof(std::uint32_t) || record.size > record.bytes.size())
+    return 0U;
+  return profileCrc32(record.bytes.data(), record.size - sizeof(std::uint32_t));
+}
+
 class ProfileWriter final {
 public:
   explicit ProfileWriter(EncodedIpoProfile& target) noexcept : target_(target) {
     target_ = {};
   }
   void u8(std::uint8_t x) noexcept {
-    if (position_ >= target_.bytes.size()) { valid_ = false; return; }
+    if (position_ >= target_.bytes.size()) {
+      valid_ = false;
+      return;
+    }
     target_.bytes[position_++] = x;
   }
   void u16(std::uint16_t x) noexcept {
@@ -61,21 +78,28 @@ public:
     u8(static_cast<std::uint8_t>(x >> 8U));
   }
   void u32(std::uint32_t x) noexcept {
-    for (std::uint8_t i = 0; i < 4U; ++i) u8(static_cast<std::uint8_t>(x >> (8U * i)));
+    for (std::uint8_t i = 0; i < 4U; ++i)
+      u8(static_cast<std::uint8_t>(x >> (8U * i)));
   }
   void u64(std::uint64_t x) noexcept {
-    for (std::uint8_t i = 0; i < 8U; ++i) u8(static_cast<std::uint8_t>(x >> (8U * i)));
+    for (std::uint8_t i = 0; i < 8U; ++i)
+      u8(static_cast<std::uint8_t>(x >> (8U * i)));
   }
   void f32(float x) noexcept {
     std::uint32_t bits = 0U;
     std::memcpy(&bits, &x, sizeof(x));
     u32(bits);
   }
-  std::size_t position() const noexcept { return position_; }
-  bool valid() const noexcept { return valid_; }
+  std::size_t position() const noexcept {
+    return position_;
+  }
+  bool valid() const noexcept {
+    return valid_;
+  }
   void finish() noexcept {
     target_.size = valid_ ? position_ : 0U;
   }
+
 private:
   EncodedIpoProfile& target_;
   std::size_t position_{0U};
@@ -86,7 +110,10 @@ class ProfileReader final {
 public:
   ProfileReader(const std::uint8_t* data, std::size_t size) noexcept : data_(data), size_(size) {}
   std::uint8_t u8() noexcept {
-    if (position_ >= size_) { valid_ = false; return 0U; }
+    if (position_ >= size_) {
+      valid_ = false;
+      return 0U;
+    }
     return data_[position_++];
   }
   std::uint16_t u16() noexcept {
@@ -96,12 +123,14 @@ public:
   }
   std::uint32_t u32() noexcept {
     std::uint32_t value = 0U;
-    for (std::uint8_t i = 0; i < 4U; ++i) value |= static_cast<std::uint32_t>(u8()) << (8U * i);
+    for (std::uint8_t i = 0; i < 4U; ++i)
+      value |= static_cast<std::uint32_t>(u8()) << (8U * i);
     return value;
   }
   std::uint64_t u64() noexcept {
     std::uint64_t value = 0U;
-    for (std::uint8_t i = 0; i < 8U; ++i) value |= static_cast<std::uint64_t>(u8()) << (8U * i);
+    for (std::uint8_t i = 0; i < 8U; ++i)
+      value |= static_cast<std::uint64_t>(u8()) << (8U * i);
     return value;
   }
   float f32() noexcept {
@@ -110,8 +139,13 @@ public:
     std::memcpy(&value, &bits, sizeof(value));
     return value;
   }
-  bool valid() const noexcept { return valid_; }
-  std::size_t remaining() const noexcept { return size_ - position_; }
+  bool valid() const noexcept {
+    return valid_;
+  }
+  std::size_t remaining() const noexcept {
+    return size_ - position_;
+  }
+
 private:
   const std::uint8_t* data_;
   std::size_t size_;
@@ -119,8 +153,7 @@ private:
   bool valid_{true};
 };
 
-inline IpoProfileCodecStatus validateDurableIpoProfile(
-    const DurableIpoProfile& snapshot) noexcept {
+inline IpoProfileCodecStatus validateDurableIpoProfile(const DurableIpoProfile& snapshot) noexcept {
   if (snapshot.generation == 0U ||
       ::growbox::ipo::validateGraph(snapshot.graph) != ::growbox::ipo::GraphStatus::Ok)
     return IpoProfileCodecStatus::InvalidGraph;
@@ -135,11 +168,12 @@ inline IpoProfileCodecStatus validateDurableIpoProfile(
   return IpoProfileCodecStatus::Ok;
 }
 
-inline IpoProfileCodecStatus encodeIpoProfile(
-    const DurableIpoProfile& snapshot, EncodedIpoProfile& encoded) noexcept {
+inline IpoProfileCodecStatus encodeIpoProfile(const DurableIpoProfile& snapshot,
+                                              EncodedIpoProfile& encoded) noexcept {
   encoded = {};
   const auto admission = validateDurableIpoProfile(snapshot);
-  if (admission != IpoProfileCodecStatus::Ok) return admission;
+  if (admission != IpoProfileCodecStatus::Ok)
+    return admission;
   const auto& g = snapshot.graph;
   const auto& p = snapshot.schedule;
   ProfileWriter w(encoded);
@@ -213,19 +247,21 @@ inline IpoProfileCodecStatus encodeIpoProfile(
   return w.valid() ? IpoProfileCodecStatus::Ok : IpoProfileCodecStatus::InvalidLength;
 }
 
-inline IpoProfileCodecStatus decodeIpoProfile(
-    const std::uint8_t* data, std::size_t size,
-    DurableIpoProfile& snapshot) noexcept {
+inline IpoProfileCodecStatus decodeIpoProfile(const std::uint8_t* data, std::size_t size,
+                                              DurableIpoProfile& snapshot) noexcept {
   snapshot = {};
   if (data == nullptr || size < 4U + 2U + 4U + 5U + 2U + 1U + 1U + 1U + 8U + 24U + 2U + 4U ||
-      size > kMaximumProfileWireBytes) return IpoProfileCodecStatus::InvalidLength;
+      size > kMaximumProfileWireBytes)
+    return IpoProfileCodecStatus::InvalidLength;
   const std::uint32_t actual_crc = profileCrc32(data, size - 4U);
   const std::size_t crc_offset = size - 4U;
   ProfileReader trailer(data + crc_offset, 4U);
-  if (trailer.u32() != actual_crc) return IpoProfileCodecStatus::ChecksumMismatch;
+  if (trailer.u32() != actual_crc)
+    return IpoProfileCodecStatus::ChecksumMismatch;
 
   ProfileReader r(data, size - 4U);
-  if (r.u32() != kProfileMagic) return IpoProfileCodecStatus::InvalidMagic;
+  if (r.u32() != kProfileMagic)
+    return IpoProfileCodecStatus::InvalidMagic;
   const auto wire_version = r.u16();
   if (wire_version != 1U && wire_version != kProfileWireVersion)
     return IpoProfileCodecStatus::UnsupportedVersion;
@@ -240,8 +276,8 @@ inline IpoProfileCodecStatus decodeIpoProfile(
   if (g.device_count > ::growbox::ipo::kMaxDevices ||
       g.signal_count > ::growbox::ipo::kMaxSignalSources ||
       g.actuator_count > ::growbox::ipo::kMaxActuators ||
-      g.process_count > ::growbox::ipo::kMaxProcesses ||
-      g.link_count > ::growbox::ipo::kMaxLinks) return IpoProfileCodecStatus::InvalidLength;
+      g.process_count > ::growbox::ipo::kMaxProcesses || g.link_count > ::growbox::ipo::kMaxLinks)
+    return IpoProfileCodecStatus::InvalidLength;
   auto& p = incoming.schedule;
   p.version = r.u16();
   p.day_start_hour = r.u8();
@@ -257,7 +293,8 @@ inline IpoProfileCodecStatus decodeIpoProfile(
   if (wire_version == kProfileWireVersion) {
     for (auto* t : {&p.day, &p.night}) {
       const auto enabled = r.u8();
-      if (enabled > 1U) return IpoProfileCodecStatus::InvalidSchedule;
+      if (enabled > 1U)
+        return IpoProfileCodecStatus::InvalidSchedule;
       t->co2_enabled = enabled == 1U;
       t->co2_ppm = r.f32();
     }
@@ -274,7 +311,8 @@ inline IpoProfileCodecStatus decodeIpoProfile(
     d.driver = static_cast<::growbox::ipo::Driver>(r.u8());
     d.physical_locator = r.u32();
     const auto enabled = r.u8();
-    if (enabled > 1U) return IpoProfileCodecStatus::InvalidGraph;
+    if (enabled > 1U)
+      return IpoProfileCodecStatus::InvalidGraph;
     d.enabled = enabled == 1U;
   }
   for (std::size_t i = 0; i < g.signal_count; ++i) {
@@ -291,7 +329,8 @@ inline IpoProfileCodecStatus decodeIpoProfile(
     a.channel = static_cast<::growbox::ipo::Channel>(r.u8());
     a.role = static_cast<::growbox::ipo::OutputRole>(r.u8());
     const auto safe = r.u8();
-    if (safe > 1U) return IpoProfileCodecStatus::InvalidGraph;
+    if (safe > 1U)
+      return IpoProfileCodecStatus::InvalidGraph;
     a.safe_off = safe == 1U;
     a.min_on_ms = r.u32();
     a.min_off_ms = r.u32();
@@ -301,7 +340,8 @@ inline IpoProfileCodecStatus decodeIpoProfile(
     process.id = r.u16();
     process.kind = static_cast<::growbox::ipo::ProcessKind>(r.u8());
     const auto enabled = r.u8();
-    if (enabled > 1U) return IpoProfileCodecStatus::InvalidGraph;
+    if (enabled > 1U)
+      return IpoProfileCodecStatus::InvalidGraph;
     process.enabled = enabled == 1U;
   }
   for (std::size_t i = 0; i < g.link_count; ++i) {
@@ -310,9 +350,11 @@ inline IpoProfileCodecStatus decodeIpoProfile(
     link.actuator_id = r.u16();
     link.effect = static_cast<::growbox::ipo::Effect>(r.u8());
   }
-  if (!r.valid() || r.remaining() != 0U) return IpoProfileCodecStatus::InvalidLength;
+  if (!r.valid() || r.remaining() != 0U)
+    return IpoProfileCodecStatus::InvalidLength;
   const auto status = validateDurableIpoProfile(incoming);
-  if (status != IpoProfileCodecStatus::Ok) return status;
+  if (status != IpoProfileCodecStatus::Ok)
+    return status;
   snapshot = incoming;
   return IpoProfileCodecStatus::Ok;
 }

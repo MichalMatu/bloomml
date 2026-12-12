@@ -101,6 +101,7 @@ private:
   std::uint8_t cursor_{0U};
   std::uint8_t terminal_failures_{0U};
   std::uint64_t sequence_{0U};
+  std::uint64_t plan_generation_{0U};
   bool active_{false};
   bool containment_active_{false};
   bool valid_{false};

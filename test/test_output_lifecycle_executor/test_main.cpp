@@ -316,6 +316,62 @@ void testAutomationOffApplyScheduleUsesLifecycleCommandTruth() {
   assert(store.find(kLamp)->physical.state == output::PhysicalOutputState::Unknown);
 }
 
+// A fault can arrive from another existing lifecycle caller after the
+// automation-off plan is built. That plan may contain a scheduled ON.
+void testFaultInvalidatesPendingLifecycleGeneration() {
+  auto policy = makePolicy();
+  auto store = makeStore();
+  output::BinaryActuatorPolicy fan;
+  output::BinaryActuatorPolicy humidifier;
+  output::OutputSupervisorLifecycle lifecycle(policy);
+  reachAutomatic(lifecycle);
+  const auto transition = lifecycle.apply(output::OutputLifecycleCommand::DisableAutomation);
+  output::ScheduleIntent schedule{};
+  assert(output::setEndpointIntent(schedule.endpoints[0], kLamp, 1.0F));
+  ScriptedTransport transport;
+  output::OutputLifecycleExecutor executor(policy, lifecycle, transport, store,
+                                           makeResolverConfig(fan, humidifier));
+  assert(executor.start(transition, 3000U, schedule));
+  const auto fault = lifecycle.apply(output::OutputLifecycleCommand::EnterFault);
+  assert(fault.after == output::SupervisorMode::FaultLocked);
+  const auto replaced = executor.tick(3000U);
+  assert(transport.sent_count == 0U); // never dispatch an invalidated ON
+  assert(replaced.active && replaced.containment_active);
+  assert(replaced.event == output::OutputLifecycleEvent::Fault);
+  for (unsigned i = 0U; i < 8U && executor.active(); ++i)
+    (void)executor.tick(3001U + i);
+  assert(!executor.active() && transport.sent_count == 3U);
+  assert(lifecycle.mode() == output::SupervisorMode::FaultLocked);
+  for (std::size_t i = 0U; i < transport.sent_count; ++i) {
+    assert(transport.sent[i].state == output::BinaryOutputState::Off);
+    assert(transport.sent[i].reason == output::OutputReason::FaultContainment);
+    assert(store.find(transport.sent[i].endpoint)->physical.state ==
+           output::PhysicalOutputState::Unknown);
+  }
+}
+
+// An illegal/superseding transition must not allow an old containment plan
+// to resume or implicitly unlock automation.
+void testInvalidatedContainmentRelatchesWithoutStaleSend() {
+  auto policy = makePolicy();
+  auto store = makeStore();
+  output::BinaryActuatorPolicy fan;
+  output::BinaryActuatorPolicy humidifier;
+  output::OutputSupervisorLifecycle lifecycle(policy);
+  reachAutomatic(lifecycle);
+  ScriptedTransport transport;
+  output::OutputLifecycleExecutor executor(policy, lifecycle, transport, store,
+                                           makeResolverConfig(fan, humidifier));
+  const auto fault = lifecycle.apply(output::OutputLifecycleCommand::EnterFault);
+  assert(executor.start(fault, 4000U));
+  const auto recovery = lifecycle.apply(output::OutputLifecycleCommand::BeginRecovery);
+  assert(recovery.after == output::SupervisorMode::Recovering);
+  const auto report = executor.tick(4000U);
+  assert(transport.sent_count == 0U);
+  assert(!report.active && report.status == output::OutputLifecycleExecutionStatus::FaultLocked);
+  assert(lifecycle.mode() == output::SupervisorMode::FaultLocked);
+}
+
 void testRecoveryRestoreLastCommandRetransmitsWithoutPhysicalAssumption() {
   auto policy = makePolicy();
   const std::size_t recovery =
@@ -399,6 +455,8 @@ int main() {
   testRetryExhaustionEntersBoundedFaultContainment();
   testFaultContainmentContinuesAfterEndpointExhaustion();
   testAutomationOffApplyScheduleUsesLifecycleCommandTruth();
+  testFaultInvalidatesPendingLifecycleGeneration();
+  testInvalidatedContainmentRelatchesWithoutStaleSend();
   testRecoveryRestoreLastCommandRetransmitsWithoutPhysicalAssumption();
   testRetransmitFalseDedupesFromSuccessfulCommandTruth();
   return 0;

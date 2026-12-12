@@ -34,6 +34,7 @@ struct IpoStagePreview {
   std::uint32_t candidate_crc32{0U};
   bool valid_candidate{false};
   bool active_runtime_changed{false};
+  bool fixed_runtime_bindings_match{false};
   // Separate software compilation from durable/physical admission.
   IpoJsonStatus json_status{IpoJsonStatus::InvalidJson};
   NeutralProfileStatus neutral_status{NeutralProfileStatus::InvalidInventory};
@@ -99,7 +100,7 @@ public:
     prepared_ = decoded.profile;
     prepared_encoding_ = encoded;
     base_generation_ = generation;
-    prepared_crc32_ = profileCrc32(encoded.bytes.data(), encoded.size);
+    prepared_crc32_ = profileRecordFingerprint(encoded);
     ready_ = true;
 
     preview.status = IpoStagingStatus::Prepared;

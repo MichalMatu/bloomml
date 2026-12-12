@@ -10,6 +10,8 @@ C4 observer published and workspace reconciled at 7f6b9cc; locked deployed image
 
 C4 telemetry execution evidence and seven-endpoint capacity fixes pass focused tests; see CURRENT_STATUS. Finish exact publication and reconciliation, then close safe offline scope with physical qualification explicitly pending if remaining stimuli/independent observations cannot be obtained. Do not equate transport completion or logged applied values with physical state. No repeated nominal soaks or serial probing.
 
+C4 supervisor resumed independent offline work. New H2/H3 corrections and owner-side API pass focused tests; see CURRENT_STATUS and exact publication receipt. The active runtime still uses immutable Mint equipment and input bindings; do not claim flexible graph activation or production HTTP authentication. Reuse existing neutral compiler; no second configuration format/owner. Preserve closed gate and physical interlocks. Physical follow-up needs actual USB/power setup and independent H1 evidence; native NVS remains operator-owned. No C5, Q2, C3 research or UX changes.
+
 ## Historical C2 handoff (superseded)
 
 # BloomML — C2 execution closeout / coordinator handoff (2026-12-11)
