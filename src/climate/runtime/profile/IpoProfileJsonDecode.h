@@ -33,6 +33,8 @@ struct IpoJsonDecodeResult {
   IpoJsonStatus status{IpoJsonStatus::InvalidJson};
   DurableIpoProfile profile{};
   bool admitted{false}; // storage candidate only; NOT runtime apply authority
+  ::growbox::ipo::CrowPanelAdmissionStatus board_status{
+      ::growbox::ipo::CrowPanelAdmissionStatus::InvalidGraph};
 };
 
 // Strict, fail-closed decoder from v2 operator JSON to a bounded *execution*
@@ -40,7 +42,8 @@ struct IpoJsonDecodeResult {
 // external UI metadata and are not part of the binary execution snapshot.
 // No NVS, RF, GPIO, ML mode switching or physical commands in this function.
 IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,
-                                               std::uint32_t target_generation) noexcept;
+                                               std::uint32_t target_generation,
+                                               NeutralCompilation* neutral = nullptr) noexcept;
 
 // Offline migration result deliberately has no storage/activation admission.
 struct NeutralJsonMigration {

@@ -15,9 +15,17 @@ namespace growbox::app::climate_io::runtime::profile {
 // serialized owner task, after focused firmware and power-loss qualification.
 // Persistence success never implies physical execution or active runtime state.
 enum class IpoStagingStatus : std::uint8_t {
-  Prepared, StoredNotApplied, InvalidJson, UnsupportedHardware,
-  ProfileCorrupt, StorageUnavailable, GenerationConflict,
-  NotPrepared, WriteFailed, ReadbackFailed
+  Prepared,
+  StoredNotApplied,
+  InvalidJson,
+  UnsupportedHardware,
+  ProfileCorrupt,
+  StorageUnavailable,
+  GenerationConflict,
+  NotPrepared,
+  WriteFailed,
+  ReadbackFailed,
+  InvalidNeutralProfile
 };
 struct IpoStagePreview {
   IpoStagingStatus status{IpoStagingStatus::InvalidJson};
@@ -26,6 +34,12 @@ struct IpoStagePreview {
   std::uint32_t candidate_crc32{0U};
   bool valid_candidate{false};
   bool active_runtime_changed{false};
+  // Separate software compilation from durable/physical admission.
+  IpoJsonStatus json_status{IpoJsonStatus::InvalidJson};
+  NeutralProfileStatus neutral_status{NeutralProfileStatus::InvalidInventory};
+  bool neutral_compiled{false};
+  ::growbox::ipo::CrowPanelAdmissionStatus board_status{
+      ::growbox::ipo::CrowPanelAdmissionStatus::InvalidGraph};
 };
 
 class IpoProfileStagingCoordinator final {
@@ -33,8 +47,11 @@ public:
   explicit IpoProfileStagingCoordinator(IpoProfileNvsJournal& journal) noexcept
       : journal_(journal) {}
 
-  IpoStagePreview prepare(const char* json, std::size_t length) noexcept {
+  IpoStagePreview prepare(const char* json, std::size_t length,
+                          NeutralCompilation* neutral = nullptr) noexcept {
     cancel();
+    if (neutral)
+      *neutral = {};
     IpoStagePreview preview{};
     const auto current = journal_.load();
     if (current.status == IpoJournalStatus::StorageUnavailable) {
@@ -46,22 +63,31 @@ public:
       preview.status = IpoStagingStatus::ProfileCorrupt;
       return preview;
     }
-    if (current.status != IpoJournalStatus::Ok &&
-        current.status != IpoJournalStatus::NotFound) {
+    if (current.status != IpoJournalStatus::Ok && current.status != IpoJournalStatus::NotFound) {
       preview.status = IpoStagingStatus::StorageUnavailable;
       return preview;
     }
-    const std::uint32_t generation = current.status == IpoJournalStatus::Ok
-                                         ? current.profile.generation : 0U;
+    const std::uint32_t generation =
+        current.status == IpoJournalStatus::Ok ? current.profile.generation : 0U;
     if (generation == std::numeric_limits<std::uint32_t>::max()) {
       preview.status = IpoStagingStatus::GenerationConflict;
       return preview;
     }
-    const auto decoded = decodeIpoDeviceProfileJson(json, length, generation + 1U);
+    NeutralCompilation local{};
+    auto& compilation = neutral ? *neutral : local;
+    const auto decoded = decodeIpoDeviceProfileJson(json, length, generation + 1U, &compilation);
+    preview.json_status = decoded.status;
+    preview.board_status = decoded.board_status;
+    preview.neutral_status = compilation.status;
+    preview.neutral_compiled = compilation.valid();
     if (!decoded.admitted) {
       preview.status = decoded.status == IpoJsonStatus::UnsupportedBoard
                            ? IpoStagingStatus::UnsupportedHardware
                            : IpoStagingStatus::InvalidJson;
+      return preview;
+    }
+    if (!compilation.valid()) {
+      preview.status = IpoStagingStatus::InvalidNeutralProfile;
       return preview;
     }
     EncodedIpoProfile encoded{};
@@ -86,9 +112,9 @@ public:
 
   IpoStagingStatus commitStoredOnly(std::uint32_t expected_candidate_crc,
                                     std::uint32_t expected_base_generation) noexcept {
-    if (!ready_) return IpoStagingStatus::NotPrepared;
-    if (expected_candidate_crc != prepared_crc32_ ||
-        expected_base_generation != base_generation_) {
+    if (!ready_)
+      return IpoStagingStatus::NotPrepared;
+    if (expected_candidate_crc != prepared_crc32_ || expected_base_generation != base_generation_) {
       return IpoStagingStatus::GenerationConflict;
     }
     const IpoJournalStatus journal_status = journal_.commit(prepared_, base_generation_);
@@ -129,7 +155,9 @@ public:
     ready_ = false;
   }
 
-  bool hasPreparedCandidate() const noexcept { return ready_; }
+  bool hasPreparedCandidate() const noexcept {
+    return ready_;
+  }
   // Read-only within the exclusive transaction owner's preview lifetime.
   const DurableIpoProfile* preparedProfile() const noexcept {
     return ready_ ? &prepared_ : nullptr;

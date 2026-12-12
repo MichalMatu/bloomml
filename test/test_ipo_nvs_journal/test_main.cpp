@@ -432,7 +432,20 @@ static void testWifiWriteVerification() {
   assert(commit_counter == 1U);
 }
 
-int main() {
+#ifdef BLOOMML_P1_PRODUCT_INTEGRATION
+#include "product_integration_cases.h"
+#endif
+
+int main(int argc, char** argv) {
+#ifdef BLOOMML_P1_PRODUCT_INTEGRATION
+  if (argc == 2) {
+    testProductIntegration(argv[1]);
+    return 0;
+  }
+#else
+  (void)argc;
+  (void)argv;
+#endif
   testWifiWriteVerification();
   testInternetTimeStore();
   testLocalWifiStore();

@@ -913,6 +913,27 @@ if(BLOOMML_CJSON_SOURCE_DIR)
   target_compile_features(ipo_json_decode_tests PRIVATE cxx_std_17)
   add_test(NAME ipo_json_decode_tests COMMAND ipo_json_decode_tests
     "${PROJECT_ROOT}/profiles/crowpanel-ipo.v2.json")
+  # Cross-boundary product preparation: real parser, C2, transaction and journal.
+  # The existing host NVS C API double is the only persistence substitution.
+  add_executable(ipo_product_integration_tests
+    "${PROJECT_ROOT}/test/test_ipo_nvs_journal/test_main.cpp"
+    "${PROJECT_ROOT}/src/climate/runtime/profile/IpoProfileNvsJournal.cpp"
+    "${PROJECT_ROOT}/src/climate/runtime/profile/IpoProfileJsonDecode.cpp"
+    "${PROJECT_ROOT}/src/climate/runtime/network/LocalWifiNvsStore.cpp"
+    "${BLOOMML_CJSON_SOURCE_DIR}/cJSON.c")
+  target_include_directories(ipo_product_integration_tests PRIVATE
+    "${PROJECT_ROOT}/test/test_ipo_nvs_journal"
+    "${PROJECT_ROOT}/lib/ipo_profile/src"
+    "${PROJECT_ROOT}/lib/environment_control/src"
+    "${PROJECT_ROOT}/src" "${BLOOMML_CJSON_SOURCE_DIR}")
+  target_sources(ipo_product_integration_tests PRIVATE
+    "${PROJECT_ROOT}/lib/environment_control/src/climate/ClimatePolicy.cpp"
+    "${PROJECT_ROOT}/src/climate/application/ClimateSemanticOutput.cpp"
+    "${PROJECT_ROOT}/src/climate/output/policy/OutputPolicyConfig.cpp")
+  target_compile_definitions(ipo_product_integration_tests PRIVATE BLOOMML_P1_PRODUCT_INTEGRATION=1)
+  target_compile_features(ipo_product_integration_tests PRIVATE cxx_std_17)
+  add_test(NAME ipo_product_integration_tests COMMAND ipo_product_integration_tests
+    "${PROJECT_ROOT}/profiles/crowpanel-ipo.v2.json")
 endif()
 
 # Host-only Shelly binding/readback contract. No network or physical writes.

@@ -87,7 +87,10 @@ IpoJournalStatus IpoProfileNvsJournal::rollbackTo(std::uint32_t expected_current
 // A fixed, admitted typed candidate isolates activation state semantics from
 // parser coverage; the real JSON decoder is qualified separately.
 IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* json, std::size_t length,
-                                               std::uint32_t generation) noexcept {
+                                               std::uint32_t generation,
+                                               NeutralCompilation* neutral) noexcept {
+  if (neutral)
+    *neutral = {};
   IpoJsonDecodeResult result{};
   if (json == nullptr || length != 2U || std::memcmp(json, "ok", 2U) != 0)
     return result;
@@ -97,6 +100,8 @@ IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* json, std::size_t len
   result.profile.generation = generation;
   result.status = IpoJsonStatus::Ok;
   result.admitted = true;
+  if (neutral)
+    *neutral = compileLegacyClimateProfile(result.profile);
   return result;
 }
 } // namespace growbox::app::climate_io::runtime::profile

@@ -17,7 +17,8 @@ Konfigurator / (DeviceProfile v2, offline JSON)
                 no live endpoint
                          X
   IpoProfileActivationTransaction (source exists, NOT callable)
-    preview -> board qualification -> NVS commit
+    preview -> C2 neutral compilation -> unchanged board admission
+      -> physical qualification -> NVS commit
       -> shared Rule/lamp RAM apply -> readback -> rollback
     Gate: ClosedIpoActivationGate, always denies
                          X
@@ -74,7 +75,7 @@ Mint w RAM: dzień 06:00–22:00 **24.5°C / 58% RH / 1.2 kPa**, noc **21.5°C /
 | `IpoProfileJsonDecode.cpp` | Ścisły JSON → typowany graf i schedule; odrzucanie unsupported |
 | `IpoProfileWire.h` / `IpoProfileNvsJournal.cpp` | CRC, wersje, dwa sloty w izolowanym `gb_ipoprof`; zapis nie oznacza zastosowania |
 | `RuntimeScheduleProfileOwner` | Jeden bieżący profil RAM czytany przez Rule i harmonogram lampy |
-| `IpoProfileActivationTransaction.h` | Planowany pojedynczy owner preview/validate/commit/apply/readback/rollback |
+| `IpoProfileActivationTransaction.h` | Istniejący pojedynczy owner preview/validate/commit/apply/readback/rollback; neutralny plan C2 w przygotowaniu |
 | `ClosedIpoActivationGate` | Produkcyjna odmowa aktywacji; nie zastępować permissive gate bez hardware sign-off |
 | `OutputSupervisor` + `LampSafety` | Wyłączna własność fizycznych wyjść i nieusuwalne termiczne safety |
 | `Stage28ServiceConsole` | Odrębne statusy aktywnego Mint, NVS i przygotowanej, lecz zablokowanej aktywacji |
@@ -93,4 +94,4 @@ W przypadku nieudanego rollbacku transakcja zwraca `Quarantined` i wymaga zatrza
 
 **Zaliczone:** host C++ IPO **3/3**, B5 Vitest **9/9**, host NVS fault matrix (prawdziwy plik adaptera z mock API), safety/lifecycle **3/3**, real-input CrowPanel ESP-IDF **BUILD PASS** na `1a1b3de8`. **H0 PASS, H1 PARTIAL:** odnotowano ograniczone próby sprzętowe na CrowPanel z fake-locked outputs; fizyczny NVS/recovery pominięto. Pozostałe testy urządzeniowe (stale/invalid, termika, stabilność, potwierdzenie odbiorników, SD po włożeniu karty) są odroczone. Output lock i API pozostają niedopuszczone.
 
-**M06 — CLOSED_SCOPED:** integracja draft → walidacja → neutralny plan wykonawczy → host/fake runtime, bez aktywacji. C1 offline subset qualification CLOSED_SCOPED; C2 neutral semantic compiler/migration CLOSED_SCOPED offline execution ([checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md)); coordinator review/publication pending; UX paused. Native neutral persistence and activation are not admitted. No runtime apply. **Osobny następny krok sprzętowy po decyzji operatora:** sprawdzić aktualny autoryzowany port `/dev/cu.usbserial-130` i ponownie potwierdzić izolację przed pozostałą kwalifikacją H1; H2/H3 dopiero po jej zaliczeniu. Nie powtarzać zablokowanego zadania NVS w tym trybie. Szczegółowy plan: [NEXT_CHAT.md](NEXT_CHAT.md).
+**M06 — CLOSED_SCOPED:** integracja draft → walidacja → neutralny plan wykonawczy → host/fake runtime, bez aktywacji. C1 offline subset qualification CLOSED_SCOPED; C2 neutral semantic compiler/migration CLOSED_SCOPED offline execution ([checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md)); published and accepted; UX paused. P1 reuses C2 in host preview with separate compiler/board status; neutral subset plans do not gain durable-wire admission. Native neutral persistence and activation are not admitted. No runtime apply. See [P1/C4 boundary](P1_BACKEND_INTEGRATION.md). **Osobny następny krok sprzętowy po decyzji operatora:** sprawdzić aktualny autoryzowany port `/dev/cu.usbserial-130` i ponownie potwierdzić izolację przed pozostałą kwalifikacją H1; H2/H3 dopiero po jej zaliczeniu. Nie powtarzać zablokowanego zadania NVS w tym trybie. Szczegółowy plan: [NEXT_CHAT.md](NEXT_CHAT.md).

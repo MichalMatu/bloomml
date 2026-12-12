@@ -14,6 +14,8 @@ Historical initial baseline: c94141c.
 
 ## Active test inventory
 
+P1 adds `ipo_product_integration_tests` to the existing host+cJSON Lab group: real JSON decoder, C2 plan, input selection, equipment mapping, Rule goal diagnostics, activation transaction and production journal against the existing fake NVS API. No physical transport; fake gate only within the host fixture. The C2 matrix and M03–M06 fixtures are retained, not new experiments. See [P1/C4 boundary](P1_BACKEND_INTEGRATION.md).
+
 Run `make test-lab-index` for the derived machine-readable catalog: classes, owning domains, environments, entrypoints, evidence types and Makefile CTest groups. The Makefile and CMake/pytest remain registration authorities.
 
 Lab variants verify exact CTest registration after build, rejecting missing, extra, duplicate, disabled or commandless entries. Python lab suites verify nonempty offline collection of the specified files. Collection is not execution. Host/virtual HIL, replay, model parity, frontend, firmware compilation and physical HIL are distinct evidence classes. No host PASS qualifies hardware or ML production admission. Existing qualification criteria and hardware authorization are unchanged. Historical receipts below are not active test instructions.

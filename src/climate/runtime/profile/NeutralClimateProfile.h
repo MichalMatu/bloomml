@@ -110,9 +110,11 @@ inline bool hasCanonicalRoutes(const ::growbox::ipo::Graph& graph,
 // Deterministic projection of a typed legacy snapshot, not an in-place
 // conversion of the wire format or a grant of storage/activation authority.
 // Keep the original legacy document for roundtrip and rollback.
-inline NeutralMigration migrateLegacyClimateProfile(const DurableIpoProfile& legacy) noexcept {
+inline NeutralCompilation compileLegacyClimateProfile(const DurableIpoProfile& legacy) noexcept {
   using namespace ::growbox::ipo;
-  const auto reject = [](NeutralProfileStatus status) { return NeutralMigration{status, {}}; };
+  const auto reject = [](NeutralProfileStatus status) {
+    return NeutralCompilation{status, {}, {}};
+  };
   if (legacy.generation == 0U)
     return reject(NeutralProfileStatus::InvalidGeneration);
   const auto& graph = legacy.graph;
@@ -122,7 +124,7 @@ inline NeutralMigration migrateLegacyClimateProfile(const DurableIpoProfile& leg
   profile.inventory = graph;
   profile.schedule = legacy.schedule;
   profile.source_generation = legacy.generation;
-  const auto compiled = compileNeutralProfile(profile);
+  auto compiled = compileNeutralProfile(profile);
   if (!compiled.valid())
     return reject(compiled.status);
   const auto& plan = compiled.output_plan;
@@ -154,7 +156,13 @@ inline NeutralMigration migrateLegacyClimateProfile(const DurableIpoProfile& leg
   // Light remains a separately scheduled role, not a seventh ML output.
   if (enabled(ProcessKind::LightSchedule) != (plan.find(OutputRole::Light) != nullptr))
     return reject(NeutralProfileStatus::ConflictingGoal);
-  return {NeutralProfileStatus::Ok, profile};
+  compiled.profile = profile;
+  return compiled;
+}
+
+inline NeutralMigration migrateLegacyClimateProfile(const DurableIpoProfile& legacy) noexcept {
+  const auto compiled = compileLegacyClimateProfile(legacy);
+  return {compiled.status, compiled.profile};
 }
 
 // Only caller-supplied configured/available capabilities can reach the

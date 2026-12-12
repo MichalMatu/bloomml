@@ -540,19 +540,36 @@ IpoJsonDecodeResult parseIpoDeviceProfileJson(const char* bytes, std::size_t byt
   return result;
 }
 
+// Use the same typed draft and C2 compiler for offline preparation. The
+// derived availability is for neutral compilation only; the original wire
+// admission below is unchanged.
+NeutralCompilation compileParsedNeutral(DurableIpoProfile draft) noexcept {
+  const auto plan = buildOutputPlan(draft.graph);
+  draft.schedule.exhaust_fan_available = plan.find(OutputRole::Exhaust) != nullptr;
+  draft.schedule.humidifier_available = plan.find(OutputRole::Humidifier) != nullptr;
+  return compileLegacyClimateProfile(draft);
+}
+
 } // namespace
 
 IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,
-                                               std::uint32_t target_generation) noexcept {
+                                               std::uint32_t target_generation,
+                                               NeutralCompilation* neutral) noexcept {
+  if (neutral)
+    *neutral = {};
   auto result = parseIpoDeviceProfileJson(bytes, byte_count, target_generation);
   if (result.status != IpoJsonStatus::Ok)
     return result;
+  if (neutral)
+    *neutral = compileParsedNeutral(result.profile);
   const auto admission = validateDurableIpoProfile(result.profile);
+  result.board_status = assessCrowPanelReference(result.profile.graph).status;
   if (admission != IpoProfileCodecStatus::Ok) {
-    return {admission == IpoProfileCodecStatus::InvalidGraph ? IpoJsonStatus::InvalidGraph
-                                                             : IpoJsonStatus::UnsupportedBoard,
-            {},
-            false};
+    result.status = admission == IpoProfileCodecStatus::InvalidGraph
+                        ? IpoJsonStatus::InvalidGraph
+                        : IpoJsonStatus::UnsupportedBoard;
+    result.profile = {};
+    return result;
   }
   result.admitted = true; // storage candidate, not physical output authority
   return result;
@@ -566,10 +583,8 @@ NeutralJsonMigration migrateLegacyIpoDeviceProfileJson(const char* bytes, std::s
   // Legacy JSON has no availability flags. Derive them from its declared
   // inventory rather than the Mint-only schedule defaults. The typed wire
   // migration separately rejects contradictory explicit availability flags.
-  const auto plan = buildOutputPlan(draft.profile.graph);
-  draft.profile.schedule.exhaust_fan_available = plan.find(OutputRole::Exhaust) != nullptr;
-  draft.profile.schedule.humidifier_available = plan.find(OutputRole::Humidifier) != nullptr;
-  return {IpoJsonStatus::Ok, migrateLegacyClimateProfile(draft.profile)};
+  const auto compiled = compileParsedNeutral(draft.profile);
+  return {IpoJsonStatus::Ok, {compiled.status, compiled.profile}};
 }
 
 } // namespace growbox::app::climate_io::runtime::profile

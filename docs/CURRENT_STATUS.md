@@ -1,10 +1,10 @@
 # BloomML — aktualny stan
 
-**Q1 tooling/lab implementation complete locally; exact-source publication acceptance requires a terminal unskipped quality receipt.** See [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) and [NEXT_CHAT.md](NEXT_CHAT.md). Product behavior, qualification and physical gates are frozen. Q1 completion is not yet established.
+**Q1 PUBLISHED_SOFTWARE_GATE_PASS / Q1_PARTIAL_ENVIRONMENT_AND_METRICS — coordinator accepted scope 2026-12-12.** Published main at 76789f7b6676e9bc0a956f94d3add1686cf39005; [verified receipt](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-q1-final-verification-20261212-v1.json), 16/16 software stages, 78 UX paths retained. Python 3.11 contract vs observed 3.13.9, unmeasured coverage and device resources are accepted residuals; Q2 not started. P1 Product Backend Integration is the assigned offline slice; see [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md), [NEXT_CHAT.md](NEXT_CHAT.md) and [P1/C4 boundary](P1_BACKEND_INTEGRATION.md). Physical gates unchanged.
 
 **2026-12-12 — C3d offline execution CLOSED_SCOPED / QUALIFICATION HOLD.** C2 published at main@769c7c772cf52dc13039783bc8d48a6b8d6d2764. C3a–C3c research retained; C3d 216/216 DEV episodes, 33/33 focused tests, host scalar FP32 parity PASS; none of three candidates passes all DEV gates. Targeted intermediate duty, objective and cadence experiments did not resolve the joint energy/tracking/switching criteria. T-only stays locked without RH; no FINAL, hardware or UX changes. See [C3d closeout](simulator/C3D_OFFLINE_QUALIFICATION.md). Research published at [a517cbf8](https://github.com/MichalMatu/bloomml/commit/a517cbf8c765eae1e8864bd734c43a3f1be1b60e); exact publication and frontend gates PASS. Rule authoritative, ML Shadow.
 
-**Historical 2026-12-11 — C2 CLOSED_SCOPED (subsequently published).** See [C2 checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md). Neutral compiler and legacy migration qualified with 8192 matrix cases, 81 host + 9 display/Clay, 92 Python, architecture and CrowPanel build PASS. Exact Mint admission, active runtime, required-sensor Safety, Rule/Shadow authority and 78 local UX paths unchanged. No C3 started.
+**Historical 2026-12-11 — C2 CLOSED_SCOPED (subsequently published).** See [C2 checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md). Neutral compiler and legacy migration qualified with 8192 matrix cases, 81 host + 9 display/Clay, 92 Python, architecture and CrowPanel build PASS. Exact Mint admission, active runtime, required-sensor Safety, Rule/Shadow authority and 78 local UX paths unchanged. C3 evidence is recorded separately above.
 
 **2026-12-11 — C0/C1 CLOSED_SCOPED.** Coordinator accepted C1 offline qualification. See [C1 checkpoint](checkpoints/2026-12-11-bloomml-c1-subset-qualification.md), [NEXT_CHAT.md](NEXT_CHAT.md) and [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md). Legacy model 44/6, Rule authority, Shadow only, required-sensor Safety and closed physical admission unchanged. T-only without RH remains intent-only under the current Safety gate; optional-goal ML and adaptation not qualified. Prior UX source and UX checkpoint remain local and unpublished; no firmware deployment. Publication evidence is recorded in the terminal agent-control task result, not inferred from the prior focused regressions.
 
@@ -54,7 +54,7 @@ Installed source `1359eea23b5cdde5771f837d5aa490ce40cc0b9b`, app `build/ble-scan
 | ML/MPC | Actual bounded inference PASS in Shadow; decision quality, real-data replay/independent power alignment and safe authority not qualified |
 | H0 / H1 / H2 / H3 / H4 | PASS / PARTIAL / NOT ADMITTED / NOT ADMITTED / LATER |
 
-Priority now: C1-C3 backend convergence and ML/adaptation qualification. No repeated stabilization soaks, arbitrary radio changes, output authority, blocked-tool retries or flash without applicable admission. H1 then H2/H3 separately gated.
+The active order is P1 offline integration, then coordinator review before C4. No repeated stabilization soaks, arbitrary radio changes, output authority, blocked-tool retries or flash without applicable admission. H1 then H2/H3 separately gated.
 
 ## Architecture and QA closeout
 

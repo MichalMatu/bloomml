@@ -25,16 +25,31 @@ public:
 // a supervisor-owned safe transition are explicitly implemented.
 class ClosedIpoActivationGate final : public IpoActivationSafetyGate {
 public:
-  bool begin(const DurableIpoProfile&) noexcept override { return false; }
-  bool stillSafe() noexcept override { return false; }
+  bool begin(const DurableIpoProfile&) noexcept override {
+    return false;
+  }
+  bool stillSafe() noexcept override {
+    return false;
+  }
   void emergencyLock() noexcept override {}
   void end() noexcept override {}
 };
 
 enum class IpoActivationResult : std::uint8_t {
-  Idle, Prepared, NotPrepared, TokenConflict, GenerationConflict,
-  InvalidCandidate, QualificationMissing, StorageFailed, SafetyChanged,
-  RuntimeApplyFailed, ReadbackFailed, RolledBack, Quarantined, AppliedVerified
+  Idle,
+  Prepared,
+  NotPrepared,
+  TokenConflict,
+  GenerationConflict,
+  InvalidCandidate,
+  QualificationMissing,
+  StorageFailed,
+  SafetyChanged,
+  RuntimeApplyFailed,
+  ReadbackFailed,
+  RolledBack,
+  Quarantined,
+  AppliedVerified
 };
 
 class IpoProfileActivationTransaction final {
@@ -43,13 +58,14 @@ public:
                                   RuntimeScheduleProfileOwner& runtime,
                                   IpoJournalReadResult& observed_store,
                                   IpoActivationSafetyGate& gate) noexcept
-      : journal_(journal), runtime_(runtime), observed_store_(observed_store),
-        gate_(gate), staging_(journal) {}
+      : journal_(journal), runtime_(runtime), observed_store_(observed_store), gate_(gate),
+        staging_(journal) {}
 
   // The preview token is the exact wire CRC32 + stored base generation.
   // Preview never changes NVS, active RAM, RF or other physical outputs.
-  IpoStagePreview preview(const char* json, std::size_t length) noexcept {
-    preview_ = staging_.prepare(json, length);
+  IpoStagePreview preview(const char* json, std::size_t length,
+                          NeutralCompilation* neutral = nullptr) noexcept {
+    preview_ = staging_.prepare(json, length, neutral);
     expected_runtime_generation_ = runtime_.generation();
     expected_runtime_hash_ = runtimeScheduleFingerprint(runtime_.active());
     last_ = preview_.valid_candidate ? IpoActivationResult::Prepared
@@ -67,8 +83,7 @@ public:
     if (!preview_.valid_candidate || !staging_.hasPreparedCandidate() ||
         staging_.preparedProfile() == nullptr)
       return finish(IpoActivationResult::NotPrepared);
-    if (preview_.base_generation != base_generation ||
-        preview_.candidate_crc32 != candidate_crc32)
+    if (preview_.base_generation != base_generation || preview_.candidate_crc32 != candidate_crc32)
       return finish(IpoActivationResult::TokenConflict);
     if (runtime_.generation() != expected_runtime_generation_ ||
         runtimeScheduleFingerprint(runtime_.active()) != expected_runtime_hash_) {
@@ -86,10 +101,9 @@ public:
       return finish(IpoActivationResult::QualificationMissing);
 
     const IpoJournalReadResult before = journal_.load();
-    const std::uint32_t old_stored_generation = before.status == IpoJournalStatus::Ok
-                                                   ? before.profile.generation : 0U;
-    if ((before.status != IpoJournalStatus::Ok &&
-         before.status != IpoJournalStatus::NotFound) ||
+    const std::uint32_t old_stored_generation =
+        before.status == IpoJournalStatus::Ok ? before.profile.generation : 0U;
+    if ((before.status != IpoJournalStatus::Ok && before.status != IpoJournalStatus::NotFound) ||
         old_stored_generation != base_generation ||
         runtime_.generation() != expected_runtime_generation_ ||
         runtimeScheduleFingerprint(runtime_.active()) != expected_runtime_hash_) {
@@ -127,8 +141,8 @@ public:
       observed_store_ = journal_.load();
       nvs_ok = nvs_ok && sameStore(before, observed_store_);
       ram_ok = ram_ok && runtime_.valid() &&
-          runtimeScheduleFingerprint(runtime_.active()) ==
-              runtimeScheduleFingerprint(previous_runtime);
+               runtimeScheduleFingerprint(runtime_.active()) ==
+                   runtimeScheduleFingerprint(previous_runtime);
       if (!ram_ok || !nvs_ok) {
         origin_mint_ = false;
         origin_v2_ = false;
@@ -164,13 +178,14 @@ public:
 
     observed_store_ = journal_.load();
     const bool stored_matches = observed_store_.status == IpoJournalStatus::Ok &&
-        observed_store_.stored && observed_store_.stored_fingerprint_valid &&
-        observed_store_.profile.generation == candidate.generation &&
-        observed_store_.stored_record_fingerprint == candidate_crc32;
+                                observed_store_.stored &&
+                                observed_store_.stored_fingerprint_valid &&
+                                observed_store_.profile.generation == candidate.generation &&
+                                observed_store_.stored_record_fingerprint == candidate_crc32;
     const bool ram_matches = runtime_.valid() &&
-        runtime_.generation() == expected_runtime_generation_ + 1U &&
-        runtimeScheduleFingerprint(runtime_.active()) ==
-            runtimeScheduleFingerprint(candidate.schedule);
+                             runtime_.generation() == expected_runtime_generation_ + 1U &&
+                             runtimeScheduleFingerprint(runtime_.active()) ==
+                                 runtimeScheduleFingerprint(candidate.schedule);
     if (!stored_matches || !ram_matches)
       return rollback(IpoActivationResult::ReadbackFailed, true);
 
@@ -190,32 +205,33 @@ public:
   // record alone cannot make active_is_operator_v2 true, even after reboot.
   IpoProfileReadback readback() const noexcept {
     IpoProfileReadback out = buildIpoProfileReadback(runtime_, observed_store_);
-    const bool verified = origin_v2_ && out.runtime_valid &&
-        out.stored_record_valid && !out.stored_is_backup &&
-        out.stored_fingerprint_valid &&
-        out.active_ram_generation == verified_runtime_generation_ &&
-        out.active_schedule_hash == verified_runtime_hash_ &&
-        out.stored_generation == verified_store_generation_ &&
-        out.stored_record_fingerprint == verified_store_crc_;
+    const bool verified = origin_v2_ && out.runtime_valid && out.stored_record_valid &&
+                          !out.stored_is_backup && out.stored_fingerprint_valid &&
+                          out.active_ram_generation == verified_runtime_generation_ &&
+                          out.active_schedule_hash == verified_runtime_hash_ &&
+                          out.stored_generation == verified_store_generation_ &&
+                          out.stored_record_fingerprint == verified_store_crc_;
     out.active_is_operator_v2 = verified;
-    out.active_is_builtin_mint = !verified && origin_mint_ &&
-        out.active_schedule_hash ==
-            runtimeScheduleFingerprint(makeMintRuntimeScheduleProfile());
+    out.active_is_builtin_mint =
+        !verified && origin_mint_ &&
+        out.active_schedule_hash == runtimeScheduleFingerprint(makeMintRuntimeScheduleProfile());
     return out;
   }
 
-  IpoActivationResult lastResult() const noexcept { return last_; }
-  IpoActivationResult lastFailure() const noexcept { return last_failure_; }
+  IpoActivationResult lastResult() const noexcept {
+    return last_;
+  }
+  IpoActivationResult lastFailure() const noexcept {
+    return last_failure_;
+  }
 
 private:
-  static bool sameStore(const IpoJournalReadResult& a,
-                        const IpoJournalReadResult& b) noexcept {
+  static bool sameStore(const IpoJournalReadResult& a, const IpoJournalReadResult& b) noexcept {
     if (a.status == IpoJournalStatus::NotFound)
       return b.status == IpoJournalStatus::NotFound;
-    return a.status == IpoJournalStatus::Ok && b.status == IpoJournalStatus::Ok &&
-        a.stored && b.stored && a.profile.generation == b.profile.generation &&
-        a.stored_fingerprint_valid && b.stored_fingerprint_valid &&
-        a.stored_record_fingerprint == b.stored_record_fingerprint;
+    return a.status == IpoJournalStatus::Ok && b.status == IpoJournalStatus::Ok && a.stored &&
+           b.stored && a.profile.generation == b.profile.generation && a.stored_fingerprint_valid &&
+           b.stored_fingerprint_valid && a.stored_record_fingerprint == b.stored_record_fingerprint;
   }
   void cancelPrepared() noexcept {
     staging_.cancel();
