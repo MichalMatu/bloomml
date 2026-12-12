@@ -51,6 +51,17 @@ Use `docs/README.md` for documentation navigation and `CURRENT_STATUS.md` for ac
 └── tests/                      # Python/tooling tests
 ```
 
+## Development domains (logical ownership, no directory migration)
+
+| Domain | Existing roots | Responsibility |
+| --- | --- | --- |
+| Product | src/, lib/, components/, web/, config/, schemas/ | Runtime, portable contracts, firmware and product UI; shared research schemas retain their declared generation. |
+| Research Lab | tools/ml/, notebooks/, docs/simulator/, reports/ (research evidence) | Offline physics, simulation, model development and reproducible experiments; no output authority. |
+| Test Lab | test/, tests/, test/lab/ | Host, simulation, replay and separately admitted hardware verification; tests may consume Product and Research Lab contracts. |
+| Quality & Tooling | scripts/, Makefile, tools/sandbox/, docs/ | Environment, gates, diagnostics, evidence and work protocol; no runtime dependency. |
+
+Directory-level ownership does not change existing artifact admission, generated asset provenance, vendor boundaries or shared typed contracts. See [ARCHITECTURE.md](ARCHITECTURE.md) for dependency rules.
+
 ## UI and research ownership
 
 - `tools/panel/`: local **demo/serial** panel using v4 research scenario commands; not production device-profile UI or a safe remote server. Keep default loopback binding and do not expose it to untrusted networks.

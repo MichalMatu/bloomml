@@ -15,22 +15,43 @@ if [[ ! "${HOST_BUILD_JOBS}" =~ ^[1-9][0-9]*$ ]]; then
 fi
 export HOST_BUILD_JOBS
 
-bash "${ROOT}/scripts/check_architecture.sh"
+# Publication is fail-closed. Use explicitly scoped developer checks instead.
+if [[ "${SKIP_CLANG_TIDY:-}" == "1" || "${SKIP_IDF_BUILD:-}" == "1" ]]; then
+  echo "publication gate refuses SKIP_CLANG_TIDY or SKIP_IDF_BUILD; use scoped checks" >&2
+  exit 2
+fi
+
+REPORT_DIR="$("$PY" "$ROOT/scripts/quality_report.py" begin)"
+finish_gate() {
+  local rc=$?
+  trap - EXIT
+  "$PY" "$ROOT/scripts/quality_report.py" finish "$REPORT_DIR" "$rc" || rc=1
+  exit "$rc"
+}
+trap finish_gate EXIT
+run_stage() {
+  "$PY" "$ROOT/scripts/quality_report.py" step "$REPORT_DIR" "$@"
+}
+run_stage architecture bash "$ROOT/scripts/check_architecture.sh"
+run_stage documentation "$PY" "$ROOT/scripts/check_docs.py"
+
+echo "==> frontend gate"
+run_stage frontend pnpm --dir web gate
 
 echo "==> pytest"
 # Hardware board E2E needs a matching flashed firmware; exclude from pre-push.
-"$PY" -m pytest -q -m "not hardware"
+run_stage pytest "$PY" -m pytest -q -m "not hardware"
 
 echo "==> host C++ tests (jobs=${HOST_BUILD_JOBS})"
-cmake -S test/host -B build/host-tests -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-cmake --build build/host-tests --parallel "${HOST_BUILD_JOBS}"
-ctest --test-dir build/host-tests --output-on-failure
+run_stage host_configure cmake -S test/host -B build/host-tests -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+run_stage host_build cmake --build build/host-tests --parallel "${HOST_BUILD_JOBS}"
+run_stage host_ctest ctest --test-dir build/host-tests --no-tests=error --output-on-failure
 
-bash "${ROOT}/scripts/test_display_host.sh"
+run_stage display bash "$ROOT/scripts/test_display_host.sh"
 
 echo "==> Stage28D bounded-output regression tests"
 HOST_CXX="${CXX:-c++}"
-"$HOST_CXX" -std=c++17 -Wall -Wextra -Wpedantic \
+run_stage stage28d_rf_build "$HOST_CXX" -std=c++17 -Wall -Wextra -Wpedantic \
   -Isrc -Ilib/environment_control/src \
   test/test_stage28d_rf_output_endpoint/test_main.cpp \
   src/climate/compatibility/stage28d/Stage28dRfOutputEndpoint.cpp \
@@ -40,40 +61,34 @@ HOST_CXX="${CXX:-c++}"
   src/climate/output/OutputStateStore.cpp \
   src/climate/rf433/ClimateRf433EndpointRegistry.cpp \
   -o /tmp/stage28d_rf_output_endpoint_tests
-/tmp/stage28d_rf_output_endpoint_tests
-"$HOST_CXX" -std=c++17 -Wall -Wextra -Wpedantic \
+run_stage stage28d_rf /tmp/stage28d_rf_output_endpoint_tests
+run_stage stage28d_binary_build "$HOST_CXX" -std=c++17 -Wall -Wextra -Wpedantic \
   -Isrc -Ilib/environment_control/src \
   test/test_stage28d_binary_role_arbiter/test_main.cpp \
   src/climate/compatibility/stage28d/Stage28dBinaryRoleArbiter.cpp \
   src/climate/output/policy/BinaryActuatorPolicy.cpp \
   -o /tmp/stage28d_binary_role_arbiter_tests
-/tmp/stage28d_binary_role_arbiter_tests
+run_stage stage28d_binary /tmp/stage28d_binary_role_arbiter_tests
 
-if [[ "${SKIP_CLANG_TIDY:-}" != "1" ]]; then
-  bash "${ROOT}/scripts/run_clang_tidy_host.sh"
-else
-  echo "==> host clang-tidy skipped (SKIP_CLANG_TIDY=1)"
-fi
+run_stage clang_tidy bash "$ROOT/scripts/run_clang_tidy_host.sh"
 
-if [[ "${SKIP_IDF_BUILD:-}" != "1" ]]; then
   while IFS= read -r name; do
     case "$name" in
       BLOOMML_*|GROWBOX_*|STAGE27C_*|IDF_GATE_*) unset "$name" ;;
     esac
   done < <(compgen -e)
 
-  bash "${ROOT}/scripts/idf_gate_build.sh"
+  run_stage idf_legacy bash "$ROOT/scripts/idf_gate_build.sh"
   IDF_GATE_BUILD_DIR="build/idf-gate-v6-fake" IDF_GATE_APP_MODE="climate-v6-fake" \
-    bash "${ROOT}/scripts/idf_gate_build.sh"
+    run_stage idf_fake bash "$ROOT/scripts/idf_gate_build.sh"
   # The real-input runtime requires the Stage27C BLE/NimBLE sdkconfig and actual
   # CrowPanel board profile. A generic legacy sdkconfig does not expose NimBLE headers.
   STAGE27C_BUILD_DIR="build/idf-gate-real-inputs-crowpanel" \
     GROWBOX_RF433_LOOPBACK_ENABLED=0 \
     GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED=0 \
     GROWBOX_STAGE28_THERMAL_TEST_SEQUENCE_ENABLED=0 \
-    bash "${ROOT}/scripts/stage27c_crowpanel.sh" build
-else
-  echo "==> idf builds skipped (SKIP_IDF_BUILD=1)"
-fi
+    run_stage idf_crowpanel bash "$ROOT/scripts/stage27c_crowpanel.sh" build
 
+trap - EXIT
+"$PY" "$ROOT/scripts/quality_report.py" finish "$REPORT_DIR" 0
 echo "quality gate (pre-push): OK"

@@ -1,9 +1,9 @@
 # BloomML — active ML-first roadmap
 
-**2026-12-12 — C3d offline execution CLOSED_SCOPED / QUALIFICATION HOLD.** C2 published at main@769c7c772cf52dc13039783bc8d48a6b8d6d2764. C3a–C3c research retained; C3d 216/216 DEV episodes, 33/33 focused tests, host scalar FP32 parity PASS; none of three candidates passes all DEV gates. Targeted intermediate duty, objective and cadence experiments did not resolve the joint energy/tracking/switching criteria. T-only stays locked without RH; no FINAL, hardware or UX changes. See [C3d closeout](simulator/C3D_OFFLINE_QUALIFICATION.md). Research publication pending normal unskipped gate; Rule authoritative, ML Shadow.
+**2026-12-12 — C3d offline execution CLOSED_SCOPED / QUALIFICATION HOLD.** C2 published at main@769c7c772cf52dc13039783bc8d48a6b8d6d2764. C3a–C3c research retained; C3d 216/216 DEV episodes, 33/33 focused tests, host scalar FP32 parity PASS; none of three candidates passes all DEV gates. Targeted intermediate duty, objective and cadence experiments did not resolve the joint energy/tracking/switching criteria. T-only stays locked without RH; no FINAL, hardware or UX changes. See [C3d closeout](simulator/C3D_OFFLINE_QUALIFICATION.md). Research publication verified; see [CURRENT_STATUS.md](CURRENT_STATUS.md). Rule authoritative, ML Shadow.
 
 2026-12-11. [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) governs the product.
-Sole active order: backend first; UX paused. Locked Rule/Shadow deployment is
+Current assigned sprint Q1: foundation quality -> verification environment -> research infrastructure -> efficiency and supervised acceptance. No product behavior change, experiment rerun or hardware work. After Q1 the coordinator sets the next product/research task. Product order remains backend first; UX paused. Locked Rule/Shadow deployment is
 a temporary baseline, not the product goal.
 
 Input (Inside/Outside) + enabled Targets + Output functions -> one joint adaptive

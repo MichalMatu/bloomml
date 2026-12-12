@@ -1,5 +1,7 @@
 # BloomML — historical research evidence
 
+Active tooling and registry: [Research Lab](RESEARCH_LAB.md).
+
 Current work follows [ML_FIRST_CONTRACT.md](../ML_FIRST_CONTRACT.md) and [PROJECT_ROADMAP.md](../PROJECT_ROADMAP.md). Retain original failures and limitations; no automatic rerun.
 
 

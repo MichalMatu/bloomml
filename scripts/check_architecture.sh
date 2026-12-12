@@ -24,4 +24,7 @@ echo "==> service console boundaries"
 echo "==> app-mode build boundaries"
 "$PY" "${ROOT}/scripts/check_app_mode_boundaries.py"
 
+echo "==> development-domain boundaries"
+"$PY" "${ROOT}/scripts/check_development_domains.py"
+
 echo "architecture gate: OK"

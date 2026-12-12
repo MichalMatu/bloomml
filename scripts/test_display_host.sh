@@ -18,7 +18,7 @@ run_suite() {
   echo "==> ${name}"
   cmake -S "$source_dir" -B "$build_dir"
   cmake --build "$build_dir" --parallel "$HOST_BUILD_JOBS"
-  ctest --test-dir "$build_dir" --output-on-failure
+  ctest --test-dir "$build_dir" --no-tests=error --output-on-failure
 }
 
 run_suite "display-presenter" "test/test_display_presenter"

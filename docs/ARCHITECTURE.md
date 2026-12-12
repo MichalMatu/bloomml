@@ -13,6 +13,10 @@ Display port contract: [DISPLAY_UI_PORT.md](DISPLAY_UI_PORT.md).
 
 Real-input ESP-IDF CrowPanel compilation passed at source `1a1b3de8`. The production NVS journal passed fault tests compiled against a mocked NVS API; native NVS and power-loss qualification remain open. H0 passed and H1 is partial as of 2026-11-27; see [hardware progress](checkpoints/2026-11-27-bloomml-hardware-progress.md). OutputSupervisor still exclusively owns physical outputs, TP357 thermal safety is independent and Rule is authoritative. Supervisor-owned quiesce, authenticated operator endpoint and physical qualification remain prerequisites to any activation. See [hardware checkpoint](checkpoints/2026-11-07-bloomml-ipo-v2-hardware-qualification-gate.md).
 
+## Development-domain boundaries
+
+[PROJECT_LAYOUT.md](PROJECT_LAYOUT.md) maps Product, Research Lab, Test Lab and Quality & Tooling to their existing directories. Product may consume only explicitly admitted, versioned artifacts through its existing typed contracts; it must not import or link experimental tools, notebooks or test fixtures. Research Lab may consume portable Product contracts and offline observations without granting runtime authority. Test Lab verifies both domains in isolated host/simulation or separately admitted hardware contexts; it does not own production decisions. Quality & Tooling enforces boundaries and evidence contracts without becoming a runtime dependency. No new runtime owners or automatic promotion.
+
 ## Stable design rules
 
 The portable climate controller is independent from concrete sensor libraries and physical actuator transports. Hardware code produces semantic measurements and consumes semantic output intent through explicit application/runtime boundaries.

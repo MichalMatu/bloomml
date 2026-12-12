@@ -9,7 +9,7 @@ Terminal receipts (agent-control):
 - https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-c3d-objective-pilot-20261212-v1.json
 - https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-c3d-horizon-pilot-20261212-v1.json
 
-The local recovery bundle is checksummed, not yet remotely published. Exact experimental task payloads remain on agent-control. No FINAL seeds, hardware contact, safety changes or UX publication.
+The checksummed recovery bundle is published on main at reports/ml/c3d_offline_20261212/research_recovery.tar.gz (a517cbf8); Q1 verified its exact SHA-256 against the published Git object. Exact experimental task payloads remain on agent-control. No FINAL seeds, hardware contact, safety changes or UX publication.
 
 ### Evidence
 

@@ -10,7 +10,13 @@ software-only. TL06 remains scoped, TL07 inference-only CLOSED_SCOPED,
 H1 PARTIAL, H2/H3 NOT ADMITTED. Native hardware acceptance is HOLD.
 Historical initial baseline: c94141c.
 
-2026-12-10: stabilization CLOSED_SCOPED, retained 90% BLE observed continuity PASS in the last 30-minute and integrated 15-minute windows; per-channel Shelly availability remains partial. Do not treat this as H1 closure or repeat nominal soaks without regression. Current resume: C2 offline compiler qualified (8192 cases plus full regression; [checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md)); coordinator review/publication pending; C3 not started; UX paused. See CURRENT_STATUS.md for exact evidence; historical next-action text below is not active.
+2026-12-10: stabilization CLOSED_SCOPED, retained 90% BLE observed continuity PASS in the last 30-minute and integrated 15-minute windows; per-channel Shelly availability remains partial. Do not treat this as H1 closure or repeat nominal soaks without regression. Historical C2 compiler evidence: 8192 cases plus full regression ([checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md)). Active status and work order are owned by [CURRENT_STATUS.md](CURRENT_STATUS.md) and [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md); UX remains paused. See CURRENT_STATUS.md for exact evidence; historical next-action text below is not active.
+
+## Active test inventory
+
+Run `make test-lab-index` for the derived machine-readable catalog: classes, owning domains, environments, entrypoints, evidence types and Makefile CTest groups. The Makefile and CMake/pytest remain registration authorities.
+
+Lab variants verify exact CTest registration after build, rejecting missing, extra, duplicate, disabled or commandless entries. Python lab suites verify nonempty offline collection of the specified files. Collection is not execution. Host/virtual HIL, replay, model parity, frontend, firmware compilation and physical HIL are distinct evidence classes. No host PASS qualifies hardware or ML production admission. Existing qualification criteria and hardware authorization are unchanged. Historical receipts below are not active test instructions.
 
 ## 2026-12-10 — retained 90% BLE scan duty and integrated continuity checkpoint (H1 PARTIAL)
 

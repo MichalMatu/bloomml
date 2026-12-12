@@ -1,6 +1,6 @@
 # BloomML — documentation map
 
-**Resume point (2026-12-11): C0/C1 CLOSED_SCOPED; C2 neutral compiler/migration NEXT / NOT STARTED.** [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) is normative; [NEXT_CHAT.md](NEXT_CHAT.md) and [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) own work order. Local UX preserved and paused. H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO CLOSED; deployed authority unchanged; native NVS operator-owned.
+**Current resume:** see [CURRENT_STATUS.md](CURRENT_STATUS.md); do not infer work order from historical checkpoints. [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) is normative; [NEXT_CHAT.md](NEXT_CHAT.md) and [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) own work order. Local UX preserved and paused. H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO CLOSED; deployed authority unchanged; native NVS operator-owned.
 
 Current product docs are authoritative; dated checkpoints preserve implementation evidence. The latest [repository repair checkpoint](checkpoints/2026-11-07-bloomml-general-repository-repair.md) records exact-source web/panel gates and the physical gate still blocked. Historical plans do not reopen closed work.
 
@@ -89,3 +89,25 @@ Detailed retired handoffs, phase plans and superseded audits stay in Git history
 - research docs must say which contract generation they describe.
 - vendor/reference code is never automatically production code.
 - when a subsystem gets a dedicated live document, keep implementation detail there instead of duplicating it across README/status/roadmap.
+
+## Local quality entrypoints
+
+Run `make check-docs` for the live documentation checks and `make doctor` for read-only local environment diagnostics. The latter reports mismatches without installing tools or contacting hardware. Sandbox-specific requirements remain in SANDBOX_EXECUTION_FLOW.md; a different local tool version is not evidence that the sandbox pack contract has changed.
+
+### Verification levels
+
+- FAST: `make check-fast` — existing formatting/lint/schema hooks, architecture and live documentation. Run focused tests for the changed module.
+- SCOPED: `make check-scoped SCOPE=docs` (or tooling, backend, frontend, firmware, lab). Research accepts explicit test paths via the scoped script. Shared contracts require every affected scope; a scoped PASS never authorizes publication.
+- FULL / PUBLICATION: `make check` or the installed pre-push gate (`make check-push`); required checks include frontend, architecture, docs, non-hardware Python, host/display C++, clang-tidy and firmware builds. No skip-based publication. Run focused checks during development and let the normal publication hook perform the required full gate once against the exact publishable source. No reuse of an unrelated PASS or compiler-cache hit. Do not run full gates on a mixed unpublished UX/Q1 tree and call them exact publication evidence.
+
+### Publication evidence
+
+The existing publication gate emits a unique local `build/quality-*/report.json` with source SHA and worktree fingerprint, observed tool versions, stage results, elapsed times, test counts where machine-readable, and checksummed logs. CTest counts are registered executables, not inner assertions; Stage28D standalone executables report executed suites only. Missing required stages or zero executed tests cannot yield PASS. Hardware/ML qualification and production admission are not inferred. A dirty-tree report is not an exact-source publication receipt; retain the exact publishable source and gate report separately from disposable build caches.
+
+### Lightweight metrics and task recovery
+
+`make repo-metrics` records a source-fingerprinted, read-only baseline of owned source counts and largest files, available coverage tooling, existing static/cycle checks and unmeasured resource classes. It does not execute tests, install packages, read board telemetry, or infer coverage from test counts. Coverage is optional until a scoped measurement is justified; report Python/C++/frontend separately with exact source and selected suites. Use existing Ruff, architecture, frontend module boundaries and clang-tidy instead of new competing analyzers. Dead-code/dependency removals require demonstrated unused paths, not file size. Firmware flash and static memory can use exact-build ELF/map and SDK size output; runtime internal heap, PSRAM, stack watermarks and latency remain hardware evidence under PSRAM_MEMORY_POLICY.md. No speculative memory changes.
+
+Before resuming a task, inspect fresh GitHub main and daemon identity, terminal result of the last immutable task, expected binding/branch and approved scope. For Q1's managed worktree, `scripts/task_scope_guard.py` verifies a baseline and previous scope receipt with their externally recorded SHA-256 hashes, local HEAD/origin/main, unstaged path set and every protected/scoped file hash. It never cleans, resets or stashes. A mismatch stops the affected task; preserve other work. Reuse an existing successful focused receipt only for the same source, inputs, scope, configuration and toolchain. A receipt, cache hit or dirty-tree result cannot replace the normal full publication gate on the exact candidate. Keep the final receipt and handoff separate from disposable caches. Do not start another task while the daemon is active; use a new task ID for repair, not mutable task payloads.
+
+Q1 local diagnostic caveat: Python 3.13.9 was observed in the existing Local Agent environment, while the declared reproducible Python contract remains 3.11. The exact publication report records the actual version; do not claim a 3.11 reproduction from this run. Coverage providers were not installed/measured; no new dependency or hardware work is implied. C3 canonical recovery archive is already retained in Git and its published bytes were verified.

@@ -109,8 +109,21 @@ install-hooks: ensure-venv
 	$(VENV)/bin/pre-commit install
 	$(VENV)/bin/pre-commit install --hook-type pre-push
 
+.PHONY: check-docs doctor
+check-docs: ensure-venv
+	$(PY) scripts/check_docs.py
+
+doctor:
+	$(PYTHON) scripts/repo_doctor.py
+
 check-fast: ensure-venv
 	$(VENV)/bin/pre-commit run --all-files
+	bash scripts/check_architecture.sh
+	$(PY) scripts/check_docs.py
+
+.PHONY: check-scoped
+check-scoped:
+	bash scripts/check_scoped.sh "$(SCOPE)"
 
 check: check-fast
 	bash scripts/quality_gate_push.sh
@@ -168,21 +181,30 @@ test-python: ensure-venv
 test-host:
 	cmake -S test/host -B $(HOST_BUILD_DIR)
 	cmake --build $(HOST_BUILD_DIR) --parallel $(HOST_BUILD_JOBS)
-	ctest --test-dir $(HOST_BUILD_DIR) --output-on-failure
+	ctest --test-dir $(HOST_BUILD_DIR) --no-tests=error --output-on-failure
 	bash scripts/test_display_host.sh
 
 # Check the actual CTest inventory, including subprocess failure, before executing it.
-LAB_VERIFY_REGISTRATION = $(PYTHON) -c 'import json,subprocess,sys; p=subprocess.run(["ctest","--test-dir",sys.argv[1],"-R",sys.argv[2],"--show-only=json-v1"],check=True,capture_output=True,text=True); actual=[t["name"] for t in json.loads(p.stdout)["tests"]]; expected=sys.argv[3:]; sys.exit(0 if sorted(actual)==sorted(expected) else "Test Lab registration mismatch: "+repr(actual))' "$(LAB_BUILD_DIR)"
+LAB_VERIFY_REGISTRATION = $(PYTHON) scripts/test_lab_index.py ctest "$(LAB_BUILD_DIR)"
 
 # Lab variants share a dedicated cache, never the ordinary host-test cache.
 # Real cJSON is mandatory; optional bindings are explicitly reset by each variant.
+.PHONY: test-lab-index
+.PHONY: repo-metrics
+repo-metrics:
+	$(PY) scripts/repo_metrics.py
+
+test-lab-index:
+	$(PYTHON) scripts/test_lab_index.py index
+
 test-lab:
 	@test -n "$(LAB_CJSON_SOURCE_DIR)" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.c" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.h" || { echo 'Set LAB_CJSON_SOURCE_DIR to existing cJSON source (or source ESP-IDF).' >&2; exit 2; }
 	cmake -S test/host -B "$(LAB_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_HOST_MBEDTLS_INCLUDE="" -DBLOOMML_HOST_MBEDCRYPTO_LIBRARY="" -DBLOOMML_LAB_STAGE13_DIR="" -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)"
 	cmake --build "$(LAB_BUILD_DIR)" --target $(LAB_HOST_TARGETS) --parallel $(HOST_BUILD_JOBS)
 	$(LAB_VERIFY_REGISTRATION) '$(LAB_HOST_REGEX)' $(LAB_HOST_TARGETS)
 	ctest --test-dir "$(LAB_BUILD_DIR)" --no-tests=error -R '$(LAB_HOST_REGEX)' --output-on-failure
-	$(PYTHON) -m pytest tests/test_test_lab_replay.py -q
+	$(PY) scripts/test_lab_index.py pytest tests/test_test_lab_replay.py
+	$(PY) -m pytest tests/test_test_lab_replay.py -q
 # Optional real-model lab: generated weights stay outside version control.
 test-lab-stage13:
 	@test -n "$(LAB_CJSON_SOURCE_DIR)" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.c" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.h" || { echo 'Set LAB_CJSON_SOURCE_DIR to existing cJSON source (or source ESP-IDF).' >&2; exit 2; }
@@ -202,14 +224,15 @@ test-lab-native-admin:
 	cmake --build "$(LAB_BUILD_DIR)" --target $(LAB_NATIVE_TARGETS) --parallel $(HOST_BUILD_JOBS)
 	$(LAB_VERIFY_REGISTRATION) '$(LAB_NATIVE_REGEX)' $(LAB_NATIVE_TARGETS)
 	ctest --test-dir "$(LAB_BUILD_DIR)" --no-tests=error -R '$(LAB_NATIVE_REGEX)' --output-on-failure
-	$(PYTHON) -m pytest tests/test_native_admin_assets.py tests/test_native_bootstrap.py tests/test_native_status_schema.py -q
+	$(PY) scripts/test_lab_index.py pytest tests/test_native_admin_assets.py tests/test_native_bootstrap.py tests/test_native_status_schema.py
+	$(PY) -m pytest tests/test_native_admin_assets.py tests/test_native_bootstrap.py tests/test_native_status_schema.py -q
 
 
 # New IPO v2 narrow gate: transaction and production NVS adapter (mocked NVS API).
 test-ipo:
 	cmake -S test/host -B $(HOST_BUILD_DIR)
 	cmake --build $(HOST_BUILD_DIR) --target ipo_profile_tests ipo_activation_tests ipo_nvs_journal_tests --parallel 2
-	ctest --test-dir $(HOST_BUILD_DIR) -R '^(ipo_profile_tests|ipo_activation_tests|ipo_nvs_journal_tests)$$' --output-on-failure
+	ctest --test-dir $(HOST_BUILD_DIR) --no-tests=error -R '^(ipo_profile_tests|ipo_activation_tests|ipo_nvs_journal_tests)$$' --output-on-failure
 
 test-panel: ensure-venv
 	$(PY) -m pytest tests/test_panel.py tests/test_panel_e2e.py tests/test_panel_fixtures.py -q
