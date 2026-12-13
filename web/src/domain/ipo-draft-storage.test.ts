@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { createDefaultIpoProfile } from "./ipo-profile"
+import { createDefaultIpoProfile, parseIpoJson } from "./ipo-profile"
 import { emptyNativeInputDraft } from "./native-ble-sensors"
 import {
   DRAFT_STORAGE_KEY,
@@ -95,5 +95,27 @@ describe("browser-local draft storage", () => {
         setItem: () => {},
       }).kind
     ).toBe("unavailable")
+  })
+})
+
+describe("native empty equipment draft", () => {
+  it("preserves targets before equipment, without widening the strict import contract", () => {
+    const p = emptyNativeInputDraft(createDefaultIpoProfile())
+    p.control.targets.day.air_temperature_c = 25
+    const storage = memory()
+    expect(writeStoredDraft(storage, readStoredDraft(storage), p).kind).toBe(
+      "saved"
+    )
+    expect(readStoredDraft(storage).profile).toEqual(p)
+    expect(parseIpoJson(JSON.stringify(p)).success).toBe(false)
+    expect(
+      parseIpoJson(JSON.stringify(p), { allowEmptyDevices: true })
+    ).toMatchObject({ success: true, profile: p })
+    expect(
+      writeStoredDraft(storage, readStoredDraft(storage), {
+        ...p,
+        deployment_status: "active",
+      } as unknown as typeof p).kind
+    ).toBe("invalid_draft")
   })
 })

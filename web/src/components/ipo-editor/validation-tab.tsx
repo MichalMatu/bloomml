@@ -59,7 +59,7 @@ export function IpoValidationTab({
       <Card size={navbar ? "sm" : undefined}>
         <CardHeader>
           <CardTitle>
-            {navbar ? "Draft profile" : "Validation and export"}
+            {navbar ? "Configuration backup" : "Validation and export"}
           </CardTitle>
           {!navbar && (
             <CardDescription>
@@ -84,9 +84,9 @@ export function IpoValidationTab({
           <AppStyled layout="gridGap3SmGridCols2">
             {[
               ["Devices", profile.devices.length],
-              ["Signal roles", profile.signals.length],
+              ...(!navbar ? [["Signal roles", profile.signals.length]] : []),
               ["Outputs", profile.actuators.length],
-              ["Links", profile.links.length],
+              ...(!navbar ? [["Links", profile.links.length]] : []),
             ].map(([label, count]) => (
               <AppStyled key={label} layout="flexItemsCenterJustifyBetween">
                 <AppStyled as="span" layout="textXsTextMutedForeground">
@@ -117,8 +117,12 @@ export function IpoValidationTab({
                 : firmwareReadiness.structurallyValid
                   ? "Valid draft, incompatible with current firmware."
                   : "Draft contains structural errors."}{" "}
-              JSON size: {firmwareReadiness.jsonBytes} bytes. Hardware
-              activation is unavailable.
+              {!navbar && (
+                <>
+                  JSON size: {firmwareReadiness.jsonBytes} bytes. Hardware
+                  activation is unavailable.
+                </>
+              )}
             </AppStyled>
             {!firmwareReadiness.matchesCurrentFirmware ? (
               <details>
@@ -136,19 +140,21 @@ export function IpoValidationTab({
               </details>
             ) : null}
           </AppStack>
-          <AppStyled as="details" layout="spaceY2">
-            <AppStyled as="summary" layout="cursorPointerTextSmFontMedium">
-              Warnings ({warnings.length})
+          {(!navbar || warnings.length > 0) && (
+            <AppStyled as="details" layout="spaceY2">
+              <AppStyled as="summary" layout="cursorPointerTextSmFontMedium">
+                Warnings ({warnings.length})
+              </AppStyled>
+              <AppStyled
+                as="ul"
+                layout="mt2ListDiscSpaceY1Pl5TextSmTextMutedForeground"
+              >
+                {warnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </AppStyled>
             </AppStyled>
-            <AppStyled
-              as="ul"
-              layout="mt2ListDiscSpaceY1Pl5TextSmTextMutedForeground"
-            >
-              {warnings.map((w) => (
-                <li key={w}>{w}</li>
-              ))}
-            </AppStyled>
-          </AppStyled>
+          )}
           {!navbar && (
             <AppStyled as="p" layout="textSmTextMutedForeground">
               Profile is not applied. The active firmware retains control and
@@ -204,7 +210,7 @@ export function IpoValidationTab({
       {navbar && (
         <Card size="sm">
           <CardHeader>
-            <CardTitle>Controller profile</CardTitle>
+            <CardTitle>Active configuration</CardTitle>
           </CardHeader>
           <CardContent>
             <AppStack gap="sm">
@@ -213,9 +219,6 @@ export function IpoValidationTab({
               </AppStyled>
               <AppStyled as="p" layout="textXsTextMutedForeground">
                 Firmware readback · draft is not applied
-              </AppStyled>
-              <AppStyled as="p" layout="textXsTextMutedForeground">
-                Activation unavailable
               </AppStyled>
             </AppStack>
           </CardContent>

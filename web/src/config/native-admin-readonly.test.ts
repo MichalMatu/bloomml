@@ -137,6 +137,43 @@ describe("native-admin local read-only bridge", () => {
       expect(r.res.statusCode).toBe(502)
     }
   })
+  it("forwards bounded history without granting file or mutation access", async () => {
+    const path = "/api/v1/history/recent"
+    const raw = '{"t":"s","v":3,"u":10}\n'
+    const response = new Response(raw, {
+      headers: { "content-type": "application/x-ndjson" },
+    })
+    const ok = await run(path, { response })
+    expect(ok.res.statusCode).toBe(200)
+    expect(ok.res.end.mock.calls[0][0].toString()).toBe(raw)
+    expect(ok.upstream).toHaveBeenCalledWith(
+      "http://192.168.1.10" + path,
+      expect.objectContaining({
+        method: "GET",
+        headers: { Accept: "application/x-ndjson" },
+        credentials: "omit",
+      })
+    )
+    for (const [url, method] of [
+      [path, "POST"],
+      [path + "?file=secret", "GET"],
+      [path + "/../config", "GET"],
+    ]) {
+      const bad = await run(url, { method })
+      expect(bad.res.statusCode).toBe(403)
+      expect(bad.upstream).not.toHaveBeenCalled()
+    }
+    const notReady = await run(path, {
+      response: new Response("", { status: 503 }),
+    })
+    expect(notReady.res.statusCode).toBe(503)
+    const large = await run(path, {
+      response: new Response("x".repeat(16385), {
+        headers: { "content-type": "application/x-ndjson" },
+      }),
+    })
+    expect(large.res.statusCode).toBe(502)
+  })
   it("does not intercept assets", async () => {
     const r = await run("/native-admin.html")
     expect(r.next).toHaveBeenCalledOnce()

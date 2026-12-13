@@ -21,8 +21,10 @@ import {
   NativeSocketsPage,
 } from "@/pages/native-sockets-page"
 import { NativeNetworkPage } from "@/pages/native-network-page"
+import { NativeDataloggerPage } from "@/pages/native-datalogger-page"
 import { useTheme } from "@/components/theme-provider"
-import { IpoSetupPage } from "@/pages/ipo-setup-page"
+import { IpoSetupContent } from "@/pages/ipo-setup-page"
+import { useIpoEditor } from "@/hooks/use-ipo-editor"
 import { projectNativeStatus } from "@/domain/native-status-view"
 import { readLocalObservation } from "@/domain/native-local-status"
 import { unavailableShellyMeters } from "@/domain/native-shelly-meters"
@@ -33,7 +35,8 @@ import { nativeSession, validNativePassword } from "@/domain/native-session"
 function observesLocalStatus(page: DashboardPage) {
   return (
     page === "status" ||
-    (isIpoGroup(page) && page !== "input") ||
+    page === "datalogger" ||
+    isIpoGroup(page) ||
     page === "validation" ||
     page === "safety" ||
     page === "diagnostics"
@@ -48,6 +51,7 @@ function NativeAdminPanel({
   onSessionExpired?: () => void
 }) {
   const [page, setPage] = useState<DashboardPage>("status")
+  const editor = useIpoEditor(false)
   const localHttp = window.location.protocol === "http:"
   const observe = localHttp && observesLocalStatus(page)
   const { theme, setTheme } = useTheme()
@@ -112,12 +116,17 @@ function NativeAdminPanel({
           currentMeters={currentMeters}
           connected={connected}
           localHttp={localHttp}
+          control={editor.profile.control}
+          updateControl={editor.updateControl}
         />
       </div>
       {!localHttp && (
         <div hidden={page !== "output"}>
           <NativeSocketsPage onSessionExpired={onSessionExpired} />
         </div>
+      )}
+      {localHttp && page === "datalogger" && (
+        <NativeDataloggerPage sections={sections} connected={connected} />
       )}
       {localHttp && page === "network" && <NativeNetworkPage />}
       {localHttp && page === "diagnostics" && (
@@ -127,7 +136,8 @@ function NativeAdminPanel({
         <NativeSafetyPage sections={sections} connected={connected} />
       )}
       <div hidden={!group && page !== "validation"}>
-        <IpoSetupPage
+        <IpoSetupContent
+          editor={editor}
           showResearchLinks={false}
           section={page === "validation" ? "validation" : "devices"}
           nativeGroup={group}

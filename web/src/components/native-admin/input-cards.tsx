@@ -2,6 +2,8 @@ import { useEffect, useState } from "react"
 import { Plus } from "lucide-react"
 import { AppNavbarActions, AppStack, AppStyled } from "@/components/app-chrome"
 import { Button } from "@/components/ui/button"
+import { NativeStatusCards } from "./status-cards"
+import type { StatusSection } from "@/domain/native-status-view"
 import {
   Sheet,
   SheetContent,
@@ -37,6 +39,8 @@ import type { SaveSensorSettings } from "./sensor-settings-sheet"
 
 type Props = {
   profile: IpoProfileV2
+  controllerSections?: readonly StatusSection[]
+  activeProfileEvidence?: string
   live: boolean
   add: (sensor: BleSensor) => void
   addBoard: (input: BoardInput) => void
@@ -52,6 +56,8 @@ type Props = {
 
 export function NativeInputCards({
   profile,
+  controllerSections = [],
+  activeProfileEvidence,
   live,
   add,
   addBoard,
@@ -238,7 +244,26 @@ export function NativeInputCards({
           )
         )}
       </AppStyled>
-      {!devices.length && <p>No sensors added.</p>}
+      {!devices.length && (
+        <AppStack>
+          {activeProfileEvidence && activeProfileEvidence !== "Unavailable" ? (
+            <>
+              <AppStyled as="p" layout="textSmTextMutedForeground">
+                Active controller inputs · no sensors in the browser draft
+              </AppStyled>
+              <NativeStatusCards
+                sections={controllerSections.filter(
+                  (s) =>
+                    s.title === "Sensors" &&
+                    s.rows.some((r) => r.value !== "Unavailable")
+                )}
+              />
+            </>
+          ) : (
+            <p>No sensors added.</p>
+          )}
+        </AppStack>
+      )}
     </AppStack>
   )
 }

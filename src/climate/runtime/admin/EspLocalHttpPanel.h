@@ -10,6 +10,7 @@
 #include "climate/runtime/admin/ServerOwner.h"
 #include "climate/runtime/admin/ShellyMeterSnapshot.h"
 #include "climate/runtime/network/RuntimeWifiProvisioningTask.h"
+#include "climate/storage/Stage27TelemetryLogger.h"
 
 #include <array>
 #include <esp_http_server.h>
@@ -22,8 +23,9 @@ class EspLocalHttpPanel final {
 public:
   EspLocalHttpPanel(RuntimeWifiProvisioningTask& wifi, const CycleSnapshotMailbox& status,
                     const ShellyMeterSnapshot* meters = nullptr,
-                    const native::BleClimateScanner* discovery = nullptr) noexcept
-      : wifi_(wifi), status_(status), meters_(meters), discovery_(discovery) {}
+                    const native::BleClimateScanner* discovery = nullptr,
+                    storage::Stage27TelemetryLogger* history = nullptr) noexcept
+      : wifi_(wifi), status_(status), meters_(meters), discovery_(discovery), history_(history) {}
   static constexpr std::uint32_t taskStackBytes() noexcept {
     return 4096U;
   }
@@ -65,6 +67,7 @@ private:
   const CycleSnapshotMailbox& status_;
   const ShellyMeterSnapshot* const meters_;
   const native::BleClimateScanner* const discovery_;
+  storage::Stage27TelemetryLogger* const history_;
   ServerOwner owner_{};
   httpd_handle_t handle_{};
   TaskHandle_t task_{};

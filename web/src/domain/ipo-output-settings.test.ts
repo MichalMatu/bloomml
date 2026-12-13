@@ -1,6 +1,11 @@
 import { describe, it, expect } from "vitest"
 import { createDefaultIpoProfile, validateIpoProfile } from "./ipo-profile"
-import { saveDraftOutput, draftOutputDevices } from "./ipo-output-settings"
+import {
+  saveDraftOutput,
+  saveNativeDraftOutput,
+  draftOutputDevices,
+} from "./ipo-output-settings"
+import { emptyNativeInputDraft } from "./native-ble-sensors"
 import type { OutputSettings } from "./ipo-output-settings"
 
 const settings: OutputSettings = {
@@ -86,5 +91,75 @@ describe("atomic device and output mapping", () => {
     expect(next.profile.devices.length).toBe(p.devices.length)
     expect(next.profile.actuators.length).toBe(p.actuators.length + 1)
     expect(validateIpoProfile(next.profile)).toEqual([])
+  })
+})
+
+describe("native role-first draft outputs", () => {
+  it("adds fan, heater and humidifier using catalog effects without manual wiring", () => {
+    const initial = emptyNativeInputDraft(createDefaultIpoProfile())
+    const before = structuredClone(initial)
+    let p = initial
+    for (const [role, locator] of [
+      ["exhaust_fan", "socket:1"],
+      ["heater", "socket:2"],
+      ["humidifier", "socket:3"],
+    ] as const) {
+      const result = saveNativeDraftOutput(p, null, {
+        ...settings,
+        role,
+        locator,
+        label: role,
+      })
+      if (!result.ok) throw Error(result.reason)
+      p = result.profile
+    }
+    const effects = p.links.map((link) => [
+      p.processes.find((x) => x.id === link.process_id)?.kind,
+      p.actuators.find((x) => x.id === link.actuator_id)?.role,
+      link.effect,
+    ])
+    expect(effects).toEqual(
+      expect.arrayContaining([
+        ["temperature", "exhaust_fan", "ventilate"],
+        ["humidity", "exhaust_fan", "ventilate"],
+        ["co2_safety", "exhaust_fan", "ventilate"],
+        ["temperature", "heater", "heat"],
+        ["humidity", "humidifier", "humidify"],
+      ])
+    )
+    expect(effects).toHaveLength(5)
+    expect(validateIpoProfile(p)).toEqual([])
+    expect(p.deployment_status).toBe("draft_not_applied")
+    expect(p.control).toEqual(before.control)
+    expect(initial).toEqual(before)
+  })
+  it("preserves imported links and refuses an incompatible change without mutating", () => {
+    const p = createDefaultIpoProfile()
+    const before = structuredClone(p)
+    const result = saveNativeDraftOutput(p, "fan_socket", {
+      ...settings,
+      locator: "socket:1",
+      label: "Renamed",
+    })
+    if (!result.ok) throw Error(result.reason)
+    expect(result.profile.links).toEqual(p.links)
+    expect(
+      saveNativeDraftOutput(p, "fan_socket", {
+        ...settings,
+        locator: "socket:1",
+        role: "heater",
+      })
+    ).toEqual({ ok: false, reason: "linked_role" })
+    expect(p).toEqual(before)
+  })
+  it("does not enable or invent planned processes", () => {
+    const p = emptyNativeInputDraft(createDefaultIpoProfile())
+    const result = saveNativeDraftOutput(p, null, {
+      ...settings,
+      role: "co2_doser",
+    })
+    if (!result.ok) throw Error(result.reason)
+    expect(result.profile.processes).toEqual(p.processes)
+    expect(result.profile.links).toEqual([])
   })
 })

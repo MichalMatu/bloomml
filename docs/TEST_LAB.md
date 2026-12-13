@@ -1,5 +1,7 @@
 # BloomML Test Lab — integration plan and scope
 
+**2026-12-13 native MVP candidate:** focused complete-record SD tail, bounded read-only HTTP bridge, history parsing/range/gap/export, fresh draft and role-first outputs, current active goals/diagnostics and browser checks are software evidence. Include the new Datalogger in the desktop/mobile light/dark layout matrix (36 cells). Existing full publication gate remains required once on exact clean source. Live SD and local/ESP acceptance separate; no H1/H2/H3 upgrade or new physical authority.
+
 Active verification: [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) and PROJECT_ROADMAP. Reuse host/Stage13/replay/fault suites; add missing partial inventory, optional-goal, coupled objective, adaptation/persistence and quality checks. Older TL receipts and scope-specific next steps below are historical evidence. Hardware gates unchanged.
 
 
@@ -10,7 +12,7 @@ software-only. TL06 remains scoped, TL07 inference-only CLOSED_SCOPED,
 H1 PARTIAL, H2/H3 NOT ADMITTED. Native hardware acceptance is HOLD.
 Historical initial baseline: c94141c.
 
-2026-12-10: stabilization CLOSED_SCOPED, retained 90% BLE observed continuity PASS in the last 30-minute and integrated 15-minute windows; per-channel Shelly availability remains partial. Do not treat this as H1 closure or repeat nominal soaks without regression. Historical C2 compiler evidence: 8192 cases plus full regression ([checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md)). Active status and work order are owned by [CURRENT_STATUS.md](CURRENT_STATUS.md) and [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md); UX remains paused. See CURRENT_STATUS.md for exact evidence; historical next-action text below is not active.
+2026-12-10: stabilization CLOSED_SCOPED, retained 90% BLE observed continuity PASS in the last 30-minute and integrated 15-minute windows; per-channel Shelly availability remains partial. Do not treat this as H1 closure or repeat nominal soaks without regression. Historical C2 compiler evidence: 8192 cases plus full regression ([checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md)). Active status and work order are owned by [CURRENT_STATUS.md](CURRENT_STATUS.md) and [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md); Owner-authorized native MVP U1–U5 qualification active. See CURRENT_STATUS.md for exact evidence; historical next-action text below is not active.
 
 ## Active test inventory
 

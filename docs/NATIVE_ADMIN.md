@@ -1,5 +1,15 @@
 # Native controller administration
 
+## 2026-12-13 — native MVP operator flow (candidate)
+
+Overview: Dashboard and Datalogger. Configuration: Input and Output. Control: Processing and Safety. System: Network, Diagnostics and Settings. The dashboard edits shared browser draft day/night temperature, RH or VPD, optional CO₂ and schedule; observed values are not proof of applied targets. New/reset drafts start empty; existing imported or persisted profiles are preserved. Native output role selection derives supported existing catalog links on new mappings. Incompatible imported legacy role changes are rejected without mutating the graph; explicitly remove/re-add if desired. Planned processes and drivers remain unqualified. The separate legacy editor is retained.
+
+Processing uses current firmware targets, capability flags and Rule/ML Shadow diagnostic masks, not fabricated learning or execution state. Output observations without verified physical identity stay separate from draft cards. Safety reports actual lock and current intervention evidence, not independent confirmation of fail-safe execution.
+
+Datalogger reads GET /api/v1/history/recent only. The existing SD logger worker services one coalesced request after persistence, with a 16 KiB optional PSRAM page, non-waiting HTTP mailbox, complete NDJSON records and session/backend invalidation. The local development bridge allows the same bounded read-only NDJSON response. No arbitrary path, storage write, second logger, separate DB or new task. Recent current-session samples only; range filters the loaded records, and export returns that bounded page. No full prior-session archive, no historic target comparison (not recorded by growbox-log-v3), no interpolated gaps or assumed wall-clock validity. Hardware SD latency and actual readings require live acceptance.
+
+Settings owns backup/import/export/reset; the single browser draft may be empty without changing the strict hardware admission contract. No Apply endpoint, NVS or output authority is added. Exact release gate and live acceptance remain pending; see CURRENT_STATUS.
+
 Target operator flow: Input / Targets / Output and one adaptive ML owner. See [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md). Current administration and older receipts are evidence, not target UX or new authority.
 
 

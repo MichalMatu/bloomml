@@ -1,5 +1,6 @@
 #pragma once
 
+#include "climate/storage/CompleteLogTail.h"
 #include "climate/storage/Stage27LogStorageBackend.h"
 
 #include <sdmmc_cmd.h>
@@ -31,6 +32,8 @@ public:
   bool beginSession(const char* session_header, std::uint32_t session_id) noexcept override;
   bool appendLine(const char* data, std::size_t length) noexcept override;
   void close() noexcept override;
+  // Called exclusively by the existing storage worker.
+  LogTailResult readSessionTail(char* buffer, std::size_t capacity) noexcept;
 
 private:
   bool enablePower() noexcept;

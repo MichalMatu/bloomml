@@ -5,6 +5,7 @@
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <esp_random.h>
+#include <esp_timer.h>
 
 #include <cstdio>
 
@@ -59,6 +60,9 @@ bool Stage27TelemetryLogger::begin(const char* firmware_sha) noexcept {
     return false;
   }
 
+  if (config_.sd_enabled && !history_.begin())
+    ESP_LOGW(kTag, "SD history PSRAM page unavailable; logging unchanged");
+
   if (xTaskCreate(&Stage27TelemetryLogger::taskEntry, "stage27_store", taskStackBytes(), this,
                   tskIDLE_PRIORITY + 1U, &task_) != pdPASS) {
     vQueueDelete(queue_);
@@ -108,6 +112,20 @@ Stage27StorageStatus Stage27TelemetryLogger::status() const noexcept {
   return result;
 }
 
+LogTailResult Stage27TelemetryLogger::readHistory(char* buffer, std::size_t capacity,
+                                                  std::uint64_t now) noexcept {
+  if (!sd_mounted_.load(std::memory_order_acquire) ||
+      active_backend_kind_.load(std::memory_order_acquire) !=
+          static_cast<std::uint8_t>(Stage27StorageBackendKind::Sd))
+    return {};
+  const auto result = history_.read(buffer, capacity, now);
+  return sd_mounted_.load(std::memory_order_acquire) &&
+                 active_backend_kind_.load(std::memory_order_acquire) ==
+                     static_cast<std::uint8_t>(Stage27StorageBackendKind::Sd)
+             ? result
+             : LogTailResult{};
+}
+
 void Stage27TelemetryLogger::taskEntry(void* context) noexcept {
   static_cast<Stage27TelemetryLogger*>(context)->taskLoop();
 }
@@ -142,6 +160,12 @@ void Stage27TelemetryLogger::taskLoop() noexcept {
     if (!persisted) {
       records_skipped_.fetch_add(1U, std::memory_order_relaxed);
     }
+    const auto now = static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U;
+    history_.service(now, [&](char* buffer, std::size_t capacity) noexcept {
+      return active_backend_ == &sd_backend_ && session_open_ && persisted
+                 ? sd_backend_.readSessionTail(buffer, capacity)
+                 : LogTailResult{};
+    });
   }
 }
 
@@ -228,6 +252,9 @@ void Stage27TelemetryLogger::deactivateFailedBackend(std::uint64_t now_ms) noexc
   }
 
   const Stage27StorageBackendKind failed_kind = active_backend_->kind();
+  history_.invalidate();
+  if (failed_kind == Stage27StorageBackendKind::Sd)
+    sd_mounted_.store(false, std::memory_order_release);
   active_backend_->close();
   if (failed_kind == Stage27StorageBackendKind::Sd) {
     sd_mounted_.store(false, std::memory_order_relaxed);
@@ -240,10 +267,11 @@ void Stage27TelemetryLogger::deactivateFailedBackend(std::uint64_t now_ms) noexc
 }
 
 void Stage27TelemetryLogger::setActiveBackend(Stage27LogStorageBackend* backend) noexcept {
+  history_.invalidate();
   active_backend_ = backend;
   const Stage27StorageBackendKind kind =
       backend != nullptr ? backend->kind() : Stage27StorageBackendKind::None;
-  active_backend_kind_.store(static_cast<std::uint8_t>(kind), std::memory_order_relaxed);
+  active_backend_kind_.store(static_cast<std::uint8_t>(kind), std::memory_order_release);
   session_open_ = false;
   next_sample_due_ms_ = 0U;
   next_health_due_ms_ = 0U;
@@ -295,7 +323,8 @@ Stage27TelemetryLogger::PersistResult Stage27TelemetryLogger::persistSnapshot(
   const bool health_due = next_health_due_ms_ == 0U || snapshot.uptime_ms >= next_health_due_ms_;
 
   if (sample_due) {
-    const std::size_t length = telemetry::formatStage27SampleNdjson(format_buffer_, sizeof(format_buffer_), snapshot);
+    const std::size_t length =
+        telemetry::formatStage27SampleNdjson(format_buffer_, sizeof(format_buffer_), snapshot);
     if (length == 0U) {
       ESP_LOGE(kTag, "Sample serialization overflow");
       return PersistResult::FormatError;
@@ -309,8 +338,8 @@ Stage27TelemetryLogger::PersistResult Stage27TelemetryLogger::persistSnapshot(
 
   if (health_due) {
     const Stage27StorageStatus storage_status = status();
-    const std::size_t length =
-        telemetry::formatStage27HealthNdjson(format_buffer_, sizeof(format_buffer_), snapshot, storage_status);
+    const std::size_t length = telemetry::formatStage27HealthNdjson(
+        format_buffer_, sizeof(format_buffer_), snapshot, storage_status);
     if (length == 0U) {
       ESP_LOGE(kTag, "Health serialization overflow");
       return PersistResult::FormatError;

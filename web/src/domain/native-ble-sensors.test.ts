@@ -94,13 +94,16 @@ describe("native Input inventory", () => {
     expect(
       empty.devices.filter((d) => isPhysicalBleInput(d) || isBoardInput(d))
     ).toEqual([])
-    expect(empty.devices.map((d) => d.id)).toEqual([
-      "fan_socket",
-      "lamp_socket",
-      "humidifier_socket",
-    ])
+    expect(empty.devices).toEqual([])
+    expect(empty.actuators).toEqual([])
     expect(empty.signals.every((s) => s.sources.length === 0)).toBe(true)
-    expect(empty.links).toEqual(original.links)
+    expect(empty.links).toEqual([])
+    expect(empty.control).toEqual(original.control)
+    expect(empty.processes).toEqual(original.processes)
+    expect(validateIpoProfile(empty)).toContain(
+      "devices: at least one device required"
+    )
+    expect(validateIpoProfile(empty, { allowEmptyDevices: true })).toEqual([])
     expect(original.devices.length).toBe(7)
   })
   it("adds each onboard device only once and explicitly assigns its supported role", () => {

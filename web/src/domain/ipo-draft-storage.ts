@@ -42,7 +42,8 @@ export function readStoredDraft(
       !Object.hasOwn(object, "profile")
     )
       return invalid
-    if (validateIpoProfile(object.profile).length) return invalid
+    if (validateIpoProfile(object.profile, { allowEmptyDevices: true }).length)
+      return invalid
     return { kind: "saved", raw, profile: object.profile as IpoProfileV2 }
   } catch {
     return invalid
@@ -62,7 +63,8 @@ export function writeStoredDraft(
   if (baseline.kind === "invalid" && !replaceInvalid)
     return { kind: "invalid_storage" }
   try {
-    if (validateIpoProfile(profile).length) return { kind: "invalid_draft" }
+    if (validateIpoProfile(profile, { allowEmptyDevices: true }).length)
+      return { kind: "invalid_draft" }
     const raw = JSON.stringify({ version: 1, profile })
     if (new TextEncoder().encode(raw).length > MAX_IPO_IMPORT_FILE_BYTES)
       return { kind: "invalid_draft" }

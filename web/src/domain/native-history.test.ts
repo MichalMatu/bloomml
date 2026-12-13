@@ -1,0 +1,112 @@
+import { historySeries } from "./native-history"
+import { describe, expect, it } from "vitest"
+import {
+  HISTORY_MAX_PAGE_BYTES,
+  parseHistoryPage,
+  projectHistorySample,
+} from "./native-history"
+
+const record = {
+  t: "s",
+  v: 3,
+  u: 123456,
+  x: 1788292800,
+  scd: [1, 1, 24.25, 59.5, 721, 4050],
+  tp: [1, 23.8, 71, 15000],
+  xm: [1, 25.1, 55, 5000],
+}
+
+describe("existing SD history projection", () => {
+  it("uses only actual source-specific fields", () => {
+    expect(projectHistorySample(record)).toEqual({
+      uptimeMs: 123456,
+      unixSeconds: 1788292800,
+      scdTemperature: 24.25,
+      scdHumidity: 59.5,
+      co2: 721,
+      tpTemperature: 23.8,
+      tpHumidity: 71,
+      xiaomiTemperature: 25.1,
+      xiaomiHumidity: 55,
+    })
+  })
+  it("keeps unavailable, stale and invalid channels as gaps", () => {
+    expect(
+      projectHistorySample({
+        ...record,
+        x: 0,
+        scd: [1, 0, 24, 50, 700, 0],
+        tp: [1, 24, 50, 30000],
+        xm: [1, 24, 120, 0],
+      })
+    ).toMatchObject({
+      unixSeconds: null,
+      scdTemperature: null,
+      scdHumidity: null,
+      co2: null,
+      tpTemperature: null,
+      tpHumidity: null,
+      xiaomiTemperature: 24,
+      xiaomiHumidity: null,
+    })
+  })
+  it("rejects unknown schemas and invalid uptime", () => {
+    expect(projectHistorySample({ ...record, v: 2 })).toBeNull()
+    expect(projectHistorySample({ ...record, u: -1 })).toBeNull()
+  })
+  it("distinguishes session boundaries, health, samples and malformed gaps", () => {
+    const page =
+      [
+        JSON.stringify({ t: "session", schema: "growbox-log-v3" }),
+        JSON.stringify(record),
+        "{bad",
+        JSON.stringify({ t: "h", v: 3 }),
+      ].join("\n") + "\n"
+    expect(parseHistoryPage(page).map((r) => r.kind)).toEqual([
+      "session",
+      "sample",
+      "gap",
+      "health",
+    ])
+  })
+  it("rejects truncated or oversized pages", () => {
+    expect(() => parseHistoryPage(JSON.stringify(record))).toThrow()
+    expect(() =>
+      parseHistoryPage("x".repeat(HISTORY_MAX_PAGE_BYTES) + "\n")
+    ).toThrow()
+    expect(parseHistoryPage("")).toEqual([])
+  })
+})
+
+describe("history range and discontinuity", () => {
+  const page = (times: number[]) =>
+    parseHistoryPage(
+      times.map((u) => JSON.stringify({ ...record, u })).join("\n") + "\n"
+    )
+  it("breaks the series over long gaps and filters the selected range", () => {
+    const records = page([0, 10000, 20000, 90000])
+    expect(historySeries(records, "co2", Infinity).map((p) => p.y)).toEqual([
+      721,
+      721,
+      721,
+      null,
+      721,
+    ])
+    expect(
+      historySeries(records, "co2", 60000).filter((p) => p.y !== null)
+    ).toEqual([{ x: 90000, y: 721 }])
+  })
+  it("does not join across reset or corrupt record", () => {
+    expect(
+      historySeries(page([10000, 20000, 1, 10001]), "co2", Infinity).map(
+        (p) => p.x
+      )
+    ).toEqual([1, 10001])
+    const [first, second] = page([0, 10000])
+    expect(
+      historySeries([first, { kind: "gap" }, second], "co2", Infinity).map(
+        (p) => p.y
+      )
+    ).toEqual([721, null, 721])
+  })
+})

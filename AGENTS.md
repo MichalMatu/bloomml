@@ -15,7 +15,7 @@ Do not infer or substitute another repository. A different repository requires a
 
 ## Product direction — 2026-12-11
 
-[docs/ML_FIRST_CONTRACT.md](docs/ML_FIRST_CONTRACT.md) is normative. One adaptive ML-primary controller: available Inside/Outside measurements, selected targets, equipment functions. Joint optimization of feasible goals, no manually wired climate processes, no mandatory full inventory. Automatic installation-specific learning and validated persistent state on ESP32. Rule fallback; independent Safety and OutputSupervisor. Offline Kaggle training. Current Rule/Shadow authority and hardware gates unchanged until qualified. Backend first, UX paused. Reuse existing code; no second controller. Review every climate/profile/ML/UI change against target and actual evidence. Preserve tool restrictions.
+[docs/ML_FIRST_CONTRACT.md](docs/ML_FIRST_CONTRACT.md) is normative. One adaptive ML-primary controller: available Inside/Outside measurements, selected targets, equipment functions. Joint optimization of feasible goals, no manually wired climate processes, no mandatory full inventory. Automatic installation-specific learning and validated persistent state on ESP32. Rule fallback; independent Safety and OutputSupervisor. Offline Kaggle training. Current Rule/Shadow authority and hardware gates unchanged until qualified. Backend first; owner-authorized native MVP U1–U5 sprint is the current limited UX exception (see CURRENT_STATUS). Reuse existing code; no second controller. Review every climate/profile/ML/UI change against target and actual evidence. Preserve tool restrictions.
 
 ## Bootstrap
 

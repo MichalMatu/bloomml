@@ -368,11 +368,11 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
 #ifdef BLOOMML_LOCAL_HTTP
 #ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
   static runtime::LocalShellyDiagnostic local_shelly(runtime::localShellyDiagnosticTargets());
-  static runtime::admin::EspLocalHttpPanel local_panel(wifi_provisioning, cycle_observer,
-                                                       &local_shelly.meters(), &ble);
+  static runtime::admin::EspLocalHttpPanel local_panel(
+      wifi_provisioning, cycle_observer, &local_shelly.meters(), &ble, &storage_logger);
 #else
   static runtime::admin::EspLocalHttpPanel local_panel(wifi_provisioning, cycle_observer, nullptr,
-                                                       &ble);
+                                                       &ble, &storage_logger);
 #endif
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
   static EXT_RAM_BSS_ATTR runtime::admin::SocketApi local_rf_inventory{};

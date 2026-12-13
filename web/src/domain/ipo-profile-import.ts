@@ -43,7 +43,8 @@ export function migrateV1ToV2(value: LegacyV1Profile): IpoProfileV2 {
 export const MAX_IPO_IMPORT_FILE_BYTES = 128 * 1024
 
 export async function readIpoDraftFile(
-  file: Pick<File, "size" | "text">
+  file: Pick<File, "size" | "text">,
+  options: { allowEmptyDevices?: boolean } = {}
 ): Promise<IpoParseResult> {
   if (file.size > MAX_IPO_IMPORT_FILE_BYTES)
     return {
@@ -52,13 +53,16 @@ export async function readIpoDraftFile(
     }
   try {
     const raw = await file.text()
-    return parseIpoJson(raw)
+    return parseIpoJson(raw, options)
   } catch {
     return { success: false, errors: ["Could not read the draft file."] }
   }
 }
 
-export function parseIpoJson(raw: string): IpoParseResult {
+export function parseIpoJson(
+  raw: string,
+  options: { allowEmptyDevices?: boolean } = {}
+): IpoParseResult {
   let data: unknown
   try {
     data = JSON.parse(raw) as unknown
@@ -77,7 +81,7 @@ export function parseIpoJson(raw: string): IpoParseResult {
     if (migratedErrors.length) return { success: false, errors: migratedErrors }
     return { success: true, profile, migrated: true }
   }
-  const errors = validateIpoProfile(data)
+  const errors = validateIpoProfile(data, options)
   if (errors.length) return { success: false, errors }
   return { success: true, profile: data as IpoProfileV2, migrated: false }
 }

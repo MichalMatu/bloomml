@@ -1,5 +1,7 @@
 # BloomML — target configuration and current IPO v2 compatibility
 
+**2026-12-13 native candidate:** one browser draft spans Dashboard Targets, Input, Output and Settings. New/reset native drafts can contain zero devices; strict default v2/firmware admission remains unchanged, and an empty native draft cannot be applied. New output roles derive supported routes from existing enabled non-planned catalog processes; imported explicit incompatible links are never silently removed. The legacy graph editor remains separate. Live active targets, observations, stored generation and browser draft are distinct; no production activation endpoint.
+
 **Stan: browser DRAFT; host qualification PASS; CrowPanel firmware BUILD PASS; physical apply CLOSED.** This document distinguishes target operator contract from current v2 wire implementation. Historia i dokładne SHA są w [checkpointach](checkpoints/2026-11-07-bloomml-documentation-freeze-handoff.md).
 
 ## Target flow (2026-12-11)

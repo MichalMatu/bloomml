@@ -392,6 +392,19 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
         (void)httpd_resp_sendstr(request, "BLE discovery unavailable");
     } else if (httpd_resp_set_type(request, "application/json") == ESP_OK)
       (void)httpd_resp_send(request, self.response_, size);
+  } else if (target == "/api/v1/history/recent") {
+    const auto page = self.history_
+                          ? self.history_->readHistory(self.response_, kResponseBytes, nowMs())
+                          : storage::LogTailResult{};
+    if (admitted() != service)
+      return ESP_FAIL;
+    if (!page.ok) {
+      if (httpd_resp_set_status(request, "503 Service Unavailable") == ESP_OK &&
+          httpd_resp_set_hdr(request, "Retry-After", "1") == ESP_OK)
+        (void)httpd_resp_sendstr(request, "SD history not ready");
+    } else if (httpd_resp_set_type(request, "application/x-ndjson") == ESP_OK) {
+      (void)httpd_resp_send(request, self.response_, page.size);
+    }
   } else if (target == "/api/v1/release") {
     const auto* firmware = runtime_config::kFirmwareGitSha;
     if (!isHexIdentity(firmware, 40U))

@@ -2,6 +2,7 @@ import {
   DRIVER_CATALOG,
   DRIVER_IDS,
   EFFECT_ROLE,
+  PROCESS_CATALOG,
   locatorMatches,
   validDriver,
   validOutputRole,
@@ -10,6 +11,7 @@ import type { DriverId, OutputRole } from "./ipo-catalog"
 import {
   MAX_IPO_DEVICES,
   MAX_IPO_ACTUATORS,
+  MAX_IPO_LINKS,
   outputChannels,
 } from "./ipo-profile"
 import type { Actuator, Device, IpoProfileV2 } from "./ipo-profile"
@@ -148,4 +150,48 @@ export function saveDraftOutput(
         : [...profile.actuators, actuator],
     },
   }
+}
+
+// Native role-first draft transaction. Build links only for the new mapping
+// (or a role change with no incompatible legacy links). Do not rewrite an
+// imported graph merely because its label or minimum dwell was edited.
+// The existing firmware admission, independent safety and physical owner
+// remain unchanged; planned processes are not silently enabled.
+export function saveNativeDraftOutput(
+  profile: IpoProfileV2,
+  id: string | null,
+  settings: OutputSettings
+): OutputSettingsResult {
+  const prior =
+    id === null ? undefined : profile.actuators.find((a) => a.device_id === id)
+  const result = saveDraftOutput(profile, id, settings)
+  if (!result.ok || prior?.role === settings.role) return result
+  const next = result.profile
+  const device =
+    id === null ? next.devices.at(-1) : next.devices.find((d) => d.id === id)
+  const actuator = next.actuators.find((a) => a.device_id === device?.id)
+  if (!actuator) return { ok: false, reason: "missing_device" }
+  const added = next.processes.flatMap((process) => {
+    const def = PROCESS_CATALOG[process.kind]
+    if (!process.enabled || def.status === "proposed") return []
+    return def.effects
+      .filter((effect) => EFFECT_ROLE[effect] === actuator.role)
+      .filter(
+        (effect) =>
+          !next.links.some(
+            (link) =>
+              link.process_id === process.id &&
+              link.actuator_id === actuator.id &&
+              link.effect === effect
+          )
+      )
+      .map((effect) => ({
+        process_id: process.id,
+        actuator_id: actuator.id,
+        effect,
+      }))
+  })
+  if (next.links.length + added.length > MAX_IPO_LINKS)
+    return { ok: false, reason: "capacity" }
+  return { ok: true, profile: { ...next, links: [...next.links, ...added] } }
 }

@@ -204,25 +204,15 @@ export function isPhysicalBleInput(device: Device) {
   )
 }
 export function emptyNativeInputDraft(profile: IpoProfileV2): IpoProfileV2 {
-  // Start the operator's draft with no selected sensors. The active firmware,
-  // compiled Mint map and the standalone example profile remain untouched.
-  const removed = new Set(
-    profile.devices
-      .filter(
-        (d) =>
-          isBoardInput(d) ||
-          ((d.driver === "ble.tp357" || d.driver === "ble.xiaomi") &&
-            d.locator.startsWith("runtime:"))
-      )
-      .map((d) => d.id)
-  )
+  // Fresh native browser draft: no example sensors or example outputs.
+  // Keep the target and protected process definitions. This is not a migration
+  // of saved drafts, a firmware profile, or an activation operation.
   return {
     ...profile,
-    devices: profile.devices.filter((d) => !removed.has(d.id)),
-    signals: profile.signals.map((s) => ({
-      ...s,
-      sources: s.sources.filter((x) => !removed.has(x.device_id)),
-    })),
+    devices: [],
+    signals: profile.signals.map((s) => ({ ...s, sources: [] })),
+    actuators: [],
+    links: [],
   }
 }
 export function addBoardInput(

@@ -33,7 +33,10 @@ import {
 import { validateIpoControl } from "./ipo-control-validation"
 
 /** Strict DTO + graph validator. No eval, implicit driver detection, arbitrary command or output owner. */
-export function validateIpoProfile(value: unknown): string[] {
+export function validateIpoProfile(
+  value: unknown,
+  options: { allowEmptyDevices?: boolean } = {}
+): string[] {
   const errors: string[] = []
   const root = keys(
     value,
@@ -70,7 +73,8 @@ export function validateIpoProfile(value: unknown): string[] {
     errors.push("board: invalid name")
   }
   const devices = list(root.devices, "devices", MAX_IPO_DEVICES, errors)
-  if (devices.length === 0) errors.push("devices: at least one device required")
+  if (devices.length === 0 && !options.allowEmptyDevices)
+    errors.push("devices: at least one device required")
   const deviceSeen = new Set<string>()
   const locators = new Set<string>()
   const deviceMap = new Map<string, { driver: DriverId; enabled: boolean }>()

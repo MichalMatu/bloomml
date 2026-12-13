@@ -1144,3 +1144,10 @@ target_include_directories(native_private_material_tests PRIVATE "${PROJECT_ROOT
 target_compile_features(native_private_material_tests PRIVATE cxx_std_17)
 target_compile_options(native_private_material_tests PRIVATE -Wall -Wextra -Wpedantic)
 add_test(NAME native_private_material_tests COMMAND native_private_material_tests)
+
+add_executable(complete_log_tail_tests
+  "${PROJECT_ROOT}/test/test_complete_log_tail/test_main.cpp")
+target_include_directories(complete_log_tail_tests PRIVATE "${PROJECT_ROOT}/src")
+target_compile_features(complete_log_tail_tests PRIVATE cxx_std_17)
+target_compile_options(complete_log_tail_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
+add_test(NAME complete_log_tail_tests COMMAND complete_log_tail_tests)

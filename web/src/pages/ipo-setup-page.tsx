@@ -1,17 +1,3 @@
-import { Plus } from "lucide-react"
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetBody,
-  SheetFooter,
-  SheetTrigger,
-} from "@/components/ui/sheet"
-import { Pick } from "@/components/ipo-editor/pick"
-import { option } from "@/components/ipo-editor/select-option"
-import { PROCESS_KIND_IDS } from "@/domain/ipo-catalog"
 import type { ReactNode } from "react"
 import { IPO_GROUP_LABELS, IPO_SECTION_LABELS } from "@/config/ipo-sections"
 import type { IpoGroup, IpoSection } from "@/config/ipo-sections"
@@ -20,13 +6,11 @@ import { IpoProcessesTab } from "@/components/ipo-editor/processes-tab"
 import { IpoTargetsTab } from "@/components/ipo-editor/targets-tab"
 import { IpoValidationTab } from "@/components/ipo-editor/validation-tab"
 import { NativeInputCards } from "@/components/native-admin/input-cards"
-import { NativeProcessCards } from "@/components/native-admin/process-cards"
 import { NativeOutputCards } from "@/components/native-admin/output-cards"
 import { IpoDevicesTab } from "@/components/ipo-editor/devices-tab"
 import { IpoSignalsTab } from "@/components/ipo-editor/signals-tab"
 import {
   AppActionRow,
-  AppNavbarActions,
   AppPage,
   AppPageFooter,
   AppPageHeader,
@@ -38,22 +22,13 @@ import { Button } from "@/components/ui/button"
 import { Tabs, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { navigate, ROUTES } from "@/lib/routing"
 
-import { useState } from "react"
 import type { StatusSection } from "@/domain/native-status-view"
 import { useIpoEditor } from "@/hooks/use-ipo-editor"
-import { DRIVER_IDS, PROCESS_CATALOG } from "@/domain/ipo-catalog"
-import type { DriverId, ProcessKind } from "@/domain/ipo-catalog"
+import { DRIVER_IDS } from "@/domain/ipo-catalog"
+import type { DriverId } from "@/domain/ipo-catalog"
 import type { Device } from "@/domain/ipo-profile"
 
-export function IpoSetupPage({
-  showResearchLinks = true,
-  section,
-  nativeGroup,
-  liveOverview,
-  liveBle = false,
-  activeProfileEvidence,
-  controllerSections = [],
-}: {
+type IpoSetupProps = {
   showResearchLinks?: boolean
   section?: IpoSection
   nativeGroup?: IpoGroup
@@ -61,7 +36,23 @@ export function IpoSetupPage({
   liveBle?: boolean
   activeProfileEvidence?: string
   controllerSections?: readonly StatusSection[]
-} = {}) {
+}
+
+export function IpoSetupPage(props: IpoSetupProps = {}) {
+  const editor = useIpoEditor(props.showResearchLinks ?? true)
+  return <IpoSetupContent {...props} editor={editor} />
+}
+
+export function IpoSetupContent({
+  showResearchLinks = true,
+  section,
+  nativeGroup,
+  liveOverview,
+  liveBle = false,
+  activeProfileEvidence,
+  controllerSections = [],
+  editor,
+}: IpoSetupProps & { editor: ReturnType<typeof useIpoEditor> }) {
   const {
     profile,
     storageLabel,
@@ -101,8 +92,6 @@ export function IpoSetupPage({
     addProcess,
     removeProcess,
     candidateEffect,
-    linkProcessOutput,
-    changeProcessInput,
     addLink,
     removeLink,
     changeProfileId,
@@ -116,7 +105,7 @@ export function IpoSetupPage({
     addBleSensor,
     saveSensorSettings,
     changeSensorAssignment,
-  } = useIpoEditor(showResearchLinks)
+  } = editor
   // One draft owner, different compositions; do not fork the profile or its actions.
 
   function devicePanel(
@@ -143,16 +132,6 @@ export function IpoSetupPage({
       />
     )
   }
-
-  const [addProcessOpen, setAddProcessOpen] = useState(false)
-  const processChoices = PROCESS_KIND_IDS.filter(
-    (id) =>
-      !PROCESS_CATALOG[id].protected ||
-      !profile.processes.some((p) => p.kind === id)
-  )
-  const selectedKind = processChoices.includes(newProcessKind)
-    ? newProcessKind
-    : processChoices[0]
 
   const panels: Record<IpoSection, ReactNode> = {
     devices: devicePanel(profile.devices),
@@ -233,7 +212,9 @@ export function IpoSetupPage({
           nativeGroup
             ? IPO_GROUP_LABELS[nativeGroup]
             : section
-              ? IPO_SECTION_LABELS[section]
+              ? !showResearchLinks && section === "validation"
+                ? "Settings"
+                : IPO_SECTION_LABELS[section]
               : "BloomML · IPO map"
         }
         actions={
@@ -273,53 +254,6 @@ export function IpoSetupPage({
 
       {nativeGroup ? (
         <AppStack>
-          {nativeGroup === "processing" && (
-            <AppNavbarActions page="processing">
-              <Sheet open={addProcessOpen} onOpenChange={setAddProcessOpen}>
-                <SheetTrigger asChild>
-                  <Button disabled={!canAddProcess}>
-                    <Plus />
-                    Add process
-                  </Button>
-                </SheetTrigger>
-                <SheetContent>
-                  <SheetHeader>
-                    <SheetTitle>Add process</SheetTitle>
-                    <SheetDescription>Choose a process type.</SheetDescription>
-                  </SheetHeader>
-                  <SheetBody>
-                    <Pick
-                      id="navbar_process_kind"
-                      label="Process type"
-                      value={selectedKind}
-                      options={processChoices.map((id) =>
-                        option(
-                          id,
-                          PROCESS_CATALOG[id].label +
-                            (PROCESS_CATALOG[id].status === "proposed"
-                              ? " · planned"
-                              : "")
-                        )
-                      )}
-                      onChange={(value) =>
-                        setNewProcessKind(value as ProcessKind)
-                      }
-                    />
-                  </SheetBody>
-                  <SheetFooter>
-                    <Button
-                      disabled={!canAddProcess}
-                      onClick={() => {
-                        if (addProcess(selectedKind)) setAddProcessOpen(false)
-                      }}
-                    >
-                      Add process
-                    </Button>
-                  </SheetFooter>
-                </SheetContent>
-              </Sheet>
-            </AppNavbarActions>
-          )}
           {nativeGroup !== "output" && liveOverview}
           {nativeGroup === "input" && (
             <NativeInputCards
@@ -331,22 +265,9 @@ export function IpoSetupPage({
               save={saveSensorSettings}
               remove={removeDevice}
               assign={changeSensorAssignment}
+              controllerSections={controllerSections}
+              activeProfileEvidence={activeProfileEvidence}
             />
-          )}
-          {nativeGroup === "processing" && (
-            <>
-              <NativeProcessCards
-                profile={profile}
-                controllerSections={controllerSections}
-                updateControl={updateControl}
-                changeProcess={changeProcess}
-                removeProcess={removeProcess}
-                addLink={linkProcessOutput}
-                removeLink={removeLink}
-                editInput={changeProcessInput}
-              />
-              {panels.targets}
-            </>
           )}
           {nativeGroup === "output" && (
             <>

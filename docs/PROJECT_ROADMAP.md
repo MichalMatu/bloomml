@@ -1,5 +1,7 @@
 # BloomML — active ML-first roadmap
 
+**Active owner-authorized slice (2026-12-13):** U1–U5 native MVP operator flow, reusing current P1/C4 runtime and native UI. Complete scoped qualification/publication and locked physical panel acceptance before new output qualification. Prior no-UX work orders below are historical for this sprint; no new C3, Q2, C5/C6, physical actuation or V3 NVS work. See [CURRENT_STATUS.md](CURRENT_STATUS.md).
+
 **2026-12-12 — C3d offline execution CLOSED_SCOPED / QUALIFICATION HOLD.** C2 published at main@769c7c772cf52dc13039783bc8d48a6b8d6d2764. C3a–C3c research retained; C3d 216/216 DEV episodes, 33/33 focused tests, host scalar FP32 parity PASS; none of three candidates passes all DEV gates. Targeted intermediate duty, objective and cadence experiments did not resolve the joint energy/tracking/switching criteria. T-only stays locked without RH; no FINAL, hardware or UX changes. See [C3d closeout](simulator/C3D_OFFLINE_QUALIFICATION.md). Research publication verified; see [CURRENT_STATUS.md](CURRENT_STATUS.md). Rule authoritative, ML Shadow.
 
 2026-12-11. [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) governs the product.

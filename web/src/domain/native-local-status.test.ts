@@ -26,6 +26,7 @@ describe("local HTTP status", () => {
       "24 °C",
       "55 %",
       "600 ppm",
+      "1.34 kPa",
     ])
   })
 
@@ -61,6 +62,7 @@ describe("local HTTP status", () => {
       "Unavailable",
       "Unavailable",
       "766 ppm",
+      "Unavailable",
     ])
   })
 
@@ -264,6 +266,7 @@ describe("local status projection wire boundary", () => {
       "0 °C",
       "55 % · stale",
       "Invalid",
+      "Unavailable",
     ])
     expect(rows[2].rows.at(-1)?.value).toBe("Unavailable")
     expect(rows[2].rows[3].value).toBe("ON · restored")

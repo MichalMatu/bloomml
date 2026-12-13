@@ -1,4 +1,6 @@
-import { Activity, Clock, ShieldCheck, Thermometer } from "lucide-react"
+import { Activity, Clock, ShieldCheck } from "lucide-react"
+import { NativeClimateTargets } from "./climate-targets"
+import type { DraftControl } from "@/domain/ipo-control-draft"
 import { useEffect, useState } from "react"
 import { readNativeRelease, releaseSection } from "@/domain/native-release"
 import type { NativeRelease } from "@/domain/native-release"
@@ -24,7 +26,11 @@ function DashboardOverview({
   meters,
   localHttp,
   connected,
+  control,
+  updateControl,
 }: {
+  control: DraftControl
+  updateControl: (patch: Partial<DraftControl>) => void
   sections: StatusSection[]
   meters: StatusSection[]
   localHttp: boolean
@@ -42,32 +48,12 @@ function DashboardOverview({
     )
   return (
     <>
+      <NativeClimateTargets
+        values={values}
+        control={control}
+        updateControl={updateControl}
+      />
       <AppStyled layout="gridGap3MdGridCols2">
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>
-              <AppStyled layout="flexItemsCenterGap2">
-                <Thermometer size={16} />
-                Climate
-              </AppStyled>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <AppStack gap="sm">
-              <AppStyled layout="flexItemsCenterJustifyBetween">
-                <AppStyled as="span" layout="text2xlFontSemibold">
-                  {values.temperature}
-                </AppStyled>
-                <AppStyled as="span" layout="textSmFontSemibold">
-                  {values.humidity}
-                </AppStyled>
-              </AppStyled>
-              <AppStyled as="p" layout="textXsTextMutedForeground">
-                CO₂ · {values.co2}
-              </AppStyled>
-            </AppStack>
-          </CardContent>
-        </Card>
         <Card size="sm">
           <CardHeader>
             <CardTitle>
@@ -185,7 +171,11 @@ export function NativeDashboard({
   currentMeters,
   connected,
   localHttp,
+  control,
+  updateControl,
 }: {
+  control: DraftControl
+  updateControl: (patch: Partial<DraftControl>) => void
   sections: StatusSection[]
   currentMeters: StatusSection[]
   connected: boolean
@@ -204,6 +194,8 @@ export function NativeDashboard({
         meters={currentMeters}
         localHttp={localHttp}
         connected={connected}
+        control={control}
+        updateControl={updateControl}
       />
     </AppPage>
   )
@@ -216,6 +208,16 @@ export function NativeProcessingStatus({
 }) {
   const values = dashboardSummary(sections, true)
   const rows = engineComparisonRows(sections)
+  const activeRows =
+    sections
+      .find((s) => s.title === "Processing")
+      ?.rows.filter(
+        (r) =>
+          !r.detail &&
+          /^(Active |Outside |Controller capabilities$|Temperature · |Humidity · |CO₂ · )/.test(
+            r.label
+          )
+      ) ?? []
   const mode =
     values.mode === "ml_shadow"
       ? "ML observation"
@@ -257,6 +259,21 @@ export function NativeProcessingStatus({
                 {values.shadow}
               </AppStyled>
             )}
+          {activeRows.length > 0 && (
+            <AppStack gap="sm">
+              {activeRows.map((r) => (
+                <AppStyled
+                  key={r.label}
+                  layout="flexItemsCenterJustifyBetweenGap3"
+                >
+                  <AppStyled as="span" layout="textXsTextMutedForeground">
+                    {r.label}
+                  </AppStyled>
+                  <span>{r.value}</span>
+                </AppStyled>
+              ))}
+            </AppStack>
+          )}
           <AppStyled
             as="table"
             layout="comparisonTable"
@@ -328,6 +345,11 @@ export function NativeSafetyPage({
   connected: boolean
 }) {
   const safety = dashboardSummary(sections, connected).safety
+  const interventions = connected
+    ? sections
+        .find((s) => s.title === "Processing")
+        ?.rows.find((r) => r.label === "Safety interventions")
+    : undefined
   return (
     <AppPage width="wide">
       <AppPageHeader
@@ -343,8 +365,9 @@ export function NativeSafetyPage({
             rows: [
               {
                 label: "Controller state",
-                value: safety,
+                value: engineOutputStatus(safety),
               },
+              ...(interventions ? [interventions] : []),
             ],
           },
         ]}

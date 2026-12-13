@@ -170,77 +170,50 @@ def ipo_roundtrip(page, name):
     expect(role).to_be_enabled()
 
     navigate(page, "Output")
+    expect(page.get_by_text("No outputs configured.", exact=True)).to_be_visible()
     page.get_by_role("button", name="Add output", exact=True).click()
     sheet.get_by_role("textbox", name="Name", exact=True).fill("Spare fan")
     sheet.get_by_role("textbox", name="Address", exact=True).fill("socket:4")
     sheet.get_by_role("button", name="Add output", exact=True).click()
     expect(sheet).to_have_count(0)
     expect(page.get_by_role("button", name="Edit Spare fan")).to_be_visible()
-    # Edits from the process card use the same source graph as Input.
     navigate(page, "Processing")
-    page.get_by_role("button", name="Edit Temperature control", exact=True).click()
-    temperature = sheet.get_by_role("combobox", name="Inside temperature primary", exact=True)
-    temperature.click()
-    page.get_by_role("option", name="Remove source", exact=True).click()
-    expect(temperature).to_contain_text("Select primary")
-    temperature.click()
-    page.get_by_role("option", name=changed, exact=True).click()
-    expect(temperature).to_contain_text(changed)
-    # A backup does not replace the primary or the humidity assignment.
-    backup = sheet.get_by_role("combobox", name="Inside temperature backup 1", exact=True)
-    backup.click()
-    page.get_by_role("option", name="SCD41", exact=True).click()
-    expect(backup).to_contain_text("SCD41")
-    backup.click()
-    page.get_by_role("option", name="Remove source", exact=True).click()
-    expect(backup).to_contain_text("Add backup 1")
+    expect(page.get_by_role("button", name="Add process")).to_have_count(0)
+    expect(page.get_by_role("button", name="Edit Temperature control")).to_have_count(0)
+    navigate(page, "Dashboard")
+    page.get_by_role("button", name="Edit Temperature", exact=True).click()
     expect(sheet.locator("#ipo_t_day")).to_be_visible()
     expect(sheet.locator("#ipo_h_day")).to_have_count(0)
-    expect(sheet.locator("#ipo_day")).to_have_count(0)
     sheet.locator("#ipo_t_day").fill("25")
     sheet.get_by_role("button", name="Save targets", exact=True).click()
-    expect(sheet.get_by_role("button", name="Save targets", exact=True)).to_be_disabled()
     page.keyboard.press("Escape")
     expect(sheet).to_have_count(0)
-    expect(page.get_by_text("25°C", exact=True)).to_be_visible()
-    page.get_by_role("button", name="Edit RH/VPD control", exact=True).click()
+    expect(page.get_by_text("Day · 25°C", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Edit Humidity", exact=True).click()
     expect(sheet.locator("#ipo_h_day")).to_be_visible()
     expect(sheet.locator("#ipo_t_day")).to_have_count(0)
     sheet.locator("#ipo_h_day").fill("60")
     sheet.get_by_role("button", name="Save targets", exact=True).click()
     page.keyboard.press("Escape")
     expect(sheet).to_have_count(0)
-    expect(page.get_by_text("60% RH", exact=True)).to_be_visible()
-    page.get_by_role("button", name="Edit light schedule", exact=False).click()
+    expect(page.get_by_text("Day · 60% RH", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Edit Day / night", exact=True).click()
     expect(sheet.locator("#ipo_day")).to_be_visible()
     expect(sheet.locator("#ipo_t_day")).to_have_count(0)
+    sheet.locator("#ipo_day").fill("")
+    expect(sheet.get_by_role("button", name="Save targets", exact=True)).to_be_disabled()
     sheet.locator("#ipo_day").fill("7")
     sheet.get_by_role("button", name="Save targets", exact=True).click()
     page.keyboard.press("Escape")
     expect(sheet).to_have_count(0)
-    # All edits remain the same validated draft when opened from Day.
-    page.get_by_role("button", name="Edit day targets and schedule", exact=True).click()
+    page.get_by_role("button", name="Edit Temperature", exact=True).click()
     expect(sheet.locator("#ipo_t_day")).to_have_value("25")
-    expect(sheet.locator("#ipo_h_day")).to_have_value("60")
-    expect(sheet.locator("#ipo_day")).to_have_value("7")
-    expect(sheet.locator("#ipo_night")).to_have_count(0)
-    expect(sheet.locator("#ipo_t_night")).to_have_count(0)
-    expect(sheet.locator("#humidity_mode_v2")).to_have_count(0)
-    sheet.locator("#ipo_day").fill("")
-    expect(sheet.get_by_role("button", name="Save", exact=True)).to_be_disabled()
-    sheet.locator("#ipo_day").fill("7")
-    page.keyboard.press("Escape")
-    expect(sheet).to_have_count(0)
-    page.get_by_role("button", name="Edit night targets and schedule", exact=True).click()
-    expect(sheet.locator("#ipo_t_day")).to_have_count(0)
-    expect(sheet.locator("#ipo_day")).to_have_count(0)
-    expect(sheet.locator("#ipo_night")).to_have_value("22")
     expect(sheet.locator("#ipo_t_night")).to_have_value("21.5")
     page.keyboard.press("Escape")
     expect(sheet).to_have_count(0)
     navigate(page, "Input")
     expect(role).to_contain_text("Inside")
-    navigate(page, "Profile")
+    navigate(page, "Settings")
     profile_id = page.locator("#ipo_profile_id")
     original_id = profile_id.input_value()
     changed_id = "offline_test_" + name
@@ -261,20 +234,28 @@ def ipo_roundtrip(page, name):
         for role in ("inside.temperature_c", "inside.humidity_pct")
     )
     assert any(d["locator"] == "socket:4" and d["label"] == "Spare fan" for d in draft["devices"])
+    assert len(draft["actuators"]) == 1
+    assert {
+        next(p["kind"] for p in draft["processes"] if p["id"] == link["process_id"])
+        for link in draft["links"]
+        if link["effect"] == "ventilate"
+    } == {"temperature", "humidity", "co2_safety"}
+    assert all(link["actuator_id"] == draft["actuators"][0]["id"] for link in draft["links"])
+    assert len(draft["links"]) == 3
     assert draft["control"]["targets"]["day"]["air_temperature_c"] == 25
     assert draft["control"]["targets"]["day"]["relative_humidity_pct"] == 60
     assert draft["control"]["schedule"]["day_start_hour"] == 7
     page.reload(wait_until="domcontentloaded")
-    navigate(page, "Profile")
+    navigate(page, "Settings")
     expect(profile_id).to_have_value(changed_id)
     navigate(page, "Input")
     expect(page.get_by_role("button", name="Edit " + changed, exact=True)).to_be_visible()
-    navigate(page, "Profile")
+    navigate(page, "Settings")
     page.get_by_role("button", name="Reset draft", exact=True).click()
     expect(profile_id).to_have_value(original_id)
     navigate(page, "Input")
     expect(page.get_by_text("No sensors added.", exact=True)).to_be_visible()
-    navigate(page, "Profile")
+    navigate(page, "Settings")
     upload = page.locator('input[type="file"]')
     upload.set_input_files(
         {"name": "draft.json", "mimeType": "application/json", "buffer": json.dumps(draft).encode()}
@@ -526,6 +507,35 @@ def run_dashboard(browser, assets):
             decision = payloads["/api/v1/status"]["cycle"]["decision"]
             decision["rule_safe"] = {"exhaust_fan": 0.25}
             decision["ml_safe"] = {"exhaust_fan": 0.5}
+            decision["rule_goals"] = {
+                "unmet": 1,
+                "measurement_unusable": 0,
+                "target_invalid": 0,
+                "no_equipment": 1,
+                "no_usable_route": 0,
+                "constrained": 0,
+                "conditional_ventilation": 0,
+                "disabled": 4,
+                "ventilation_uncertain": 0,
+            }
+            decision["safety_interventions"] = 1 << 8
+            current = payloads["/api/v1/status"]["cycle"]["input"]
+            current["humidity_mode"] = "rh"
+            current["targets"] = {
+                "air_temperature_c": 25,
+                "relative_humidity_pct": 60,
+                "air_vpd_kpa": 1.2,
+                "co2_enabled": False,
+                "co2_ppm": 0,
+            }
+            current["capabilities"] = {
+                "heater": False,
+                "cooler": False,
+                "exhaust_fan": True,
+                "humidifier": False,
+                "dehumidifier": False,
+                "co2_doser": False,
+            }
             phase = "healthy"
 
             def response(path):
@@ -557,8 +567,13 @@ def run_dashboard(browser, assets):
             row = header.locator("..")
             expect(row.get_by_role("cell")).to_have_text(["50%", "25%"])
             expect(visible("Decision levels · not physical output states")).to_be_visible()
+            expect(visible("Active temperature goal")).to_be_visible()
+            expect(visible("25 °C")).to_be_visible()
+            expect(visible("Active humidity goal")).to_be_visible()
+            expect(visible("Goal unmet · No equipment")).to_be_visible()
             navigate(page, "Safety")
-            expect(visible("boot_locked · actuator_fault_latched")).to_be_visible()
+            expect(visible("Outputs locked · actuator fault")).to_be_visible()
+            expect(visible("Required sensor unusable")).to_be_visible()
             expect(visible("≥28°C")).to_be_visible()
             expect(visible("≤26°C")).to_be_visible()
             navigate(page, "Diagnostics")
@@ -598,6 +613,12 @@ def run_layout(browser, assets):
                     assets, {path: lambda path=path: payloads[path] for path in payloads}
                 )
                 context.route("**/*", routes.handle)
+                context.route(
+                    ORIGIN + "/api/v1/history/recent",
+                    lambda route: route.fulfill(
+                        status=200, body=history_fixture(), content_type="application/x-ndjson"
+                    ),
+                )
                 page = context.new_page()
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
@@ -633,14 +654,15 @@ def run_layout(browser, assets):
                 add_sensor(page, "Discovered sensors", "TP357-4455")
                 add_sensor(page, "Onboard sensors", "SCD41")
                 for tab, marker in [
-                    ("Dashboard", "Climate"),
+                    ("Dashboard", "Temperature"),
+                    ("Datalogger", "Recent SD records · current session"),
                     ("Input", "TP357-4455"),
-                    ("Processing", "Day"),
+                    ("Processing", "Decision levels · not physical output states"),
                     ("Output", "Live observations"),
                     ("Safety", "Lamp thermal protection"),
                     ("Diagnostics", "RTC clock"),
                     ("Network", "Wi-Fi status"),
-                    ("Profile", "Draft profile"),
+                    ("Settings", "Configuration backup"),
                 ]:
                     navigate(page, tab)
                     expect(page.get_by_role("heading", name=tab, exact=True)).to_be_visible()
@@ -648,6 +670,10 @@ def run_layout(browser, assets):
                         page.get_by_text(marker, exact=True).and_(page.locator(":visible"))
                     ).to_be_visible(timeout=12000)
                     expect(page.get_by_role("tablist")).to_have_count(0)
+                    if tab == "Datalogger":
+                        expect(
+                            page.get_by_role("img", name="SCD41 · Temperature history chart")
+                        ).to_be_visible(timeout=12000)
                     if tab == "Output":
                         expect(
                             page.get_by_text("Shelly 1", exact=True).and_(page.locator(":visible"))
@@ -668,7 +694,7 @@ def run_layout(browser, assets):
                 routes.verify(errors)
             finally:
                 context.close()
-    assert cases == 32, cases
+    assert cases == 36, cases
     assert not issues, issues
     print("LAYOUT_AUDIT_PASS", cases, flush=True)
 
@@ -774,6 +800,96 @@ def run_network(browser, assets):
             context.close()
 
 
+def history_fixture():
+    rows = []
+    for i, t in enumerate((0, 10000, 20000, 90000)):
+        rows.append(
+            json.dumps(
+                {
+                    "t": "s",
+                    "v": 3,
+                    "u": t,
+                    "x": 0,
+                    "scd": [1, 1, 24 + i, 50, 600 + i, 1000],
+                    "tp": [0, 0, 0, 0],
+                    "xm": [0, 0, 0, 0],
+                }
+            )
+        )
+    return "\n".join(rows) + "\n"
+
+
+def run_history(browser, assets):
+    for name, viewport in VIEWPORTS.items():
+        context = browser.new_context(
+            viewport=viewport, accept_downloads=True, locale="en-GB", service_workers="block"
+        )
+        try:
+            payloads = synthetic_payloads()
+            routes = OfflineRoutes(assets, {p: lambda p=p: payloads[p] for p in payloads})
+            context.route("**/*", routes.handle)
+            raw = history_fixture()
+            requests = []
+            phase = "pending"
+
+            def handle_history(route):
+                nonlocal phase
+                assert route.request.method == "GET"
+                requests.append(phase)
+                if phase == "pending":
+                    phase = "ready"
+                    route.fulfill(status=503, body="SD history not ready")
+                elif phase == "ready":
+                    route.fulfill(status=200, body=raw, content_type="application/x-ndjson")
+                elif phase == "empty":
+                    route.fulfill(status=200, body="", content_type="application/x-ndjson")
+                else:
+                    route.fulfill(status=200, body="partial", content_type="application/x-ndjson")
+
+            context.route(ORIGIN + "/api/v1/history/recent", handle_history)
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(ORIGIN + "/", wait_until="domcontentloaded")
+            assert not requests
+            navigate(page, "Datalogger")
+            expect(page.get_by_role("heading", name="Datalogger", exact=True)).to_be_visible()
+            chart = page.get_by_role("img", name="SCD41 · Temperature history chart")
+            expect(chart).to_be_visible(timeout=12000)
+            expect(page.get_by_role("img", name="SCD41 · Humidity history chart")).to_be_visible()
+            expect(page.get_by_role("img", name="SCD41 · CO₂ history chart")).to_be_visible()
+            expect(page.get_by_role("img", name="TP357 · Temperature history chart")).to_have_count(
+                0
+            )
+            assert requests == ["pending", "ready"], requests
+            assert chart.locator("circle").count() == 4
+            # A 70-second interval must break the line, not interpolate it.
+            assert chart.locator("path").nth(1).get_attribute("d").count("M ") == 2
+            page.get_by_role("combobox", name="History range").click()
+            page.get_by_role("option", name="Last minute").click()
+            expect(chart.locator("circle")).to_have_count(1)
+            with page.expect_download() as downloaded:
+                page.get_by_role("button", name="Export NDJSON").click()
+            assert downloaded.value.path().read_bytes() == raw.encode()
+            phase = "empty"
+            page.get_by_role("button", name="Refresh", exact=True).click()
+            expect(page.get_by_text("No valid sensor samples in this range.")).to_be_visible()
+            expect(chart).to_have_count(0)
+            expect(page.get_by_role("button", name="Export NDJSON")).to_be_disabled()
+            phase = "invalid"
+            page.get_by_role("button", name="Refresh", exact=True).click()
+            expect(page.get_by_text("SD history unavailable. Refresh to retry.")).to_be_visible()
+            expect(chart).to_have_count(0)
+            navigate(page, "Dashboard")
+            count = len(requests)
+            page.wait_for_timeout(1200)
+            assert len(requests) == count
+            routes.verify(errors)
+            print("OFFLINE_DATALOGGER_PASS", name, requests, flush=True)
+        finally:
+            context.close()
+
+
 def run_dialog(browser, assets):
     for name, viewport in VIEWPORTS.items():
         context = browser.new_context(viewport=viewport, locale="en-GB", service_workers="block")
@@ -816,7 +932,7 @@ def run_dialog(browser, assets):
             expect(dialog).to_have_count(0)
             expect(remove).to_have_count(0)
             expect(page.get_by_text("No sensors added.", exact=True)).to_be_visible()
-            navigate(page, "Profile")
+            navigate(page, "Settings")
             draft = page.evaluate(
                 "JSON.parse(localStorage.getItem('bloomml.native.ipo-draft.v1')).profile"
             )
@@ -839,7 +955,7 @@ def main():
     parser.add_argument(
         "--scenario",
         action="append",
-        choices=("ipo", "inventory", "layout", "network", "dialog", "dashboard"),
+        choices=("ipo", "inventory", "layout", "network", "dialog", "dashboard", "history"),
         help="Repeat to select focused scenarios; default runs all.",
     )
     args = parser.parse_args()
@@ -857,6 +973,7 @@ def main():
                 "inventory": run_inventory,
                 "layout": run_layout,
                 "dashboard": run_dashboard,
+                "history": run_history,
                 "network": run_network,
                 "dialog": run_dialog,
             }

@@ -111,9 +111,10 @@ export function profileJsonBytes(profile: IpoProfileV2): number {
 }
 
 export function assessCrowPanelProfile(
-  profile: IpoProfileV2
+  profile: IpoProfileV2,
+  options: { allowEmptyDevices?: boolean } = {}
 ): CrowPanelProfileReadiness {
-  const errors = validateIpoProfile(profile)
+  const errors = validateIpoProfile(profile, options)
   const reasons: string[] = []
   const jsonBytes = profileJsonBytes(profile)
   if (errors.length) {

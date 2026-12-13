@@ -13,6 +13,7 @@ export function dashboardSummary(
   return {
     temperature: read("Sensors", "Temperature"),
     humidity: read("Sensors", "Humidity"),
+    vpd: read("Sensors", "Air VPD"),
     co2: read("Sensors", "CO₂"),
     clock: read("Controller", "RTC clock"),
     mode: read("Processing", "Mode"),

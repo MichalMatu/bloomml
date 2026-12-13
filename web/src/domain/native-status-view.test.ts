@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  airVpd,
   projectDeviceSections,
   projectNativeStatus,
 } from "./native-status-view"
@@ -86,6 +87,7 @@ describe("offline native-status presentation", () => {
       "0 °C",
       "50 % · stale",
       "Invalid",
+      "Unavailable",
     ])
     expect(sections[1].rows[1].value).toBe("Rule · ok")
   })
@@ -184,5 +186,73 @@ describe("offline native-status presentation", () => {
         .flatMap((s) => s.rows)
         .every((r) => r.value === "Unavailable")
     ).toBe(true)
+  })
+})
+
+describe("air VPD presentation", () => {
+  it("uses only fresh in-range temperature and humidity", () => {
+    const t = { status: "fresh" as const, value: 25, age_ms: 0 }
+    const rh = { status: "fresh" as const, value: 60, age_ms: 0 }
+    expect(airVpd(t, rh)).toBeCloseTo(1.267, 2)
+    expect(airVpd(t, { ...rh, value: 100 })).toBe(0)
+    expect(airVpd(t, { ...rh, status: "stale" })).toBeNull()
+    expect(airVpd(t, { ...rh, value: 101 })).toBeNull()
+    expect(airVpd({ ...t, value: NaN }, rh)).toBeNull()
+    expect(airVpd(undefined, rh)).toBeNull()
+  })
+})
+
+describe("admitted current control context", () => {
+  it("uses active targets, actual capabilities, per-goal diagnostics and recorded write time", () => {
+    const e = sample()
+    e.cycle.input!.humidity_mode = "vpd"
+    e.cycle.input!.targets = {
+      air_temperature_c: 25,
+      relative_humidity_pct: 60,
+      air_vpd_kpa: 1.2,
+      co2_enabled: false,
+      co2_ppm: 0,
+    }
+    e.cycle.input!.capabilities = {
+      heater: false,
+      cooler: false,
+      exhaust_fan: true,
+      humidifier: false,
+      dehumidifier: false,
+      co2_doser: false,
+    }
+    e.cycle.decision!.rule_goals = {
+      unmet: 1,
+      measurement_unusable: 0,
+      target_invalid: 0,
+      no_equipment: 1,
+      no_usable_route: 0,
+      constrained: 0,
+      conditional_ventilation: 0,
+      disabled: 4,
+      ventilation_uncertain: 0,
+    }
+    e.cycle.decision!.safety_interventions = 1 << 8
+    e.health.storage!.captured_ms = 15000
+    e.health.storage!.last_write_ms = 12000
+    const rows = projectNativeStatus(e)[1].rows
+    const value = (label: string) => rows.find((r) => r.label === label)?.value
+    expect(value("Active temperature goal")).toBe("25 °C")
+    expect(value("Active humidity goal")).toBe("1.2 kPa")
+    expect(value("Active CO₂ goal")).toBeUndefined()
+    expect(value("Controller capabilities")).toBe("Exhaust")
+    expect(value("Temperature · Rule")).toBe("Goal unmet · No equipment")
+    expect(value("CO₂ · Rule")).toBeUndefined()
+    expect(value("Safety interventions")).toBe("Required sensor unusable")
+    expect(
+      projectNativeStatus(e)
+        .at(-1)
+        ?.rows.find((r) => r.label === "Logger")?.value
+    ).toBe("SD · last write 3 s before snapshot")
+    expect(
+      projectNativeStatus(null)[1].rows.some((r) =>
+        r.label.startsWith("Active ")
+      )
+    ).toBe(false)
   })
 })

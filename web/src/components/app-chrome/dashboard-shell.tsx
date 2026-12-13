@@ -3,11 +3,12 @@ import { NavbarContext } from "./navbar-context"
 import type { ReactNode } from "react"
 import {
   LayoutDashboard,
+  ChartNoAxesCombined,
   ShieldCheck,
   Workflow,
   Cpu,
   PlugZap,
-  FileCheck,
+  Settings,
   Activity,
   Wifi,
   SunMoon,
@@ -37,7 +38,13 @@ import { IPO_GROUP_LABELS } from "@/config/ipo-sections"
 import type { IpoGroup } from "@/config/ipo-sections"
 
 export type DashboardPage =
-  "status" | "safety" | "network" | "diagnostics" | "validation" | IpoGroup
+  | "status"
+  | "datalogger"
+  | "safety"
+  | "network"
+  | "diagnostics"
+  | "validation"
+  | IpoGroup
 type DashboardShellProps = {
   page: DashboardPage
   onNavigate: (page: DashboardPage) => void
@@ -51,14 +58,22 @@ type DashboardShellProps = {
 const groups = [
   {
     label: "Overview",
-    pages: [{ id: "status", label: "Dashboard", icon: LayoutDashboard }],
+    pages: [
+      { id: "status", label: "Dashboard", icon: LayoutDashboard },
+      { id: "datalogger", label: "Datalogger", icon: ChartNoAxesCombined },
+    ],
   },
   {
-    label: "IPO",
+    label: "Configuration",
     pages: [
       { id: "input", label: IPO_GROUP_LABELS.input, icon: Cpu },
-      { id: "processing", label: IPO_GROUP_LABELS.processing, icon: Workflow },
       { id: "output", label: IPO_GROUP_LABELS.output, icon: PlugZap },
+    ],
+  },
+  {
+    label: "Control",
+    pages: [
+      { id: "processing", label: IPO_GROUP_LABELS.processing, icon: Workflow },
       { id: "safety", label: "Safety", icon: ShieldCheck },
     ],
   },
@@ -67,7 +82,7 @@ const groups = [
     pages: [
       { id: "network", label: "Network", icon: Wifi },
       { id: "diagnostics", label: "Diagnostics", icon: Activity },
-      { id: "validation", label: "Profile", icon: FileCheck },
+      { id: "validation", label: "Settings", icon: Settings },
     ],
   },
 ] as const
@@ -117,7 +132,9 @@ function DashboardNavigation({
                 .filter(
                   (item) =>
                     localHttp ||
-                    (item.id !== "network" && item.id !== "diagnostics")
+                    (item.id !== "network" &&
+                      item.id !== "diagnostics" &&
+                      item.id !== "datalogger")
                 )
                 .map((item) => (
                   <SidebarMenuItem key={item.id}>

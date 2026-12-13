@@ -52,6 +52,7 @@ export const ALLOWED_APP_CHROME_EXPORTS = [
   "AppSelectTrigger",
   "AppPreviewSplit",
   "AppCanvasFrame",
+  "AppHistoryChart",
   "AppStyled",
 ] as const
 

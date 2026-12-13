@@ -9,6 +9,7 @@ const readPaths = new Set([
   "/api/v1/network",
   "/api/v1/network/scan",
   "/api/v1/ble/discovery",
+  "/api/v1/history/recent",
 ])
 
 export function controllerOrigin(value: string): string {
@@ -66,16 +67,20 @@ export function readonlyControllerMiddleware(origin: string, upstream = fetch) {
       return jsonResponse(res, 403, { error: "Read-only preview" })
     }
     try {
+      const history = path === "/api/v1/history/recent"
+      const contentType = history ? "application/x-ndjson" : "application/json"
       const response = await upstream(origin + path, {
         method: "GET",
-        headers: { Accept: "application/json" },
+        headers: { Accept: contentType },
         credentials: "omit",
         redirect: "error",
         signal: AbortSignal.timeout(3500),
       })
+      if (history && response.status === 503)
+        return jsonResponse(res, 503, { error: "SD history not ready" })
       if (
         !response.ok ||
-        !response.headers.get("content-type")?.includes("application/json") ||
+        !response.headers.get("content-type")?.includes(contentType) ||
         !response.body
       )
         throw new Error("Invalid upstream response")
@@ -87,7 +92,7 @@ export function readonlyControllerMiddleware(origin: string, upstream = fetch) {
           const { value, done } = await reader.read()
           if (done) break
           size += value.byteLength
-          if (size > 65536) {
+          if (size > (history ? 16384 : 65536)) {
             await reader.cancel()
             throw new Error("Upstream response too large")
           }
@@ -95,6 +100,13 @@ export function readonlyControllerMiddleware(origin: string, upstream = fetch) {
         }
       } finally {
         reader.releaseLock()
+      }
+      if (history) {
+        res.statusCode = 200
+        res.setHeader("Content-Type", contentType)
+        res.setHeader("Cache-Control", "no-store")
+        res.end(Buffer.concat(chunks))
+        return
       }
       const data: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"))
       // The local preview never grants setup or mutation authority.

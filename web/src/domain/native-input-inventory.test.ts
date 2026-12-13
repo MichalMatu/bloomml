@@ -23,9 +23,12 @@ describe("native input inventory and quick assignment truth", () => {
     expect(draftInputDevices(profile).some((d) => d.id === "fan_socket")).toBe(
       false
     )
+    const before = structuredClone(profile)
+    expect(draftInputDevices(emptyNativeInputDraft(profile))).toEqual([])
+    expect(profile).toEqual(before)
     expect(
-      draftInputDevices(emptyNativeInputDraft(profile)).map((d) => d.id)
-    ).toEqual(["extra_sensor"])
+      draftInputDevices(profile).some((d) => d.id === "extra_sensor")
+    ).toBe(true)
   })
   it("marks independent SCD41 temperature/humidity assignments as custom and never changes them through quick controls", () => {
     const profile = createDefaultIpoProfile()

@@ -1,6 +1,6 @@
 # BloomML — documentation map
 
-**Current resume:** see [CURRENT_STATUS.md](CURRENT_STATUS.md); do not infer work order from historical checkpoints. [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) is normative; [NEXT_CHAT.md](NEXT_CHAT.md) and [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) own work order. Local UX preserved and paused. H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO CLOSED; deployed authority unchanged; native NVS operator-owned.
+**Current resume:** see [CURRENT_STATUS.md](CURRENT_STATUS.md); do not infer work order from historical checkpoints. [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) is normative; [NEXT_CHAT.md](NEXT_CHAT.md) and [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) own work order. Owner-authorized native MVP U1–U5 sprint active; see current status. H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO CLOSED; deployed authority unchanged; native NVS operator-owned.
 
 Current product docs are authoritative; dated checkpoints preserve implementation evidence. The latest [repository repair checkpoint](checkpoints/2026-11-07-bloomml-general-repository-repair.md) records exact-source web/panel gates and the physical gate still blocked. Historical plans do not reopen closed work.
 

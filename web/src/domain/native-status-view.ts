@@ -35,6 +35,35 @@ type PolicyLevels = Partial<
   >
 >
 
+const capabilityLabels = [
+  ["heater", "Heating"],
+  ["cooler", "Cooling"],
+  ["exhaust_fan", "Exhaust"],
+  ["humidifier", "Humidification"],
+  ["dehumidifier", "Dehumidification"],
+  ["co2_doser", "CO₂ dosing"],
+] as const
+export const goalFlags = [
+  ["unmet", "Goal unmet"],
+  ["measurement_unusable", "Measurement unusable"],
+  ["target_invalid", "Invalid target"],
+  ["no_equipment", "No equipment"],
+  ["no_usable_route", "No usable route"],
+  ["constrained", "Constrained"],
+  ["conditional_ventilation", "Conditional ventilation"],
+  ["disabled", "Disabled"],
+  ["ventilation_uncertain", "Ventilation uncertain"],
+] as const
+type GoalDiagnostics = Record<(typeof goalFlags)[number][0], number>
+type ActiveTargets = {
+  air_temperature_c: number
+  relative_humidity_pct: number
+  air_vpd_kpa: number
+  co2_enabled: boolean
+  co2_ppm: number
+  temperature_enabled?: boolean
+  humidity_enabled?: boolean
+}
 export type NativeStatusEvidence = {
   cycle: {
     input: {
@@ -42,7 +71,12 @@ export type NativeStatusEvidence = {
         air_temperature_c: Measurement
         relative_humidity_pct: Measurement
         co2_ppm: Measurement
+        outside_temperature_c?: Measurement
+        outside_humidity_pct?: Measurement
       }
+      humidity_mode?: "rh" | "vpd"
+      targets?: ActiveTargets
+      capabilities?: Record<(typeof capabilityLabels)[number][0], boolean>
     } | null
     decision: {
       mode: "rule" | "ml_shadow" | "ml_active"
@@ -50,6 +84,10 @@ export type NativeStatusEvidence = {
       runtime_status: string
       rule_safe?: PolicyLevels | null
       ml_safe?: PolicyLevels | null
+      rule_goals?: GoalDiagnostics
+      ml_goals?: GoalDiagnostics | null
+      safety_interventions?: number
+      arbitration_interventions?: number
     } | null
     io_status: string
   }
@@ -68,6 +106,8 @@ export type NativeStatusEvidence = {
       sd_mounted: boolean
       write_errors: number
       queue_drops: number
+      captured_ms?: number
+      last_write_ms?: number | null
     } | null
     profile: {
       active_origin: string
@@ -107,6 +147,32 @@ function measurement(value: Measurement | undefined, unit: string): string {
   )
 }
 
+// Air VPD derived only from a fresh semantic temperature/RH pair in the
+// same admitted cycle. No leaf temperature assumption or actuator inference.
+export function airVpd(
+  t: Measurement | undefined,
+  rh: Measurement | undefined
+): number | null {
+  if (
+    t?.status !== "fresh" ||
+    rh?.status !== "fresh" ||
+    t.value === null ||
+    rh.value === null ||
+    !Number.isFinite(t.value) ||
+    !Number.isFinite(rh.value) ||
+    t.value < -20 ||
+    t.value > 70 ||
+    rh.value < 0 ||
+    rh.value > 100
+  )
+    return null
+  return (
+    0.6108 *
+    Math.exp((17.27 * t.value) / (t.value + 237.3)) *
+    (1 - rh.value / 100)
+  )
+}
+
 const policyRoles = [
   ["heater", "Heating"],
   ["cooler", "Cooling"],
@@ -138,6 +204,129 @@ function clockTime(value: unknown, min: number, max: number): string {
     value <= max
     ? warsawClock.format(new Date(value * 1000)) + " · Warsaw"
     : unavailable
+}
+
+// Values are projected from the admitted live frame, not browser draft targets.
+export function activeControlRows(
+  evidence: NativeStatusEvidence | null
+): StatusSection["rows"] {
+  const input = evidence?.cycle.input
+  const decision = evidence?.cycle.decision
+  const rows: StatusSection["rows"] = []
+  if (input?.targets && input.humidity_mode) {
+    const t = input.targets
+    if (t.temperature_enabled !== false)
+      rows.push(row("Active temperature goal", t.air_temperature_c + " °C"))
+    if (t.humidity_enabled !== false)
+      rows.push(
+        row(
+          "Active humidity goal",
+          input.humidity_mode === "rh"
+            ? t.relative_humidity_pct + " % RH"
+            : t.air_vpd_kpa + " kPa"
+        )
+      )
+    if (t.co2_enabled) rows.push(row("Active CO₂ goal", t.co2_ppm + " ppm"))
+  }
+  if (input?.measurements.outside_temperature_c) {
+    const value = measurement(input.measurements.outside_temperature_c, "°C")
+    if (value !== unavailable) rows.push(row("Outside temperature", value))
+  }
+  if (input?.measurements.outside_humidity_pct) {
+    const value = measurement(input.measurements.outside_humidity_pct, "%")
+    if (value !== unavailable) rows.push(row("Outside humidity", value))
+  }
+  if (input?.capabilities) {
+    const available = capabilityLabels
+      .filter(([key]) => input.capabilities?.[key])
+      .map(([, label]) => label)
+    rows.push(
+      row(
+        "Controller capabilities",
+        available.length ? available.join(", ") : "No climate output roles"
+      )
+    )
+  }
+  for (const [source, goals] of [
+    ["Rule", decision?.rule_goals],
+    [
+      "ML Shadow",
+      decision?.mode === "ml_shadow" && decision.runtime_status === "ok"
+        ? decision.ml_goals
+        : null,
+    ],
+  ] as const) {
+    if (!goals) continue
+    for (const [bit, label] of [
+      [1, "Temperature"],
+      [2, "Humidity"],
+      [4, "CO₂"],
+    ] as const) {
+      if ((goals.disabled & bit) !== 0) continue
+      const flags = goalFlags
+        .filter(([key]) => key !== "disabled" && (goals[key] & bit) !== 0)
+        .map(([, text]) => text)
+      if (flags.length)
+        rows.push(row(label + " · " + source, flags.join(" · ")))
+    }
+  }
+  return rows
+}
+
+const safetyLabels = [
+  "Heater unavailable",
+  "Cooler unavailable",
+  "Exhaust unavailable",
+  "Humidifier unavailable",
+  "Dehumidifier unavailable",
+  "CO₂ doser unavailable",
+  "Opposing heating/cooling",
+  "Opposing humidification/dehumidification",
+  "Required sensor unusable",
+  "CO₂ dosing inhibited",
+  "High temperature",
+  "Low temperature",
+  "High humidity",
+  "High CO₂",
+] as const
+
+export function safetyInterventionRows(
+  evidence: NativeStatusEvidence | null
+): StatusSection["rows"] {
+  const mask = evidence?.cycle.decision?.safety_interventions
+  if (mask === undefined) return []
+  return [
+    row(
+      "Safety interventions",
+      mask === 0
+        ? "None reported in current decision"
+        : safetyLabels.filter((_, bit) => (mask & (1 << bit)) !== 0).join(" · ")
+    ),
+  ]
+}
+
+export function recordingState(
+  storage:
+    NonNullable<NativeStatusEvidence["health"]["storage"]> | null | undefined
+): string | null {
+  if (!storage) return null
+  const backend =
+    storage.backend === "sd"
+      ? "SD"
+      : storage.backend === "flash"
+        ? "Flash"
+        : "No active storage"
+  if (storage.backend === "none") return backend
+  if (storage.backend === "sd" && !storage.sd_mounted) return "SD not mounted"
+  const last = storage.last_write_ms
+  const captured = storage.captured_ms
+  const write =
+    typeof last === "number" && typeof captured === "number" && last <= captured
+      ? " · last write " +
+        Math.floor((captured - last) / 1000) +
+        " s before snapshot"
+      : " · no confirmed write"
+  return backend + write
 }
 
 function endpointSection(endpoint: Endpoint): StatusSection {
@@ -191,6 +380,10 @@ export function projectNativeStatus(
   evidence: NativeStatusEvidence | null
 ): StatusSection[] {
   const measurements = evidence?.cycle.input?.measurements
+  const vpd = airVpd(
+    measurements?.air_temperature_c,
+    measurements?.relative_humidity_pct
+  )
   const decision = evidence?.cycle.decision
   const storage = evidence?.health.storage
   const profile = evidence?.health.profile
@@ -203,6 +396,7 @@ export function projectNativeStatus(
         row("Temperature", measurement(measurements?.air_temperature_c, "°C")),
         row("Humidity", measurement(measurements?.relative_humidity_pct, "%")),
         row("CO₂", measurement(measurements?.co2_ppm, "ppm")),
+        row("Air VPD", vpd === null ? unavailable : vpd.toFixed(2) + " kPa"),
       ],
     },
     {
@@ -241,6 +435,8 @@ export function projectNativeStatus(
                     : unavailable
             : unavailable
         ),
+        ...activeControlRows(evidence),
+        ...safetyInterventionRows(evidence),
         ...policyRoles.map(([role, label]) => {
           const rule = policyLevel(decision?.rule_safe?.[role])
           const shadow =
@@ -311,6 +507,9 @@ export function projectNativeStatus(
               ? "Invalid"
               : unavailable
         ),
+        ...(recordingState(storage) !== null
+          ? [row("Logger", recordingState(storage)!)]
+          : []),
         row(
           "Last NTP sync (since boot)",
           clockTime(

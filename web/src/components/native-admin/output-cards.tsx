@@ -295,9 +295,6 @@ function OutputCard({
   remove,
 }: { device: Device } & Props) {
   const mappings = profile.actuators.filter((a) => a.device_id === device.id)
-  const count = profile.links.filter((l) =>
-    mappings.some((a) => a.id === l.actuator_id)
-  ).length
   return (
     <Card size="sm">
       <CardHeader>
@@ -353,9 +350,6 @@ function OutputCard({
           <AppStyled layout="flexItemsCenterJustifyBetween">
             <AppStyled as="span" layout="textXsTextMutedForeground">
               {device.locator}
-            </AppStyled>
-            <AppStyled as="span" layout="textXsTextMutedForeground">
-              {count} {count === 1 ? "link" : "links"}
             </AppStyled>
           </AppStyled>
           <AppStyled layout="flexItemsCenterJustifyBetween">

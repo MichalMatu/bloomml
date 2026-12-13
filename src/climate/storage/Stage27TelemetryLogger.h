@@ -1,6 +1,7 @@
 #pragma once
 
 #include "climate/storage/FlashStorageBackend.h"
+#include "climate/storage/HistoryReadMailbox.h"
 #include "climate/storage/SdStorageBackend.h"
 #include "climate/storage/Stage27StorageTypes.h"
 #include "climate/telemetry/Stage27LogFormat.h"
@@ -30,6 +31,7 @@ public:
   bool begin(const char* firmware_sha) noexcept;
   bool enqueue(const telemetry::Stage27TelemetrySnapshot& snapshot) noexcept;
   Stage27StorageStatus status() const noexcept;
+  LogTailResult readHistory(char* buffer, std::size_t capacity, std::uint64_t now) noexcept;
 
   static constexpr std::uint32_t taskStackBytes() noexcept {
     return 6144U;
@@ -64,6 +66,7 @@ private:
   Config config_{};
   SdStorageBackend sd_backend_;
   FlashStorageBackend flash_backend_;
+  HistoryReadMailbox history_{};
   Stage27LogStorageBackend* active_backend_ = nullptr;
   bool sd_initialized_ = false;
   bool flash_initialized_ = false;

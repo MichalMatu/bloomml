@@ -7,7 +7,10 @@ import {
   removeDraftProcessLinks,
   removeDraftLink,
 } from "@/domain/ipo-draft-graph"
-import { saveDraftOutput } from "@/domain/ipo-output-settings"
+import {
+  saveDraftOutput,
+  saveNativeDraftOutput,
+} from "@/domain/ipo-output-settings"
 import type { OutputSettings } from "@/domain/ipo-output-settings"
 import { addDraftProcessLink } from "@/domain/ipo-process-view"
 import { editProcessInput } from "@/domain/ipo-process-inputs"
@@ -72,12 +75,19 @@ export function useIpoEditor(showResearchLinks: boolean) {
   const [message, setMessage] = useState<string | null>(null)
   const [importErrors, setImportErrors] = useState<string[]>([])
   const inputFile = useRef<HTMLInputElement>(null)
-  const errors = useMemo(() => validateIpoProfile(profile), [profile])
+  const errors = useMemo(
+    () =>
+      validateIpoProfile(profile, { allowEmptyDevices: !showResearchLinks }),
+    [profile, showResearchLinks]
+  )
   const warnings = useMemo(() => assessIpoProfile(profile), [profile])
   const valid = errors.length === 0
   const firmwareReadiness = useMemo(
-    () => assessCrowPanelProfile(profile),
-    [profile]
+    () =>
+      assessCrowPanelProfile(profile, {
+        allowEmptyDevices: !showResearchLinks,
+      }),
+    [profile, showResearchLinks]
   )
 
   const inputDevices = profile.devices.filter((d) =>
@@ -190,11 +200,15 @@ export function useIpoEditor(showResearchLinks: boolean) {
     id: string | null,
     settings: OutputSettings
   ): string | null {
-    const result = saveDraftOutput(profile, id, settings)
+    const result = (
+      showResearchLinks ? saveDraftOutput : saveNativeDraftOutput
+    )(profile, id, settings)
     if (!result.ok) {
       switch (result.reason) {
         case "linked_role":
-          return "Unlink incompatible processes before changing the role."
+          return showResearchLinks
+            ? "Unlink incompatible processes before changing the role."
+            : "This imported mapping has incompatible legacy links. Remove and add the output to change its role; the controller remains unchanged."
         case "duplicate_device":
           return "This physical address is already configured."
         case "capacity":
@@ -308,7 +322,9 @@ export function useIpoEditor(showResearchLinks: boolean) {
     setMessage(null)
   }
   async function importFile(file: File) {
-    const imported = await readIpoDraftFile(file)
+    const imported = await readIpoDraftFile(file, {
+      allowEmptyDevices: !showResearchLinks,
+    })
     if (!imported.success) {
       setImportErrors(imported.errors)
       setMessage(
