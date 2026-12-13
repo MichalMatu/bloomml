@@ -182,11 +182,20 @@ function validateOutputs(value: unknown): void {
   const endpoints = record(value).endpoints
   requireValid(Array.isArray(endpoints) && endpoints.length <= 7)
   const ids = new Set<number>()
+  const rfSlots = new Set<number>()
   for (const raw of endpoints) {
     const e = record(raw)
     const id = e.endpoint_id
     requireValid(typeof id === "number" && uint(id, 65534) && !ids.has(id))
     ids.add(id)
+    if ("rf_binding" in e) {
+      const b = record(e.rf_binding)
+      requireValid(typeof b.slot === "number" && uint(b.slot, 3) && b.slot >= 1 &&
+        !rfSlots.has(b.slot) &&
+        oneOf(b.role, "exhaust_fan", "light", "humidifier", "heater", "cooler", "dehumidifier", "co2_doser") &&
+        uint(b.min_on_ms, 3600000) && uint(b.min_off_ms, 3600000))
+      rfSlots.add(b.slot)
+    }
     if ("owner_mode" in e) {
       const mode = record(e.owner_mode)
       requireValid(

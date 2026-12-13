@@ -6,6 +6,7 @@
 #include <cstdint>
 
 namespace growbox::app::output {
+class ConfiguredOutputEquipment;
 class OutputAutomationControl;
 class OutputLifecycleExecutor;
 class OutputMaintenanceControl;
@@ -72,6 +73,7 @@ struct RealInputRuntimeOutputServices final {
   bool bindings_valid{false};
   output::OutputEndpointId lamp_endpoint{output::kInvalidOutputEndpoint};
   output::OutputEndpointId exhaust_endpoint{output::kInvalidOutputEndpoint};
+  const output::ConfiguredOutputEquipment* equipment{nullptr};
 };
 
 struct RealInputRuntimeSupportServices final {

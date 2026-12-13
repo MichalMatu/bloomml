@@ -1,4 +1,5 @@
 #include "climate/runtime/core/RealInputRuntimeCoordinator.h"
+#include "climate/output/ConfiguredOutputEquipment.h"
 
 #include "climate/application/ClimateApplication.h"
 #include "climate/application/ClimateInputContracts.h"
@@ -264,6 +265,21 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
     // publishing a command grant or inferring mode from the resolver source.
     for (std::size_t i = 0; i < evidence.outputs.count; ++i) {
       auto& entry = evidence.outputs.entries[i];
+      const auto* equipment = services_.outputs.equipment;
+      if (equipment && equipment->valid() && services_.outputs.bindings_valid) {
+        const auto* configured = equipment->configured(entry.endpoint);
+        const auto* route = equipment->route(entry.endpoint);
+        const auto* policy = output::findOutputPolicyEndpoint(equipment->policy(), entry.endpoint);
+        if (configured && route && policy && route->adapter &&
+            configured->driver == ::growbox::ipo::Driver::Rf433BinarySocket &&
+            route->driver == configured->driver && route->locator == configured->physical_locator &&
+            route->locator >= 1U && route->locator <= 3U) {
+          entry.rf_slot = static_cast<std::uint8_t>(route->locator);
+          entry.rf_role = policy->role;
+          entry.rf_min_on_ms = configured->min_on_ms;
+          entry.rf_min_off_ms = configured->min_off_ms;
+        }
+      }
       using Mode = admin::OutputHistoryEntry::ControlMode;
       const auto mode = services_.outputs.manual_control.endpointMode(entry.endpoint);
       if (mode.endpoint != entry.endpoint)

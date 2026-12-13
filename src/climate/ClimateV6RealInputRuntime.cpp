@@ -417,7 +417,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
        output_owner.maintenanceControl(), output_owner.supervisorSink(),
        persistence_owner.persistence(), persistence_owner.stateStore(), output_bindings_valid,
        endpointFor(output::OutputEndpointRole::ScheduledLight),
-       endpointFor(output::OutputEndpointRole::ExhaustFan)},
+       endpointFor(output::OutputEndpointRole::ExhaustFan), &equipment},
       {service_console, rf_diagnostics, telemetry_reporter, runtime_timing, &cycle_observer,
        storage_logger_ready ? &storage_logger : nullptr, &ipo_activation,
 #ifdef BLOOMML_WIFI_PROVISIONING

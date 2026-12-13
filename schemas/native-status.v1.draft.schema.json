@@ -926,6 +926,17 @@
           "minimum": 0,
           "maximum": 65534
         },
+        "rf_binding": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["slot", "role", "min_on_ms", "min_off_ms"],
+          "properties": {
+            "slot": {"type": "integer", "minimum": 1, "maximum": 3},
+            "role": {"enum": ["exhaust_fan", "light", "humidifier", "heater", "cooler", "dehumidifier", "co2_doser"]},
+            "min_on_ms": {"type": "integer", "minimum": 0, "maximum": 3600000},
+            "min_off_ms": {"type": "integer", "minimum": 0, "maximum": 3600000}
+          }
+        },
         "owner_mode": {
           "type": "object",
           "additionalProperties": false,

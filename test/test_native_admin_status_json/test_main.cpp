@@ -117,7 +117,20 @@ int main(int argc, char** argv) {
   check(encodeNativeStatus(snapshot, buffer, size) == 0U && buffer[0] == '\0');
   check(encodeNativeStatus(snapshot, buffer, size + 1U) == size);
   check(std::strstr(buffer, "\"local_clock\"") == nullptr);
+  e.outputs.entries[0].rf_slot = 1U;
+  e.outputs.entries[0].rf_role = output::OutputEndpointRole::ExhaustFan;
+  e.outputs.entries[0].rf_min_on_ms = 30000U;
+  e.outputs.entries[0].rf_min_off_ms = 30000U;
   e.outputs.entries[0].control_mode = OutputHistoryEntry::ControlMode::Locked;
+  check(encodeNativeStatus(snapshot, buffer, sizeof(buffer)) > 0U);
+  check(
+      std::strstr(
+          buffer,
+          R"("rf_binding":{"slot":1,"role":"exhaust_fan","min_on_ms":30000,"min_off_ms":30000})") !=
+      nullptr);
+  e.outputs.entries[0].rf_slot = 4U;
+  check(encodeNativeStatus(snapshot, buffer, sizeof(buffer)) == 0U);
+  e.outputs.entries[0].rf_slot = 1U;
   check(encodeNativeStatus(snapshot, buffer, sizeof(buffer)) > 0U);
   check(std::strstr(buffer, R"("owner_mode":{"mode":"locked","manual_requested":null})") !=
         nullptr);

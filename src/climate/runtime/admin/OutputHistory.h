@@ -1,6 +1,7 @@
 #pragma once
 
 #include "climate/output/OutputStateStore.h"
+#include "climate/output/policy/OutputPolicyConfig.h"
 #include "climate/output/supervisor/OutputSupervisorResolver.h"
 
 #include "climate/runtime/admin/MeasurementView.h"
@@ -30,6 +31,12 @@ struct OutputHistoryEntry {
   enum class ControlMode : std::uint8_t { Unavailable, Locked, Auto, Manual };
   ControlMode control_mode = ControlMode::Unavailable;
   output::BinaryOutputState manual_requested = output::BinaryOutputState::Off;
+  // Exact configured RF preset from the composed equipment, not a draft
+  // or proof of hardware admission. Zero means no published RF binding.
+  std::uint8_t rf_slot = 0U;
+  output::OutputEndpointRole rf_role = output::OutputEndpointRole::ExhaustFan;
+  std::uint32_t rf_min_on_ms = 0U;
+  std::uint32_t rf_min_off_ms = 0U;
   bool has_resolved = false;
   output::BinaryOutputState resolved_state = output::BinaryOutputState::Off;
 };

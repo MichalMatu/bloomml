@@ -245,6 +245,26 @@ inline void writePhysical(StatusJsonWriter& w, const OutputHistoryEntry& e,
   w.raw("}");
 }
 
+inline const char* configuredRfRoleName(output::OutputEndpointRole role) noexcept {
+  switch (role) {
+  case output::OutputEndpointRole::ExhaustFan:
+    return "exhaust_fan";
+  case output::OutputEndpointRole::ScheduledLight:
+    return "light";
+  case output::OutputEndpointRole::Humidifier:
+    return "humidifier";
+  case output::OutputEndpointRole::Heater:
+    return "heater";
+  case output::OutputEndpointRole::Cooler:
+    return "cooler";
+  case output::OutputEndpointRole::Dehumidifier:
+    return "dehumidifier";
+  case output::OutputEndpointRole::Co2Doser:
+    return "co2_doser";
+  }
+  return nullptr;
+}
+
 inline void writeEndpoint(StatusJsonWriter& w, const OutputHistoryEntry& e,
                           std::uint64_t captured_ms) noexcept {
   if (!output::isValidOutputEndpoint(e.endpoint)) {
@@ -269,6 +289,28 @@ inline void writeEndpoint(StatusJsonWriter& w, const OutputHistoryEntry& e,
   w.raw(",");
   w.key("physical_observation");
   writePhysical(w, e, captured_ms);
+  if (e.rf_slot != 0U) {
+    if (e.rf_slot > 3U || e.rf_min_on_ms > 3600000U || e.rf_min_off_ms > 3600000U ||
+        !configuredRfRoleName(e.rf_role)) {
+      w.reject();
+      return;
+    }
+    w.raw(",");
+    w.key("rf_binding");
+    w.raw("{");
+    w.key("slot");
+    w.integer(e.rf_slot);
+    w.raw(",");
+    w.key("role");
+    w.token(configuredRfRoleName(e.rf_role));
+    w.raw(",");
+    w.key("min_on_ms");
+    w.integer(e.rf_min_on_ms);
+    w.raw(",");
+    w.key("min_off_ms");
+    w.integer(e.rf_min_off_ms);
+    w.raw("}");
+  }
   using Mode = OutputHistoryEntry::ControlMode;
   if (e.control_mode != Mode::Unavailable) {
     const char* mode = e.control_mode == Mode::Locked   ? "locked"

@@ -7,7 +7,14 @@ type Measurement = {
   age_ms: number | null
 }
 type SwitchState = "off" | "on"
+type RfBinding = {
+  slot: 1 | 2 | 3
+  role: "exhaust_fan" | "light" | "humidifier" | "heater" | "cooler" | "dehumidifier" | "co2_doser"
+  min_on_ms: number
+  min_off_ms: number
+}
 type Endpoint = {
+  rf_binding?: RfBinding
   endpoint_id: number
   owner_mode?: {
     mode: "locked" | "auto" | "manual"
@@ -124,6 +131,7 @@ export type NativeStatusEvidence = {
 export type StatusSection = {
   kind?: "output"
   shellyLocator?: string
+  rfBinding?: RfBinding
   title: string
   rows: { label: string; value: string; detail?: true }[]
 }
@@ -133,6 +141,26 @@ export function projectDeviceSections(
   meters: StatusSection[]
 ): StatusSection[] {
   return [...meters, ...status.filter((section) => section.kind === "output")]
+}
+
+// An exact configured preset and role/dwell match is evidence of a
+// configuration association only, not a physical readback or write grant.
+export function matchRfOutputSection(
+  sections: readonly StatusSection[],
+  device: { driver: string; locator: string; enabled: boolean },
+  mappings: readonly { role: string; min_on_ms: number; min_off_ms: number }[]
+): StatusSection | undefined {
+  if (!device.enabled || device.driver !== "rf433.binary_socket" || mappings.length !== 1)
+    return undefined
+  const mapping = mappings[0]
+  const matches = sections.filter((section) => {
+    const b = section.rfBinding
+    return section.kind === "output" && b &&
+      device.locator === "socket:" + b.slot &&
+      mapping.role === b.role && mapping.min_on_ms === b.min_on_ms &&
+      mapping.min_off_ms === b.min_off_ms
+  })
+  return matches.length === 1 ? matches[0] : undefined
 }
 
 const unavailable = "Unavailable"
@@ -342,6 +370,7 @@ function endpointSection(endpoint: Endpoint): StatusSection {
   return {
     kind: "output",
     title: "Output " + endpoint.endpoint_id,
+    ...(endpoint.rf_binding ? { rfBinding: endpoint.rf_binding } : {}),
     rows: [
       row(
         "Request",

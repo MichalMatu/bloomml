@@ -275,6 +275,7 @@ export function IpoSetupContent({
             <>
               <NativeOutputCards
                 meters={outputMeters}
+                controllerSections={controllerSections}
                 profile={profile}
                 save={saveOutputSettings}
                 remove={removeDevice}

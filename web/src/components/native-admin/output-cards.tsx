@@ -1,4 +1,5 @@
 import type { StatusSection } from "@/domain/native-status-view"
+import { matchRfOutputSection } from "@/domain/native-status-view"
 import { useState } from "react"
 import { Plug, Pencil, Plus, Trash2 } from "lucide-react"
 import {
@@ -62,6 +63,7 @@ type Props = {
   save: Save
   remove: (id: string) => void
   meters?: readonly StatusSection[]
+  controllerSections?: readonly StatusSection[]
 }
 
 function OutputForm({
@@ -327,8 +329,10 @@ function OutputCard({
   save,
   remove,
   meters = [],
+  controllerSections = [],
 }: { device: Device } & Props) {
   const mappings = profile.actuators.filter((a) => a.device_id === device.id)
+  const rf = matchRfOutputSection(controllerSections, device, mappings)
   const meter =
     device.enabled && device.driver === "shelly.switch_meter"
       ? meters.find((m) => m.shellyLocator === device.locator)
@@ -390,6 +394,19 @@ function OutputCard({
               {device.locator}
             </AppStyled>
           </AppStyled>
+          {rf && (
+            <dl>
+              {rf.rows.filter((r) =>
+                ["Control mode", "Manual intent", "Last command", "Physical readback"].includes(r.label) &&
+                r.value !== "Unavailable"
+              ).map((r) => (
+                <AppStyled key={r.label} layout="flexItemsCenterJustifyBetweenGap3">
+                  <dt>{r.label}</dt>
+                  <dd>{r.value}</dd>
+                </AppStyled>
+              ))}
+            </dl>
+          )}
           {meter && (
             <dl>
               {meter.rows

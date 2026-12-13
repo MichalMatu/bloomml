@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest"
 import {
   airVpd,
+  matchRfOutputSection,
   projectDeviceSections,
   projectNativeStatus,
 } from "./native-status-view"
 import type { NativeStatusEvidence } from "./native-status-view"
+import { assertNativeStatusEvidence } from "./native-status-evidence"
 
 function sample(): NativeStatusEvidence {
   return {
@@ -58,6 +60,28 @@ function sample(): NativeStatusEvidence {
 }
 
 describe("offline native-status presentation", () => {
+  it("binds controller evidence only to the exact preset, role and dwell", () => {
+    const evidence = sample()
+    const endpoint = evidence.outputs!.endpoints[0]
+    endpoint.rf_binding = {slot: 1, role: "exhaust_fan", min_on_ms: 30000, min_off_ms: 30000}
+    endpoint.owner_mode = {mode: "locked", manual_requested: null}
+    assertNativeStatusEvidence(evidence)
+    const sections = projectNativeStatus(evidence)
+    const device = {driver: "rf433.binary_socket", locator: "socket:1", enabled: true}
+    const mapping = {role: "exhaust_fan", min_on_ms: 30000, min_off_ms: 30000}
+    const matched = matchRfOutputSection(sections, device, [mapping])
+    expect(matched?.rows.find(r => r.label === "Control mode")?.value).toBe("LOCKED")
+    expect(matchRfOutputSection(sections, {...device, locator: "socket:2"}, [mapping])).toBeUndefined()
+    expect(matchRfOutputSection(sections, device, [{...mapping, role: "light"}])).toBeUndefined()
+    expect(matchRfOutputSection(sections, device, [{...mapping, min_off_ms: 1}])).toBeUndefined()
+    expect(matchRfOutputSection(sections, {...device, enabled: false}, [mapping])).toBeUndefined()
+    expect(matchRfOutputSection(sections, device, [mapping, mapping])).toBeUndefined()
+    expect(matchRfOutputSection([...sections, matched!], device, [mapping])).toBeUndefined()
+    expect(matchRfOutputSection(projectNativeStatus(null), device, [mapping])).toBeUndefined()
+    expect(matched?.rows.find(r => r.label === "Physical readback")?.value).toBe("Unavailable")
+    endpoint.rf_binding.slot = 4 as 1
+    expect(() => assertNativeStatusEvidence(evidence)).toThrow()
+  })
   it("uses only actual meter and output evidence in the local device inventory", () => {
     const meter = {
       title: "Shelly 1",
