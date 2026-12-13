@@ -76,6 +76,12 @@ for token in (
     if token not in composition:
         errors.append(f"composition-owner-missing:{token}")
 
+# Production must never erase the default NVS partition during bootstrap.
+if "nvs_flash_erase(" in composition or "nvs_flash_erase(" in bootstrap:
+    errors.append("runtime-nvs-destructive-recovery")
+if "const bool production_neutral_apply = nvs_ready;" not in bootstrap:
+    errors.append("runtime-nvs-failure-admission-fence-missing")
+
 if "RuntimeOutputTransport::send" in composition:
     errors.append("transport-implementation-leaked-to-composition")
 

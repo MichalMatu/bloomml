@@ -71,7 +71,8 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   static runtime::RuntimeNvsOwner nvs_owner;
   const bool nvs_ready = nvs_owner.begin();
   if (!nvs_ready) {
-    ESP_LOGE(kTag, "NVS initialization failed err=%ld; BLE and output persistence disabled",
+    ESP_LOGE(kTag,
+             "NVS initialization failed err=%ld; data preserved, BLE and output admission disabled",
              static_cast<long>(nvs_owner.lastError()));
   } else if (nvs_owner.erasedOnRecovery()) {
     ESP_LOGW(kTag, "NVS partition was erased during recovery; durable state reset to defaults");
@@ -269,7 +270,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
 
 #if defined(BLOOMML_LOCAL_SHELLY_DIAGNOSTIC) && defined(BLOOMML_WIFI_PROVISIONING)
 #if !defined(BLOOMML_LAB_RF_SERVICE) && !defined(BLOOMML_LAB_NATIVE_COMMISSIONING)
-  constexpr bool production_neutral_apply = true;
+  const bool production_neutral_apply = nvs_ready;
 #else
   constexpr bool production_neutral_apply = false;
 #endif

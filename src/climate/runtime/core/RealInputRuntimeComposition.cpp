@@ -58,16 +58,10 @@ bool RuntimeNvsOwner::begin() noexcept {
   }
 
   initialized_ = true;
-  esp_err_t error = nvs_flash_init();
-  if (error == ESP_ERR_NVS_NO_FREE_PAGES || error == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-    const esp_err_t erase_error = nvs_flash_erase();
-    if (erase_error != ESP_OK) {
-      last_error_ = static_cast<std::int32_t>(erase_error);
-      return false;
-    }
-    erased_on_recovery_ = true;
-    error = nvs_flash_init();
-  }
+  // A full or newer-format partition may contain valid profiles, enrolled
+  // identities and Wi-Fi credentials. Never erase it automatically on boot.
+  // Report the original error and preserve data for explicit recovery.
+  const esp_err_t error = nvs_flash_init();
 
   last_error_ = static_cast<std::int32_t>(error);
   ready_ = error == ESP_OK;
