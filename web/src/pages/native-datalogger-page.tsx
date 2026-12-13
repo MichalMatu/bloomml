@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import {
   AppPage,
   AppPageHeader,
+  AppPageLoading,
   AppStack,
   AppStyled,
   AppMutedText,
@@ -39,27 +40,32 @@ export function NativeDataloggerPage({
     "loading"
   )
   const [range, setRange] = useState("all")
+  const [updating, setUpdating] = useState(true)
   useEffect(() => {
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     async function read(attempt = 0) {
+      setUpdating(true)
       try {
         const page = await readNativeHistory(controller.signal)
         if (controller.signal.aborted) return
         if (page) {
           setResult(page)
           setState("ready")
+          setUpdating(false)
+          timer = setTimeout(() => void read(), 10000)
           return
         }
-        if (attempt < 4) {
+        if (attempt < 19) {
           timer = setTimeout(() => void read(attempt + 1), 1000)
           return
         }
       } catch {
         if (controller.signal.aborted) return
       }
-      setResult(null)
       setState("unavailable")
+      setUpdating(false)
+      timer = setTimeout(() => void read(), 10000)
     }
     void read()
     return () => {
@@ -68,8 +74,8 @@ export function NativeDataloggerPage({
     }
   }, [revision])
   function refresh() {
-    setResult(null)
-    setState("loading")
+    setUpdating(true)
+    if (!result) setState("loading")
     setRevision((n) => n + 1)
   }
   function exportPage() {
@@ -99,11 +105,7 @@ export function NativeDataloggerPage({
         title="Datalogger"
         actions={
           <>
-            <Button
-              variant="outline"
-              onClick={refresh}
-              disabled={state === "loading"}
-            >
+            <Button variant="outline" onClick={refresh} disabled={updating}>
               Refresh
             </Button>
             <Button
@@ -131,18 +133,18 @@ export function NativeDataloggerPage({
             </SelectContent>
           </Select>
         </AppStyled>
-        {state !== "ready" && (
-          <Card size="sm">
-            <CardContent>
-              <p role="status">
-                {state === "loading"
-                  ? "Reading SD history…"
-                  : "SD history unavailable. Refresh to retry."}
-              </p>
-            </CardContent>
-          </Card>
+        {updating && !result?.raw && (
+          <AppPageLoading inline>Reading SD history…</AppPageLoading>
         )}
-        {state === "ready" && charts.length === 0 && (
+        {state === "unavailable" && !result?.raw && !updating && (
+          <AppMutedText>
+            History unavailable. Retrying automatically.
+          </AppMutedText>
+        )}
+        {result?.raw && state === "unavailable" && (
+          <AppMutedText>Showing last loaded history · retrying</AppMutedText>
+        )}
+        {state === "ready" && !updating && charts.length === 0 && (
           <Card size="sm">
             <CardContent>
               <p role="status">No valid sensor samples in this range.</p>

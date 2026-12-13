@@ -1,4 +1,5 @@
 import { useContext } from "react"
+import { LoaderCircle } from "lucide-react"
 import type { ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { NavbarContext } from "./navbar-context"
@@ -88,12 +89,24 @@ export function AppPageFooter({ children }: { children: ReactNode }) {
   )
 }
 
-export function AppPageLoading({ children }: { children?: ReactNode }) {
-  return (
-    <AppPage>
-      <div className="flex flex-1 items-center justify-center py-24 text-sm text-muted-foreground">
-        {children ?? "Loading…"}
-      </div>
-    </AppPage>
+export function AppPageLoading({
+  children,
+  inline = false,
+}: {
+  children?: ReactNode
+  inline?: boolean
+}) {
+  const content = (
+    <div
+      role="status"
+      className={cn(
+        "flex items-center justify-center gap-2 text-sm text-muted-foreground",
+        inline ? "py-4" : "flex-1 py-24"
+      )}
+    >
+      <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+      {children ?? "Loading…"}
+    </div>
   )
+  return inline ? content : <AppPage>{content}</AppPage>
 }

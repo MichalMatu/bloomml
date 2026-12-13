@@ -119,7 +119,9 @@ class OfflineRoutes:
 
 
 def navigate(page, label):
-    button = page.get_by_role("button", name=label, exact=True)
+    button = page.get_by_role(
+        "button", name="BloomML" if label == "Dashboard" else label, exact=True
+    )
     if page.evaluate("window.matchMedia('(max-width: 767px)').matches"):
         # Wait for the previous Sheet exit animation to finish, rather than
         # clicking its still-visible but already closing menu.
@@ -197,6 +199,22 @@ def ipo_roundtrip(page, name):
     page.keyboard.press("Escape")
     expect(sheet).to_have_count(0)
     expect(page.get_by_text("Day · 60% RH", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Dashboard", exact=True)).to_have_count(0)
+    page.get_by_role("button", name="Edit CO₂ target", exact=True).click()
+    expect(sheet.locator("#ipo_co2_day")).to_have_value("")
+    expect(sheet.locator("#ipo_co2_night")).to_have_value("")
+    expect(sheet.locator("#ipo_co2_enabled_day")).to_have_count(0)
+    day = sheet.locator("#ipo_co2_day")
+    day.fill("850")
+    sheet.get_by_role("button", name="Save targets", exact=True).click()
+    page.keyboard.press("Escape")
+    expect(sheet).to_have_count(0)
+    page.get_by_role("button", name="Edit CO₂", exact=True).click()
+    expect(sheet.locator("#ipo_co2_day")).to_have_value("850")
+    sheet.locator("#ipo_co2_day").fill("")
+    sheet.get_by_role("button", name="Save targets", exact=True).click()
+    page.keyboard.press("Escape")
+    expect(sheet).to_have_count(0)
     page.get_by_role("button", name="Edit Day / night", exact=True).click()
     expect(sheet.locator("#ipo_day")).to_be_visible()
     expect(sheet.locator("#ipo_t_day")).to_have_count(0)
@@ -418,10 +436,17 @@ def run_inventory(browser, assets):
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(ORIGIN + "/", wait_until="domcontentloaded")
             navigate(page, "Output")
+            expect(page.get_by_text("No outputs configured.", exact=True)).to_be_visible()
+            expect(page.get_by_text("Live observations", exact=True)).to_have_count(0)
+            expect(page.get_by_role("button", name="Refresh RF permission")).to_have_count(0)
+            navigate(page, "Diagnostics")
+            page.get_by_text("Output diagnostics and RF service", exact=True).click()
 
             def card(title):
-                return page.locator('[data-slot="card"]:visible').filter(
-                    has=page.locator('[data-slot="card-title"]').get_by_text(title, exact=True)
+                return (
+                    page.locator('[data-slot="card-title"]:visible')
+                    .get_by_text(title, exact=True)
+                    .locator('xpath=ancestor::*[@data-slot="card"][1]')
                 )
 
             def row(title, label):
@@ -554,7 +579,7 @@ def run_dashboard(browser, assets):
                 return page.get_by_text(text, exact=True).and_(page.locator(":visible"))
 
             expect(visible("24 °C")).to_be_visible(timeout=12000)
-            expect(visible("boot_locked · actuator_fault_latched")).to_be_visible()
+            expect(visible("Outputs locked · actuator fault")).to_be_visible()
             expect(visible("Clock")).to_be_visible()
             navigate(page, "Processing")
             table = page.get_by_role("table", name="Control engine output comparison")
@@ -589,7 +614,7 @@ def run_dashboard(browser, assets):
             expect(visible("24 °C")).to_have_count(0)
             phase = "healthy"
             expect(visible("24 °C")).to_be_visible(timeout=12000)
-            expect(visible("boot_locked · actuator_fault_latched")).to_be_visible()
+            expect(visible("Outputs locked · actuator fault")).to_be_visible()
             navigate(page, "Diagnostics")
             expect(visible("IP address acquired")).to_be_visible(timeout=12000)
             routes.verify(errors)
@@ -633,7 +658,7 @@ def run_layout(browser, assets):
                     trigger.click()
                     dialog = page.get_by_role("dialog")
                     expect(dialog).to_be_visible()
-                    menu_button = dialog.get_by_role("button", name="Dashboard", exact=True)
+                    menu_button = dialog.get_by_role("button", name="BloomML", exact=True)
                     menu_button.focus()
                     expect(menu_button).to_be_focused()
                     page.keyboard.press("Escape")
@@ -658,7 +683,7 @@ def run_layout(browser, assets):
                     ("Datalogger", "Recent SD records · current session"),
                     ("Input", "TP357-4455"),
                     ("Processing", "Decision levels · not physical output states"),
-                    ("Output", "Live observations"),
+                    ("Output", "No outputs configured."),
                     ("Safety", "Lamp thermal protection"),
                     ("Diagnostics", "RTC clock"),
                     ("Network", "Wi-Fi status"),
@@ -675,6 +700,14 @@ def run_layout(browser, assets):
                             page.get_by_role("img", name="SCD41 · Temperature history chart")
                         ).to_be_visible(timeout=12000)
                     if tab == "Output":
+                        expect(
+                            page.get_by_text("Shelly 1", exact=True).and_(page.locator(":visible"))
+                        ).to_have_count(0)
+                        expect(
+                            page.get_by_role("button", name="Add output", exact=True)
+                        ).to_be_visible()
+                    if tab == "Diagnostics":
+                        page.get_by_text("Output diagnostics and RF service", exact=True).click()
                         expect(
                             page.get_by_text("Shelly 1", exact=True).and_(page.locator(":visible"))
                         ).to_be_visible(timeout=12000)
@@ -837,7 +870,8 @@ def run_history(browser, assets):
                 assert route.request.method == "GET"
                 requests.append(phase)
                 if phase == "pending":
-                    phase = "ready"
+                    if requests.count("pending") >= 7:
+                        phase = "ready"
                     route.fulfill(status=503, body="SD history not ready")
                 elif phase == "ready":
                     route.fulfill(status=200, body=raw, content_type="application/x-ndjson")
@@ -861,7 +895,7 @@ def run_history(browser, assets):
             expect(page.get_by_role("img", name="TP357 · Temperature history chart")).to_have_count(
                 0
             )
-            assert requests == ["pending", "ready"], requests
+            assert requests[:8] == ["pending"] * 7 + ["ready"], requests
             assert chart.locator("circle").count() == 4
             # A 70-second interval must break the line, not interpolate it.
             assert chart.locator("path").nth(1).get_attribute("d").count("M ") == 2
@@ -871,6 +905,12 @@ def run_history(browser, assets):
             with page.expect_download() as downloaded:
                 page.get_by_role("button", name="Export NDJSON").click()
             assert downloaded.value.path().read_bytes() == raw.encode()
+            phase = "invalid"
+            page.get_by_role("button", name="Refresh", exact=True).click()
+            expect(
+                page.get_by_text("Showing last loaded history · retrying", exact=True)
+            ).to_be_visible()
+            expect(chart).to_be_visible()
             phase = "empty"
             page.get_by_role("button", name="Refresh", exact=True).click()
             expect(page.get_by_text("No valid sensor samples in this range.")).to_be_visible()
@@ -878,7 +918,7 @@ def run_history(browser, assets):
             expect(page.get_by_role("button", name="Export NDJSON")).to_be_disabled()
             phase = "invalid"
             page.get_by_role("button", name="Refresh", exact=True).click()
-            expect(page.get_by_text("SD history unavailable. Refresh to retry.")).to_be_visible()
+            expect(page.get_by_text("History unavailable. Retrying automatically.")).to_be_visible()
             expect(chart).to_have_count(0)
             navigate(page, "Dashboard")
             count = len(requests)

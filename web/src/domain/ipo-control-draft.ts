@@ -21,6 +21,26 @@ export function patchDraftTarget(
     },
   }
 }
+// One optional input value maps to both existing v2 CO2 fields.
+export function patchOptionalCo2Target(
+  control: DraftControl,
+  period: TargetPeriod,
+  value: string
+): DraftControl {
+  const present = value.trim() !== ""
+  return {
+    ...control,
+    targets: {
+      ...control.targets,
+      [period]: {
+        ...control.targets[period],
+        co2_enabled: present,
+        co2_ppm: present ? Number(value) : 0,
+      },
+    },
+  }
+}
+
 export function displayScheduleHour(hour: number) {
   return Number.isInteger(hour) && hour >= 0 && hour <= 23
     ? String(hour).padStart(2, "0") + ":00"

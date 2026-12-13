@@ -17,9 +17,22 @@ export function AppHistoryChart({
   const max = Math.max(...valid.map((p) => p.y))
   const first = points[0].x
   const last = points[points.length - 1].x
-  const x = (n: number) => 12 + ((n - first) / Math.max(1, last - first)) * 296
-  const y = (n: number) =>
-    max === min ? 52 : 92 - ((n - min) / (max - min)) * 80
+  const minimumSpan = unit === "ppm" ? 100 : unit === "%" ? 5 : 1
+  const span = Math.max(max - min, minimumSpan)
+  const bottom = (max + min - span) / 2
+  const top = bottom + span
+  const x = (n: number) => 42 + ((n - first) / Math.max(1, last - first)) * 266
+  const y = (n: number) => 92 - ((n - bottom) / span) * 80
+  const axis = (n: number) =>
+    n.toLocaleString("en-GB", {
+      maximumFractionDigits: unit === "ppm" ? 0 : 1,
+      useGrouping: false,
+    })
+  const seconds = Math.round((last - first) / 1000)
+  const earlier =
+    seconds >= 60
+      ? Math.floor(seconds / 60) + "m " + (seconds % 60) + "s earlier"
+      : seconds + "s earlier"
   let path = ""
   let connected = false
   for (const p of points) {
@@ -41,7 +54,7 @@ export function AppHistoryChart({
         {label} · {min}–{max} {unit}
       </title>
       <path
-        d="M12 12 H308 M12 92 H308"
+        d="M42 12 H308 M42 52 H308 M42 92 H308"
         stroke="currentColor"
         opacity={0.15}
         fill="none"
@@ -50,8 +63,20 @@ export function AppHistoryChart({
       {valid.map((p) => (
         <circle key={p.x} cx={x(p.x)} cy={y(p.y)} r={2} fill="currentColor" />
       ))}
-      <text x={12} y={110} fontSize={10} fill="currentColor">
-        {Math.round((last - first) / 1000)} s earlier
+      {[top, (top + bottom) / 2, bottom].map((n) => (
+        <text
+          key={n}
+          x={36}
+          y={y(n) + 3}
+          textAnchor="end"
+          fontSize={9}
+          fill="currentColor"
+        >
+          {axis(n)}
+        </text>
+      ))}
+      <text x={42} y={110} fontSize={10} fill="currentColor">
+        {earlier}
       </text>
       <text x={308} y={110} fontSize={10} fill="currentColor" textAnchor="end">
         Latest

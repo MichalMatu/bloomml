@@ -130,7 +130,19 @@ function NativeAdminPanel({
       )}
       {localHttp && page === "network" && <NativeNetworkPage />}
       {localHttp && page === "diagnostics" && (
-        <NativeDiagnostics sections={sections} connected={connected} />
+        <NativeDiagnostics
+          sections={sections}
+          connected={connected}
+          serviceDetails={
+            <LocalSocketsOverview
+              sections={sections}
+              currentMeters={currentMeters}
+              connected={connected}
+            >
+              <LocalRfSocketControls connected={connected} />
+            </LocalSocketsOverview>
+          }
+        />
       )}
       {page === "safety" && (
         <NativeSafetyPage sections={sections} connected={connected} />
@@ -153,14 +165,6 @@ function NativeAdminPanel({
           liveOverview={
             localHttp && page === "processing" ? (
               <NativeProcessingStatus sections={sections} />
-            ) : localHttp && page === "output" ? (
-              <LocalSocketsOverview
-                sections={sections}
-                currentMeters={currentMeters}
-                connected={connected}
-              >
-                <LocalRfSocketControls connected={connected} />
-              </LocalSocketsOverview>
             ) : undefined
           }
         />

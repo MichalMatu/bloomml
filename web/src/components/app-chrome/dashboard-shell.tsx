@@ -2,7 +2,6 @@ import { useRef, useState } from "react"
 import { NavbarContext } from "./navbar-context"
 import type { ReactNode } from "react"
 import {
-  LayoutDashboard,
   ChartNoAxesCombined,
   ShieldCheck,
   Workflow,
@@ -57,9 +56,8 @@ type DashboardShellProps = {
 
 const groups = [
   {
-    label: "Overview",
+    label: "",
     pages: [
-      { id: "status", label: "Dashboard", icon: LayoutDashboard },
       { id: "datalogger", label: "Datalogger", icon: ChartNoAxesCombined },
     ],
   },
@@ -112,6 +110,8 @@ function DashboardNavigation({
             <SidebarMenuButton
               tooltip={showTooltip ? "BloomML" : undefined}
               aria-label="BloomML"
+              isActive={page === "status"}
+              aria-pressed={page === "status"}
               onClick={() => {
                 onNavigate("status")
                 if (isMobile) setOpenMobile(false)
@@ -124,38 +124,42 @@ function DashboardNavigation({
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        {groups.map((group) => (
-          <SidebarGroup key={group.label}>
-            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-            <SidebarMenu>
-              {group.pages
-                .filter(
-                  (item) =>
-                    localHttp ||
-                    (item.id !== "network" &&
-                      item.id !== "diagnostics" &&
-                      item.id !== "datalogger")
-                )
-                .map((item) => (
-                  <SidebarMenuItem key={item.id}>
-                    <SidebarMenuButton
-                      isActive={page === item.id}
-                      aria-pressed={page === item.id}
-                      tooltip={showTooltip ? item.label : undefined}
-                      aria-label={item.label}
-                      onClick={() => {
-                        onNavigate(item.id)
-                        if (isMobile) setOpenMobile(false)
-                      }}
-                    >
-                      <item.icon />
-                      <span>{item.label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-            </SidebarMenu>
-          </SidebarGroup>
-        ))}
+        {groups
+          .filter((group) => localHttp || group.label !== "")
+          .map((group) => (
+            <SidebarGroup key={group.label}>
+              {group.label && (
+                <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+              )}
+              <SidebarMenu>
+                {group.pages
+                  .filter(
+                    (item) =>
+                      localHttp ||
+                      (item.id !== "network" &&
+                        item.id !== "diagnostics" &&
+                        item.id !== "datalogger")
+                  )
+                  .map((item) => (
+                    <SidebarMenuItem key={item.id}>
+                      <SidebarMenuButton
+                        isActive={page === item.id}
+                        aria-pressed={page === item.id}
+                        tooltip={showTooltip ? item.label : undefined}
+                        aria-label={item.label}
+                        onClick={() => {
+                          onNavigate(item.id)
+                          if (isMobile) setOpenMobile(false)
+                        }}
+                      >
+                        <item.icon />
+                        <span>{item.label}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+              </SidebarMenu>
+            </SidebarGroup>
+          ))}
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
@@ -195,7 +199,7 @@ export function AppDashboardShell({
 }: DashboardShellProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [actionTarget, setActionTarget] = useState<HTMLDivElement | null>(null)
-  let title: string = "BloomML"
+  let title: string = navigation.page === "status" ? "Dashboard" : "BloomML"
   for (const group of groups)
     for (const item of group.pages)
       if (item.id === navigation.page) title = item.label

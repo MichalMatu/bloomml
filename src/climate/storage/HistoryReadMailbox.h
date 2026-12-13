@@ -10,8 +10,8 @@
 
 namespace growbox::app::climate_io::storage {
 
-// One optional PSRAM page, one coalesced request. SD I/O belongs to the
-// existing logger task. HTTP never opens a file or waits for the worker.
+// One optional bounded PSRAM page, refreshed by the existing logger task.
+// HTTP only copies a fresh snapshot; it never opens a file or waits.
 class HistoryReadMailbox final {
 public:
   static constexpr std::size_t kPageBytes = 16384U;
@@ -48,22 +48,25 @@ public:
     if (ready) {
       std::memcpy(destination, buffer_, size_);
       result = {true, size_};
-    } else {
-      requested_.store(true, std::memory_order_release);
     }
     xSemaphoreGive(mutex_);
     return generation == generation_.load(std::memory_order_acquire) ? result : LogTailResult{};
   }
 
   template <typename Reader> void service(std::uint64_t now, Reader reader) noexcept {
-    if (!mutex_ || !requested_.exchange(false, std::memory_order_acq_rel))
+    if (!mutex_)
       return;
-    if (xSemaphoreTake(mutex_, 0U) != pdTRUE) {
-      requested_.store(true, std::memory_order_release);
-      return;
-    }
-    valid_ = false;
     const auto generation = generation_.load(std::memory_order_acquire);
+    const bool due = !attempted_ || attempt_generation_ != generation || now < last_attempt_ms_ ||
+                     now - last_attempt_ms_ >= kRefreshMs;
+    if (!due)
+      return;
+    if (xSemaphoreTake(mutex_, 0U) != pdTRUE)
+      return;
+    attempted_ = true;
+    attempt_generation_ = generation;
+    last_attempt_ms_ = now;
+    valid_ = false;
     const auto result = reader(buffer_, kPageBytes);
     if (result.ok && result.size <= kPageBytes) {
       size_ = result.size;
@@ -78,12 +81,15 @@ private:
   char* buffer_ = nullptr;
   StaticSemaphore_t mutex_storage_{};
   SemaphoreHandle_t mutex_ = nullptr;
-  std::atomic<bool> requested_{false};
   std::atomic<std::uint32_t> generation_{0U};
   std::uint32_t page_generation_ = 0U;
   std::uint64_t captured_ms_ = 0U;
   std::size_t size_ = 0U;
   bool valid_ = false;
+  static constexpr std::uint64_t kRefreshMs = 10000U;
+  bool attempted_ = false;
+  std::uint64_t last_attempt_ms_ = 0U;
+  std::uint32_t attempt_generation_ = 0U;
 };
 
 } // namespace growbox::app::climate_io::storage

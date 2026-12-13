@@ -161,11 +161,12 @@ void Stage27TelemetryLogger::taskLoop() noexcept {
       records_skipped_.fetch_add(1U, std::memory_order_relaxed);
     }
     const auto now = static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U;
-    history_.service(now, [&](char* buffer, std::size_t capacity) noexcept {
-      return active_backend_ == &sd_backend_ && session_open_ && persisted
-                 ? sd_backend_.readSessionTail(buffer, capacity)
-                 : LogTailResult{};
-    });
+    if (active_backend_ == &sd_backend_ && session_open_ && persisted &&
+        uxQueueMessagesWaiting(queue_) == 0U) {
+      history_.service(now, [&](char* buffer, std::size_t capacity) noexcept {
+        return sd_backend_.readSessionTail(buffer, capacity);
+      });
+    }
   }
 }
 

@@ -2,6 +2,7 @@ import { Activity, Clock, ShieldCheck } from "lucide-react"
 import { NativeClimateTargets } from "./climate-targets"
 import type { DraftControl } from "@/domain/ipo-control-draft"
 import { useEffect, useState } from "react"
+import type { ReactNode } from "react"
 import { readNativeRelease, releaseSection } from "@/domain/native-release"
 import type { NativeRelease } from "@/domain/native-release"
 import {
@@ -100,7 +101,7 @@ function DashboardOverview({
           </CardHeader>
           <CardContent>
             <AppStyled as="p" layout="textSmFontSemibold">
-              {values.safety}
+              {engineOutputStatus(values.safety)}
             </AppStyled>
           </CardContent>
         </Card>
@@ -133,9 +134,11 @@ function NativeReleaseCard() {
 export function NativeDiagnostics({
   sections,
   connected,
+  serviceDetails,
 }: {
   sections: StatusSection[]
   connected: boolean
+  serviceDetails?: ReactNode
 }) {
   return (
     <AppPage width="wide">
@@ -161,6 +164,18 @@ export function NativeDiagnostics({
             ),
           ]}
         />
+      )}
+      {serviceDetails && (
+        <Card size="sm">
+          <CardContent>
+            <details>
+              <AppStyled as="summary" layout="cursorPointerTextSmFontMedium">
+                Output diagnostics and RF service
+              </AppStyled>
+              <AppStack>{serviceDetails}</AppStack>
+            </details>
+          </CardContent>
+        </Card>
       )}
     </AppPage>
   )

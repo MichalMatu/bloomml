@@ -23,7 +23,11 @@ import {
 } from "@/components/ui/sheet"
 import { validateIpoControl } from "@/domain/ipo-profile"
 import type { Targets } from "@/domain/ipo-profile"
-import { patchDraftTarget, targetSummary } from "@/domain/ipo-control-draft"
+import {
+  patchDraftTarget,
+  patchOptionalCo2Target,
+  targetSummary,
+} from "@/domain/ipo-control-draft"
 import type { DraftControl } from "@/domain/ipo-control-draft"
 import { Pick } from "./pick"
 import { option } from "./select-option"
@@ -31,6 +35,7 @@ import { option } from "./select-option"
 type TargetProps = {
   control: DraftControl
   updateControl: (patch: Partial<DraftControl>) => void
+  updateOptionalCo2?: (period: "day" | "night", value: string) => void
   updateTarget: (
     period: "day" | "night",
     field: keyof Targets,
@@ -45,6 +50,7 @@ function TargetFields({
   control,
   updateControl,
   updateTarget,
+  updateOptionalCo2,
   scope = "all",
   onlyPeriod,
 }: TargetProps & { scope?: TargetScope; onlyPeriod?: "day" | "night" }) {
@@ -53,7 +59,10 @@ function TargetFields({
       {(scope === "all" ||
         scope === "humidity" ||
         scope === "light_schedule") && (
-        <AppStyled as="div" layout="gridGap3SmGridCols2">
+        <AppStyled
+          as="div"
+          layout={scope === "all" ? "gridGap3SmGridCols2" : "spaceY4"}
+        >
           {!onlyPeriod && (scope === "all" || scope === "humidity") && (
             <Pick
               id="humidity_mode_v2"
@@ -120,7 +129,9 @@ function TargetFields({
       {scope !== "light_schedule" && (
         <AppStyled
           as="div"
-          layout={onlyPeriod ? "spaceY2" : "gridGap3MdGridCols2"}
+          layout={
+            onlyPeriod || scope !== "all" ? "spaceY4" : "gridGap3MdGridCols2"
+          }
         >
           {(["day", "night"] as const)
             .filter((period) => !onlyPeriod || period === onlyPeriod)
@@ -185,43 +196,61 @@ function TargetFields({
                     />
                   </AppFormField>
                 )}
-                {(scope === "all" || scope === "co2_target") && (
+                {scope === "co2_target" && updateOptionalCo2 && (
+                  <AppFormField
+                    label="CO₂ target (ppm)"
+                    htmlFor={"ipo_co2_" + period}
+                  >
+                    <Input
+                      id={"ipo_co2_" + period}
+                      type="number"
+                      min={400}
+                      max={1700}
+                      step={50}
+                      placeholder="No target"
+                      value={
+                        control.targets[period].co2_enabled
+                          ? (control.targets[period].co2_ppm ?? "")
+                          : ""
+                      }
+                      onChange={(e) =>
+                        updateOptionalCo2(period, e.target.value)
+                      }
+                    />
+                  </AppFormField>
+                )}
+                {scope === "all" && (
                   <Pick
                     id={"ipo_co2_enabled_" + period}
-                    label="CO₂ control"
+                    label="CO₂ target"
                     value={control.targets[period].co2_enabled ? "on" : "off"}
                     options={[
-                      option("off", "Disabled"),
-                      option("on", "Enabled"),
+                      option("off", "No target"),
+                      option("on", "Set target"),
                     ]}
                     onChange={(value) =>
                       updateTarget(period, "co2_enabled", value === "on")
                     }
                   />
                 )}
-                {(scope === "all" || scope === "co2_target") &&
-                  control.targets[period].co2_enabled && (
-                    <AppFormField
-                      label="CO₂ target (ppm)"
-                      htmlFor={"ipo_co2_" + period}
-                    >
-                      <Input
-                        id={"ipo_co2_" + period}
-                        type="number"
-                        min={400}
-                        max={1700}
-                        step={50}
-                        value={control.targets[period].co2_ppm ?? 900}
-                        onChange={(e) =>
-                          updateTarget(
-                            period,
-                            "co2_ppm",
-                            Number(e.target.value)
-                          )
-                        }
-                      />
-                    </AppFormField>
-                  )}
+                {scope === "all" && control.targets[period].co2_enabled && (
+                  <AppFormField
+                    label="CO₂ target (ppm)"
+                    htmlFor={"ipo_co2_" + period}
+                  >
+                    <Input
+                      id={"ipo_co2_" + period}
+                      type="number"
+                      min={400}
+                      max={1700}
+                      step={50}
+                      value={control.targets[period].co2_ppm ?? 900}
+                      onChange={(e) =>
+                        updateTarget(period, "co2_ppm", Number(e.target.value))
+                      }
+                    />
+                  </AppFormField>
+                )}
               </AppStyled>
             ))}
         </AppStyled>
@@ -241,11 +270,13 @@ export function ProcessTargetSettings({
   const changed = JSON.stringify(draft) !== JSON.stringify(control)
   return (
     <AppStack>
-      <AppStyled as="p" layout="textSmFontMedium">
-        Targets and schedule
-      </AppStyled>
       <TargetFields
         scope={scope}
+        updateOptionalCo2={(period, value) =>
+          setDraft((previous) =>
+            patchOptionalCo2Target(previous, period, value)
+          )
+        }
         control={draft}
         updateControl={(patch) =>
           setDraft((previous) => ({ ...previous, ...patch }))

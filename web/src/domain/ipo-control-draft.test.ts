@@ -4,9 +4,32 @@ import {
   validateIpoControl,
   validateIpoProfile,
 } from "./ipo-profile"
-import { patchDraftTarget, targetSummary } from "./ipo-control-draft"
+import {
+  patchDraftTarget,
+  patchOptionalCo2Target,
+  targetSummary,
+} from "./ipo-control-draft"
 
 describe("processing draft target editor", () => {
+  it("maps a blank or populated CO2 input atomically without changing the other period", () => {
+    const control = createDefaultIpoProfile().control
+    const enabled = patchOptionalCo2Target(control, "day", "850")
+    expect(enabled.targets.day).toMatchObject({
+      co2_enabled: true,
+      co2_ppm: 850,
+    })
+    expect(enabled.targets.night).toBe(control.targets.night)
+    expect(validateIpoControl(enabled)).toEqual([])
+    const cleared = patchOptionalCo2Target(enabled, "day", "")
+    expect(cleared.targets.day).toMatchObject({
+      co2_enabled: false,
+      co2_ppm: 0,
+    })
+    expect(validateIpoControl(cleared)).toEqual([])
+    expect(
+      validateIpoControl(patchOptionalCo2Target(control, "day", "0"))
+    ).not.toEqual([])
+  })
   it("uses the same validation for control edits and profile validation", () => {
     const profile = createDefaultIpoProfile()
     expect(validateIpoControl(profile.control)).toEqual([])
