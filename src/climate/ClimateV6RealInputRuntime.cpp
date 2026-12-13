@@ -280,8 +280,17 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
 #else
   static runtime::profile::ClosedIpoActivationGate ipo_activation_gate;
 #endif
+#ifdef BLOOMML_LOCAL_HTTP
+  static EXT_RAM_BSS_ATTR runtime::profile::IpoProfileActivationTransaction ipo_activation(
+#else
   static runtime::profile::IpoProfileActivationTransaction ipo_activation(
+#endif
       ipo_journal, profile_owner, ipo_boot_store, ipo_activation_gate);
+#ifdef BLOOMML_LOCAL_HTTP
+  ESP_LOGI(kTag, "MEMORY_PLACEMENT ipo_transaction_psram=%u bytes=%u",
+           esp_ptr_external_ram(&ipo_activation) ? 1U : 0U,
+           static_cast<unsigned>(sizeof(ipo_activation)));
+#endif
 
   runtime::Stage28ServiceConsole service_console(
       {runtime_config::kServiceConsoleEnabled, runtime_config::kFirmwareGitSha,
