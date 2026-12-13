@@ -28,10 +28,9 @@ function sourceFingerprint() {
 
 // The optional bridge remains dev-server only.
 export default defineConfig(({ command, mode }) => {
-  const target =
-    command === "serve"
-      ? loadEnv(mode, __dirname, "BLOOMML_").BLOOMML_CONTROLLER_URL
-      : undefined
+  const env = command === "serve" ? loadEnv(mode, __dirname, "BLOOMML_") : {}
+  const target = env.BLOOMML_CONTROLLER_URL
+  const ownerControl = env.BLOOMML_OWNER_CONTROL === "1"
   return {
     base: "./",
     publicDir: false,
@@ -53,7 +52,7 @@ export default defineConfig(({ command, mode }) => {
           ]
         },
       },
-      ...(target ? [readonlyControllerPlugin(target)] : []),
+      ...(target ? [readonlyControllerPlugin(target, ownerControl)] : []),
     ],
     server: { host: "127.0.0.1" },
     resolve: { alias: { "@": path.resolve(__dirname, "./src") } },

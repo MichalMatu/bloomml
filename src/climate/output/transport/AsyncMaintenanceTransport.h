@@ -10,6 +10,7 @@ struct AsyncSupervisorAdmission {
   OutputEndpointId endpoint = kInvalidOutputEndpoint;
   std::uint64_t revision{};
   bool admitted{};
+  bool read_only_wait{};
 };
 
 struct AsyncSupervisorContext {
@@ -17,6 +18,7 @@ struct AsyncSupervisorContext {
   std::uint64_t lifecycle_generation{};
   SupervisorMode mode = SupervisorMode::BootLocked;
   std::array<AsyncSupervisorAdmission, kOutputEndpointCapacity> endpoints{};
+  bool safety_only{};
 };
 
 struct AsyncMaintenanceRequest {
@@ -65,6 +67,9 @@ public:
   }
   // Fresh identity/status evidence, separate from physical admission.
   virtual bool hasFreshEvidence(OutputEndpointId, std::uint64_t) const noexcept {
+    return false;
+  }
+  virtual bool readOnlyBusy() const noexcept {
     return false;
   }
   virtual std::uint64_t transactionBudgetMs() const noexcept {

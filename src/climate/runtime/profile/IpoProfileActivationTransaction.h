@@ -19,6 +19,28 @@ public:
   virtual bool stillSafe() noexcept = 0;
   virtual void emergencyLock() noexcept = 0;
   virtual void end() noexcept = 0;
+  virtual bool requestQuiesce(bool) noexcept {
+    return false;
+  }
+  virtual ProfileOwnerContext ownerContext() const noexcept {
+    return {};
+  }
+  virtual void restoredAtBoot() noexcept {}
+  virtual bool quiesced() const noexcept {
+    return false;
+  }
+  virtual bool neutralRamSupported() const noexcept {
+    return false;
+  }
+  virtual bool applyNeutral(const DurableIpoProfile&) noexcept {
+    return false;
+  }
+  virtual bool matchesNeutral(const DurableIpoProfile&) const noexcept {
+    return false;
+  }
+  virtual bool restoreNeutral() noexcept {
+    return false;
+  }
 };
 
 // Production remains fail-closed until exact-SHA hardware qualification and
@@ -49,7 +71,8 @@ enum class IpoActivationResult : std::uint8_t {
   ReadbackFailed,
   RolledBack,
   Quarantined,
-  AppliedVerified
+  AppliedVerified,
+  SavedVerified
 };
 
 class IpoProfileActivationTransaction final {
@@ -65,7 +88,9 @@ public:
   // Preview never changes NVS, active RAM, RF or other physical outputs.
   IpoStagePreview preview(const char* json, std::size_t length,
                           NeutralCompilation* neutral = nullptr) noexcept {
-    preview_ = staging_.prepare(json, length, neutral);
+    preview_ = gate_.neutralRamSupported()
+                   ? staging_.prepareNeutralRam(json, length, runtime_.generation(), neutral)
+                   : staging_.prepare(json, length, neutral);
     const auto* prepared = staging_.preparedProfile();
     preview_.fixed_runtime_bindings_match =
         prepared && ::growbox::ipo::matchesCrowPanelFixedRuntimeBindings(prepared->graph);
@@ -74,6 +99,137 @@ public:
     last_ = preview_.valid_candidate ? IpoActivationResult::Prepared
                                      : IpoActivationResult::InvalidCandidate;
     return preview_;
+  }
+
+  // One boot-owned preview; authenticated operator operations supersede it.
+  // Stored bytes never substitute for the live activation gate.
+  bool armStoredBootRestore(std::uint64_t now) noexcept {
+    if (boot_restore_armed_ || boot_restore_finished_ || runtime_.generation() != 0U ||
+        !gate_.neutralRamSupported() || observed_store_.status != IpoJournalStatus::Ok ||
+        !observed_store_.stored || !observed_store_.stored_fingerprint_valid ||
+        observed_store_.profile.kind != IpoStoredProfileKind::NeutralDraft)
+      return false;
+    const auto token = previewStoredNeutral();
+    if (!token.valid_candidate) {
+      boot_restore_finished_ = true;
+      return false;
+    }
+    boot_restore_armed_ = true;
+    boot_restore_started_ = now;
+    boot_restore_next_ = now;
+    return true;
+  }
+  void cancelStoredBootRestore() noexcept {
+    if (boot_restore_armed_)
+      cancelPrepared();
+    boot_restore_armed_ = false;
+    boot_restore_finished_ = true;
+  }
+  bool serviceStoredBootRestore(std::uint64_t now) noexcept {
+    if (!boot_restore_armed_)
+      return false;
+    if (now < boot_restore_started_ || now - boot_restore_started_ >= 120000U) {
+      cancelStoredBootRestore();
+      return false;
+    }
+    if (now < boot_restore_next_)
+      return false;
+    boot_restore_next_ = now + 2000U;
+    const auto result = activate(preview_.base_generation, preview_.candidate_crc32);
+    if (result == IpoActivationResult::QualificationMissing)
+      return false;
+    if (result == IpoActivationResult::AppliedVerified)
+      gate_.restoredAtBoot();
+    cancelStoredBootRestore();
+    return result == IpoActivationResult::AppliedVerified;
+  }
+  IpoStagePreview previewStoredNeutral() noexcept {
+    if (!gate_.neutralRamSupported()) {
+      cancelPrepared();
+      last_ = IpoActivationResult::QualificationMissing;
+      return {};
+    }
+    preview_ = staging_.prepareStoredNeutral(runtime_.generation());
+    expected_runtime_generation_ = runtime_.generation();
+    expected_runtime_hash_ = runtimeScheduleFingerprint(runtime_.active());
+    last_ = preview_.valid_candidate ? IpoActivationResult::Prepared
+                                     : IpoActivationResult::InvalidCandidate;
+    return preview_;
+  }
+
+  // Explicit authenticated durable save of the currently verified graph,
+  // while quiesced. This never changes the active graph, output-state NVS,
+  // relay truth or identity admission. Stored drafts need requalification.
+  IpoActivationResult saveActiveNeutral(bool (*admitted)(const void*) noexcept = nullptr,
+                                        const void* admission_context = nullptr) noexcept {
+    const auto authorized = [&]() noexcept { return !admitted || admitted(admission_context); };
+    if (!authorized() || !gate_.quiesced() || !readback().active_is_neutral_ram)
+      return finish(IpoActivationResult::QualificationMissing);
+    cancelPrepared();
+    const auto before = journal_.load();
+    observed_store_ = before;
+    if (before.status != IpoJournalStatus::Ok && before.status != IpoJournalStatus::NotFound)
+      return finish(IpoActivationResult::StorageFailed);
+    const auto old_generation =
+        before.status == IpoJournalStatus::Ok ? before.profile.generation : 0U;
+    if (old_generation == std::numeric_limits<std::uint32_t>::max())
+      return finish(IpoActivationResult::GenerationConflict);
+    NeutralClimateProfile draft{};
+    if (!restoreNeutralDraft(verified_neutral_, draft))
+      return finish(IpoActivationResult::InvalidCandidate);
+    draft.source_generation = old_generation;
+    DurableIpoProfile candidate{};
+    EncodedIpoProfile expected{};
+    if (!makeNeutralDraftRecord(draft, old_generation + 1U, candidate) ||
+        encodeIpoProfile(candidate, expected) != IpoProfileCodecStatus::Ok)
+      return finish(IpoActivationResult::InvalidCandidate);
+    // Compare complete canonical bytes after normalizing generation. Avoid
+    // extra flash wear for saving an unchanged configuration.
+    if (before.status == IpoJournalStatus::Ok &&
+        before.profile.kind == IpoStoredProfileKind::NeutralDraft) {
+      auto previous = before.profile;
+      previous.generation = candidate.generation;
+      EncodedIpoProfile check{};
+      if (encodeIpoProfile(previous, check) == IpoProfileCodecStatus::Ok &&
+          check.size == expected.size &&
+          std::memcmp(check.bytes.data(), expected.bytes.data(), check.size) == 0) {
+        last_failure_ = IpoActivationResult::Idle;
+        return finish(IpoActivationResult::SavedVerified);
+      }
+    }
+    if (!authorized() || !gate_.quiesced())
+      return finish(IpoActivationResult::SafetyChanged);
+    const auto status = journal_.commitNeutralDraft(draft, old_generation);
+    observed_store_ = journal_.load();
+    EncodedIpoProfile actual{};
+    const bool matches =
+        observed_store_.status == IpoJournalStatus::Ok && observed_store_.stored &&
+        observed_store_.stored_fingerprint_valid &&
+        observed_store_.profile.generation == candidate.generation &&
+        observed_store_.stored_record_fingerprint == profileRecordFingerprint(expected) &&
+        encodeIpoProfile(observed_store_.profile, actual) == IpoProfileCodecStatus::Ok &&
+        actual.size == expected.size &&
+        std::memcmp(actual.bytes.data(), expected.bytes.data(), actual.size) == 0;
+    if (status == IpoJournalStatus::Ok && matches && authorized() && gate_.quiesced()) {
+      last_failure_ = IpoActivationResult::Idle;
+      return finish(IpoActivationResult::SavedVerified);
+    }
+    last_failure_ = matches && status == IpoJournalStatus::Ok ? IpoActivationResult::SafetyChanged
+                                                              : IpoActivationResult::StorageFailed;
+    bool restored = sameStore(before, observed_store_);
+    if (!restored && observed_store_.status == IpoJournalStatus::Ok &&
+        observed_store_.profile.generation == candidate.generation) {
+      const auto rollback = journal_.rollbackTo(candidate.generation, old_generation);
+      observed_store_ = journal_.load();
+      restored = rollback == IpoJournalStatus::Ok && sameStore(before, observed_store_);
+    }
+    // A storage fault is not an actuator fault, but must be visible and
+    // cannot authorize restoring uncertain bytes. Keep current RAM separate.
+    return finish(restored ? IpoActivationResult::RolledBack : IpoActivationResult::StorageFailed);
+  }
+
+  bool requestQuiesce(bool pause) noexcept {
+    return gate_.requestQuiesce(pause);
   }
 
   void cancelPreview() noexcept {
@@ -105,6 +261,8 @@ public:
     }
 
     const DurableIpoProfile candidate = *staging_.preparedProfile();
+    if (candidate.kind == IpoStoredProfileKind::NeutralDraft)
+      return activateNeutral(candidate, authorized);
     if (candidate.generation != preview_.candidate_generation ||
         validateDurableIpoProfile(candidate) != IpoProfileCodecStatus::Ok) {
       cancelPrepared();
@@ -224,6 +382,7 @@ public:
   // record alone cannot make active_is_operator_v2 true, even after reboot.
   IpoProfileReadback readback() const noexcept {
     IpoProfileReadback out = buildIpoProfileReadback(runtime_, observed_store_);
+    out.runtime_quiesced = gate_.quiesced();
     const bool verified = origin_v2_ && out.runtime_valid && out.stored_record_valid &&
                           !out.stored_is_backup && !out.stored_is_neutral_draft &&
                           out.stored_fingerprint_valid &&
@@ -232,8 +391,18 @@ public:
                           out.stored_generation == verified_store_generation_ &&
                           out.stored_record_fingerprint == verified_store_crc_;
     out.active_is_operator_v2 = verified;
+    out.active_is_neutral_ram = origin_neutral_ && out.runtime_valid &&
+                                out.active_ram_generation == verified_runtime_generation_ &&
+                                out.active_schedule_hash == verified_runtime_hash_ &&
+                                gate_.matchesNeutral(verified_neutral_);
+    if (out.active_is_neutral_ram) {
+      out.active_neutral_fingerprint = verified_neutral_crc_;
+      out.owner = gate_.ownerContext();
+      if (out.owner.configuration_generation != out.active_ram_generation)
+        out.owner = {};
+    }
     out.active_is_builtin_mint =
-        !verified && origin_mint_ &&
+        !verified && !out.active_is_neutral_ram && origin_mint_ &&
         out.active_schedule_hash == runtimeScheduleFingerprint(makeMintRuntimeScheduleProfile());
     return out;
   }
@@ -246,6 +415,90 @@ public:
   }
 
 private:
+  template <typename Authorized>
+  IpoActivationResult activateNeutral(const DurableIpoProfile& candidate,
+                                      const Authorized& authorized) noexcept {
+    if (!gate_.neutralRamSupported() || candidate.generation != preview_.candidate_generation ||
+        candidate.generation != expected_runtime_generation_ + 1U ||
+        validateIpoStoredRecord(candidate) != IpoProfileCodecStatus::Ok) {
+      cancelPrepared();
+      return finish(IpoActivationResult::InvalidCandidate);
+    }
+    if (!authorized() || !gate_.begin(candidate))
+      return finish(IpoActivationResult::QualificationMissing);
+
+    const auto previous_schedule = runtime_.active();
+    const auto previous_neutral = verified_neutral_;
+    const bool prior_neutral = origin_neutral_;
+    const bool prior_mint = origin_mint_;
+    const bool prior_v2 = origin_v2_;
+    const auto previous_crc = verified_neutral_crc_;
+    const auto unchanged = [&]() noexcept {
+      return runtime_.generation() == expected_runtime_generation_ &&
+             runtimeScheduleFingerprint(runtime_.active()) == expected_runtime_hash_;
+    };
+    if (!unchanged() || !authorized() || !gate_.stillSafe()) {
+      gate_.end();
+      cancelPrepared();
+      return finish(IpoActivationResult::SafetyChanged);
+    }
+    const auto rollback = [&](IpoActivationResult reason, bool schedule_changed) noexcept {
+      last_failure_ = reason;
+      // The gate owns the *actual* previous inventory, worker, output owner
+      // and readback. A failed apply may have partially mutated the runtime.
+      bool restored = gate_.restoreNeutral();
+      if (schedule_changed)
+        restored = runtime_.replaceValidated(previous_schedule, runtime_.generation()) && restored;
+      restored = restored && runtime_.valid() &&
+                 runtimeScheduleFingerprint(runtime_.active()) ==
+                     runtimeScheduleFingerprint(previous_schedule);
+      if (prior_neutral)
+        restored = restored && gate_.matchesNeutral(previous_neutral);
+      if (!restored) {
+        origin_mint_ = origin_v2_ = origin_neutral_ = false;
+        gate_.emergencyLock();
+        gate_.end();
+        cancelPrepared();
+        return finish(IpoActivationResult::Quarantined);
+      }
+      origin_mint_ = prior_mint;
+      origin_v2_ = prior_v2;
+      origin_neutral_ = prior_neutral;
+      verified_neutral_ = previous_neutral;
+      verified_neutral_crc_ = previous_crc;
+      verified_runtime_generation_ = runtime_.generation();
+      verified_runtime_hash_ = runtimeScheduleFingerprint(runtime_.active());
+      gate_.end();
+      cancelPrepared();
+      return finish(IpoActivationResult::RolledBack);
+    };
+
+    // RAM-only activation: no legacy journal commit, no V3 physical NVS
+    // change. Existing storage readback remains independent.
+    if (!gate_.applyNeutral(candidate))
+      return rollback(IpoActivationResult::RuntimeApplyFailed, false);
+    if (!authorized() || !gate_.stillSafe() || !unchanged())
+      return rollback(IpoActivationResult::SafetyChanged, false);
+    if (!runtime_.replaceValidated(candidate.schedule, expected_runtime_generation_))
+      return rollback(IpoActivationResult::RuntimeApplyFailed, false);
+    if (!gate_.matchesNeutral(candidate) || runtime_.generation() != candidate.generation ||
+        runtimeScheduleFingerprint(runtime_.active()) !=
+            runtimeScheduleFingerprint(candidate.schedule))
+      return rollback(IpoActivationResult::ReadbackFailed, true);
+    if (!authorized() || !gate_.stillSafe())
+      return rollback(IpoActivationResult::SafetyChanged, true);
+    origin_mint_ = origin_v2_ = false;
+    origin_neutral_ = true;
+    verified_neutral_ = candidate;
+    verified_neutral_crc_ = preview_.candidate_crc32;
+    verified_runtime_generation_ = runtime_.generation();
+    verified_runtime_hash_ = runtimeScheduleFingerprint(runtime_.active());
+    gate_.end();
+    cancelPrepared();
+    last_failure_ = IpoActivationResult::Idle;
+    return finish(IpoActivationResult::AppliedVerified);
+  }
+
   static bool sameStore(const IpoJournalReadResult& a, const IpoJournalReadResult& b) noexcept {
     if (a.status == IpoJournalStatus::NotFound)
       return b.status == IpoJournalStatus::NotFound;
@@ -273,10 +526,15 @@ private:
   std::uint32_t expected_runtime_hash_{0U};
   bool origin_mint_{true};
   bool origin_v2_{false};
+  bool origin_neutral_{false};
+  DurableIpoProfile verified_neutral_{};
+  std::uint32_t verified_neutral_crc_{};
   std::uint32_t verified_store_generation_{0U};
   std::uint32_t verified_store_crc_{0U};
   std::uint32_t verified_runtime_generation_{0U};
   std::uint32_t verified_runtime_hash_{0U};
+  std::uint64_t boot_restore_started_{}, boot_restore_next_{};
+  bool boot_restore_armed_{}, boot_restore_finished_{};
   IpoActivationResult last_{IpoActivationResult::Idle};
   IpoActivationResult last_failure_{IpoActivationResult::Idle};
 };

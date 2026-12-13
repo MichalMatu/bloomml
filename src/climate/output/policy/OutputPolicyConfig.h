@@ -59,6 +59,7 @@ struct OutputPolicyConfig {
   std::array<OutputEndpointPolicy, kOutputEndpointCapacity> endpoints{};
   std::uint8_t count = 0U;
   std::uint8_t max_transition_failures = 1U;
+  bool configured_empty = false;
 };
 
 enum class OutputPolicyConfigStatus : std::uint8_t {

@@ -18,6 +18,11 @@ public:
       : real_transport_(real_transport), execution_status_(execution_status) {}
 
   output::TxResult send(const output::OutputCommand& command) noexcept override;
+  using DispatchAdmission = bool (*)(void*, const output::OutputCommand&) noexcept;
+  void bindDispatchAdmission(DispatchAdmission gate, void* context) noexcept {
+    dispatch_admission_ = gate;
+    admission_context_ = context;
+  }
 
   std::uint32_t transmitCount() const noexcept {
     return transmit_count_;
@@ -30,6 +35,8 @@ public:
 private:
   output::OutputTransport& real_transport_;
   RuntimeExecutionStatus& execution_status_;
+  DispatchAdmission dispatch_admission_{};
+  void* admission_context_{};
   std::uint32_t transmit_count_{0U};
   std::uint32_t transmit_error_count_{0U};
 };

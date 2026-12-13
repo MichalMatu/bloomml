@@ -1,10 +1,10 @@
 #pragma once
 
 #include "IpoSignalSelector.h"
-#include "climate/input/RuntimeInputRegistry.h"
 #include "climate/ClimateRuntimeController.h"
 #include "climate/application/ClimateInputContracts.h"
 #include "climate/application/ClimateRoleContract.h"
+#include "climate/input/RuntimeInputRegistry.h"
 #include "climate/input/ble/BleClimateScanner.h"
 #include "climate/input/sensors/Scd41InsideSource.h"
 #include "climate/runtime/schedule/RuntimeScheduleProfile.h"
@@ -38,6 +38,7 @@ public:
   const std::array<::growbox::ipo::SignalSelection, 3U>& lastSelections() const noexcept {
     return last_selections_;
   }
+
 private:
   RuntimeInputRegistry& inputs_;
   const RuntimeScheduleProfileOwner& profile_;
@@ -53,6 +54,7 @@ public:
   const std::array<::growbox::ipo::SignalSelection, 2U>& lastSelections() const noexcept {
     return last_selections_;
   }
+
 private:
   RuntimeInputRegistry& inputs_;
   const RuntimeScheduleProfileOwner& profile_;
@@ -65,13 +67,31 @@ public:
   ConfiguredScheduleConfigSource(const RuntimeScheduleProfileOwner& owner,
                                  ::growbox::climate::ClimateCapabilities capabilities) noexcept
       : owner_(owner), capabilities_(capabilities) {}
+  void replaceCapabilities(::growbox::climate::ClimateCapabilities capabilities) noexcept {
+    capabilities_ = capabilities;
+  }
+  void replaceGoals(bool temperature, bool humidity) noexcept {
+    temperature_enabled_ = temperature;
+    humidity_enabled_ = humidity;
+  }
+  bool temperatureEnabled() const noexcept {
+    return temperature_enabled_;
+  }
+  bool humidityEnabled() const noexcept {
+    return humidity_enabled_;
+  }
+  const ::growbox::climate::ClimateCapabilities& capabilities() const noexcept {
+    return capabilities_;
+  }
 
   bool resolve(std::uint64_t monotonic_ms, const ClimateWallClockSnapshot& clock,
                ClimateScheduleConfigSnapshot& output) noexcept override;
 
 private:
   const RuntimeScheduleProfileOwner& owner_;
-  const ::growbox::climate::ClimateCapabilities capabilities_;
+  ::growbox::climate::ClimateCapabilities capabilities_;
+  bool temperature_enabled_{true};
+  bool humidity_enabled_{true};
 };
 
 // Legacy Mint source is preserved for previous host fixture callers.

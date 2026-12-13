@@ -31,7 +31,7 @@ OutputSupervisorResolver::OutputSupervisorResolver(OutputSupervisorResolverConfi
     : config_(config), valid_(validConfig(config_)) {}
 
 bool OutputSupervisorResolver::validConfig(const OutputSupervisorResolverConfig& config) noexcept {
-  if (config.count == 0U || config.count > kOutputEndpointCapacity) {
+  if ((config.count == 0U) != config.configured_empty || config.count > kOutputEndpointCapacity) {
     return false;
   }
   for (std::size_t i = 0U; i < config.count; ++i) {

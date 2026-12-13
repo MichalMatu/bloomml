@@ -534,9 +534,37 @@ void testRuntimeOwnerAdmissionContext() {
   assert(context.mode == output::SupervisorMode::Disabled && context.endpoints[0].admitted);
 }
 
+void testConfigurationGenerationRebind() {
+  const auto old = policy();
+  auto lifecycle = automaticLifecycle(old);
+  output::OutputManualControl manual(old, lifecycle);
+  assert(
+      manual.requestHeld(output::OutputEndpointRole::ExhaustFan, output::BinaryOutputState::On, 1U)
+          .status == output::OutputManualRequestStatus::Accepted);
+  const auto generation = lifecycle.generation();
+  const auto next = output::makeSafeDefaultOutputPolicyConfig(11U, 12U, 13U);
+  assert(!lifecycle.reconfigure(next) && !manual.reconfigure(next));
+  assert(lifecycle.apply(output::OutputLifecycleCommand::DisableAutomation).status ==
+         output::OutputLifecycleTransitionStatus::Applied);
+  assert(lifecycle.reconfigure(next) && lifecycle.generation() > generation);
+  assert(manual.reconfigure(next));
+  assert(lifecycle.mode() == output::SupervisorMode::BootLocked);
+  output::ManualIntent intent{};
+  assert(!manual.consume(intent));
+  assert(lifecycle.apply(output::OutputLifecycleCommand::BeginArming).status ==
+         output::OutputLifecycleTransitionStatus::Applied);
+  assert(lifecycle.apply(output::OutputLifecycleCommand::ArmingSucceeded).status ==
+         output::OutputLifecycleTransitionStatus::Applied);
+  assert(manual.ownerMode(output::OutputEndpointRole::ExhaustFan).endpoint == 11U);
+  assert(!manual.held(output::OutputEndpointRole::ExhaustFan));
+  (void)lifecycle.apply(output::OutputLifecycleCommand::EnterFault);
+  assert(!lifecycle.reconfigure(old));
+}
+
 } // namespace
 
 int main() {
+  testConfigurationGenerationRebind();
   testRuntimeOwnerAdmissionContext();
   testPerEndpointRevision();
   testRoleMappingAndConsumeOnce();

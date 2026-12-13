@@ -14,7 +14,8 @@ enum class AsyncSupervisorStatus : std::uint8_t {
   Completed,
   CancelledUncertain,
   FaultLocked,
-  NotAdmitted
+  NotAdmitted,
+  DeferredReadOnly
 };
 
 struct AsyncSupervisorEvent {
@@ -45,6 +46,17 @@ public:
   bool executeMixed(const OutputSupervisorResolution& resolution, std::uint64_t now_ms,
                     const AsyncSupervisorContext& live, ExecutionReport& synchronous,
                     AsyncSupervisorEvent& asynchronous) noexcept;
+  bool canReconfigure() const noexcept {
+    return !pending_.active && !async_faulted_;
+  }
+  bool reconfigure(OutputSupervisorResolverConfig config) noexcept {
+    if (!canReconfigure() || !validConfig(config))
+      return false;
+    config_ = config;
+    valid_ = true;
+    pending_ = {};
+    return true;
+  }
   bool hasAsyncTransport() const noexcept {
     return asynchronous_ != nullptr;
   }
@@ -53,6 +65,9 @@ public:
   }
   bool asyncPending() const noexcept {
     return pending_.active;
+  }
+  bool safetyPending() const noexcept {
+    return pending_.active && pending_.request.command.source == OutputSource::Safety;
   }
   bool asyncFaulted() const noexcept {
     return async_faulted_;
@@ -95,6 +110,9 @@ private:
   AsyncMaintenanceTransport* asynchronous_{};
   Pending pending_{};
   bool async_faulted_{};
+  std::array<bool, kOutputEndpointCapacity> safety_quarantine_{};
+  OutputEndpointId read_wait_endpoint_{kInvalidOutputEndpoint};
+  std::uint64_t read_wait_started_{}, read_wait_config_{}, read_wait_lifecycle_{};
 };
 
 } // namespace growbox::app::output

@@ -40,6 +40,20 @@ bool EspLocalHttpPanel::begin() noexcept {
     ESP_LOGE(kTag, "PSRAM response allocation failed");
     return false;
   }
+  if (profile_api_) {
+    profile_wire_ = static_cast<char*>(
+        heap_caps_malloc(kOwnerProfileMaxWire, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    auto* body = static_cast<char*>(heap_caps_malloc(profile::kMaximumIpoProfileJsonBytes,
+                                                     MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (!profile_wire_ || !body ||
+        !owner_proof_.bindProfileBuffer(body, profile::kMaximumIpoProfileJsonBytes)) {
+      heap_caps_free(profile_wire_);
+      heap_caps_free(body);
+      profile_wire_ = nullptr;
+      profile_api_.reset();
+      ESP_LOGE(kTag, "Profile Apply PSRAM unavailable");
+    }
+  }
   if (xTaskCreate(entry, "local_http", taskStackBytes(), this, tskIDLE_PRIORITY + 1U, &task_) !=
       pdPASS) {
     heap_caps_free(response_);
@@ -66,7 +80,7 @@ ServerStartResult EspLocalHttpPanel::start() noexcept {
   config.server_port = 80;
   config.stack_size = serverStackBytes();
   config.max_open_sockets = 3;
-  config.max_uri_handlers = 4;
+  config.max_uri_handlers = 4 + (profile_api_ ? 1 : 0);
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
   if (rf_service_)
     ++config.max_uri_handlers;
@@ -98,6 +112,11 @@ ServerStartResult EspLocalHttpPanel::start() noexcept {
   route.uri = "/api/v1/owner/output";
   if (httpd_register_uri_handler(handle_, &route) != ESP_OK)
     return stop() ? ServerStartResult::Absent : ServerStartResult::Uncertain;
+  if (profile_api_) {
+    route.uri = "/api/v1/owner/profile";
+    if (httpd_register_uri_handler(handle_, &route) != ESP_OK)
+      return stop() ? ServerStartResult::Absent : ServerStartResult::Uncertain;
+  }
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
   if (rf_service_) {
     route.uri = "/api/v1/sockets";
@@ -189,6 +208,116 @@ esp_err_t EspLocalHttpPanel::ownerOutputRequest(httpd_req_t& request,
     vTaskDelay(ticks ? ticks : 1U);
   }
   owner_proof_.abandon();
+  return fail("503 Service Unavailable");
+}
+
+esp_err_t EspLocalHttpPanel::ownerProfileRequest(httpd_req_t& request,
+                                                 std::uint64_t service) noexcept {
+  const auto fail = [&](const char* status) noexcept {
+    if (httpd_resp_set_status(&request, status) != ESP_OK)
+      return ESP_FAIL;
+    return httpd_resp_sendstr(&request, "Profile request unavailable");
+  };
+  char content_type[48]{};
+  if (!profile_api_ || !profile_wire_)
+    return fail("503 Service Unavailable");
+  if (request.method != HTTP_POST ||
+      request.content_len < kOwnerProfileHeader + LocalSessionToken{}.size() ||
+      request.content_len > kOwnerProfileMaxWire ||
+      httpd_req_get_hdr_value_str(&request, "Content-Type", content_type, sizeof(content_type)) !=
+          ESP_OK ||
+      std::string_view(content_type) != "application/octet-stream")
+    return fail("400 Bad Request");
+  const auto expires = nowMs() + 3000U;
+  std::size_t offset{};
+  while (offset < request.content_len) {
+    if (nowMs() >= expires || ownerObservation(this).admission != service)
+      return fail("503 Service Unavailable");
+    const auto count =
+        httpd_req_recv(&request, profile_wire_ + offset, request.content_len - offset);
+    if (count <= 0)
+      return ESP_FAIL;
+    offset += static_cast<std::size_t>(count);
+  }
+  if (nowMs() >= expires || ownerObservation(this).admission != service ||
+      !owner_proof_.submitProfile(std::string_view(profile_wire_, offset), service))
+    return fail("403 Forbidden");
+  while (nowMs() < expires && ownerObservation(this).admission == service) {
+    IpoAdminResponse r{};
+    const auto collected = owner_proof_.collectProfile(service, r);
+    if (collected == OwnerOutputCollect::Ready) {
+      if (r.status == IpoAdminStatus::Denied)
+        return fail("403 Forbidden");
+      const auto& p = r.preview;
+      const auto& a = r.readback;
+      int size = std::snprintf(
+          response_, kResponseBytes,
+          "{\"operation_accepted\":%s,\"runtime_quiesced\":%s,\"status\":%u,\"result\":%u,"
+          "\"failure\":%u,\"preview\":{"
+          "\"valid\":%s,\"base_generation\":%lu,\"candidate_generation\":%lu,"
+          "\"candidate_crc32\":%lu,"
+          "\"status\":%u,\"neutral_status\":%u},\"active\":{\"generation\":%lu,"
+          "\"neutral_ram\":%s,\"fingerprint\":%lu,\"stored_generation\":%lu},"
+          "\"physical_confirmed\":false",
+          r.operation_accepted ? "true" : "false", a.runtime_quiesced ? "true" : "false",
+          static_cast<unsigned>(r.status), static_cast<unsigned>(r.result),
+          static_cast<unsigned>(r.failure), p.valid_candidate ? "true" : "false",
+          static_cast<unsigned long>(p.base_generation),
+          static_cast<unsigned long>(p.candidate_generation),
+          static_cast<unsigned long>(p.candidate_crc32), static_cast<unsigned>(p.status),
+          static_cast<unsigned>(p.neutral_status),
+          static_cast<unsigned long>(a.active_ram_generation),
+          a.active_is_neutral_ram ? "true" : "false",
+          static_cast<unsigned long>(a.active_neutral_fingerprint),
+          static_cast<unsigned long>(a.stored_generation));
+      if (size <= 0 || static_cast<std::size_t>(size) >= kResponseBytes)
+        return ESP_FAIL;
+      auto append = [&](const char* format, auto... args) noexcept {
+        if (size < 0 || static_cast<std::size_t>(size) >= kResponseBytes)
+          return false;
+        const int n = std::snprintf(response_ + size, kResponseBytes - size, format, args...);
+        if (n < 0 || static_cast<std::size_t>(n) >= kResponseBytes - size)
+          return false;
+        size += n;
+        return true;
+      };
+      const auto& context = a.owner;
+      if (!append(",\"owner\":{\"boot_id\":\"%llu\",\"configuration_generation\":\"%llu\","
+                  "\"endpoints\":[",
+                  static_cast<unsigned long long>(context.boot_id),
+                  static_cast<unsigned long long>(context.configuration_generation)))
+        return ESP_FAIL;
+      if (context.count > context.endpoints.size())
+        return ESP_FAIL;
+      for (std::size_t i = 0; i < context.count; ++i) {
+        const auto& e = context.endpoints[i];
+        if (!append("%s{\"endpoint\":%u,\"role\":%u,\"revision\":\"%llu\",\"lifecycle_generation\":"
+                    "\"%llu\",\"manual\":%s,\"requested_on\":%s,\"admitted\":%s}",
+                    i ? "," : "", static_cast<unsigned>(e.mode.endpoint),
+                    static_cast<unsigned>(e.role), static_cast<unsigned long long>(e.mode.revision),
+                    static_cast<unsigned long long>(e.mode.lifecycle_generation),
+                    e.mode.manual ? "true" : "false",
+                    e.mode.requested == output::BinaryOutputState::On ? "true" : "false",
+                    e.admitted ? "true" : "false"))
+          return ESP_FAIL;
+      }
+      if (!append("]}}"))
+        return ESP_FAIL;
+      if (size <= 0 || static_cast<std::size_t>(size) >= kResponseBytes ||
+          ownerObservation(this).admission != service ||
+          httpd_resp_set_type(&request, "application/json") != ESP_OK)
+        return ESP_FAIL;
+      if (r.status != IpoAdminStatus::Handled &&
+          httpd_resp_set_status(&request, "409 Conflict") != ESP_OK)
+        return ESP_FAIL;
+      return httpd_resp_send(&request, response_, size);
+    }
+    if (collected == OwnerOutputCollect::Rejected)
+      break;
+    const auto ticks = pdMS_TO_TICKS(20U);
+    vTaskDelay(ticks ? ticks : 1U);
+  }
+  owner_proof_.abandonProfile();
   return fail("503 Service Unavailable");
 }
 
@@ -293,6 +422,10 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
       httpd_resp_set_hdr(request, "Connection", "close") != ESP_OK)
     return ESP_FAIL;
   const std::string_view target(request->uri);
+  if (target == "/api/v1/owner/profile") {
+    (void)self.ownerProfileRequest(*request, service);
+    return ESP_FAIL;
+  }
   if (target == "/api/v1/owner/output") {
     (void)self.ownerOutputRequest(*request, service);
     return ESP_FAIL;

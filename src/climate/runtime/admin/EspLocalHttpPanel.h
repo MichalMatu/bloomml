@@ -15,6 +15,7 @@
 
 #include <array>
 #include <esp_http_server.h>
+#include <optional>
 
 namespace growbox::app::climate_io::runtime::admin {
 
@@ -59,6 +60,17 @@ public:
   const RuntimeOwnerCommandIngress& ownerIngress() const noexcept {
     return owner_proof_.ingress();
   }
+  bool bindProfileOwner(profile::IpoProfileActivationTransaction& transaction) noexcept {
+    if (task_ || profile_api_)
+      return false;
+    profile_api_.emplace(transaction, owner_proof_.sessions(), ownerObservation, this);
+    return true;
+  }
+  void serviceProfileOwner() noexcept {
+    if (profile_api_)
+      (void)owner_proof_.serviceProfile(
+          [&](const IpoAdminRequest& r) { return profile_api_->handle(r); });
+  }
   bool begin() noexcept;
   ServerStartResult start() noexcept;
   bool stop() noexcept;
@@ -76,6 +88,7 @@ private:
   static bool ownerEntropy(LocalSessionToken& token) noexcept;
   static LoginObservation ownerObservation(const void* panel) noexcept;
   esp_err_t ownerOutputRequest(httpd_req_t& request, std::uint64_t service) noexcept;
+  esp_err_t ownerProfileRequest(httpd_req_t& request, std::uint64_t service) noexcept;
   bool hostMatches(httpd_req_t& request) const noexcept;
   bool setupClient(httpd_req_t& request, bool require_origin) const noexcept;
   const NativeAdminAsset* findAsset(std::string_view target) const noexcept;
@@ -93,6 +106,8 @@ private:
   std::size_t count_{};
   static constexpr std::size_t kResponseBytes = 16384U;
   char* response_{};
+  char* profile_wire_{};
+  std::optional<IpoAdminApi> profile_api_{};
 };
 
 } // namespace growbox::app::climate_io::runtime::admin

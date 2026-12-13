@@ -65,6 +65,33 @@ public:
            lifecycle_executor_.active();
   }
 
+  bool canReconfigure() const noexcept {
+    return !transitionActive() && !async_active_;
+  }
+  bool reconfigure(const OutputPolicyConfig& policy,
+                   OutputSupervisorResolverConfig config) noexcept {
+    if (!canReconfigure() || lifecycle_.mode() != SupervisorMode::BootLocked ||
+        validateOutputPolicyConfig(policy) != OutputPolicyConfigStatus::Ok ||
+        config.count != policy.count || config.configured_empty != policy.configured_empty ||
+        state_store_.configuredCount() != policy.count || !state_store_.valid())
+      return false;
+    policy_ = policy;
+    resolver_config_ = config;
+    valid_ = lifecycle_.valid() && automation_control_.valid() && lifecycle_executor_.valid();
+    for (std::size_t i = 0; valid_ && i < policy_.count; ++i)
+      valid_ = state_store_.find(policy_.endpoints[i].endpoint) &&
+               findBinding(policy_.endpoints[i].endpoint);
+    raw_command_ = {};
+    async_request_ = {};
+    has_raw_result_ = false;
+    commissioning_ = socket_bound_ = commissioning_async_ = false;
+    last_raw_transport_ = {};
+    last_reported_relay_ = PhysicalOutputState::Unknown;
+    last_terminal_status_ =
+        valid_ ? OutputMaintenanceStatus::Ready : OutputMaintenanceStatus::Invalid;
+    return valid_;
+  }
+
   bool requestEnter() noexcept;
   bool requestExit() noexcept;
   bool requestRaw(OutputEndpointRole role, BinaryOutputState state,

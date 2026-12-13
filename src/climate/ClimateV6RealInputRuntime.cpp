@@ -28,6 +28,7 @@
 #include "LocalShellyDiagnosticTargets.h"
 #endif
 #include "climate/runtime/network/LocalShellyDiagnostic.h"
+#include "climate/runtime/profile/RuntimeNeutralActivationGate.h"
 #endif
 #ifdef BLOOMML_LAB_NATIVE_COMMISSIONING
 #include "climate/runtime/admin/NativeCommissioningMaterial.h"
@@ -98,13 +99,38 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   const bool storage_logger_ready =
       storage_enabled && storage_logger.begin(runtime_config::kFirmwareGitSha);
   auto& rf_diagnostics = io_owner.rfDiagnostics();
+#if defined(BLOOMML_LOCAL_HTTP) && !defined(BLOOMML_LAB_RF_SERVICE) &&                             \
+    !defined(BLOOMML_LAB_NATIVE_COMMISSIONING)
+  const bool rf_ready = io_owner.beginRf(true);
+#else
   const bool rf_ready = io_owner.beginRf();
+#endif
 
   // Only the compiled Mint graph is admitted; no external apply or new driver.
   static const ::growbox::ipo::Graph ipo_reference =
       ::growbox::ipo::makeCrowPanelMintReferenceGraph();
-  static const output::ConfiguredOutputEquipment equipment(
+#if defined(BLOOMML_LOCAL_HTTP) && !defined(BLOOMML_LAB_RF_SERVICE) &&                             \
+    !defined(BLOOMML_LAB_NATIVE_COMMISSIONING)
+  static const ::growbox::ipo::Inventory sensor_boot = [] {
+    auto inventory = static_cast<const ::growbox::ipo::Inventory&>(ipo_reference);
+    inventory.actuators = {};
+    inventory.actuator_count = 0U;
+    std::uint8_t count = 0U;
+    for (std::size_t i = 0; i < inventory.device_count; ++i) {
+      const auto& d = inventory.devices[i];
+      if (d.driver != ::growbox::ipo::Driver::Rf433BinarySocket)
+        inventory.devices[count++] = d;
+    }
+    for (std::size_t i = count; i < inventory.devices.size(); ++i)
+      inventory.devices[i] = {};
+    inventory.device_count = count;
+    return inventory;
+  }();
+  static output::ConfiguredOutputEquipment equipment(sensor_boot, {}, 0U);
+#else
+  static output::ConfiguredOutputEquipment equipment(
       ipo_reference, runtime::makeMintOutputAdapters(io_owner.rfOutputTransport()), 3U);
+#endif
   static runtime::RuntimePersistenceOwner persistence_owner(equipment);
   persistence_owner.initialize(nvs_ready);
   if (!persistence_owner.stateStoreReady()) {
@@ -130,6 +156,17 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   }
 
   output::AsyncMaintenanceTransport* commissioning_transport = nullptr;
+  output::AsyncMaintenanceTransport* normal_async = nullptr;
+#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
+#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DEFAULTS
+  static runtime::LocalShellyDiagnostic local_shelly(runtime::localShellyDiagnosticTargets());
+#else
+  static runtime::LocalShellyDiagnostic local_shelly({});
+#endif
+#if !defined(BLOOMML_LAB_RF_SERVICE) && !defined(BLOOMML_LAB_NATIVE_COMMISSIONING)
+  normal_async = &local_shelly.transport();
+#endif
+#endif
 #ifdef BLOOMML_LAB_NATIVE_COMMISSIONING
   static std::optional<runtime::ShellyCommissioningOwner> shelly_owner;
   if (commissioning && nvs_ready && persistence_owner.stateStoreReady() &&
@@ -141,7 +178,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
 #endif
   static runtime::RuntimeOutputOwner output_owner(
       equipment, execution_status, rf_diagnostics, persistence_owner.policy(),
-      persistence_owner.stateStore(), commissioning_transport);
+      persistence_owner.stateStore(), commissioning_transport, normal_async);
   const bool output_bindings_valid = output_owner.bindingsValid();
   if (!output_bindings_valid || persistence_owner.initResult().status ==
                                     output::OutputPersistenceCoordinatorStatus::InvalidPolicy) {
@@ -184,19 +221,20 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
       static_cast<unsigned long>(ipo_boot_store.stored ? ipo_boot_store.profile.generation : 0U));
 
   static runtime::RuntimeScheduleProfileOwner profile_owner;
-  // The owner exists in the firmware for truthful active-vs-stored
-  // diagnostics, but the gate intentionally denies physical activation.
-  // Do NOT replace it with a permissive gate without exact-SHA hardware
-  // qualification and a supervisor-controlled output interlock.
-  static runtime::profile::ClosedIpoActivationGate ipo_activation_gate;
-  static runtime::profile::IpoProfileActivationTransaction ipo_activation(
-      ipo_journal, profile_owner, ipo_boot_store, ipo_activation_gate);
   static runtime::RuntimeInputRegistry input_registry(ipo_reference, ble, scd41);
+#if defined(BLOOMML_LOCAL_HTTP) && !defined(BLOOMML_LAB_RF_SERVICE) &&                             \
+    !defined(BLOOMML_LAB_NATIVE_COMMISSIONING)
+  (void)input_registry.rebind(sensor_boot);
+#endif
   runtime::RuntimeInsideSource inside(input_registry, profile_owner);
   runtime::RuntimeNearbySource outside(input_registry, profile_owner);
   const bool schedule_profile_valid = profile_owner.valid();
   runtime::ConfiguredScheduleConfigSource schedule_config(profile_owner, equipment.capabilities());
   runtime::ConfiguredClockSource configured_clock(ipo_reference, clock);
+#if defined(BLOOMML_LOCAL_HTTP) && !defined(BLOOMML_LAB_RF_SERVICE) &&                             \
+    !defined(BLOOMML_LAB_NATIVE_COMMISSIONING)
+  (void)configured_clock.rebind(sensor_boot);
+#endif
   CompositeClimateSnapshotProvider composite(inside, outside, configured_clock, schedule_config);
   if (!schedule_profile_valid || !ipo_admission.matches_compiled_board) {
     ESP_LOGE(kTag, "IPO reference or schedule invalid; locking physical outputs");
@@ -229,6 +267,21 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
       runtime_config::kServiceConsoleEnabled && wifi_provisioning.begin();
 #endif
 
+#if defined(BLOOMML_LOCAL_SHELLY_DIAGNOSTIC) && defined(BLOOMML_WIFI_PROVISIONING)
+#if !defined(BLOOMML_LAB_RF_SERVICE) && !defined(BLOOMML_LAB_NATIVE_COMMISSIONING)
+  constexpr bool production_neutral_apply = true;
+#else
+  constexpr bool production_neutral_apply = false;
+#endif
+  static runtime::profile::RuntimeNeutralActivationGate ipo_activation_gate(
+      production_neutral_apply, output_owner, equipment, execution_status, input_registry,
+      configured_clock, schedule_config, local_shelly, wifi_provisioning);
+#else
+  static runtime::profile::ClosedIpoActivationGate ipo_activation_gate;
+#endif
+  static runtime::profile::IpoProfileActivationTransaction ipo_activation(
+      ipo_journal, profile_owner, ipo_boot_store, ipo_activation_gate);
+
   runtime::Stage28ServiceConsole service_console(
       {runtime_config::kServiceConsoleEnabled, runtime_config::kFirmwareGitSha,
        &execution_status.output_ready, &storage_logger, &runtime_timing,
@@ -246,11 +299,40 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   static runtime::RuntimeControlOwner control_owner;
   ClimateApplication application(control_owner.runtimeController(), composite,
                                  output_owner.supervisorSink());
+#if defined(BLOOMML_LOCAL_SHELLY_DIAGNOSTIC) && defined(BLOOMML_WIFI_PROVISIONING)
+  ipo_activation_gate.bindApplication(application);
+  if (production_neutral_apply) {
+    ipo_activation_gate.restoreShellyIdentities();
+    (void)ipo_activation.armStoredBootRestore(static_cast<std::uint64_t>(esp_timer_get_time()) /
+                                              1000U);
+    service_console.bindShellyEnrollment(
+        [](void* context, const runtime::ShellyReadOnlyTargets& targets,
+           std::uint64_t now) noexcept {
+          return static_cast<runtime::profile::RuntimeNeutralActivationGate*>(context)
+              ->enrollShelly(targets, now);
+        },
+        &ipo_activation_gate);
+  }
+  if (production_neutral_apply) {
+    ipo_activation_gate.bindRf(runtime::makeMintOutputAdapters(io_owner.rfOutputTransport()), 3U,
+                               rf_ready);
+    service_console.bindRfOffConfirmation(
+        [](void* context, std::uint32_t slot, std::uint64_t now) noexcept {
+          return static_cast<runtime::profile::RuntimeNeutralActivationGate*>(context)
+              ->confirmRfOff(slot, now);
+        },
+        &ipo_activation_gate);
+  }
+#endif
 
   const auto& boot_identity = runtime::bootIdentity(runtime_config::kFirmwareGitSha);
   const esp_reset_reason_t reset_reason =
       static_cast<esp_reset_reason_t>(boot_identity.reset_reason);
   runtime::configureStage28eLogging(boot_identity);
+#if defined(BLOOMML_LOCAL_SHELLY_DIAGNOSTIC) && defined(BLOOMML_WIFI_PROVISIONING)
+  if (production_neutral_apply)
+    ipo_activation_gate.bindBoot(boot_identity.boot_id);
+#endif
 
   display::DisplayTelemetryObserver* display_observer = nullptr;
   display::CrowPanelDisplayService* display_service = nullptr;
@@ -369,11 +451,6 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   static runtime::admin::CycleSnapshotMailbox cycle_observer(boot_identity.boot_id);
 #ifdef BLOOMML_LOCAL_HTTP
 #ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
-#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DEFAULTS
-  static runtime::LocalShellyDiagnostic local_shelly(runtime::localShellyDiagnosticTargets());
-#else
-  static runtime::LocalShellyDiagnostic local_shelly({});
-#endif
   service_console.bindLocalShellyDiagnostic(local_shelly);
   static runtime::admin::EspLocalHttpPanel local_panel(
       wifi_provisioning, cycle_observer, &local_shelly.meters(), &ble, &storage_logger);
@@ -394,6 +471,10 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
     service_console.bindLocalRfPanel(local_panel);
 #endif
   service_console.bindOwnerProofPanel(local_panel);
+#if defined(BLOOMML_LOCAL_SHELLY_DIAGNOSTIC) && defined(BLOOMML_WIFI_PROVISIONING)
+  if (production_neutral_apply)
+    (void)local_panel.bindProfileOwner(ipo_activation);
+#endif
   if (wifi_provisioning_ready && !local_panel.begin())
     ESP_LOGE(kTag, "Local HTTP panel task unavailable");
 #endif
@@ -445,6 +526,18 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
 #ifdef BLOOMML_LOCAL_HTTP
   services.support.last_ntp_sync_unix_s = &last_ntp_sync_unix_s;
   services.outputs.command_ingress = &local_panel.ownerIngress();
+#endif
+  services.outputs.normal_async = normal_async;
+#if defined(BLOOMML_LOCAL_SHELLY_DIAGNOSTIC) && defined(BLOOMML_WIFI_PROVISIONING)
+  if (production_neutral_apply) {
+    services.outputs.persistence_suspended = &ipo_activation_gate.persistenceSuspended();
+    services.outputs.admission = &ipo_activation_gate.admission();
+    services.outputs.admission_owner = &ipo_activation_gate;
+    services.outputs.refresh_admission = [](void* context, std::uint64_t now, bool safe) noexcept {
+      static_cast<runtime::profile::RuntimeNeutralActivationGate*>(context)->refreshAdmission(
+          ipo_activation.readback(), now, safe);
+    };
+  }
 #endif
   runtime::RealInputRuntimeCoordinator coordinator(services);
 #ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
@@ -539,7 +632,8 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
                   !runtime_config::kRf433RemoteCaptureEnabled);
     const auto rtc_now_ms = static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U;
     std::uint64_t network_utc_s{};
-    if (wifi_provisioning_ready && clock.available() && clock.successfulReadCount() != 0U &&
+    if (!execution_status.transport_available && !ipo_activation.readback().active_is_neutral_ram &&
+        wifi_provisioning_ready && clock.available() && clock.successfulReadCount() != 0U &&
         rtc_now_ms >= clock.lastSuccessfulReadMs() &&
         rtc_now_ms - clock.lastSuccessfulReadMs() <= runtime::kNetworkClockRtcMaxAgeMs &&
         wifi_provisioning.takeNetworkClock(rtc_now_ms, network_utc_s)) {
@@ -567,6 +661,9 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
       wifi_provisioning.completeNetworkClock();
     }
 #endif
+#ifdef BLOOMML_LOCAL_HTTP
+    local_panel.serviceProfileOwner();
+#endif
     coordinator.tick(loop_started_us);
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
     if (approval_selected) {
@@ -583,6 +680,11 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
 #ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
     if (wifi_provisioning_ready)
       local_shelly.tick(loop_started_us / 1000U, wifi_provisioning.readiness());
+#if defined(BLOOMML_WIFI_PROVISIONING)
+    if (production_neutral_apply)
+      (void)ipo_activation.serviceStoredBootRestore(
+          static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U);
+#endif
 #endif
 #ifdef BLOOMML_LAB_NATIVE_COMMISSIONING
     if (native_admin_ready && !clock_confirmed) {

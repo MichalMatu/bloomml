@@ -181,6 +181,11 @@ bool ClimateOutputSupervisorSink::executeCycle(const ::growbox::app::output::Con
   cycle.schedule = context_.schedule;
   cycle.manual = context_.manual;
   cycle.safety = context_.safety;
+  if (context_.async.safety_only) {
+    cycle.control = {};
+    cycle.manual = {};
+    cycle.schedule = {};
+  }
 
   if (!resolver_.resolve(cycle, state_store_, last_resolution_)) {
     last_resolution_ = {};
@@ -196,9 +201,10 @@ bool ClimateOutputSupervisorSink::executeCycle(const ::growbox::app::output::Con
   if (!reportTransportCompleted(last_report_))
     return true;
   if (last_async_.status != Status::Idle && last_async_.status != Status::Completed &&
-      last_async_.status != Status::Pending)
+      last_async_.status != Status::Pending && last_async_.status != Status::DeferredReadOnly)
     return true;
-  last_pending_ = last_async_.status == Status::Pending;
+  last_pending_ =
+      last_async_.status == Status::Pending || last_async_.status == Status::DeferredReadOnly;
   for (std::size_t i = 0U; i < last_resolution_.plan.size; ++i) {
     const auto endpoint = last_resolution_.plan.steps[i].endpoint;
     if (executor_.handlesAsync(endpoint) &&
@@ -333,7 +339,9 @@ bool ClimateOutputSupervisorSink::applyFailSafeOff(std::uint64_t monotonic_ms) n
   last_resolution_ = {};
   last_report_ = {};
   last_pending_ = false;
-  const bool cancelled_cleanly = cancelPending(monotonic_ms);
+  const bool safety_authorized = context_.async.safety_only;
+  const bool cancelled_cleanly =
+      (safety_authorized && safetyPending()) || cancelPending(monotonic_ms);
   if (!valid()) {
     return false;
   }
@@ -395,15 +403,23 @@ bool ClimateOutputSupervisorSink::applyFailSafeOff(std::uint64_t monotonic_ms) n
   }
   // Keep the existing synchronous containment path executable even if the
   // async channel is locked. No normal async admission during fail-safe.
-  ::growbox::app::output::AsyncSupervisorContext denied{};
+  ::growbox::app::output::AsyncSupervisorContext live{};
+  if (safety_authorized)
+    live = context_.async;
   ::growbox::app::output::AsyncSupervisorEvent event{};
-  if (!executor_.executeMixed(last_resolution_, monotonic_ms, denied, last_report_, event)) {
+  if (!executor_.executeMixed(last_resolution_, monotonic_ms, live, last_report_, event)) {
     last_report_ = {};
     return false;
   }
+  last_async_ = event;
   bool requires_async = false;
-  for (std::size_t i = 0U; i < last_resolution_.plan.size; ++i)
-    requires_async |= executor_.handlesAsync(last_resolution_.plan.steps[i].endpoint);
+  using Status = ::growbox::app::output::AsyncSupervisorStatus;
+  for (std::size_t i = 0U; i < last_resolution_.plan.size; ++i) {
+    const auto endpoint = last_resolution_.plan.steps[i].endpoint;
+    requires_async |= executor_.handlesAsync(endpoint) &&
+                      !(event.status == Status::Completed && event.command.endpoint == endpoint);
+  }
+  last_pending_ = event.status == Status::Pending || event.status == Status::DeferredReadOnly;
   return cancelled_cleanly && !requires_async && !executor_.asyncFaulted() &&
          reportTransportCompleted(last_report_);
 }

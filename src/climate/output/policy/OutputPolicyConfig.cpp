@@ -48,7 +48,7 @@ OutputPolicyConfigStatus validateOutputPolicyConfig(const OutputPolicyConfig& co
   if (config.version != kOutputPolicySchemaVersion) {
     return OutputPolicyConfigStatus::UnsupportedVersion;
   }
-  if (config.count == 0U || config.count > kOutputEndpointCapacity) {
+  if ((config.count == 0U) != config.configured_empty || config.count > kOutputEndpointCapacity) {
     return OutputPolicyConfigStatus::InvalidEndpointCount;
   }
   if (config.max_transition_failures == 0U ||

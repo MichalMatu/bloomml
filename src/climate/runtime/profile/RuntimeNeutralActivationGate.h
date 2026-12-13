@@ -1,0 +1,626 @@
+#pragma once
+#include "climate/application/ClimateApplication.h"
+#include "climate/input/ConfiguredClockSource.h"
+#include "climate/runtime/core/RealInputRuntimeComposition.h"
+#include "climate/runtime/core/RuntimeOutputAdmission.h"
+#include "climate/runtime/network/LocalShellyDiagnostic.h"
+#include "climate/runtime/network/RuntimeWifiProvisioningTask.h"
+#include "climate/runtime/profile/IpoProfileActivationTransaction.h"
+#include "climate/runtime/profile/RfPhysicalEnrollment.h"
+#include "climate/runtime/profile/ShellyIdentityStore.h"
+#include "climate/runtime/profile/ShellyRuntimeBindingApply.h"
+#include <esp_timer.h>
+
+namespace growbox::app::climate_io::runtime::profile {
+
+// Runs exclusively on the existing runtime owner. Trusted observation
+// identities originate from explicit physical enrollment, never compiled
+// diagnostic defaults or IP address alone. Authenticated profile Apply
+// selects the actuator roles; qualification and normal execution are separate.
+class RuntimeNeutralActivationGate final : public IpoActivationSafetyGate {
+public:
+  RuntimeNeutralActivationGate(bool enabled, RuntimeOutputOwner& owner,
+                               output::ConfiguredOutputEquipment& equipment,
+                               RuntimeExecutionStatus& execution, RuntimeInputRegistry& inputs,
+                               ConfiguredClockSource& clock,
+                               ConfiguredScheduleConfigSource& schedule,
+                               LocalShellyDiagnostic& shelly,
+                               const RuntimeWifiProvisioningTask& wifi) noexcept
+      : enabled_(enabled), owner_(owner), equipment_(equipment), execution_(execution),
+        inputs_(inputs), clock_(clock), schedule_(schedule), shelly_(shelly), wifi_(wifi) {}
+
+  void bindApplication(ClimateApplication& application) noexcept {
+    application_ = &application;
+  }
+  void bindRf(const output::ConfiguredOutputEquipment::Bindings& catalog, std::size_t count,
+              bool ready) noexcept {
+    if (!enabled_)
+      return;
+    (void)rf_.bind(catalog, count, ready);
+    owner_.transport().bindDispatchAdmission(admitSync, this);
+  }
+  void restoreShellyIdentities() noexcept {
+    if (!enabled_ || active_ || execution_.transport_available)
+      return;
+    ShellyReadOnlyTargets stored{};
+    if (identity_store_.load(stored) == ShellyIdentityStore::Result::Ok &&
+        (!stored.count || shelly_.requestTargets(stored)))
+      enrolled_shelly_ = stored;
+    // This restores only read-only observations. No Apply, no transport
+    // authority, no session and no physical state is reconstructed.
+  }
+  bool enrollShelly(const ShellyReadOnlyTargets& requested, std::uint64_t now) noexcept {
+    if (!enabled_ || !quiesced() || !shelly_.drained() || (requested.count && !requested.valid()))
+      return false;
+    const auto& catalog = shelly_.configuration();
+    const auto wifi = wifi_.readiness();
+    // Never withdraw identity from still configured physical endpoints.
+    for (std::size_t i = 0; i < catalog.targets.count; ++i)
+      if (catalog.targets.locations[i].channel.actuator &&
+          !ShellyIdentityStore::contains(requested, catalog.targets.locations[i]))
+        return false;
+    for (std::size_t i = 0; i < requested.count; ++i) {
+      const auto& target = requested.locations[i];
+      if (target.channel.actuator || !wifi.ready || !wifi.generation)
+        return false;
+      bool found = false;
+      for (std::size_t j = 0; j < catalog.targets.count; ++j) {
+        const auto& observed_target = catalog.targets.locations[j];
+        if (observed_target.ipv4 != target.ipv4 ||
+            !output::sameShellyChannel(observed_target.channel, target.channel))
+          continue;
+        output::ShellySwitchReadback read{};
+        std::uint64_t at{};
+        if (!shelly_.readObservation(catalog.endpoints[j], now, wifi, read, at) ||
+            !read.available || read.output ||
+            !output::sameShellyChannel(read.channel, target.channel))
+          return false;
+        found = true;
+      }
+      if (!found)
+        return false;
+    }
+    // Called only by the actual local physical owner after inspection of
+    // intended hardware. Meter readings alone are not authorization.
+    const auto result = identity_store_.save(requested);
+    if (result != ShellyIdentityStore::Result::Ok)
+      return false;
+    enrolled_shelly_ = requested;
+    return true;
+  }
+  bool confirmRfOff(std::uint32_t slot, std::uint64_t now) noexcept {
+    if (!enabled_ || active_ || quarantined_ || !owner_.canReconfigure(false) ||
+        !shelly_.drained() || owner_.supervisorSink().asynchronousPending())
+      return false;
+    return rf_.confirmOff(slot, now);
+  }
+  void bindBoot(std::uint64_t boot) noexcept {
+    if (!admission_.boot_id && boot)
+      admission_.boot_id = boot;
+    admission_.qualified = qualifies;
+    admission_.context = this;
+  }
+  const RuntimeOutputAdmission& admission() const noexcept {
+    return admission_;
+  }
+
+  // Serialized main owner, after safety evaluation. A verified neutral
+  // transaction is configuration truth only, not a grant to energize.
+  void refreshAdmission(const IpoProfileReadback& readback, std::uint64_t now,
+                        bool safe_start) noexcept {
+    last_safe_start_ = safe_start;
+    last_safety_check_ = now;
+    if (!enabled_ || !admission_.boot_id || quarantined_ || active_ ||
+        !readback.active_is_neutral_ram || !readback.active_ram_generation || !equipment_.valid() ||
+        !owner_.valid()) {
+      admission_.configuration_generation = 0U;
+      return;
+    }
+    const auto generation = readback.active_ram_generation;
+    if (admission_.configuration_generation != generation) {
+      // Only a new verified graph may establish fresh startup authority.
+      if (execution_.transport_available || execution_.output_ready)
+        return;
+      admission_.configuration_generation = generation;
+      started_generation_ = 0U;
+      admitted_station_ = 0U;
+    }
+    if (boot_resume_required_ || started_generation_ == generation ||
+        owner_.lifecycle().mode() != output::SupervisorMode::BootLocked || !safe_start ||
+        !shelly_.drained() || !application_)
+      return;
+    const auto wifi = wifi_.readiness();
+
+    const auto& policy = equipment_.policy();
+    if (!policy.count)
+      return;
+    bool needs_station = false;
+    for (std::size_t i = 0; i < policy.count; ++i) {
+      const auto endpoint = policy.endpoints[i].endpoint;
+      const auto* route = equipment_.route(endpoint);
+      output::ShellySwitchReadback status{};
+      std::uint64_t observed{};
+      if (route && route->driver == ::growbox::ipo::Driver::Rf433BinarySocket) {
+        if (!rf_.offConfirmed(*route, now))
+          return;
+        continue;
+      }
+      needs_station = true;
+      if (!wifi.ready || !wifi.generation || !route ||
+          route->driver != ::growbox::ipo::Driver::ShellySwitchMeter ||
+          !shelly_.explicitlyObserved() || !shelly_.started() ||
+          !shelly_.transport().admitsSupervisor(endpoint) || !pinnedShellyRoute(endpoint) ||
+          !shelly_.readObservation(endpoint, now, wifi, status, observed) || !status.available ||
+          status.output || !shelly_.transport().hasFreshEvidence(endpoint, now))
+        return;
+    }
+    admitted_station_ = needs_station ? wifi.generation : 0U;
+    started_generation_ = generation;
+    // Reset observation-only process fault latch once for this newly
+    // qualified generation. Never clear a genuine supervisor fault.
+    application_->reset();
+    execution_.transport_available = true;
+    execution_.output_ready = false;
+  }
+  void restoredAtBoot() noexcept override {
+    boot_resume_required_ = true;
+  }
+  bool requestQuiesce(bool pause) noexcept override {
+    if (!enabled_ || active_ || quarantined_ || !application_ ||
+        owner_.lifecycle().maintenanceOnly() || !owner_.valid())
+      return false;
+    const auto now = nowMs();
+    const auto mode = owner_.lifecycle().mode();
+    if (boot_resume_required_ && mode == output::SupervisorMode::BootLocked &&
+        !execution_.transport_available) {
+      if (pause)
+        return true;
+      // Accept a resume request, not a physical write. The next fresh
+      // admission pass still verifies the newly restored configuration.
+      if (!safeToChange(now) && !equipment_.policy().configured_empty)
+        return false;
+      boot_resume_required_ = false;
+      return true;
+    }
+    if (pause && mode == output::SupervisorMode::BootLocked && !execution_.transport_available) {
+      boot_resume_required_ = true;
+      return true;
+    }
+    if (!execution_.transport_available || !safeToChange(now) ||
+        owner_.runtimeLifecycle().transitionActive() ||
+        owner_.automationControl().transitionActive() ||
+        owner_.maintenanceControl().transitionActive() || owner_.lifecycleExecutor().active() ||
+        owner_.supervisorSink().asynchronousPending() || !shelly_.drained())
+      return false;
+    if (pause && mode == output::SupervisorMode::Disabled)
+      return true;
+    if (!pause && mode == output::SupervisorMode::Automatic)
+      return true;
+    if (!pause && mode != output::SupervisorMode::Disabled)
+      return false;
+    if (pause && mode != output::SupervisorMode::Automatic)
+      return false;
+    return owner_.automationControl().requestEnabled(!pause);
+  }
+  ProfileOwnerContext ownerContext() const noexcept override {
+    ProfileOwnerContext result{};
+    if (!enabled_ || active_ || quarantined_ || !owner_.valid() || !admission_.boot_id ||
+        !admission_.configuration_generation)
+      return result;
+    result.boot_id = admission_.boot_id;
+    result.configuration_generation = admission_.configuration_generation;
+    const auto now = nowMs();
+    const auto& policy = equipment_.policy();
+    for (std::size_t i = 0; i < policy.count; ++i) {
+      const auto& endpoint = policy.endpoints[i];
+      auto& row = result.endpoints[result.count++];
+      row.mode = owner_.manualControl().endpointMode(endpoint.endpoint);
+      row.role = endpoint.role;
+      row.admitted = row.mode.valid && execution_.output_ready &&
+                     owner_.lifecycle().mode() == output::SupervisorMode::Automatic &&
+                     admission_.permits(endpoint.endpoint, now) &&
+                     (equipment_.route(endpoint.endpoint) &&
+                      (equipment_.route(endpoint.endpoint)->driver ==
+                           ::growbox::ipo::Driver::Rf433BinarySocket ||
+                       shelly_.transport().hasFreshEvidence(endpoint.endpoint, now)));
+    }
+    return result;
+  }
+  bool quiesced() const noexcept override {
+    if (!enabled_ || active_ || quarantined_ || !owner_.canReconfigure(false) || !shelly_.drained())
+      return false;
+    if (equipment_.policy().configured_empty && !execution_.transport_available)
+      return owner_.lifecycle().mode() == output::SupervisorMode::BootLocked;
+    if (!safeToChange(nowMs()))
+      return false;
+    if (!execution_.transport_available)
+      return owner_.lifecycle().mode() == output::SupervisorMode::BootLocked &&
+             oldOutputsOff(nowMs());
+    return owner_.lifecycle().mode() == output::SupervisorMode::Disabled && oldOutputsOff(nowMs());
+  }
+  bool neutralRamSupported() const noexcept override {
+    return enabled_;
+  }
+  const bool& persistenceSuspended() const noexcept {
+    return persistence_suspended_;
+  }
+
+  bool begin(const DurableIpoProfile& candidate) noexcept override {
+    if (!enabled_ || active_ || quarantined_ || !application_ || !quiesced())
+      return false;
+    NeutralClimateProfile draft{};
+    if (!restoreNeutralDraft(candidate, draft) || !supportedInputs(draft.inventory))
+      return false;
+    const auto wifi = wifi_.readiness();
+
+    const auto now = nowMs();
+    auto catalog = shelly_.configuration();
+    if (catalog.targets.count && !catalog.valid())
+      return false;
+    // Every selected actuator must correlate to an enrolled physical channel.
+    // The operator's authenticated Apply is explicit selection, not automatic
+    // promotion of all observed channels. RF needs its own actual enrollment.
+    const auto plan = ::growbox::ipo::buildOutputPlan(draft.inventory);
+    if (!plan.valid())
+      return false;
+    bool needs_station = false;
+    for (std::size_t i = 0; i < plan.count; ++i)
+      needs_station |= plan.entries[i].driver == ::growbox::ipo::Driver::ShellySwitchMeter;
+    for (std::size_t i = 0; i < catalog.targets.count; ++i)
+      needs_station |= catalog.targets.locations[i].channel.actuator;
+    if (needs_station && (!wifi.ready || !wifi.generation))
+      return false;
+    for (std::size_t i = 0U; i < catalog.targets.count; ++i)
+      catalog.targets.locations[i].channel.actuator = false;
+    for (std::size_t i = 0U; i < plan.count; ++i) {
+      const auto& item = plan.entries[i];
+      if (item.driver == ::growbox::ipo::Driver::Rf433BinarySocket) {
+        const auto* route = rf_.byLocator(item.physical_locator);
+        if (!route || !rf_.offConfirmed(*route, now))
+          return false;
+        continue;
+      }
+      if (item.driver != ::growbox::ipo::Driver::ShellySwitchMeter || !shelly_.explicitlyObserved())
+        return false;
+      ::growbox::ipo::ShellyLocator locator{};
+      if (!::growbox::ipo::decodeShellyLocator(item.physical_locator, locator))
+        return false;
+      bool found = false;
+      for (std::size_t j = 0U; j < catalog.targets.count; ++j) {
+        auto& target = catalog.targets.locations[j];
+        if (target.ipv4 != locator.ipv4 || target.channel.component != locator.component)
+          continue;
+        if (!ShellyIdentityStore::contains(enrolled_shelly_, target))
+          return false;
+        output::ShellySwitchReadback observation{};
+        std::uint64_t observed{};
+        if (!shelly_.readObservation(catalog.endpoints[j], now, wifi, observation, observed) ||
+            !observation.available ||
+            !output::sameShellyChannel(target.channel, observation.channel) || observation.output)
+          return false;
+        target.channel.actuator = true;
+        found = true;
+      }
+      if (!found)
+        return false;
+    }
+    // Never discard an existing active actuator while its actual relay
+    // state is ON/unknown. No power reading is treated as isolation.
+    const auto& old_worker = shelly_.configuration();
+    for (std::size_t i = 0U; i < old_worker.targets.count; ++i) {
+      if (!old_worker.targets.locations[i].channel.actuator)
+        continue;
+      output::ShellySwitchReadback observed{};
+      std::uint64_t observed_at{};
+      if (!shelly_.readObservation(old_worker.endpoints[i], now, wifi, observed, observed_at) ||
+          observed.output)
+        return false;
+    }
+    std::size_t rf_count{};
+    const auto rf_catalog = rf_.catalog(rf_count);
+    const auto prepared =
+        prepareRuntimeEquipment(draft, rf_catalog, rf_count, catalog, async_route_);
+    if (!prepared.valid())
+      return false;
+    pending_ = prepared;
+    // Retain unselected enrolled channels as meter-only observations.
+    // They never appear as an executable equipment endpoint.
+    pending_.shelly = prepared.shelly;
+    for (std::size_t i = 0; i < catalog.targets.count; ++i) {
+      const auto& item = catalog.targets.locations[i];
+      if (item.channel.actuator)
+        continue;
+      auto& target = pending_.shelly;
+      if (target.targets.count >= target.targets.locations.size())
+        return false;
+      const auto j = target.targets.count++;
+      target.targets.locations[j] = item;
+      target.endpoints[j] = catalog.endpoints[i];
+    }
+    if (pending_.shelly.targets.count && !pending_.shelly.valid())
+      return false;
+    previous_equipment_ = equipment_;
+    previous_inventory_ = inputs_.inventory();
+    previous_worker_ = old_worker;
+    previous_temperature_ = schedule_.temperatureEnabled();
+    previous_humidity_ = schedule_.humidityEnabled();
+    previous_persistence_ = persistence_suspended_;
+    station_ = needs_station ? wifi.generation : 0U;
+    previous_transport_ = execution_.transport_available;
+    execution_.transport_available = false;
+    execution_.output_ready = false;
+    active_ = true;
+    equipment_changed_ = worker_changed_ = inputs_changed_ = false;
+    return true;
+  }
+
+  bool stillSafe() noexcept override {
+    const auto wifi = wifi_.readiness();
+    return active_ && !quarantined_ && (!station_ || (wifi.ready && wifi.generation == station_)) &&
+           !execution_.transport_available && !execution_.output_ready && owner_.canReconfigure() &&
+           shelly_.drained() && previous_equipment_ &&
+           (previous_equipment_->policy().configured_empty || safeToChange(nowMs()));
+  }
+
+  bool applyNeutral(const DurableIpoProfile& candidate) noexcept override {
+    if (!stillSafe() || !pending_.valid())
+      return false;
+    NeutralClimateProfile draft{};
+    if (!restoreNeutralDraft(candidate, draft))
+      return false;
+    persistence_suspended_ = true;
+    if (!owner_.replaceQuiesced(*pending_.equipment))
+      return false;
+    equipment_changed_ = true;
+    if (!shelly_.replaceConfiguration(pending_.shelly))
+      return false;
+    worker_changed_ = true;
+    inventory_ = draft.inventory;
+    inputs_changed_ = true;
+    if (!inputs_.rebind(inventory_) || !clock_.rebind(inventory_))
+      return false;
+    schedule_.replaceCapabilities(equipment_.capabilities());
+    schedule_.replaceGoals(draft.temperature_enabled, draft.humidity_enabled);
+    application_->reset();
+    return matchesNeutral(candidate);
+  }
+
+  bool matchesNeutral(const DurableIpoProfile& candidate) const noexcept override {
+    if (quarantined_ || !equipment_.valid() || !owner_.valid())
+      return false;
+    NeutralClimateProfile actual{};
+    actual.inventory = inputs_.inventory();
+    actual.schedule = candidate.schedule; // transaction verifies actual schedule separately
+    actual.temperature_enabled = schedule_.temperatureEnabled();
+    actual.humidity_enabled = schedule_.humidityEnabled();
+    DurableIpoProfile record{};
+    EncodedIpoProfile a{}, b{};
+    if (!makeNeutralDraftRecord(actual, candidate.generation, record) ||
+        encodeIpoProfile(record, a) != IpoProfileCodecStatus::Ok ||
+        encodeIpoProfile(candidate, b) != IpoProfileCodecStatus::Ok || a.size != b.size ||
+        std::memcmp(a.bytes.data(), b.bytes.data(), a.size) != 0)
+      return false;
+    const auto plan = ::growbox::ipo::buildOutputPlan(actual.inventory);
+    if (!plan.valid() || plan.count != equipment_.policy().count)
+      return false;
+    const auto& worker = shelly_.configuration();
+    for (std::size_t i = 0U; i < plan.count; ++i) {
+      const auto& entry = plan.entries[i];
+      bool found = false;
+      for (std::size_t j = 0U; j < equipment_.policy().count; ++j) {
+        const auto ep = equipment_.policy().endpoints[j].endpoint;
+        const auto* installed = equipment_.configured(ep);
+        if (!installed || installed->role != entry.role ||
+            installed->physical_locator != entry.physical_locator ||
+            installed->driver != entry.driver || installed->min_on_ms != entry.min_on_ms ||
+            installed->min_off_ms != entry.min_off_ms)
+          continue;
+        if (entry.driver == ::growbox::ipo::Driver::Rf433BinarySocket) {
+          const auto* route = equipment_.route(ep);
+          found = route && rf_.enrolled(*route);
+          if (found)
+            break;
+          continue;
+        }
+        ::growbox::ipo::ShellyLocator locator{};
+        if (!::growbox::ipo::decodeShellyLocator(entry.physical_locator, locator))
+          return false;
+        for (std::size_t k = 0U; k < worker.targets.count; ++k)
+          if (worker.endpoints[k] == ep && worker.targets.locations[k].channel.actuator &&
+              worker.targets.locations[k].ipv4 == locator.ipv4 &&
+              worker.targets.locations[k].channel.component == locator.component &&
+              ShellyIdentityStore::contains(enrolled_shelly_, worker.targets.locations[k]))
+            found = true;
+      }
+      if (!found)
+        return false;
+    }
+    const auto& a_cap = equipment_.capabilities();
+    const auto& b_cap = schedule_.capabilities();
+    return a_cap.heater == b_cap.heater && a_cap.cooler == b_cap.cooler &&
+           a_cap.exhaust_fan == b_cap.exhaust_fan && a_cap.humidifier == b_cap.humidifier &&
+           a_cap.dehumidifier == b_cap.dehumidifier && a_cap.co2_doser == b_cap.co2_doser;
+  }
+
+  bool restoreNeutral() noexcept override {
+    if (!active_ || !previous_equipment_ || !stillSafe())
+      return false;
+    if (worker_changed_ && !shelly_.replaceConfiguration(previous_worker_))
+      return false;
+    if (equipment_changed_ && !owner_.replaceQuiesced(*previous_equipment_))
+      return false;
+    if (inputs_changed_) {
+      inventory_ = previous_inventory_;
+      if (!inputs_.rebind(inventory_) || !clock_.rebind(inventory_))
+        return false;
+    }
+    schedule_.replaceCapabilities(equipment_.capabilities());
+    schedule_.replaceGoals(previous_temperature_, previous_humidity_);
+    // Recreated output state must never be written to the legacy journal.
+    persistence_suspended_ = previous_persistence_ || equipment_changed_;
+    // A rollback may restore the old configuration without changing the
+    // schedule generation. Invalidate prior startup authorization anyway.
+    if (equipment_changed_ || worker_changed_ || inputs_changed_) {
+      started_generation_ = 0U;
+      admitted_station_ = 0U;
+      boot_resume_required_ = true;
+    }
+    application_->reset();
+    return owner_.valid() && equipment_.valid();
+  }
+  void emergencyLock() noexcept override {
+    quarantined_ = true;
+    execution_.transport_available = execution_.output_ready = false;
+    (void)owner_.lifecycle().apply(output::OutputLifecycleCommand::EnterFault);
+  }
+  void end() noexcept override {
+    // If the transaction ended before mutation, restore the previous
+    // disabled graph's safety authority. Never silently rearm automation.
+    if (active_ && previous_transport_ && !equipment_changed_ && !worker_changed_ &&
+        !inputs_changed_ && !quarantined_ && owner_.valid() &&
+        owner_.lifecycle().mode() == output::SupervisorMode::Disabled) {
+      execution_.transport_available = true;
+      execution_.output_ready = false;
+    }
+    previous_transport_ = false;
+    active_ = false;
+    pending_ = {};
+    previous_equipment_.reset();
+  }
+
+private:
+  bool safeToChange(std::uint64_t now) const noexcept {
+    return last_safe_start_ && now >= last_safety_check_ && now - last_safety_check_ <= 2000U;
+  }
+  bool oldOutputsOff(std::uint64_t now) const noexcept {
+    const auto wifi = wifi_.readiness();
+
+    const auto& config = shelly_.configuration();
+    const auto& policy = equipment_.policy();
+    for (std::size_t i = 0; i < policy.count; ++i) {
+      const auto endpoint = policy.endpoints[i].endpoint;
+      const auto* route = equipment_.route(endpoint);
+      if (route && route->driver == ::growbox::ipo::Driver::Rf433BinarySocket) {
+        if (!rf_.offConfirmed(*route, now))
+          return false;
+        continue;
+      }
+      if (!wifi.ready || !wifi.generation)
+        return false;
+      bool found = false;
+      for (std::size_t j = 0; j < config.targets.count; ++j) {
+        if (config.endpoints[j] != endpoint || !config.targets.locations[j].channel.actuator)
+          continue;
+        output::ShellySwitchReadback status{};
+        std::uint64_t observed{};
+        if (!shelly_.readObservation(endpoint, now, wifi, status, observed) || !status.available ||
+            status.output ||
+            !output::sameShellyChannel(config.targets.locations[j].channel, status.channel))
+          return false;
+        found = true;
+      }
+      if (!found)
+        return false;
+    }
+    return true;
+  }
+  static bool admitSync(void* context, const output::OutputCommand& command) noexcept {
+    auto& self = *static_cast<RuntimeNeutralActivationGate*>(context);
+    const auto* route = self.equipment_.route(command.endpoint);
+    return route && route->driver == ::growbox::ipo::Driver::Rf433BinarySocket &&
+           self.admission_.permits(command.endpoint, nowMs()) && self.rf_.beforeSend(*route);
+  }
+  static bool qualifies(const void* context, output::OutputEndpointId endpoint,
+                        std::uint64_t generation, std::uint64_t) noexcept {
+    const auto& self = *static_cast<const RuntimeNeutralActivationGate*>(context);
+    if (!self.enabled_ || self.quarantined_ || self.active_ ||
+        self.started_generation_ != generation ||
+        self.admission_.configuration_generation != generation ||
+        !self.execution_.transport_available || !self.owner_.valid())
+      return false;
+    const auto* route = self.equipment_.route(endpoint);
+    if (!route)
+      return false;
+    if (route->driver == ::growbox::ipo::Driver::Rf433BinarySocket)
+      return self.rf_.enrolled(*route);
+    if (route->driver != ::growbox::ipo::Driver::ShellySwitchMeter)
+      return false;
+    const auto wifi = self.wifi_.readiness();
+    if (!wifi.ready || !self.admitted_station_ || wifi.generation != self.admitted_station_)
+      return false;
+    return self.pinnedShellyRoute(endpoint);
+  }
+  bool pinnedShellyRoute(output::OutputEndpointId endpoint) const noexcept {
+    const auto* route = equipment_.route(endpoint);
+    if (!route || route->driver != ::growbox::ipo::Driver::ShellySwitchMeter)
+      return false;
+    const auto& config = shelly_.configuration();
+    ::growbox::ipo::ShellyLocator locator{};
+    if (!::growbox::ipo::decodeShellyLocator(route->locator, locator))
+      return false;
+    for (std::size_t i = 0; i < config.targets.count; ++i) {
+      const auto& target = config.targets.locations[i];
+      if (config.endpoints[i] == endpoint && target.channel.actuator &&
+          target.ipv4 == locator.ipv4 && target.channel.component == locator.component &&
+          ShellyIdentityStore::contains(enrolled_shelly_, target))
+        return true;
+    }
+    return false;
+  }
+  static std::uint64_t nowMs() noexcept {
+    return static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U;
+  }
+  static bool supportedInputs(const ::growbox::ipo::Inventory& inventory) noexcept {
+    using ::growbox::ipo::Driver;
+    for (std::size_t i = 0U; i < inventory.device_count; ++i) {
+      const auto& d = inventory.devices[i];
+      if (!d.enabled)
+        continue;
+      if ((d.driver == Driver::Tp357 && d.physical_locator == 1U) ||
+          (d.driver == Driver::Xiaomi && d.physical_locator == 2U) ||
+          (d.driver == Driver::Scd41 && d.physical_locator == 0x62U) ||
+          (d.driver == Driver::Ds3231 && d.physical_locator == 0x68U) ||
+          d.driver == Driver::ShellySwitchMeter || d.driver == Driver::ShellyMeter ||
+          d.driver == Driver::Rf433BinarySocket)
+        continue;
+      return false;
+    }
+    // Meter data is not yet a configured process input. Do not claim a
+    // signal role is executable merely because its device can be observed.
+    for (std::size_t i = 0U; i < inventory.signal_count; ++i) {
+      const auto* device = ::growbox::ipo::findDevice(inventory, inventory.signals[i].device_id);
+      if (!device || device->driver == Driver::ShellyMeter ||
+          device->driver == Driver::ShellySwitchMeter)
+        return false;
+    }
+    return true;
+  }
+  bool enabled_{};
+  RuntimeOutputOwner& owner_;
+  output::ConfiguredOutputEquipment& equipment_;
+  RuntimeExecutionStatus& execution_;
+  RuntimeInputRegistry& inputs_;
+  ConfiguredClockSource& clock_;
+  ConfiguredScheduleConfigSource& schedule_;
+  LocalShellyDiagnostic& shelly_;
+  const RuntimeWifiProvisioningTask& wifi_;
+  ClimateApplication* application_{};
+  AsyncOnlyOutputRoute async_route_{};
+  RfPhysicalEnrollment rf_{};
+  ShellyIdentityStore identity_store_{};
+  ShellyReadOnlyTargets enrolled_shelly_{};
+  ::growbox::ipo::Inventory inventory_{}, previous_inventory_{};
+  RuntimeEquipmentCandidate pending_{};
+  std::optional<output::ConfiguredOutputEquipment> previous_equipment_{};
+  ShellyCommissioningConfig previous_worker_{};
+  RuntimeOutputAdmission admission_{};
+  std::uint64_t started_generation_{};
+  std::uint64_t last_safety_check_{};
+  bool last_safe_start_{}, previous_transport_{}, boot_resume_required_{};
+  std::uint32_t admitted_station_{};
+  std::uint32_t station_{};
+  bool active_{}, quarantined_{}, persistence_suspended_{};
+  bool previous_temperature_{}, previous_humidity_{}, previous_persistence_{};
+  bool equipment_changed_{}, worker_changed_{}, inputs_changed_{};
+};
+} // namespace growbox::app::climate_io::runtime::profile

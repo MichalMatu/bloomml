@@ -23,7 +23,9 @@ OutputLifecycleExecutor::OutputLifecycleExecutor(const OutputPolicyConfig& polic
 bool OutputLifecycleExecutor::validateComposition() const noexcept {
   if (validateOutputPolicyConfig(policy_) != OutputPolicyConfigStatus::Ok || !lifecycle_.valid() ||
       !state_store_.valid() || resolver_config_.count != policy_.count ||
-      resolver_config_.count == 0U || resolver_config_.count > kOutputEndpointCapacity) {
+      resolver_config_.configured_empty != policy_.configured_empty ||
+      state_store_.configuredCount() != policy_.count ||
+      resolver_config_.count > kOutputEndpointCapacity) {
     return false;
   }
 
@@ -236,6 +238,7 @@ void OutputLifecycleExecutor::cancelAsync(std::uint64_t now) noexcept {
 }
 
 void OutputLifecycleExecutor::advanceStep() noexcept {
+  read_waiting_ = false;
   ++cursor_;
   while (cursor_ < policy_.count && !steps_[cursor_].present)
     ++cursor_;
@@ -296,6 +299,32 @@ void OutputLifecycleExecutor::serviceAsync(PendingStep& step, std::uint64_t now)
     failAsyncStep(now);
     return;
   }
+  if (!admitted && asynchronous_->readOnlyBusy() &&
+      asynchronous_->admitsLifecycle(step.command.endpoint) && async_context_set_ &&
+      async_context_ms_ == now && async_context_.configuration_generation &&
+      async_context_.lifecycle_generation == plan_generation_ &&
+      async_context_.lifecycle_generation == lifecycle_.generation() &&
+      async_context_.mode == lifecycle_.mode()) {
+    const AsyncSupervisorAdmission* waiting = nullptr;
+    for (const auto& entry : async_context_.endpoints) {
+      if (entry.endpoint != step.command.endpoint)
+        continue;
+      if (waiting) {
+        waiting = nullptr;
+        break;
+      }
+      waiting = &entry;
+    }
+    if (waiting && waiting->read_only_wait) {
+      if (!read_waiting_) {
+        read_waiting_ = true;
+        read_wait_started_ = now;
+      }
+      if (now >= read_wait_started_ && now - read_wait_started_ < 15000U)
+        return;
+    }
+  }
+  read_waiting_ = false;
   auto command = step.command;
   command.due_ms = now; // reservation timestamp, not an old plan delay
   const auto budget = asynchronous_->transactionBudgetMs();
@@ -351,6 +380,7 @@ bool OutputLifecycleExecutor::beginFaultContainment(std::uint64_t monotonic_ms) 
     return false;
   }
 
+  read_waiting_ = false;
   const auto transition = lifecycle_.apply(OutputLifecycleCommand::EnterFault);
   if (lifecycle_.mode() != SupervisorMode::FaultLocked) {
     active_ = false;
@@ -390,6 +420,7 @@ bool OutputLifecycleExecutor::start(const OutputLifecycleTransitionReport& trans
     return false;
   }
 
+  read_waiting_ = false;
   schedule_snapshot_ = schedule;
   event_ = transition.policy_event;
   plan_generation_ = transition.generation;

@@ -201,6 +201,75 @@ describe("native-admin local read-only bridge", () => {
     })
     expect(large.res.statusCode).toBe(502)
   })
+  it("keeps owner routes disabled unless explicitly enabled", async () => {
+    const r = await run("/api/v1/owner/profile", { method: "POST" })
+    expect(r.res.statusCode).toBe(403)
+    expect(r.upstream).not.toHaveBeenCalled()
+  })
+  it("forwards only a bounded same-origin binary owner request when opted in", async () => {
+    const path = "/api/v1/owner/profile"
+    const bytes = Buffer.alloc(96, 7)
+    for (const scenario of [
+      "valid",
+      "origin",
+      "type",
+      "length",
+      "transfer",
+      "remote",
+    ]) {
+      const headers = {
+        origin:
+          scenario === "origin"
+            ? "http://localhost:9000"
+            : "http://localhost:5174",
+        "content-type":
+          scenario === "type" ? "application/json" : "application/octet-stream",
+        "content-length":
+          scenario === "length" ? "33000" : String(bytes.length),
+        "transfer-encoding": scenario === "transfer" ? "chunked" : undefined,
+        authorization: "must-not-forward",
+        cookie: "must-not-forward",
+      }
+      const r = request(
+        path,
+        "POST",
+        headers,
+        scenario === "remote" ? "192.168.1.20" : "127.0.0.1"
+      )
+      Object.defineProperty(r.req, Symbol.asyncIterator, {
+        value: async function* () {
+          yield bytes
+        },
+      })
+      const upstream = vi.fn<typeof fetch>()
+      upstream.mockResolvedValue(Response.json({ status: 3 }))
+      await readonlyControllerMiddleware("http://192.168.1.10", upstream, true)(
+        r.req,
+        r.res as unknown as ServerResponse,
+        r.next
+      )
+      if (scenario !== "valid") {
+        expect(r.res.statusCode).toBe(403)
+        expect(upstream).not.toHaveBeenCalled()
+      } else {
+        expect(r.res.statusCode).toBe(200)
+        expect(upstream).toHaveBeenCalledOnce()
+        expect(upstream).toHaveBeenCalledWith(
+          "http://192.168.1.10" + path,
+          expect.objectContaining({
+            method: "POST",
+            headers: {
+              "Content-Type": "application/octet-stream",
+              Accept: "application/json",
+            },
+            body: bytes,
+            credentials: "omit",
+            redirect: "error",
+          })
+        )
+      }
+    }
+  })
   it("does not intercept assets", async () => {
     const r = await run("/native-admin.html")
     expect(r.next).toHaveBeenCalledOnce()

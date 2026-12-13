@@ -21,10 +21,10 @@ void OutputStateStore::clearAll() noexcept {
 }
 
 bool OutputStateStore::configure(
-    const std::array<OutputEndpointId, kOutputEndpointCapacity>& endpoints,
-    std::size_t count) noexcept {
+    const std::array<OutputEndpointId, kOutputEndpointCapacity>& endpoints, std::size_t count,
+    bool configured_empty) noexcept {
   clearAll();
-  if (count == 0U || count > kOutputEndpointCapacity) {
+  if ((count == 0U) != configured_empty || count > kOutputEndpointCapacity) {
     return false;
   }
 

@@ -319,6 +319,15 @@ void testShellyMaintenanceAdapter() {
   for (auto endpoint : config.endpoints)
     assert(sweep.read(endpoint, 1012U, wifi, observed));
   assert(!sweep.startPass(1012U, wifi));
+  sweep_port.expected_deadline = 11013U;
+  assert(sweep.startPass(1013U, wifi, true));
+  std::uint64_t observed_ms{};
+  assert(!sweep.read(config.endpoints[1], 1013U, wifi, observed));
+  assert(sweep.readObservation(config.endpoints[1], 1013U, wifi, observed, observed_ms));
+  assert(observed_ms == 1002U && sweep_port.writes == 0U);
+  assert(!sweep.readObservation(config.endpoints[0], 1013U, wifi, observed, observed_ms));
+  sweep.revoke();
+  assert(!sweep.readObservation(config.endpoints[1], 1013U, wifi, observed, observed_ms));
 
   FakePort shared;
   o::ShellyMaintenanceAdapter multi(bindings, bindings.size(), shared);

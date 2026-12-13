@@ -3,6 +3,7 @@
 #include "climate/runtime/network/LocalWifiPersistenceDecision.h"
 #include "climate/runtime/profile/IpoProfileNvsJournal.h"
 #include "climate/runtime/profile/IpoProfileReadback.h"
+#include "climate/runtime/profile/ShellyIdentityStore.h"
 #include "climate/runtime/schedule/RuntimeScheduleProfile.h"
 #include "nvs.h"
 
@@ -496,6 +497,46 @@ static void testWifiWriteVerification() {
 #include "product_integration_cases.h"
 #endif
 
+void testPhysicalIdentityStore() {
+  using Store = profile::ShellyIdentityStore;
+  using Result = Store::Result;
+  reset();
+  profile::IpoProfileNvsJournal journal;
+  seededGeneration1(journal);
+  const auto baseline = persistent;
+  Store store;
+  runtime::ShellyReadOnlyTargets a{}, actual{};
+  assert(store.load(actual) == Result::Missing);
+  a.count = 1U;
+  a.locations[0] = {{192, 168, 1, 20}, {{2, 1, 2, 3, 4, 5}, 4, 2, false}};
+  assert(store.save(a) == Result::Ok);
+  const auto commits = commit_counter;
+  assert(store.save(a) == Result::Ok && commit_counter == commits);
+  reboot();
+  assert(store.load(actual) == Result::Ok && actual.count == 1U);
+  assert(Store::contains(actual, a.locations[0]) && !actual.locations[0].channel.actuator);
+  auto replacement = a;
+  replacement.locations[0].channel.mac[5] = 6U;
+  assert(!Store::contains(actual, replacement.locations[0]));
+  auto forbidden = a;
+  forbidden.locations[0].channel.actuator = true;
+  assert(store.save(forbidden) == Result::Invalid);
+  failCommit(1U, false);
+  assert(store.save(replacement) == Result::Unavailable);
+  reboot();
+  assert(store.load(actual) == Result::Ok && Store::contains(actual, a.locations[0]));
+  failCommit(1U, true);
+  assert(store.save(replacement) == Result::Ok);
+  reboot();
+  assert(store.load(actual) == Result::Ok && Store::contains(actual, replacement.locations[0]));
+  failCommit(0U, false);
+  assert(store.save({}) == Result::Ok && store.load(actual) == Result::Ok && actual.count == 0U);
+  assert(persistent["gb_ipoprof"] == baseline.at("gb_ipoprof"));
+  corrupt("gb_ipoident", "shelly_v1");
+  assert(store.load(actual) == Result::Invalid && actual.count == 0U);
+  assert(store.save(a) == Result::Invalid);
+}
+
 int main(int argc, char** argv) {
 #ifdef BLOOMML_P1_PRODUCT_INTEGRATION
   if (argc == 2) {
@@ -506,6 +547,7 @@ int main(int argc, char** argv) {
   (void)argc;
   (void)argv;
 #endif
+  testPhysicalIdentityStore();
   testWifiWriteVerification();
   testInternetTimeStore();
   testLocalWifiStore();

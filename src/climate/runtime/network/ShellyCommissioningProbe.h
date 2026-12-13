@@ -42,11 +42,11 @@ public:
   }
 
   // One explicit refresh sweeps each configured channel at most once.
-  bool startPass(std::uint64_t now, WifiReadiness wifi) noexcept {
+  bool startPass(std::uint64_t now, WifiReadiness wifi, bool refresh = false) noexcept {
     if (active_ || !config_.valid())
       return false;
     observe(now, wifi);
-    bool missing = false;
+    bool missing = refresh;
     for (std::size_t i = 0U; i < config_.targets.count; ++i) {
       output::ShellySwitchReadback status{};
       missing |= !read(config_.endpoints[i], now, wifi, status);
@@ -99,9 +99,23 @@ public:
 
   bool read(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi,
             output::ShellySwitchReadback& status) const noexcept {
+    std::uint64_t observed{};
+    if (active_) {
+      status = {};
+      return false;
+    }
+    return readObservation(endpoint, now, wifi, status, observed);
+  }
+
+  // Presentation only; a different channel can be sampled while this
+  // observation remains fresh. Command admission still uses read().
+  bool readObservation(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi,
+                       output::ShellySwitchReadback& status,
+                       std::uint64_t& observed) const noexcept {
     status = {};
+    observed = 0U;
     const auto index = find(endpoint);
-    if (index == config_.targets.count || active_ || !wifi.ready || wifi.generation == 0U ||
+    if (index == config_.targets.count || !wifi.ready || wifi.generation == 0U ||
         wifi.generation != station_ || now < last_tick_)
       return false;
     const auto& item = evidence_[index];
@@ -109,6 +123,7 @@ public:
         now - item.observed_ms >= kEvidenceMs)
       return false;
     status = item.status;
+    observed = item.observed_ms;
     return true;
   }
 

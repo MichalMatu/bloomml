@@ -17,7 +17,9 @@ OutputMaintenanceControl::OutputMaintenanceControl(
   valid_ = validateOutputPolicyConfig(policy_) == OutputPolicyConfigStatus::Ok &&
            lifecycle_.valid() && automation_control_.valid() && lifecycle_executor_.valid() &&
            state_store_.valid() && resolver_config_.count == policy_.count &&
-           resolver_config_.count > 0U && resolver_config_.count <= kOutputEndpointCapacity;
+           resolver_config_.configured_empty == policy_.configured_empty &&
+           state_store_.configuredCount() == policy_.count &&
+           resolver_config_.count <= kOutputEndpointCapacity;
   if (!valid_) {
     last_terminal_status_ = OutputMaintenanceStatus::Invalid;
     return;

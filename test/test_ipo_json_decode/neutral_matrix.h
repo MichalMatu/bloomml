@@ -116,9 +116,16 @@ inline void run() {
           const auto compiled = profile::compileNeutralProfile(p);
           assert(compiled.valid() && compiled.output_plan.count == count);
           output::ConfiguredOutputEquipment equipment(compiled.profile.inventory, bindings, count);
-          assert(equipment.valid() == (count != 0U));
-          if (count == 0U)
-            assert(equipment.status() == output::EquipmentStatus::Empty);
+          assert(equipment.valid());
+          assert(equipment.policy().configured_empty == (count == 0U));
+          assert(equipment.policy().count == count);
+          if (count == 0U) {
+            assert(equipment.status() == output::EquipmentStatus::Ok);
+            assert(!equipment.route(1U) && !equipment.route(200U));
+            assert(!equipment.capabilities().heater && !equipment.capabilities().exhaust_fan &&
+                   !equipment.capabilities().cooler && !equipment.capabilities().humidifier &&
+                   !equipment.capabilities().dehumidifier && !equipment.capabilities().co2_doser);
+          }
           for (unsigned i = 0; i < count; ++i) {
             const auto* route = equipment.configured(bindings[i].endpoint);
             assert(route && route->physical_locator == bindings[i].locator);
@@ -126,6 +133,7 @@ inline void run() {
           }
           output::ConfiguredOutputPolicies policies(equipment);
           assert(policies.config().count == count);
+          assert(policies.config().configured_empty == (count == 0U));
           ipo::InputReadingRegistry readings(compiled.profile.inventory);
           recordFrame(readings, sensors);
           Snapshot provider;

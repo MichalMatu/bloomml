@@ -45,7 +45,11 @@ function jsonResponse(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body))
 }
 
-export function readonlyControllerMiddleware(origin: string, upstream = fetch) {
+export function readonlyControllerMiddleware(
+  origin: string,
+  upstream = fetch,
+  ownerControl = false
+) {
   return async (
     req: IncomingMessage,
     res: ServerResponse,
@@ -62,6 +66,91 @@ export function readonlyControllerMiddleware(origin: string, upstream = fetch) {
       (req.headers.origin && req.headers.origin !== "http://" + host)
     )
       return jsonResponse(res, 403, { error: "Local preview only" })
+    if (path === "/api/v1/owner/client" && req.method === "GET") {
+      return jsonResponse(res, ownerControl ? 200 : 403, {
+        enabled: ownerControl,
+      })
+    }
+    if (
+      ownerControl &&
+      (path === "/api/v1/owner/profile" || path === "/api/v1/owner/output")
+    ) {
+      // Only a same-origin local trusted client may forward an already signed
+      // binary request. No secret, password or bearer token on this bridge.
+      const rawLength = req.headers["content-length"]
+      const length =
+        typeof rawLength === "string" && /^\d+$/.test(rawLength)
+          ? Number(rawLength)
+          : 0
+      if (
+        req.method !== "POST" ||
+        req.headers.origin !== "http://" + host ||
+        req.headers["content-type"] !== "application/octet-stream" ||
+        req.headers["transfer-encoding"] ||
+        !Number.isSafeInteger(length) ||
+        length < 32 ||
+        length > 32900
+      )
+        return jsonResponse(res, 403, { error: "Invalid signed owner request" })
+      try {
+        const chunks: Buffer[] = []
+        let size = 0
+        for await (const chunk of req) {
+          const bytes = Buffer.from(chunk)
+          size += bytes.length
+          if (size > length) throw new Error("Oversize owner request")
+          chunks.push(bytes)
+        }
+        if (size !== length) throw new Error("Truncated owner request")
+        const response = await upstream(origin + path, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/octet-stream",
+            Accept: "application/json",
+          },
+          body: Buffer.concat(chunks),
+          credentials: "omit",
+          redirect: "error",
+          signal: AbortSignal.timeout(4500),
+        })
+        if (!response.ok)
+          return jsonResponse(res, response.status, {
+            error: "Owner request rejected",
+          })
+        if (
+          !response.headers.get("content-type")?.includes("application/json") ||
+          !response.body
+        )
+          throw new Error("Invalid owner response")
+        const reader = response.body.getReader()
+        const result: Uint8Array[] = []
+        let received = 0
+        try {
+          for (;;) {
+            const { value, done } = await reader.read()
+            if (done) break
+            received += value.byteLength
+            if (received > 4096) {
+              await reader.cancel()
+              throw new Error("Oversize owner response")
+            }
+            result.push(value)
+          }
+        } finally {
+          reader.releaseLock()
+        }
+        return jsonResponse(
+          res,
+          response.status,
+          JSON.parse(Buffer.concat(result).toString("utf8"))
+        )
+      } catch {
+        // An unavailable response is not evidence that a command did not run.
+        return jsonResponse(res, 502, {
+          error: "Result unknown; read status before any retry",
+        })
+      }
+    }
     if (
       req.method !== "GET" ||
       !readPaths.has(path) ||
@@ -145,13 +234,18 @@ export function readonlyControllerMiddleware(origin: string, upstream = fetch) {
   }
 }
 
-export function readonlyControllerPlugin(value: string): Plugin {
+export function readonlyControllerPlugin(
+  value: string,
+  ownerControl = false
+): Plugin {
   const origin = controllerOrigin(value)
   return {
     name: "bloomml-native-admin-readonly-controller",
     apply: "serve",
     configureServer(server) {
-      server.middlewares.use(readonlyControllerMiddleware(origin))
+      server.middlewares.use(
+        readonlyControllerMiddleware(origin, fetch, ownerControl)
+      )
     },
   }
 }

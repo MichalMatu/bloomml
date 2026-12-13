@@ -1,4 +1,5 @@
 #include "climate/runtime/profile/IpoProfileJsonDecode.h"
+#include "climate/runtime/profile/RfPhysicalEnrollment.h"
 #include "climate/runtime/profile/ShellyRuntimeBindingApply.h"
 #include <cJSON.h>
 #include <cassert>
@@ -223,6 +224,22 @@ static void testShellyProfileBindings(const std::string& fixture) {
       rf_catalog[rf_count++] = {e.driver, e.physical_locator, 1U, 1U, &adapter};
   }
   assert(rf_count == 1U);
+  profile::RfPhysicalEnrollment rf_enrollment;
+  assert(rf_enrollment.bind(rf_catalog, rf_count, true));
+  std::size_t enrolled_count{};
+  (void)rf_enrollment.catalog(enrolled_count);
+  assert(enrolled_count == 0U && !rf_enrollment.beforeSend(rf_catalog[0]));
+  assert(!rf_enrollment.confirmOff(99U, 100U));
+  assert(rf_enrollment.confirmOff(rf_catalog[0].locator, 100U));
+  const auto enrolled = rf_enrollment.catalog(enrolled_count);
+  assert(enrolled_count == 1U && enrolled[0].endpoint == rf_catalog[0].endpoint);
+  assert(rf_enrollment.offConfirmed(enrolled[0], 100U));
+  assert(!rf_enrollment.offConfirmed(enrolled[0], 120101U));
+  auto wrong = enrolled[0];
+  ++wrong.endpoint;
+  assert(!rf_enrollment.beforeSend(wrong));
+  assert(rf_enrollment.beforeSend(enrolled[0]));
+  assert(!rf_enrollment.offConfirmed(enrolled[0], 101U) && rf_enrollment.enrolled(enrolled[0]));
   profile::AsyncOnlyOutputRoute async_route;
   using Equipment = profile::RuntimeEquipmentStatus;
   auto prepared = profile::prepareRuntimeEquipment(compiled.profile, rf_catalog, rf_count,
@@ -240,6 +257,13 @@ static void testShellyProfileBindings(const std::string& fixture) {
     command.state = out::BinaryOutputState::On;
     assert(sync.send(command).status == out::TransportStatus::NotAttempted);
   }
+  auto empty = compiled.profile;
+  empty.inventory.actuators = {};
+  empty.inventory.actuator_count = 0U;
+  const auto sensor_only = profile::prepareRuntimeEquipment(empty, {}, 0U, {}, async_route);
+  assert(sensor_only.valid() && sensor_only.equipment->policy().configured_empty &&
+         sensor_only.equipment->policy().count == 0U && sensor_only.shelly.targets.count == 0U);
+  assert(!sensor_only.equipment->route(1U) && !sensor_only.equipment->capabilities().exhaust_fan);
   // Draft actuator reorder/role reassignment cannot alter physical identity.
   auto reordered = compiled.profile;
   std::swap(reordered.inventory.actuators[0], reordered.inventory.actuators[1]);

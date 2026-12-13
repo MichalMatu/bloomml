@@ -80,6 +80,9 @@ struct RealInputRuntimeOutputServices final {
   output::AsyncMaintenanceTransport* normal_async{nullptr};
   const RuntimeOutputAdmission* admission{nullptr};
   const RuntimeOwnerCommandIngress* command_ingress{nullptr};
+  const bool* persistence_suspended{nullptr};
+  void (*refresh_admission)(void*, std::uint64_t, bool) noexcept = nullptr;
+  void* admission_owner{nullptr};
 };
 
 struct RealInputRuntimeSupportServices final {

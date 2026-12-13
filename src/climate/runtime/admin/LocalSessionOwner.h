@@ -102,7 +102,7 @@ public:
     if (!refresh(before) || !proof_only_ || !epoch || epoch != epoch_ ||
         service != before.admission || !counter || counter <= last_proof_counter_ ||
         before.now_ms >= deadline || deadline - before.now_ms > 5000U || canonical.empty() ||
-        canonical.size() > 32768U)
+        canonical.size() > 32833U)
       return false;
     const bool matches = backend_.verifyProof(token_, canonical, tag);
     const auto after = read();

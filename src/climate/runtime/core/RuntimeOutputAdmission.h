@@ -49,12 +49,14 @@ inline output::AsyncSupervisorContext makeRuntimeAsyncContext(
   for (std::size_t i = 0U; i < policy.count; ++i) {
     const auto endpoint = policy.endpoints[i].endpoint;
     const auto mode = manual.endpointMode(endpoint);
-    result.endpoints[i] = {
-        endpoint, mode.revision,
+    const bool qualified =
         mode.endpoint == endpoint && mode.lifecycle_generation == result.lifecycle_generation &&
-            (!normal || mode.valid) && port->handles(endpoint) &&
-            (normal ? port->admitsSupervisor(endpoint) : port->admitsLifecycle(endpoint)) &&
-            admission->permits(endpoint, now) && port->hasFreshEvidence(endpoint, now)};
+        (!normal || mode.valid) && port->handles(endpoint) &&
+        (normal ? port->admitsSupervisor(endpoint) : port->admitsLifecycle(endpoint)) &&
+        admission->permits(endpoint, now);
+    result.endpoints[i] = {endpoint, mode.revision,
+                           qualified && port->hasFreshEvidence(endpoint, now),
+                           qualified && port->readOnlyBusy()};
   }
   return result;
 }

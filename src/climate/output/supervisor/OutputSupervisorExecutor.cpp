@@ -4,6 +4,19 @@
 #include <limits>
 
 namespace growbox::app::output {
+namespace {
+bool safetyCommand(const OutputCommand& command) noexcept {
+  return command.source == OutputSource::Safety &&
+         (command.reason == OutputReason::ThermalSafety ||
+          (command.reason == OutputReason::FaultContainment &&
+           command.state == BinaryOutputState::Off));
+}
+bool modeAllows(const AsyncSupervisorContext& live, const OutputCommand& command) noexcept {
+  if (live.safety_only)
+    return live.mode != SupervisorMode::MaintenanceLocked && safetyCommand(command);
+  return live.mode == SupervisorMode::Automatic;
+}
+} // namespace
 
 OutputSupervisorExecutor::OutputSupervisorExecutor(OutputTransport& transport,
                                                    OutputStateStore& state_store,
@@ -13,7 +26,7 @@ OutputSupervisorExecutor::OutputSupervisorExecutor(OutputTransport& transport,
       valid_(validConfig(config_)), asynchronous_(asynchronous) {}
 
 bool OutputSupervisorExecutor::validConfig(const OutputSupervisorResolverConfig& config) noexcept {
-  if (config.count == 0U || config.count > kOutputEndpointCapacity) {
+  if ((config.count == 0U) != config.configured_empty || config.count > kOutputEndpointCapacity) {
     return false;
   }
   for (std::size_t i = 0U; i < config.count; ++i) {
@@ -183,7 +196,7 @@ bool OutputSupervisorExecutor::current(const OutputSupervisorResolution& resolut
   const auto* selected = findResolution(resolution, endpoint);
   const auto* binding = findBinding(endpoint);
   if (!admitted || !selected || !binding || !asynchronous_ ||
-      !asynchronous_->admitsSupervisor(endpoint) || live.mode != SupervisorMode::Automatic ||
+      !asynchronous_->admitsSupervisor(endpoint) || !modeAllows(live, request.command) ||
       live.configuration_generation != pending_.configuration_generation ||
       live.lifecycle_generation != request.lifecycle_generation ||
       admitted->revision != pending_.revision || now_ms < pending_.last_poll_ms ||
@@ -208,6 +221,11 @@ AsyncSupervisorEvent OutputSupervisorExecutor::failPending(std::uint64_t now_ms,
   asynchronous_->cancel(pending_.request);
   pending_ = {};
   async_faulted_ = true;
+  // Preserve the original uncertain endpoint; safety commands for another
+  // independently qualified channel are not permission to retry this one.
+  for (std::size_t i = 0U; i < config_.count; ++i)
+    if (config_.endpoints[i].endpoint == command.endpoint)
+      safety_quarantine_[i] = true;
   if (same_owner) {
     (void)state_store_.recordAttempt(command, now_ms,
                                      {TransportStatus::Failed, TransportError::IoFailure});
@@ -257,34 +275,80 @@ OutputSupervisorExecutor::advanceAsync(const OutputSupervisorResolution& resolut
     pending_ = {};
     return {AsyncSupervisorStatus::Completed, command, reply.reported_relay};
   }
-  if (async_faulted_)
+  if (async_faulted_ && !live.safety_only)
     return {AsyncSupervisorStatus::FaultLocked};
-  for (std::size_t i = 0U; i < resolution.plan.size; ++i) {
-    const auto& command = resolution.plan.steps[i];
-    if (!asynchronous_->handles(command.endpoint))
-      continue;
-    const auto* admitted = admission(live, command.endpoint);
-    const auto budget = asynchronous_->transactionBudgetMs();
-    if (!admitted || !asynchronous_->admitsSupervisor(command.endpoint) ||
-        live.mode != SupervisorMode::Automatic || !live.configuration_generation ||
-        !live.lifecycle_generation || command.due_ms > now_ms || command.due_ms != now_ms ||
-        !budget || now_ms > std::numeric_limits<std::uint64_t>::max() - budget)
-      return {AsyncSupervisorStatus::NotAdmitted, command};
-    const auto* endpoint = findResolution(resolution, command.endpoint);
-    const AsyncMaintenanceRequest request{command, live.lifecycle_generation, now_ms + budget};
-    if (!state_store_.recordResolved(command))
-      return {AsyncSupervisorStatus::NotAdmitted, command};
-    if (!asynchronous_->start(request))
-      return {AsyncSupervisorStatus::NotAdmitted, command};
-    pending_ = {request,
-                endpoint->policy_proposal,
-                live.configuration_generation,
-                admitted->revision,
-                now_ms,
-                endpoint->has_policy_proposal,
-                true};
-    return {AsyncSupervisorStatus::Pending, command};
+  // Safety first, then ordinary requests. Do not retry an uncertain endpoint.
+  // Non-safety requests remain denied in the explicit safety-only context.
+  bool blocked_safety = false;
+  for (unsigned priority = 0U; priority < 2U; ++priority) {
+    for (std::size_t i = 0U; i < resolution.plan.size; ++i) {
+      const auto& command = resolution.plan.steps[i];
+      if (!asynchronous_->handles(command.endpoint) || safetyCommand(command) != (priority == 0U) ||
+          (live.safety_only && !safetyCommand(command)))
+        continue;
+      if (async_faulted_) {
+        bool blocked = false;
+        for (std::size_t j = 0U; j < config_.count; ++j)
+          if (config_.endpoints[j].endpoint == command.endpoint && safety_quarantine_[j])
+            blocked = true;
+        if (blocked || !asynchronous_->admitsSupervisor(command.endpoint)) {
+          blocked_safety = true;
+          continue;
+        }
+      }
+      const auto* admitted = admission(live, command.endpoint);
+      if (!admitted && asynchronous_->readOnlyBusy() &&
+          asynchronous_->admitsSupervisor(command.endpoint) && modeAllows(live, command) &&
+          live.configuration_generation && live.lifecycle_generation && command.due_ms == now_ms) {
+        const AsyncSupervisorAdmission* waiting = nullptr;
+        for (const auto& entry : live.endpoints) {
+          if (entry.endpoint != command.endpoint)
+            continue;
+          if (waiting) {
+            waiting = nullptr;
+            break;
+          }
+          waiting = &entry;
+        }
+        if (waiting && waiting->read_only_wait) {
+          if (read_wait_endpoint_ != command.endpoint ||
+              read_wait_config_ != live.configuration_generation ||
+              read_wait_lifecycle_ != live.lifecycle_generation) {
+            read_wait_endpoint_ = command.endpoint;
+            read_wait_started_ = now_ms;
+            read_wait_config_ = live.configuration_generation;
+            read_wait_lifecycle_ = live.lifecycle_generation;
+          }
+          if (now_ms >= read_wait_started_ && now_ms - read_wait_started_ < 15000U)
+            return {AsyncSupervisorStatus::DeferredReadOnly, command};
+        }
+      }
+      read_wait_endpoint_ = kInvalidOutputEndpoint;
+      const auto budget = asynchronous_->transactionBudgetMs();
+      if (!admitted || !asynchronous_->admitsSupervisor(command.endpoint) ||
+          !modeAllows(live, command) || !live.configuration_generation ||
+          !live.lifecycle_generation || command.due_ms > now_ms || command.due_ms != now_ms ||
+          !budget || now_ms > std::numeric_limits<std::uint64_t>::max() - budget)
+        return {AsyncSupervisorStatus::NotAdmitted, command};
+      const auto* endpoint = findResolution(resolution, command.endpoint);
+      const AsyncMaintenanceRequest request{command, live.lifecycle_generation, now_ms + budget};
+      if (!state_store_.recordResolved(command))
+        return {AsyncSupervisorStatus::NotAdmitted, command};
+      if (!asynchronous_->start(request))
+        return {AsyncSupervisorStatus::NotAdmitted, command};
+      pending_ = {request,
+                  endpoint->policy_proposal,
+                  live.configuration_generation,
+                  admitted->revision,
+                  now_ms,
+                  endpoint->has_policy_proposal,
+                  true};
+      return {AsyncSupervisorStatus::Pending, command};
+    }
   }
+  read_wait_endpoint_ = kInvalidOutputEndpoint;
+  if (blocked_safety || async_faulted_)
+    return {AsyncSupervisorStatus::FaultLocked};
   return {};
 }
 
@@ -308,7 +372,8 @@ bool OutputSupervisorExecutor::executeMixed(const OutputSupervisorResolution& re
   auto sync = resolution;
   sync.plan = {};
   for (std::size_t i = 0U; i < resolution.plan.size; ++i)
-    if (!asynchronous_->handles(resolution.plan.steps[i].endpoint))
+    if (!asynchronous_->handles(resolution.plan.steps[i].endpoint) &&
+        (!live.safety_only || safetyCommand(resolution.plan.steps[i])))
       (void)appendOutputCommand(sync.plan, resolution.plan.steps[i]);
   // Cancel stale asynchronous work before executing another current plan.
   asynchronous = advanceAsync(resolution, live, now_ms);

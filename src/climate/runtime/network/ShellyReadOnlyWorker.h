@@ -17,7 +17,8 @@ public:
       : ShellyReadOnlyWorker(ShellyReadOnlyTargets::single(location)) {}
   explicit ShellyReadOnlyWorker(ShellyReadOnlyTargets targets,
                                 ShellyRpcAccess access = ShellyRpcAccess::ReadOnly) noexcept
-      : mailbox_(targets, access), http_(targets, access), valid_(targets.valid()) {}
+      : mailbox_(targets, access), http_(targets, access),
+        valid_(targets.count == 0U || targets.valid()) {}
   ShellyReadOnlyWorker(const ShellyReadOnlyWorker&) = delete;
   ShellyReadOnlyWorker& operator=(const ShellyReadOnlyWorker&) = delete;
 
@@ -26,7 +27,7 @@ public:
     if (!mailbox_.replaceTargets(targets))
       return false;
     http_.replaceTargets(targets);
-    valid_ = targets.valid();
+    valid_ = targets.count == 0U || targets.valid();
     return true;
   }
   bool submit(const output::ShellyRpcRequest& request, std::uint64_t deadline_ms) noexcept;
@@ -112,7 +113,7 @@ public:
   ShellyCommissioningOwner& operator=(const ShellyCommissioningOwner&) = delete;
 
   bool begin() noexcept {
-    return valid_ && port_.begin();
+    return (valid_ || config().targets.count == 0U) && port_.begin();
   }
 
   // Serialized runtime owner only, after supervisor/lifecycle quiescence.
@@ -142,8 +143,8 @@ public:
     return valid_ && maintenance_idle && !adapter_.active() && probe_.start(endpoint, now, wifi);
   }
 
-  bool startProbePass(std::uint64_t now, WifiReadiness wifi) noexcept {
-    return valid_ && !adapter_.active() && probe_.startPass(now, wifi);
+  bool startProbePass(std::uint64_t now, WifiReadiness wifi, bool refresh = false) noexcept {
+    return valid_ && !adapter_.active() && probe_.startPass(now, wifi, refresh);
   }
 
   void tickProbe(std::uint64_t now, WifiReadiness wifi) noexcept {
@@ -153,6 +154,26 @@ public:
   bool readProbe(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi,
                  output::ShellySwitchReadback& status) const noexcept {
     return probe_.read(endpoint, now, wifi, status);
+  }
+
+  bool readObservation(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi,
+                       output::ShellySwitchReadback& status,
+                       std::uint64_t& observed_ms) const noexcept {
+    return probe_.readObservation(endpoint, now, wifi, status, observed_ms);
+  }
+  bool drained() const noexcept {
+    return !adapter_.active() && !probe_.active() && port_.drained();
+  }
+  bool commandActive() const noexcept {
+    return adapter_.active();
+  }
+  bool probeActive() const noexcept {
+    return probe_.active();
+  }
+  // Stable lifetime even with an empty registry. Actual per-channel
+  // admission still depends on adapter bindings and fresh evidence.
+  output::AsyncMaintenanceTransport& runtimeTransport() noexcept {
+    return transport_;
   }
 
   void revokeProbe() noexcept {

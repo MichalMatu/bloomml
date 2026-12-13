@@ -2,6 +2,7 @@
 #include "climate/runtime/admin/LocalSessionCrypto.h"
 #include "climate/runtime/admin/OwnerOutputProof.h"
 #include <cassert>
+#include <mbedtls/md.h>
 #include <string>
 using namespace growbox::app::climate_io::runtime::admin;
 // Synthetic host entropy fixture only. Never used in firmware.
@@ -120,7 +121,80 @@ void testOwnerProof(LocalSessionCrypto& crypto) {
   service.clear(secret);
 }
 
+void testOwnerProfileProof() {
+  LoginObservation now{10U, 7U};
+  LocalOwnerProofService service(
+      fixtureEntropy,
+      [](const void* ctx) noexcept { return *static_cast<const LoginObservation*>(ctx); }, &now);
+  std::array<char, growbox::app::climate_io::runtime::profile::kMaximumIpoProfileJsonBytes> body{};
+  assert(service.bindProfileBuffer(body.data(), body.size()));
+  LocalSessionToken key{}, tag{};
+  SessionAdmission grant{};
+  std::uint64_t issued{};
+  assert(service.issuePhysical(key, grant, issued));
+  const auto frame = [&](std::uint64_t counter, IpoAdminOperation op, std::string_view data) {
+    std::string wire(kOwnerProfileDomain);
+    const auto append = [&](std::uint64_t v, unsigned n) {
+      for (unsigned i = 0; i < n; ++i)
+        wire.push_back(static_cast<char>(v >> (8U * (n - 1U - i))));
+    };
+    append(grant.service, 8);
+    append(grant.epoch, 8);
+    append(counter, 8);
+    append(1000U, 8);
+    append(0U, 4);
+    append(0U, 4);
+    append(static_cast<unsigned>(op), 1);
+    wire.append(data);
+    assert(mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), key.data(), key.size(),
+                           reinterpret_cast<const unsigned char*>(wire.data()), wire.size(),
+                           tag.data()) == 0);
+    wire.append(reinterpret_cast<const char*>(tag.data()), tag.size());
+    return wire;
+  };
+  auto wire = frame(1U, IpoAdminOperation::Preview, "{fixture}");
+  auto altered = wire;
+  altered[kOwnerProfileHeader] ^= 1;
+  assert(!service.submitProfile(altered, 7U));
+  assert(!service.submitProfile(wire, 8U));
+  assert(service.submitProfile(wire, 7U));
+  assert(!service.submitProfile(wire, 7U));
+  const auto competing = frame(2U, IpoAdminOperation::Quiesce, "");
+  assert(!service.submitProfile(competing, 7U)); // cannot displace original queued body
+  unsigned count = 0;
+  auto handle = [&](const IpoAdminRequest& r) {
+    ++count;
+    assert(r.operation == IpoAdminOperation::Preview && r.body == "{fixture}");
+    IpoAdminResponse response{};
+    response.status = IpoAdminStatus::Handled;
+    return response;
+  };
+  assert(service.serviceProfile(handle));
+  assert(!service.serviceProfile(handle) && count == 1);
+  IpoAdminResponse response{};
+  assert(service.collectProfile(7U, response) == OwnerOutputCollect::Ready);
+  assert(response.status == IpoAdminStatus::Handled);
+  assert(!service.submitProfile(wire, 7U));
+  auto second = frame(3U, IpoAdminOperation::Preview, "{fixture}");
+  assert(service.submitProfile(second, 7U));
+  now.admission = 8U;
+  assert(service.serviceProfile(handle) && count == 1);
+  assert(service.collectProfile(7U, response) == OwnerOutputCollect::Rejected);
+  service.revoke();
+  assert(!service.submitProfile(second, 7U));
+  OwnerProfileProof decoded{};
+  const auto pause = frame(3U, IpoAdminOperation::Quiesce, "");
+  const auto resume = frame(4U, IpoAdminOperation::Resume, "");
+  assert(decodeOwnerProfileProof(pause, decoded) &&
+         decoded.request.operation == IpoAdminOperation::Quiesce);
+  assert(decodeOwnerProfileProof(resume, decoded) &&
+         decoded.request.operation == IpoAdminOperation::Resume);
+  assert(!decodeOwnerProfileProof(frame(5U, IpoAdminOperation::Quiesce, "{}"), decoded));
+  service.clear(key);
+}
+
 int main() {
+  testOwnerProfileProof();
   // Public synthetic test vector, independently generated with Python hashlib.
   LocalPasswordRecord record{};
   assert(!verifyLocalPassword(record, "fixture-only-password"));

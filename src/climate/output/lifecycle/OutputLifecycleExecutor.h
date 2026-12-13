@@ -5,6 +5,7 @@
 #include "climate/output/supervisor/OutputSupervisorResolver.h"
 #include "climate/output/transport/AsyncMaintenanceTransport.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -49,6 +50,33 @@ public:
   }
   bool active() const noexcept {
     return active_;
+  }
+  bool canReconfigure() const noexcept {
+    return !active_ && !async_pending_ &&
+           std::none_of(async_quarantine_.begin(), async_quarantine_.end(),
+                        [](bool v) { return v; });
+  }
+  bool reconfigure(const OutputPolicyConfig& policy,
+                   OutputSupervisorResolverConfig config) noexcept {
+    if (!canReconfigure() || lifecycle_.mode() != SupervisorMode::BootLocked ||
+        validateOutputPolicyConfig(policy) != OutputPolicyConfigStatus::Ok ||
+        config.count != policy.count)
+      return false;
+    policy_ = policy;
+    resolver_config_ = config;
+    clearPlan();
+    containment_active_ = false;
+    schedule_snapshot_ = {};
+    plan_generation_ = 0U;
+    async_reader_ = nullptr;
+    async_reader_context_ = nullptr;
+    async_context_set_ = false;
+    async_context_ = {};
+    async_request_ = {};
+    valid_ = validateComposition();
+    status_ = valid_ ? OutputLifecycleExecutionStatus::Idle
+                     : OutputLifecycleExecutionStatus::InvalidConfiguration;
+    return valid_;
   }
   OutputLifecycleExecutionStatus status() const noexcept {
     return status_;
@@ -146,6 +174,8 @@ private:
   std::uint64_t async_revision_{};
   std::uint64_t async_last_poll_ms_{};
   bool async_pending_{};
+  bool read_waiting_{};
+  std::uint64_t read_wait_started_{};
   std::array<bool, kOutputEndpointCapacity> async_quarantine_{};
 };
 

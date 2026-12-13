@@ -262,8 +262,11 @@ public:
   bool admitsSupervisor(output::OutputEndpointId endpoint) const noexcept override {
     return admitted && handles(endpoint);
   }
+  bool readOnlyBusy() const noexcept override {
+    return reading;
+  }
   bool start(const output::AsyncMaintenanceRequest& request) noexcept override {
-    assert(!active);
+    assert(!active && !reading);
     ++starts;
     pending = request;
     active = true;
@@ -292,7 +295,7 @@ public:
   }
   output::AsyncMaintenanceRequest pending{};
   unsigned starts{}, polls{}, cancels{};
-  bool active{}, ready{}, wrong_reply{}, admitted{true};
+  bool active{}, ready{}, wrong_reply{}, admitted{true}, reading{};
 };
 
 void testMixedAsyncExecutionAndModeFence() {
@@ -498,9 +501,102 @@ void testRealShellyAdapterThroughSupervisor() {
   assertPhysicalUnknown(store, kFan);
 }
 
+void testReadOnlyReservationDefersWithoutWrite() {
+  using Status = output::AsyncSupervisorStatus;
+  output::BinaryActuatorPolicy fan, humidifier;
+  auto store = makeStore();
+  const auto config = makeConfig(fan, humidifier);
+  output::OutputSupervisorResolver resolver(config);
+  FakeTransport rf;
+  FakeAsync shelly;
+  output::OutputSupervisorExecutor executor(rf, store, config, &shelly);
+  output::AsyncSupervisorContext live{};
+  live.configuration_generation = 1U;
+  live.lifecycle_generation = 2U;
+  live.mode = output::SupervisorMode::Automatic;
+  live.endpoints[0] = {kFan, 1U, false, true};
+  live.endpoints[1] = {kHumidifier, 1U, true};
+  output::OutputSupervisorResolution resolution{};
+  output::ExecutionReport sync{};
+  output::AsyncSupervisorEvent event{};
+  const auto cycle = [&](std::uint64_t now) {
+    assert(resolver.resolve(allOnInput(now), store, resolution));
+    assert(executor.executeMixed(resolution, now, live, sync, event));
+  };
+  shelly.reading = true;
+  cycle(100U);
+  assert(event.status == Status::DeferredReadOnly && shelly.starts == 0U);
+  assert(!executor.asyncPending() && !store.find(kFan)->has_attempt);
+  cycle(15100U);
+  assert(event.status == Status::NotAdmitted && shelly.starts == 0U);
+  live.endpoints[0].read_only_wait = false;
+  cycle(15200U);
+  assert(event.status == Status::NotAdmitted && shelly.starts == 0U);
+  shelly.reading = false;
+  live.endpoints[0].admitted = true;
+  cycle(15300U);
+  assert(event.status == Status::Pending && shelly.starts == 1U);
+  ++live.endpoints[0].revision;
+  cycle(15400U);
+  assert(event.status == Status::CancelledUncertain && shelly.cancels == 1U);
+}
+
+void testSafetyOnlyNonAutomaticAndUncertainChannelIsolation() {
+  using Status = output::AsyncSupervisorStatus;
+  output::BinaryActuatorPolicy fan, humidifier;
+  auto store = makeStore();
+  const auto config = makeConfig(fan, humidifier);
+  output::OutputSupervisorResolver resolver(config);
+  FakeTransport rf;
+  FakeAsync shelly;
+  output::OutputSupervisorExecutor executor(rf, store, config, &shelly);
+  output::AsyncSupervisorContext live{};
+  live.configuration_generation = 1U;
+  live.lifecycle_generation = 2U;
+  live.mode = output::SupervisorMode::Arming;
+  live.safety_only = true;
+  live.endpoints[0] = {kFan, 1U, true};
+  live.endpoints[1] = {kHumidifier, 1U, true};
+  output::OutputSupervisorResolution resolution{};
+  output::ExecutionReport sync{};
+  output::AsyncSupervisorEvent event{};
+  const auto cycle = [&](std::uint64_t now) {
+    auto input = allOnInput(now);
+    input.mode = live.mode;
+    assert(output::setSafetyConstraint(input.safety.endpoints[0], kFan,
+                                       output::SafetyConstraint::ForceOff,
+                                       output::OutputReason::ThermalSafety));
+    assert(output::setSafetyConstraint(input.safety.endpoints[1], kHumidifier,
+                                       output::SafetyConstraint::ForceOff,
+                                       output::OutputReason::FaultContainment));
+    assert(resolver.resolve(input, store, resolution));
+    assert(executor.executeMixed(resolution, now, live, sync, event));
+  };
+  cycle(100U);
+  assert(event.status == Status::Pending && event.command.endpoint == kFan &&
+         event.command.source == output::OutputSource::Safety && rf.sent_count == 0U);
+  assert(executor.safetyPending());
+  ++live.lifecycle_generation;
+  cycle(200U);
+  assert(event.status == Status::CancelledUncertain && shelly.cancels == 1U);
+  assert(executor.asyncFaulted() && !store.find(kFan)->has_successful_command);
+  live.mode = output::SupervisorMode::FaultLocked;
+  cycle(300U);
+  assert(event.status == Status::Pending && event.command.endpoint == kHumidifier);
+  shelly.ready = true;
+  cycle(400U);
+  assert(event.status == Status::Completed && event.command.endpoint == kHumidifier);
+  cycle(500U);
+  assert(event.status == Status::FaultLocked && shelly.starts == 2U);
+  assert(executor.asyncFaulted() && !store.find(kFan)->has_successful_command);
+  assert(store.find(kHumidifier)->has_successful_command && rf.sent_count == 0U);
+}
+
 } // namespace
 
 int main() {
+  testSafetyOnlyNonAutomaticAndUncertainChannelIsolation();
+  testReadOnlyReservationDefersWithoutWrite();
   testFirstMiddleLastFailureRemainExplicitAndDoNotStopPlan();
   testFailedPolicyCommandDoesNotAdvanceAndCanRetry();
   testSuccessfulCommandsDeduplicateOnNextResolution();

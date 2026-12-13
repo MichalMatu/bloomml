@@ -78,6 +78,20 @@ public:
   }
 
   OutputLifecycleTransitionReport apply(OutputLifecycleCommand command) noexcept;
+  bool canReconfigure() const noexcept {
+    return valid_ && !maintenanceOnly() && fault_ == OutputLifecycleFaultReason::None &&
+           (mode_ == SupervisorMode::BootLocked || mode_ == SupervisorMode::Disabled) &&
+           generation_ != UINT64_MAX;
+  }
+  bool reconfigure(const OutputPolicyConfig& policy) noexcept {
+    if (!canReconfigure() || validateOutputPolicyConfig(policy) != OutputPolicyConfigStatus::Ok)
+      return false;
+    // Invalidate all old owner/mailbox generations. A fresh boot plan is
+    // required before normal operation resumes, even for the same role.
+    (void)transition(SupervisorMode::BootLocked, OutputLifecycleFaultReason::None, false,
+                     OutputLifecycleEvent::Boot);
+    return true;
+  }
 
 private:
   OutputLifecycleTransitionReport transition(SupervisorMode next, OutputLifecycleFaultReason fault,

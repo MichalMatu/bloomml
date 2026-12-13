@@ -7,7 +7,16 @@
 
 namespace growbox::app::climate_io::runtime::admin {
 
-enum class IpoAdminOperation : std::uint8_t { Status, Preview, Activate, DiscardPreview };
+enum class IpoAdminOperation : std::uint8_t {
+  Status,
+  Preview,
+  Activate,
+  DiscardPreview,
+  Quiesce,
+  Resume,
+  SaveActive,
+  PreviewStored
+};
 enum class IpoAdminStatus : std::uint8_t { Denied, InvalidRequest, PreviewRequired, Handled };
 
 struct IpoAdminRequest {
@@ -22,6 +31,7 @@ struct IpoAdminRequest {
 
 struct IpoAdminResponse {
   IpoAdminStatus status{IpoAdminStatus::Denied};
+  bool operation_accepted{false};
   profile::IpoStagePreview preview{};
   profile::IpoProfileReadback readback{};
   profile::IpoActivationResult result{profile::IpoActivationResult::Idle};
@@ -47,6 +57,8 @@ public:
       return {};
     if (!validRequest(request))
       return {IpoAdminStatus::InvalidRequest};
+    if (request.operation != IpoAdminOperation::Status)
+      transaction_.cancelStoredBootRestore();
     // A replacement session must never inherit a prepared token, even
     // when the candidate CRC and base generation are exactly the same.
     if (preview_epoch_ != 0U &&
@@ -78,6 +90,23 @@ public:
       break;
     case IpoAdminOperation::DiscardPreview:
       discard();
+      break;
+    case IpoAdminOperation::SaveActive:
+      discard();
+      (void)transaction_.saveActiveNeutral(isAdmitted, &admission);
+      break;
+    case IpoAdminOperation::PreviewStored:
+      discard();
+      response.preview = transaction_.previewStoredNeutral();
+      if (response.preview.valid_candidate) {
+        preview_epoch_ = request.epoch;
+        preview_service_ = request.service;
+      }
+      break;
+    case IpoAdminOperation::Quiesce:
+    case IpoAdminOperation::Resume:
+      response.operation_accepted =
+          transaction_.requestQuiesce(request.operation == IpoAdminOperation::Quiesce);
       break;
     default:
       return {IpoAdminStatus::InvalidRequest};

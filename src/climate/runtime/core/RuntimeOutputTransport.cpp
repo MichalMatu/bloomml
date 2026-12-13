@@ -6,6 +6,9 @@ output::TxResult RuntimeOutputTransport::send(const output::OutputCommand& comma
   if (!execution_status_.transport_available) {
     return {output::TransportStatus::NotAttempted, output::TransportError::Unavailable};
   }
+  if (dispatch_admission_ && !dispatch_admission_(admission_context_, command)) {
+    return {output::TransportStatus::NotAttempted, output::TransportError::Unavailable};
+  }
 
   const auto result = real_transport_.send(command);
   if (result.status == output::TransportStatus::Completed) {

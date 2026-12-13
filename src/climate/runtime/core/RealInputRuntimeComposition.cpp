@@ -82,9 +82,10 @@ RuntimeIoOwner::RuntimeIoOwner() noexcept
       rf_diagnostics_(rf_diagnostics_config_, rf_radio_), rf_frame_sender_(rf_radio_),
       rf_output_transport_(rf_frame_sender_) {}
 
-bool RuntimeIoOwner::beginRf() noexcept {
-  const bool radio_ready = rf_diagnostics_config_.enabled && rf_radio_.begin();
-  return rf_diagnostics_.begin(radio_ready);
+bool RuntimeIoOwner::beginRf(bool production) noexcept {
+  const bool radio_ready = (production || rf_diagnostics_config_.enabled) && rf_radio_.begin();
+  const bool diagnostics_ready = rf_diagnostics_.begin(radio_ready);
+  return production ? radio_ready : diagnostics_ready;
 }
 
 output::ConfiguredOutputEquipment::Bindings
@@ -108,8 +109,9 @@ void RuntimePersistenceOwner::initialize(bool persistent_storage_ready) noexcept
   const auto& policy = equipment_.policy();
   for (std::size_t i = 0; i < policy.count; ++i)
     endpoints[i] = policy.endpoints[i].endpoint;
-  state_store_ready_ = equipment_.valid() && state_store_.configure(endpoints, policy.count);
-  init_result_ = state_store_ready_ && persistent_storage_ready
+  state_store_ready_ = equipment_.valid() &&
+                       state_store_.configure(endpoints, policy.count, policy.configured_empty);
+  init_result_ = state_store_ready_ && persistent_storage_ready && !policy.configured_empty
                      ? persistence_.initialize(state_store_)
                      : output::OutputPersistenceCoordinatorInitResult{};
 }
@@ -118,14 +120,15 @@ const output::OutputPolicyConfig& RuntimePersistenceOwner::policy() const noexce
   return persistence_.valid() ? persistence_.policy() : equipment_.policy();
 }
 
-RuntimeOutputOwner::RuntimeOutputOwner(const output::ConfiguredOutputEquipment& equipment,
+RuntimeOutputOwner::RuntimeOutputOwner(output::ConfiguredOutputEquipment& equipment,
                                        RuntimeExecutionStatus& execution_status,
                                        RfDiagnostics& diagnostics,
                                        const output::OutputPolicyConfig& policy,
                                        output::OutputStateStore& state_store,
                                        output::AsyncMaintenanceTransport* async_transport,
                                        output::AsyncMaintenanceTransport* normal_async) noexcept
-    : policy_(policy), semantic_output_config_(equipment.semantic()), binary_policies_(equipment),
+    : equipment_(equipment), execution_status_(execution_status), state_store_(state_store),
+      policy_(policy), semantic_output_config_(equipment.semantic()), binary_policies_(equipment),
       configured_transport_(equipment), supervisor_config_(binary_policies_.config()),
       supervisor_transport_(configured_transport_, execution_status),
       output_lifecycle_(policy_, outputStartupMode()),
@@ -155,6 +158,64 @@ RuntimeOutputOwner::RuntimeOutputOwner(const output::ConfiguredOutputEquipment& 
            bindings_valid_ && output_lifecycle_.valid() && lifecycle_executor_.valid() &&
            runtime_lifecycle_.valid() && automation_control_.valid() && manual_control_.valid() &&
            maintenance_control_.valid() && supervisor_sink_.valid();
+}
+
+bool RuntimeOutputOwner::canReconfigure(bool require_transport_off) const noexcept {
+  return valid_ &&
+         (!require_transport_off ||
+          (!execution_status_.transport_available && !execution_status_.output_ready)) &&
+         output_lifecycle_.canReconfigure() && lifecycle_executor_.canReconfigure() &&
+         !runtime_lifecycle_.transitionActive() && !automation_control_.transitionActive() &&
+         maintenance_control_.canReconfigure() && supervisor_sink_.canReconfigure();
+}
+
+bool RuntimeOutputOwner::replaceQuiesced(
+    const output::ConfiguredOutputEquipment& candidate) noexcept {
+  if (!canReconfigure() || !candidate.valid() ||
+      output::validateOutputPolicyConfig(candidate.policy()) !=
+          output::OutputPolicyConfigStatus::Ok)
+    return false;
+  std::array<output::OutputEndpointId, output::kOutputEndpointCapacity> endpoints{};
+  for (std::size_t i = 0; i < candidate.policy().count; ++i)
+    endpoints[i] = candidate.policy().endpoints[i].endpoint;
+  // Validate the new state layout before mutating any live owner.
+  output::OutputStateStore prepared;
+  if (!prepared.configure(endpoints, candidate.policy().count, candidate.policy().configured_empty))
+    return false;
+  const auto install = [&](const output::ConfiguredOutputEquipment& next) noexcept {
+    if (!output_lifecycle_.reconfigure(next.policy()))
+      return false;
+    equipment_ = next;
+    policy_ = equipment_.policy();
+    semantic_output_config_ = equipment_.semantic();
+    std::array<output::OutputEndpointId, output::kOutputEndpointCapacity> ids{};
+    for (std::size_t i = 0; i < policy_.count; ++i)
+      ids[i] = policy_.endpoints[i].endpoint;
+    if (!state_store_.configure(ids, policy_.count, policy_.configured_empty) ||
+        !binary_policies_.reconfigure(equipment_))
+      return false;
+    supervisor_config_ = binary_policies_.config();
+    return lifecycle_executor_.reconfigure(policy_, supervisor_config_) &&
+           runtime_lifecycle_.reconfigure() && automation_control_.reconfigure() &&
+           manual_control_.reconfigure(policy_) &&
+           maintenance_control_.reconfigure(policy_, supervisor_config_) &&
+           supervisor_resolver_.reconfigure(supervisor_config_) &&
+           supervisor_executor_.reconfigure(supervisor_config_) &&
+           supervisor_sink_.reconfigure(semantic_output_config_);
+  };
+  // Copy only configuration; never restore old command/relay evidence or
+  // old manual overrides. Even rollback requires a fresh safe boot.
+  const auto previous = equipment_;
+  if (install(candidate)) {
+    valid_ = bindings_valid_ = true;
+    return true;
+  }
+  const bool restored = install(previous);
+  valid_ = bindings_valid_ = restored;
+  // An unexpected partial mutation is a genuine fault, not a permissive
+  // activation or a reason to clear existing transport quarantine.
+  (void)output_lifecycle_.apply(output::OutputLifecycleCommand::EnterFault);
+  return false;
 }
 
 #ifdef BLOOMML_LAB_STAGE13

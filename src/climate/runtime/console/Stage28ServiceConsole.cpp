@@ -16,6 +16,7 @@
 #include <cstring>
 #include <driver/uart.h>
 #include <sdkconfig.h>
+#include <string_view>
 
 namespace growbox::app::climate_io::runtime {
 namespace {
@@ -176,6 +177,18 @@ void Stage28ServiceConsole::poll(std::uint64_t now_ms) noexcept {
 }
 
 void Stage28ServiceConsole::processLine(std::uint64_t now_ms) noexcept {
+  const std::string_view rf_confirmation(line_.data(), length_);
+  constexpr std::string_view rf_prefix = "rf confirm-off ";
+  if (rf_confirmation.substr(0, rf_prefix.size()) == rf_prefix) {
+    const auto args = rf_confirmation.substr(rf_prefix.size());
+    const bool accepted = args.size() == 1U && args[0] >= '1' && args[0] <= '3' &&
+                          rf_off_confirmation_ &&
+                          rf_off_confirmation_(rf_confirmation_context_,
+                                               static_cast<std::uint32_t>(args[0] - '0'), now_ms);
+    writeText(accepted ? "rf physical off attestation accepted; no transmission\r\n"
+                       : "rf physical off attestation rejected\r\n");
+    return;
+  }
 #ifdef BLOOMML_LOCAL_HTTP
   const std::string_view owner_line(line_.data(), length_);
   if (owner_line == "owner proof revoke") {
@@ -189,8 +202,8 @@ void Stage28ServiceConsole::processLine(std::uint64_t now_ms) noexcept {
     admin::SessionAdmission admission{};
     std::uint64_t now{};
     // Only the existing local physical service console can issue a key.
-    // Keep issuance within the currently locked runtime.
-    const bool issued = owner_proof_panel_ && real_outputs_active_ && !realOutputsActive() &&
+    // Physical enrollment is independent of normal output mode.
+    const bool issued = owner_proof_panel_ && real_outputs_active_ &&
                         owner_proof_panel_->issueOwnerProof(secret, admission, now);
     if (issued) {
       writeFormatted("owner_proof service=%llu epoch=%llu now_ms=%llu expires_ms=%llu key=",
@@ -218,6 +231,16 @@ void Stage28ServiceConsole::processLine(std::uint64_t now_ms) noexcept {
 #endif
 #ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
   const std::string_view observation(line_.data(), length_);
+  if (observation.substr(0U, 14U) == "shelly enroll ") {
+    ShellyReadOnlyTargets targets{};
+    const bool accepted =
+        shelly_enrollment_ &&
+        decodeLocalShellyObservationRequest(observation, targets, "shelly enroll ") &&
+        shelly_enrollment_(shelly_enrollment_context_, targets, now_ms);
+    writeText(accepted ? "shelly identity enrollment saved; no transmission\r\n"
+                       : "shelly identity enrollment rejected\r\n");
+    return;
+  }
   if (observation.substr(0U, 15U) == "shelly observe ") {
     ShellyReadOnlyTargets targets{};
     const bool accepted = local_shelly_ && real_outputs_active_ && !realOutputsActive() &&

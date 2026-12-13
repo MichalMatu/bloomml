@@ -78,7 +78,7 @@ public:
     return storage_logger_;
   }
 
-  bool beginRf() noexcept;
+  bool beginRf(bool production = false) noexcept;
 
   RfDiagnostics& rfDiagnostics() noexcept {
     return rf_diagnostics_;
@@ -144,7 +144,7 @@ private:
 
 class RuntimeOutputOwner final {
 public:
-  RuntimeOutputOwner(const output::ConfiguredOutputEquipment& equipment,
+  RuntimeOutputOwner(output::ConfiguredOutputEquipment& equipment,
                      RuntimeExecutionStatus& execution_status, RfDiagnostics& diagnostics,
                      const output::OutputPolicyConfig& policy,
                      output::OutputStateStore& state_store,
@@ -158,6 +158,11 @@ public:
     return valid_;
   }
 
+  // A serialized activation transaction must first independently establish
+  // physical quiescence of old outputs, revoke admission and drain the worker.
+  // This method never treats command history or 0W as isolation evidence.
+  bool canReconfigure(bool require_transport_off = true) const noexcept;
+  bool replaceQuiesced(const output::ConfiguredOutputEquipment& candidate) noexcept;
   bool bindingsValid() const noexcept {
     return bindings_valid_;
   }
@@ -195,6 +200,9 @@ public:
   }
 
 private:
+  output::ConfiguredOutputEquipment& equipment_;
+  RuntimeExecutionStatus& execution_status_;
+  output::OutputStateStore& state_store_;
   output::OutputPolicyConfig policy_{};
   ClimateSemanticOutputConfig semantic_output_config_{};
   output::ConfiguredOutputPolicies binary_policies_;

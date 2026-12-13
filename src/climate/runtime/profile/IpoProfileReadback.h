@@ -3,16 +3,31 @@
 #include "climate/runtime/profile/IpoProfileNvsJournal.h"
 #include "climate/runtime/schedule/RuntimeScheduleProfile.h"
 
+#include "climate/output/control/OutputManualControl.h"
 #include <cstdint>
 
 namespace growbox::app::climate_io::runtime::profile {
 
 // One observer-only projection, suitable for console/telemetry and a future
 // local device status API. Never equate stored bytes with active control state.
+struct ProfileOwnerEndpoint {
+  output::OwnerOutputMode mode{};
+  output::OutputEndpointRole role{};
+  bool admitted{};
+};
+struct ProfileOwnerContext {
+  std::uint64_t boot_id{}, configuration_generation{};
+  std::array<ProfileOwnerEndpoint, output::kOutputEndpointCapacity> endpoints{};
+  std::size_t count{};
+};
 struct IpoProfileReadback final {
+  ProfileOwnerContext owner{};
   bool runtime_valid{false};
+  bool runtime_quiesced{false};
   bool active_is_builtin_mint{true};
   bool active_is_operator_v2{false}; // only a qualified transaction may prove this
+  bool active_is_neutral_ram{false}; // actual inventory and schedule readback, not stored
+  std::uint32_t active_neutral_fingerprint{0U};
   std::uint32_t active_ram_generation{0U};
   std::uint32_t active_schedule_hash{0U};
   IpoJournalStatus journal_status{IpoJournalStatus::StorageUnavailable};

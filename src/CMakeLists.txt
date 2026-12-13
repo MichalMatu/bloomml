@@ -24,7 +24,7 @@ endif()
 
 # Local HTTP panel uses the existing station and observer, not HTTPS.
 if("$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1")
-  list(APPEND BLOOMML_SHELLY_REQUIRES esp_wifi esp_event esp_netif esp_http_server)
+  list(APPEND BLOOMML_SHELLY_REQUIRES esp_wifi esp_event esp_netif esp_http_server esp_http_client)
 endif()
 
 # Compile-only HTTP adapter; no runtime owner is instantiated.

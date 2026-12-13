@@ -24,6 +24,23 @@ public:
                               ::growbox::app::output::OutputStateStore& state_store) noexcept;
 
   bool valid() const noexcept;
+  bool canReconfigure() const noexcept {
+    return executor_.canReconfigure();
+  }
+  bool reconfigure(ClimateSemanticOutputConfig config) noexcept {
+    const auto status = validateClimateSemanticOutputConfig(config);
+    if (!canReconfigure() || status != ClimateSemanticOutputConfigStatus::Ok)
+      return false;
+    climate_config_ = config;
+    config_status_ = status;
+    context_ = {};
+    last_control_intent_ = {};
+    last_resolution_ = {};
+    last_report_ = {};
+    last_async_ = {};
+    last_pending_ = false;
+    return valid();
+  }
   void setCycleContext(const ClimateOutputSupervisorCycleContext& context) noexcept {
     context_ = context;
   }
@@ -43,6 +60,13 @@ public:
                    ::growbox::climate::ClimateExecutionProjection& execution) noexcept override;
   bool applyFailSafeOff(std::uint64_t monotonic_ms) noexcept override;
   bool cancelPending(std::uint64_t now_ms) noexcept;
+  bool safetyPending() const noexcept {
+    return executor_.safetyPending();
+  }
+  bool asynchronousPending() const noexcept {
+    using Status = ::growbox::app::output::AsyncSupervisorStatus;
+    return last_async_.status == Status::Pending || last_async_.status == Status::DeferredReadOnly;
+  }
   const ::growbox::app::output::AsyncSupervisorEvent& lastAsyncEvent() const noexcept {
     return last_async_;
   }

@@ -41,7 +41,7 @@ struct OutputStateEntry {
 class OutputStateStore final {
 public:
   bool configure(const std::array<OutputEndpointId, kOutputEndpointCapacity>& endpoints,
-                 std::size_t count) noexcept;
+                 std::size_t count, bool configured_empty = false) noexcept;
   void resetRuntimeTruth() noexcept;
 
   bool valid() const noexcept {

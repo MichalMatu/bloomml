@@ -64,6 +64,22 @@ IpoJournalStatus IpoProfileNvsJournal::commit(const DurableIpoProfile& candidate
   return fake.fail_after_switch ? IpoJournalStatus::WriteFailed : IpoJournalStatus::Ok;
 }
 
+IpoJournalStatus
+IpoProfileNvsJournal::commitNeutralDraft(const NeutralClimateProfile& draft,
+                                         std::uint32_t expected_generation) noexcept {
+  ++fake.commits;
+  const auto current = fake.has_record ? fake.record.generation : 0U;
+  DurableIpoProfile candidate{};
+  if (current != expected_generation || draft.source_generation != current ||
+      !makeNeutralDraftRecord(draft, current + 1U, candidate))
+    return IpoJournalStatus::GenerationConflict;
+  fake.backup = fake.record;
+  fake.has_backup = fake.has_record;
+  fake.record = candidate;
+  fake.has_record = true;
+  return fake.fail_after_switch ? IpoJournalStatus::WriteFailed : IpoJournalStatus::Ok;
+}
+
 IpoJournalStatus IpoProfileNvsJournal::rollbackTo(std::uint32_t expected_current,
                                                   std::uint32_t previous) noexcept {
   ++fake.rollbacks;
@@ -92,7 +108,10 @@ IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* json, std::size_t len
   if (neutral)
     *neutral = {};
   IpoJsonDecodeResult result{};
-  if (json == nullptr || length != 2U || std::memcmp(json, "ok", 2U) != 0)
+  if (json == nullptr || length != 2U)
+    return result;
+  const bool dynamic = std::memcmp(json, "dy", 2U) == 0;
+  if (!dynamic && std::memcmp(json, "ok", 2U) != 0)
     return result;
   result.profile.graph = ipo::makeCrowPanelMintReferenceGraph();
   result.profile.schedule = runtime::makeMintRuntimeScheduleProfile();
@@ -102,6 +121,23 @@ IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* json, std::size_t len
   result.admitted = true;
   if (neutral)
     *neutral = compileLegacyClimateProfile(result.profile);
+  if (dynamic && neutral && neutral->valid()) {
+    // Change an actual inventory ID, not merely a target. Legacy board
+    // admission may reject; neutral compilation retains the inventory.
+    auto& inv = neutral->profile.inventory;
+    const auto prior = inv.devices[0].id;
+    inv.devices[0].id = 91U;
+    for (std::size_t i = 0; i < inv.signal_count; ++i)
+      if (inv.signals[i].device_id == prior)
+        inv.signals[i].device_id = 91U;
+    for (std::size_t i = 0; i < inv.actuator_count; ++i)
+      if (inv.actuators[i].device_id == prior)
+        inv.actuators[i].device_id = 91U;
+    *neutral = compileNeutralProfile(neutral->profile);
+    result.admitted = false;
+    result.status = IpoJsonStatus::UnsupportedBoard;
+    result.profile = {};
+  }
   return result;
 }
 } // namespace growbox::app::climate_io::runtime::profile
@@ -132,6 +168,182 @@ struct FakeGate final : profile::IpoActivationSafetyGate {
 
 void reset() {
   profile::fake = {};
+}
+
+struct NeutralGate final : profile::IpoActivationSafetyGate {
+  profile::DurableIpoProfile active{}, previous{};
+  bool begun{}, fail_readback{}, fail_restore{}, locked{}, paused{true};
+  bool boot_admitted{true}, boot_restored{};
+  void restoredAtBoot() noexcept override {
+    boot_restored = true;
+  }
+  bool quiesced() const noexcept override {
+    return paused && !locked;
+  }
+  bool neutralRamSupported() const noexcept override {
+    return true;
+  }
+  bool begin(const profile::DurableIpoProfile& candidate) noexcept override {
+    previous = active;
+    begun = boot_admitted && candidate.kind == profile::IpoStoredProfileKind::NeutralDraft;
+    return begun;
+  }
+  bool stillSafe() noexcept override {
+    return begun && !locked;
+  }
+  bool applyNeutral(const profile::DurableIpoProfile& candidate) noexcept override {
+    if (!begun)
+      return false;
+    active = candidate;
+    return true;
+  }
+  bool matchesNeutral(const profile::DurableIpoProfile& candidate) const noexcept override {
+    if (fail_readback || locked || active.kind != candidate.kind)
+      return false;
+    profile::EncodedIpoProfile a{}, b{};
+    return profile::encodeIpoProfile(active, a) == profile::IpoProfileCodecStatus::Ok &&
+           profile::encodeIpoProfile(candidate, b) == profile::IpoProfileCodecStatus::Ok &&
+           a.size == b.size && std::memcmp(a.bytes.data(), b.bytes.data(), a.size) == 0;
+  }
+  bool restoreNeutral() noexcept override {
+    if (fail_restore)
+      return false;
+    active = previous;
+    fail_readback = false;
+    return true;
+  }
+  void emergencyLock() noexcept override {
+    locked = true;
+  }
+  void end() noexcept override {
+    begun = false;
+  }
+};
+
+void testNeutralRamApply() {
+  reset();
+  profile::IpoProfileNvsJournal journal;
+  runtime::RuntimeScheduleProfileOwner ram;
+  auto stored = journal.load();
+  NeutralGate gate;
+  profile::IpoProfileActivationTransaction txn(journal, ram, stored, gate);
+  const auto p = txn.preview("dy", 2U);
+  assert(p.valid_candidate && p.neutral_compiled && !p.fixed_runtime_bindings_match);
+  assert(p.base_generation == 0U && p.candidate_generation == 1U);
+  assert(txn.activate(p.base_generation, p.candidate_crc32 ^ 1U) ==
+         profile::IpoActivationResult::TokenConflict);
+  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
+         profile::IpoActivationResult::AppliedVerified);
+  const auto first = txn.readback();
+  assert(first.active_is_neutral_ram && !first.active_is_builtin_mint &&
+         !first.active_is_operator_v2 && !first.stored_record_valid);
+  assert(first.active_neutral_fingerprint == p.candidate_crc32 &&
+         first.active_ram_generation == 1U && gate.active.graph.devices[0].id == 91U);
+  assert(profile::fake.commits == 0U && profile::fake.rollbacks == 0U);
+  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
+         profile::IpoActivationResult::NotPrepared);
+  const auto next = txn.preview("ok", 2U);
+  assert(next.valid_candidate && next.base_generation == 1U);
+  gate.fail_readback = true;
+  assert(txn.activate(next.base_generation, next.candidate_crc32) ==
+         profile::IpoActivationResult::RolledBack);
+  assert(txn.readback().active_is_neutral_ram &&
+         txn.readback().active_neutral_fingerprint == first.active_neutral_fingerprint);
+  assert(ram.generation() == 3U && gate.active.graph.devices[0].id == 91U);
+  assert(profile::fake.commits == 0U);
+  const auto broken = txn.preview("ok", 2U);
+  gate.fail_readback = gate.fail_restore = true;
+  assert(txn.activate(broken.base_generation, broken.candidate_crc32) ==
+         profile::IpoActivationResult::Quarantined);
+  assert(gate.locked && !txn.readback().active_is_neutral_ram);
+  assert(profile::fake.commits == 0U);
+}
+
+void testStoredBootRestoreUsesLiveGateAndIsSuperseded() {
+  using Result = profile::IpoActivationResult;
+  reset();
+  profile::IpoProfileNvsJournal journal;
+  runtime::RuntimeScheduleProfileOwner ram;
+  auto stored = journal.load();
+  NeutralGate gate;
+  profile::IpoProfileActivationTransaction txn(journal, ram, stored, gate);
+  auto token = txn.preview("dy", 2U);
+  assert(txn.activate(token.base_generation, token.candidate_crc32) == Result::AppliedVerified);
+  assert(txn.saveActiveNeutral() == Result::SavedVerified);
+  assert(profile::fake.commits == 1U);
+  runtime::RuntimeScheduleProfileOwner cold;
+  auto cold_store = journal.load();
+  NeutralGate cold_gate;
+  cold_gate.boot_admitted = false;
+  profile::IpoProfileActivationTransaction restored(journal, cold, cold_store, cold_gate);
+  assert(restored.armStoredBootRestore(100U));
+  assert(!restored.serviceStoredBootRestore(100U));
+  assert(!restored.readback().active_is_neutral_ram && !cold_gate.boot_restored);
+  cold_gate.boot_admitted = true;
+  assert(!restored.serviceStoredBootRestore(101U));
+  assert(restored.serviceStoredBootRestore(2100U));
+  assert(restored.readback().active_is_neutral_ram && cold_gate.boot_restored);
+  assert(!restored.serviceStoredBootRestore(4100U) && profile::fake.commits == 1U);
+  runtime::RuntimeScheduleProfileOwner second;
+  auto second_store = journal.load();
+  NeutralGate second_gate;
+  profile::IpoProfileActivationTransaction superseded(journal, second, second_store, second_gate);
+  assert(superseded.armStoredBootRestore(10U));
+  superseded.cancelStoredBootRestore();
+  const auto manual = superseded.preview("ok", 2U);
+  assert(!superseded.serviceStoredBootRestore(2010U));
+  assert(superseded.activate(manual.base_generation, manual.candidate_crc32) ==
+         Result::AppliedVerified);
+  assert(!second_gate.boot_restored);
+  runtime::RuntimeScheduleProfileOwner expired;
+  auto expired_store = journal.load();
+  NeutralGate expired_gate;
+  profile::IpoProfileActivationTransaction bounded(journal, expired, expired_store, expired_gate);
+  assert(bounded.armStoredBootRestore(100U));
+  assert(!bounded.serviceStoredBootRestore(120100U));
+  assert(!bounded.armStoredBootRestore(120101U) && !expired_gate.boot_restored);
+  assert(profile::fake.commits == 1U);
+}
+
+void testNeutralDurableSaveAndQualifiedRestore() {
+  using Result = profile::IpoActivationResult;
+  reset();
+  profile::IpoProfileNvsJournal journal;
+  runtime::RuntimeScheduleProfileOwner ram;
+  auto stored = journal.load();
+  NeutralGate gate;
+  profile::IpoProfileActivationTransaction txn(journal, ram, stored, gate);
+  assert(txn.saveActiveNeutral() == Result::QualificationMissing);
+  const auto p = txn.preview("dy", 2U);
+  assert(txn.activate(p.base_generation, p.candidate_crc32) == Result::AppliedVerified);
+  gate.paused = false;
+  assert(txn.saveActiveNeutral() == Result::QualificationMissing && profile::fake.commits == 0U);
+  gate.paused = true;
+  assert(txn.saveActiveNeutral() == Result::SavedVerified);
+  assert(txn.readback().stored_is_neutral_draft && txn.readback().stored_generation == 1U);
+  assert(txn.saveActiveNeutral() == Result::SavedVerified && profile::fake.commits == 1U);
+  const auto first = txn.readback();
+  // Stored bytes alone do not activate the new boot or claim physical truth.
+  runtime::RuntimeScheduleProfileOwner cold;
+  auto cold_store = journal.load();
+  NeutralGate cold_gate;
+  profile::IpoProfileActivationTransaction restored(journal, cold, cold_store, cold_gate);
+  assert(!restored.readback().active_is_neutral_ram && restored.readback().stored_generation == 1U);
+  const auto token = restored.previewStoredNeutral();
+  assert(token.valid_candidate && token.base_generation == 0U && token.candidate_generation == 1U);
+  assert(restored.activate(token.base_generation, token.candidate_crc32) ==
+         Result::AppliedVerified);
+  assert(restored.readback().active_is_neutral_ram && cold_gate.active.graph.devices[0].id == 91U);
+  assert(profile::fake.commits == 1U);
+  const auto next = txn.preview("ok", 2U);
+  assert(txn.activate(next.base_generation, next.candidate_crc32) == Result::AppliedVerified);
+  profile::fake.fail_after_switch = true;
+  assert(txn.saveActiveNeutral() == Result::RolledBack);
+  assert(txn.readback().stored_record_fingerprint == first.stored_record_fingerprint &&
+         txn.readback().active_is_neutral_ram && txn.readback().active_ram_generation == 2U);
+  profile::fake.fail_after_switch = false;
+  assert(txn.saveActiveNeutral() == Result::SavedVerified);
+  assert(txn.readback().stored_generation == 2U);
 }
 
 void testClosedGateAndNoStoredEqualsActive() {
@@ -367,7 +579,7 @@ struct LabLifecycleGate final : profile::IpoActivationSafetyGate {
     assert(lifecycle.mode() == output::SupervisorMode::Disabled);
   }
 
-  bool quiesced() const noexcept {
+  bool quiesced() const noexcept override {
     if (!synthetic_isolation || lifecycle.mode() != output::SupervisorMode::Disabled ||
         automation->transitionActive() || executor->active() ||
         executor->status() != output::OutputLifecycleExecutionStatus::Completed)
@@ -470,6 +682,9 @@ void testLabLifecycleActivationBoundary() {
 } // namespace
 
 int main() {
+  testNeutralRamApply();
+  testNeutralDurableSaveAndQualifiedRestore();
+  testStoredBootRestoreUsesLiveGateAndIsSuperseded();
   testClosedGateAndNoStoredEqualsActive();
   testSuccessfulQualifiedApplyAndRebootSeparation();
   testTokenAndGenerationConflictNoWrites();

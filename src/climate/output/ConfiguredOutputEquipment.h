@@ -34,15 +34,16 @@ public:
 
   ConfiguredOutputEquipment(const ::growbox::ipo::Graph& graph, const Bindings& bindings,
                             std::size_t count) noexcept
-      : ConfiguredOutputEquipment(::growbox::ipo::buildOutputPlan(graph), bindings, count) {}
+      : ConfiguredOutputEquipment(::growbox::ipo::buildOutputPlan(graph), bindings, count, true) {}
   ConfiguredOutputEquipment(const ::growbox::ipo::Inventory& inventory, const Bindings& bindings,
                             std::size_t count) noexcept
-      : ConfiguredOutputEquipment(::growbox::ipo::buildOutputPlan(inventory), bindings, count) {}
+      : ConfiguredOutputEquipment(::growbox::ipo::buildOutputPlan(inventory), bindings, count,
+                                  false) {}
 
 private:
   ConfiguredOutputEquipment(const ::growbox::ipo::OutputPlan& plan, const Bindings& bindings,
-                            std::size_t count) noexcept {
-    status_ = configure(plan, bindings, count);
+                            std::size_t count, bool legacy_schedule_when_disabled) noexcept {
+    status_ = configure(plan, bindings, count, legacy_schedule_when_disabled);
     if (!valid()) {
       routes_ = {};
       policy_ = {};
@@ -138,13 +139,17 @@ private:
     }
   }
   EquipmentStatus configure(const ::growbox::ipo::OutputPlan& plan, const Bindings& bindings,
-                            std::size_t count) noexcept {
+                            std::size_t count, bool legacy_schedule_when_disabled) noexcept {
     if (!plan.valid())
       return EquipmentStatus::InvalidGraph;
-    // The normal supervisor requires a nonempty configuration. Zero roles
-    // remain a valid draft but cannot construct an executable output owner.
-    if (plan.count == 0U)
-      return EquipmentStatus::Empty;
+    // Only the explicit neutral inventory constructor may represent
+    // a sensor-only product; invalid legacy graphs are still rejected.
+    if (plan.count == 0U) {
+      if (legacy_schedule_when_disabled || count != 0U)
+        return EquipmentStatus::Empty;
+      policy_.configured_empty = true;
+      return EquipmentStatus::Ok;
+    }
     if (count > bindings.size())
       return EquipmentStatus::AdapterCapacity;
     for (std::size_t i = 0; i < count; ++i) {
@@ -183,7 +188,7 @@ private:
       for (auto& action : endpoint.lifecycle)
         action.order = lifecycle_order;
       ++lifecycle_order;
-      if (role == Role::Light) {
+      if (role == Role::Light && legacy_schedule_when_disabled) {
         endpoint.lifecycle[outputLifecycleEventIndex(OutputLifecycleEvent::AutomationOff)].action =
             OutputPolicyAction::ApplySchedule;
       }

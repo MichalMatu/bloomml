@@ -548,9 +548,75 @@ void testAsyncLifecycleCompletionAndContainment() {
   }
 }
 
+void testExplicitEmptyLifecycleHasNoCommands() {
+  output::OutputPolicyConfig policy{};
+  output::OutputSupervisorResolverConfig config{};
+  output::OutputStateStore store;
+  assert(output::validateOutputPolicyConfig(policy) != output::OutputPolicyConfigStatus::Ok);
+  assert(!store.configure({}, 0U));
+  policy.configured_empty = config.configured_empty = true;
+  assert(output::validateOutputPolicyConfig(policy) == output::OutputPolicyConfigStatus::Ok);
+  assert(store.configure({}, 0U, true) && store.valid() && store.configuredCount() == 0U);
+  ScriptedTransport transport;
+  output::OutputSupervisorLifecycle lifecycle(policy);
+  output::OutputLifecycleExecutor executor(policy, lifecycle, transport, store, config);
+  assert(executor.valid() && executor.start(beginBoot(lifecycle), 100U));
+  assert(executor.tick(100U).status == output::OutputLifecycleExecutionStatus::Completed);
+  assert(transport.sent_count == 0U && !store.find(kFan));
+  (void)lifecycle.apply(output::OutputLifecycleCommand::ArmingSucceeded);
+  (void)lifecycle.apply(output::OutputLifecycleCommand::DisableAutomation);
+  auto next = makePolicy();
+  assert(lifecycle.reconfigure(next));
+  store = makeStore();
+  output::BinaryActuatorPolicy fan, humidifier;
+  assert(executor.reconfigure(next, makeResolverConfig(fan, humidifier)));
+  assert(executor.start(beginBoot(lifecycle), 200U));
+  while (executor.active())
+    (void)executor.tick(200U);
+  assert(transport.sent_count == 3U);
+}
+void testQuiescedLifecycleRebind() {
+  auto policy = makePolicy();
+  auto store = makeStore();
+  ScriptedTransport transport;
+  output::BinaryActuatorPolicy fan, humidifier;
+  auto config = makeResolverConfig(fan, humidifier);
+  output::OutputSupervisorLifecycle lifecycle(policy);
+  output::OutputLifecycleExecutor executor(policy, lifecycle, transport, store, config);
+  assert(executor.valid() && executor.canReconfigure());
+  const auto old = lifecycle.apply(output::OutputLifecycleCommand::BeginArming);
+  assert(executor.start(old, 100U));
+  assert(!executor.canReconfigure() && !lifecycle.canReconfigure());
+  while (executor.active())
+    (void)executor.tick(100U);
+  assert(lifecycle.apply(output::OutputLifecycleCommand::ArmingSucceeded).status ==
+         output::OutputLifecycleTransitionStatus::Applied);
+  assert(lifecycle.apply(output::OutputLifecycleCommand::DisableAutomation).status ==
+         output::OutputLifecycleTransitionStatus::Applied);
+  auto next = output::makeSafeDefaultOutputPolicyConfig(11U, 12U, 13U);
+  assert(lifecycle.reconfigure(next));
+  const std::array<output::OutputEndpointId, output::kOutputEndpointCapacity> ids{11U, 12U, 13U};
+  assert(store.configure(ids, 3U));
+  config.endpoints[0].endpoint = 11U;
+  config.endpoints[1].endpoint = 12U;
+  config.endpoints[2].endpoint = 13U;
+  assert(executor.reconfigure(next, config));
+  assert(!store.find(1U) && !store.find(11U)->has_successful_command);
+  assert(transport.sent_count == 3U);
+  const auto fresh = lifecycle.apply(output::OutputLifecycleCommand::BeginArming);
+  assert(executor.start(fresh, 200U));
+  while (executor.active())
+    (void)executor.tick(200U);
+  assert(transport.sent_count == 6U);
+  for (std::size_t i = 3; i < 6; ++i)
+    assert(transport.sent[i].endpoint >= 11U && transport.sent[i].endpoint <= 13U);
+}
+
 } // namespace
 
 int main() {
+  testExplicitEmptyLifecycleHasNoCommands();
+  testQuiescedLifecycleRebind();
   testAsyncLifecycleCompletionAndContainment();
   testAllSupportedEndpointCountsBootSafe();
   testOrderedZeroDelayExecutesOneStepPerTick();

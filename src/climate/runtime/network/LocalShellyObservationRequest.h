@@ -6,10 +6,10 @@ namespace growbox::app::climate_io::runtime {
 
 // Physical service UART only. Fixed-size hex records: IPv4 (4 bytes),
 // MAC (6), generation (1), component (1). Always meter-only.
-inline bool decodeLocalShellyObservationRequest(std::string_view line,
-                                                ShellyReadOnlyTargets& targets) noexcept {
+inline bool
+decodeLocalShellyObservationRequest(std::string_view line, ShellyReadOnlyTargets& targets,
+                                    std::string_view prefix = "shelly observe ") noexcept {
   targets = {};
-  constexpr std::string_view prefix = "shelly observe ";
   if (line.substr(0U, prefix.size()) != prefix)
     return false;
   line.remove_prefix(prefix.size());

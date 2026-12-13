@@ -31,6 +31,7 @@ class Ds3231ClockSource;
 namespace growbox::app::climate_io::runtime {
 class RfDiagnostics;
 class LocalShellyDiagnostic;
+struct ShellyReadOnlyTargets;
 namespace admin {
 class EspLocalHttpPanel;
 }
@@ -81,6 +82,16 @@ public:
     owner_proof_panel_ = &panel;
   }
 #endif
+  using RfOffConfirmation = bool (*)(void*, std::uint32_t, std::uint64_t) noexcept;
+  void bindRfOffConfirmation(RfOffConfirmation confirm, void* context) noexcept {
+    rf_off_confirmation_ = confirm;
+    rf_confirmation_context_ = context;
+  }
+  using ShellyEnrollment = bool (*)(void*, const ShellyReadOnlyTargets&, std::uint64_t) noexcept;
+  void bindShellyEnrollment(ShellyEnrollment enroll, void* context) noexcept {
+    shelly_enrollment_ = enroll;
+    shelly_enrollment_context_ = context;
+  }
   bool begin() noexcept;
   void poll(std::uint64_t now_ms) noexcept;
   bool ready() const noexcept {
@@ -96,6 +107,10 @@ private:
   bool realOutputsActive() const noexcept;
   const char* outputModeName() const noexcept;
 
+  RfOffConfirmation rf_off_confirmation_{};
+  void* rf_confirmation_context_{};
+  ShellyEnrollment shelly_enrollment_{};
+  void* shelly_enrollment_context_{};
   bool enabled_{true};
   const bool* real_outputs_active_{nullptr};
   Stage28ServiceConsoleOutputCommands output_commands_;

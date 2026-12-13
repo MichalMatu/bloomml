@@ -42,6 +42,13 @@ public:
   bool transitionActive() const noexcept {
     return operation_ != OutputRuntimeLifecycleOperation::None;
   }
+  bool reconfigure() noexcept {
+    if (transitionActive() || executor_.active() || lifecycle_.mode() != SupervisorMode::BootLocked)
+      return false;
+    boot_completed_ = false;
+    valid_ = lifecycle_.valid() && executor_.valid();
+    return valid_;
+  }
   bool bootCompleted() const noexcept {
     return boot_completed_;
   }

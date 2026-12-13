@@ -2,6 +2,7 @@
 
 #include "climate/runtime/admin/LocalSessionCrypto.h"
 #include "climate/runtime/admin/OwnerOutputProof.h"
+#include "climate/runtime/admin/OwnerProfileMailbox.h"
 #include "climate/runtime/core/RuntimeOutputAdmission.h"
 #include <mutex>
 
@@ -44,6 +45,7 @@ public:
     sessions_.publish({});
     (void)mailbox_.cancelQueued();
     (void)mailbox_.discardDone();
+    profile_mailbox_.abandon();
   }
 
   bool submit(std::string_view wire, std::uint64_t listener_service) noexcept {
@@ -76,6 +78,47 @@ public:
     (void)mailbox_.discardDone();
   }
 
+  bool bindProfileBuffer(char* buffer, std::size_t capacity) noexcept {
+    return profile_mailbox_.bind(buffer, capacity);
+  }
+  const SessionAdmissionMailbox& sessions() const noexcept {
+    return sessions_;
+  }
+  bool submitProfile(std::string_view wire, std::uint64_t listener_service) noexcept {
+    OwnerProfileProof proof{};
+    if (!read_ || !decodeOwnerProfileProof(wire, proof) ||
+        proof.request.service != listener_service)
+      return false;
+    std::lock_guard<std::mutex> guard(lock_);
+    const auto& r = proof.request;
+    if (!session_.authorizeProof(wire.substr(0, wire.size() - proof.tag.size()), proof.tag,
+                                 r.service, r.epoch, proof.counter, r.deadline_ms,
+                                 [&] { return read_(context_); }))
+      return false;
+    const auto live = read_(context_);
+    sessions_.publish(session_.sessionAdmission(live));
+    profile_mailbox_.discardDone(); // never cancel a queued or Running request
+    return profile_mailbox_.submit(r, sessions_, live);
+  }
+  template <typename Handle> bool serviceProfile(const Handle& handle) noexcept {
+    return read_ && profile_mailbox_.service(sessions_, [&] { return read_(context_); }, handle);
+  }
+  OwnerOutputCollect collectProfile(std::uint64_t listener_service,
+                                    IpoAdminResponse& response) noexcept {
+    std::lock_guard<std::mutex> guard(lock_);
+    if (!read_)
+      return OwnerOutputCollect::Rejected;
+    auto live = read_(context_);
+    sessions_.publish(session_.sessionAdmission(live));
+    if (live.admission != listener_service)
+      live.admission = 0U;
+    return profile_mailbox_.collect(sessions_, live, response);
+  }
+  void abandonProfile() noexcept {
+    std::lock_guard<std::mutex> guard(lock_);
+    profile_mailbox_.abandon();
+  }
+
   const RuntimeOwnerCommandIngress& ingress() const noexcept {
     return ingress_;
   }
@@ -94,6 +137,7 @@ private:
   LocalSessionOwner<LocalSessionCrypto> session_;
   SessionAdmissionMailbox sessions_;
   OwnerOutputMailbox mailbox_;
+  OwnerProfileMailbox profile_mailbox_;
   Read read_{};
   const void* context_{};
   RuntimeOwnerCommandIngress ingress_;

@@ -111,9 +111,92 @@ public:
     return preview;
   }
 
+  IpoStagePreview prepareNeutralRam(const char* json, std::size_t length,
+                                    std::uint32_t active_generation,
+                                    NeutralCompilation* neutral = nullptr) noexcept {
+    cancel();
+    IpoStagePreview preview{};
+    if (neutral)
+      *neutral = {};
+    if (active_generation == std::numeric_limits<std::uint32_t>::max()) {
+      preview.status = IpoStagingStatus::GenerationConflict;
+      return preview;
+    }
+    NeutralCompilation local{};
+    auto& compilation = neutral ? *neutral : local;
+    const auto decoded =
+        decodeIpoDeviceProfileJson(json, length, active_generation + 1U, &compilation);
+    preview.json_status = decoded.status;
+    preview.board_status = decoded.board_status;
+    preview.neutral_status = compilation.status;
+    preview.neutral_compiled = compilation.valid();
+    if (!compilation.valid()) {
+      preview.status = IpoStagingStatus::InvalidNeutralProfile;
+      return preview;
+    }
+    DurableIpoProfile candidate{};
+    EncodedIpoProfile encoded{};
+    if (!makeNeutralDraftRecord(compilation.profile, active_generation + 1U, candidate) ||
+        encodeIpoProfile(candidate, encoded) != IpoProfileCodecStatus::Ok) {
+      preview.status = IpoStagingStatus::InvalidNeutralProfile;
+      return preview;
+    }
+    prepared_ = candidate;
+    prepared_encoding_ = encoded;
+    base_generation_ = active_generation;
+    prepared_crc32_ = profileRecordFingerprint(encoded);
+    ready_ = true;
+    ram_only_ = true;
+    preview.status = IpoStagingStatus::Prepared;
+    preview.base_generation = base_generation_;
+    preview.candidate_generation = candidate.generation;
+    preview.candidate_crc32 = prepared_crc32_;
+    preview.valid_candidate = true;
+    return preview;
+  }
+
+  IpoStagePreview prepareStoredNeutral(std::uint32_t active_generation) noexcept {
+    cancel();
+    IpoStagePreview preview{};
+    const auto stored = journal_.load();
+    if (stored.status != IpoJournalStatus::Ok || !stored.stored ||
+        !stored.stored_fingerprint_valid ||
+        stored.profile.kind != IpoStoredProfileKind::NeutralDraft) {
+      preview.status = stored.status == IpoJournalStatus::StorageUnavailable
+                           ? IpoStagingStatus::StorageUnavailable
+                           : IpoStagingStatus::InvalidNeutralProfile;
+      return preview;
+    }
+    if (active_generation == std::numeric_limits<std::uint32_t>::max()) {
+      preview.status = IpoStagingStatus::GenerationConflict;
+      return preview;
+    }
+    NeutralClimateProfile draft{};
+    DurableIpoProfile candidate{};
+    EncodedIpoProfile encoded{};
+    if (!restoreNeutralDraft(stored.profile, draft) ||
+        !makeNeutralDraftRecord(draft, active_generation + 1U, candidate) ||
+        encodeIpoProfile(candidate, encoded) != IpoProfileCodecStatus::Ok) {
+      preview.status = IpoStagingStatus::InvalidNeutralProfile;
+      return preview;
+    }
+    prepared_ = candidate;
+    prepared_encoding_ = encoded;
+    base_generation_ = active_generation;
+    prepared_crc32_ = profileRecordFingerprint(encoded);
+    ready_ = ram_only_ = true;
+    preview.status = IpoStagingStatus::Prepared;
+    preview.base_generation = base_generation_;
+    preview.candidate_generation = candidate.generation;
+    preview.candidate_crc32 = prepared_crc32_;
+    preview.valid_candidate = preview.neutral_compiled = true;
+    preview.neutral_status = NeutralProfileStatus::Ok;
+    return preview;
+  }
+
   IpoStagingStatus commitStoredOnly(std::uint32_t expected_candidate_crc,
                                     std::uint32_t expected_base_generation) noexcept {
-    if (!ready_)
+    if (!ready_ || ram_only_)
       return IpoStagingStatus::NotPrepared;
     if (expected_candidate_crc != prepared_crc32_ || expected_base_generation != base_generation_) {
       return IpoStagingStatus::GenerationConflict;
@@ -154,6 +237,7 @@ public:
     prepared_crc32_ = 0U;
     base_generation_ = 0U;
     ready_ = false;
+    ram_only_ = false;
   }
 
   bool hasPreparedCandidate() const noexcept {
@@ -171,6 +255,7 @@ private:
   std::uint32_t prepared_crc32_{0U};
   std::uint32_t base_generation_{0U};
   bool ready_{false};
+  bool ram_only_{false};
 };
 
 } // namespace growbox::app::climate_io::runtime::profile

@@ -18,6 +18,7 @@ struct OutputSupervisorEndpointBinding {
 struct OutputSupervisorResolverConfig {
   std::array<OutputSupervisorEndpointBinding, kOutputEndpointCapacity> endpoints{};
   std::size_t count = 0U;
+  bool configured_empty = false;
 };
 
 struct OutputSupervisorCycleInput {
@@ -60,6 +61,14 @@ public:
   }
   const OutputSupervisorResolverConfig& config() const noexcept {
     return config_;
+  }
+
+  bool reconfigure(OutputSupervisorResolverConfig config) noexcept {
+    if (!validConfig(config))
+      return false;
+    config_ = config;
+    valid_ = true;
+    return true;
   }
 
   bool resolve(const OutputSupervisorCycleInput& input, const OutputStateStore& state_store,

@@ -15,6 +15,19 @@ public:
                        native::Scd41InsideSource& scd41) noexcept
       : frame_(graph), ble_(ble), scd41_(scd41) {}
 
+  // Called on the serialized activation owner; inventory has firmware-long
+  // stable lifetime. Never reuse samples from the previous configuration.
+  bool rebind(const ::growbox::ipo::Inventory& inventory) noexcept {
+    if (!frame_.rebind(inventory))
+      return false;
+    sampled_ = false;
+    sampled_at_ = 0U;
+    return true;
+  }
+  const ::growbox::ipo::Inventory& inventory() const noexcept {
+    return frame_.inventory();
+  }
+
   const ::growbox::ipo::InputReadingRegistry& sample(std::uint64_t now_ms) noexcept {
     if (sampled_ && now_ms == sampled_at_)
       return frame_;

@@ -40,6 +40,9 @@ public:
            probe_.read(endpoint, now, wifi_, status);
   }
 
+  bool readOnlyBusy() const noexcept override {
+    return probe_.active() && !adapter_.active();
+  }
   std::uint64_t transactionBudgetMs() const noexcept override {
     return adapter_.transactionBudgetMs();
   }

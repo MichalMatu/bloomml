@@ -84,6 +84,19 @@ public:
   bool valid() const noexcept {
     return valid_;
   }
+  bool reconfigure(const OutputPolicyConfig& policy) noexcept {
+    if (lifecycle_.mode() != SupervisorMode::BootLocked ||
+        validateOutputPolicyConfig(policy) != OutputPolicyConfigStatus::Ok)
+      return false;
+    policy_ = policy;
+    pending_intent_ = {};
+    held_intent_ = {};
+    pending_ = false;
+    endpoint_revisions_ = {};
+    lifecycle_generation_ = lifecycle_.generation();
+    valid_ = lifecycle_.valid();
+    return valid_;
+  }
   bool pending() const noexcept {
     return pending_ && generationCurrent();
   }

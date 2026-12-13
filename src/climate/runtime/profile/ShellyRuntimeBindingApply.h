@@ -51,8 +51,6 @@ prepareRuntimeEquipment(const NeutralClimateProfile& draft,
   const auto compilation = compileNeutralProfile(draft);
   if (!compilation.valid())
     return reject(RuntimeEquipmentStatus::InvalidNeutralProfile);
-  if (!compilation.output_plan.count)
-    return reject(RuntimeEquipmentStatus::Empty);
   if (rf_count > rf_catalog.size() || (provisioned.targets.count && !provisioned.valid()))
     return reject(RuntimeEquipmentStatus::InvalidCatalog);
   for (std::size_t i = 0U; i < rf_count; ++i) {

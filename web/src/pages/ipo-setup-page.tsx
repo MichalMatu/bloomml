@@ -7,6 +7,7 @@ import { IpoTargetsTab } from "@/components/ipo-editor/targets-tab"
 import { IpoValidationTab } from "@/components/ipo-editor/validation-tab"
 import { NativeInputCards } from "@/components/native-admin/input-cards"
 import { NativeOutputCards } from "@/components/native-admin/output-cards"
+import { ProfileApply } from "@/components/native-admin/profile-apply"
 import { IpoDevicesTab } from "@/components/ipo-editor/devices-tab"
 import { IpoSignalsTab } from "@/components/ipo-editor/signals-tab"
 import {
@@ -247,6 +248,12 @@ export function IpoSetupContent({
           ) : undefined
         }
       />
+
+      {!showResearchLinks && (
+        <div hidden={nativeGroup !== "output" && section !== "validation"}>
+          <ProfileApply profile={profile} valid={valid} />
+        </div>
+      )}
 
       {message && (
         <AppStyled as="p" role="status" layout="textSmTextMutedForeground">

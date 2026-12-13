@@ -32,6 +32,13 @@ public:
   bool valid() const noexcept {
     return valid_;
   }
+  bool reconfigure() noexcept {
+    if (transitionActive() || lifecycle_.mode() != SupervisorMode::BootLocked)
+      return false;
+    requested_enabled_ = pending_enabled_ = request_pending_ = arming_completion_pending_ = false;
+    valid_ = lifecycle_.valid() && lifecycle_executor_.valid();
+    return valid_;
+  }
   bool requestEnabled(bool enabled) noexcept;
   bool requestedEnabled() const noexcept {
     return requested_enabled_;

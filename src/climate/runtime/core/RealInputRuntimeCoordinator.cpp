@@ -49,6 +49,14 @@ constexpr char kTag[] = "climate_stage27";
 
 void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   const std::uint64_t now_ms = loop_started_us / 1000U;
+  if (services_.outputs.equipment && services_.outputs.equipment->valid()) {
+    const auto& policy = services_.outputs.equipment->policy();
+    const auto* lamp =
+        output::findOutputPolicyRole(policy, output::OutputEndpointRole::ScheduledLight);
+    const auto* fan = output::findOutputPolicyRole(policy, output::OutputEndpointRole::ExhaustFan);
+    services_.outputs.lamp_endpoint = lamp ? lamp->endpoint : output::kInvalidOutputEndpoint;
+    services_.outputs.exhaust_endpoint = fan ? fan->endpoint : output::kInvalidOutputEndpoint;
+  }
 
   const std::uint64_t console_started_us = static_cast<std::uint64_t>(esp_timer_get_time());
   services_.support.service_console.poll(now_ms);
@@ -65,8 +73,7 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   stage28d::LampSafetyDecision lamp_decision{};
 
   const std::uint64_t control_started_us = static_cast<std::uint64_t>(esp_timer_get_time());
-  const bool real_transport_active_this_cycle =
-      services_.outputs.execution_status.transport_available;
+  bool real_transport_active_this_cycle = services_.outputs.execution_status.transport_available;
 
   ClimateWallClockSnapshot rtc_snapshot{};
   ::growbox::climate::MeasuredValue safety_temperature{};
@@ -107,12 +114,31 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   const bool safety_envelope_ready = stage28d::buildLampSafetyEnvelope(
       lamp_safety_input, lamp_decision, cycle_state_.nextOutputIntentSequence(),
       services_.outputs.lamp_endpoint, services_.outputs.exhaust_endpoint, safety_snapshot);
+  if (services_.outputs.refresh_admission) {
+    // At first admission require current temperature and no hard thermal
+    // constraint; do not treat an unavailable sensor as a successful boot.
+    bool hard_safety = false;
+    for (const auto& ep : safety_snapshot.envelope.endpoints)
+      hard_safety |= output::safetyConstraintActive(ep);
+    services_.outputs.refresh_admission(services_.outputs.admission_owner, now_ms,
+                                        safety_envelope_ready && !lamp_decision.thermal_latched &&
+                                            !hard_safety);
+    real_transport_active_this_cycle = services_.outputs.execution_status.transport_available;
+  }
   // The explicitly isolated service boot does not run the automatic boot plan.
   // An invalid safety envelope still quarantines the maintenance path.
-  if (!safety_envelope_ready || services_.outputs.runtime_lifecycle.transitionActive() ||
-      services_.outputs.automation_control.transitionActive() ||
-      services_.outputs.maintenance_control.transitionActive() ||
-      services_.outputs.lifecycle.mode() != output::SupervisorMode::Automatic) {
+  bool hard_safety_active = false;
+  for (const auto& ep : safety_snapshot.envelope.endpoints)
+    hard_safety_active |= output::safetyConstraintActive(ep);
+  const bool safety_reservation = safety_envelope_ready && hard_safety_active &&
+                                  services_.outputs.execution_status.transport_available &&
+                                  services_.outputs.supervisor_sink.safetyPending() &&
+                                  !services_.outputs.lifecycle_executor.report().async_pending;
+  if (!safety_reservation &&
+      (!safety_envelope_ready || services_.outputs.runtime_lifecycle.transitionActive() ||
+       services_.outputs.automation_control.transitionActive() ||
+       services_.outputs.maintenance_control.transitionActive() ||
+       services_.outputs.lifecycle.mode() != output::SupervisorMode::Automatic)) {
     if (!services_.outputs.supervisor_sink.cancelPending(now_ms)) {
       services_.outputs.execution_status.output_ready = false;
       if (!services_.outputs.runtime_lifecycle.requestFault(now_ms, schedule_intent))
@@ -130,7 +156,8 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       services_.outputs.execution_status.transport_available = false;
     }
     services_.outputs.execution_status.output_ready = false;
-  } else if (safety_envelope_ready && !services_.outputs.lifecycle.maintenanceOnly() &&
+  } else if (safety_envelope_ready && services_.outputs.execution_status.transport_available &&
+             !services_.outputs.lifecycle.maintenanceOnly() &&
              services_.outputs.lifecycle.mode() == output::SupervisorMode::BootLocked &&
              !services_.outputs.runtime_lifecycle.transitionActive()) {
     if (!services_.outputs.runtime_lifecycle.beginBoot(now_ms, schedule_intent)) {
@@ -253,6 +280,15 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
         safety_envelope_ready && !o.lifecycle_executor.active() &&
             !o.automation_control.transitionActive() && !o.maintenance_control.transitionActive(),
         true, now_ms);
+  if (o.admission && o.equipment && o.equipment->valid() && o.bindings_valid &&
+      safety_envelope_ready && hard_safety_active && o.execution_status.transport_available &&
+      !o.lifecycle.maintenanceOnly() && !o.lifecycle_executor.report().async_pending &&
+      o.lifecycle.mode() != output::SupervisorMode::Automatic) {
+    supervisor_context.async =
+        makeRuntimeAsyncContext(o.equipment->policy(), o.lifecycle, o.manual_control,
+                                o.normal_async, o.admission, true, true, false, now_ms);
+    supervisor_context.async.safety_only = true;
+  }
   services_.outputs.supervisor_sink.setCycleContext(supervisor_context);
 
   ::growbox::climate::ClimateStepObservation step_observation{};
@@ -281,7 +317,7 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       now_ms, decision, ::growbox::climate::ClimateFaultObservation::Disabled, captured_step);
 #endif
   if (services_.outputs.execution_status.transport_available && !loop_result.command_applied &&
-      !loop_result.command_pending &&
+      !loop_result.command_pending && !services_.outputs.supervisor_sink.asynchronousPending() &&
       services_.outputs.lifecycle.mode() != output::SupervisorMode::FaultLocked) {
     ESP_LOGE(kTag, "Supervisor output apply failed; requesting lifecycle fault containment");
     if (!services_.outputs.runtime_lifecycle.requestFault(now_ms, schedule_intent)) {
@@ -291,7 +327,8 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
     services_.outputs.execution_status.output_ready = false;
   }
 
-  if (services_.outputs.persistence.valid() && persistence_retry_state_.due(now_ms)) {
+  if ((!services_.outputs.persistence_suspended || !*services_.outputs.persistence_suspended) &&
+      services_.outputs.persistence.valid() && persistence_retry_state_.due(now_ms)) {
     const auto persistence_status = services_.outputs.persistence.syncFromStateStore(
         services_.outputs.state_store, real_transport_active_this_cycle);
     if (persistence_status == output::OutputPersistenceCoordinatorStatus::StoreError) {
