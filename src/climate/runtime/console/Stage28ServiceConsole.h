@@ -76,6 +76,11 @@ public:
     local_shelly_ = &diagnostic;
   }
 #endif
+#ifdef BLOOMML_LOCAL_HTTP
+  void bindOwnerProofPanel(admin::EspLocalHttpPanel& panel) noexcept {
+    owner_proof_panel_ = &panel;
+  }
+#endif
   bool begin() noexcept;
   void poll(std::uint64_t now_ms) noexcept;
   bool ready() const noexcept {
@@ -100,6 +105,9 @@ private:
   std::size_t length_{0U};
   bool discarding_{false};
   bool ready_{false};
+#ifdef BLOOMML_LOCAL_HTTP
+  admin::EspLocalHttpPanel* owner_proof_panel_{};
+#endif
 #ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
   LocalShellyDiagnostic* local_shelly_{};
 #endif

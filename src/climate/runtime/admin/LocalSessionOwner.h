@@ -113,6 +113,36 @@ public:
     return true;
   }
 
+  template <typename ReadObservation>
+  bool issuePhysicalProof(const ReadObservation& read, LocalSessionToken& issued) noexcept {
+    backend_.clear(issued);
+    const auto before = read();
+    refresh(before);
+    if (epoch_ == std::numeric_limits<std::uint64_t>::max() ||
+        !policy_.beginAttempt(before.now_ms, before.admission))
+      return false;
+    LocalSessionToken candidate{};
+    const bool ready =
+        backend_.generate(candidate) &&
+        std::any_of(candidate.begin(), candidate.end(), [](auto byte) { return byte != 0U; }) &&
+        (!active_ || !backend_.equal(candidate, token_));
+    const auto after = read();
+    const bool admitted = policy_.completeAttempt(after.now_ms, after.admission, ready);
+    if (admitted && before.admission == after.admission) {
+      backend_.clear(token_);
+      token_ = candidate;
+      issued = candidate;
+      active_ = true;
+      proof_only_ = true;
+      last_proof_counter_ = 0U;
+      ++epoch_;
+    } else {
+      refresh(after);
+    }
+    backend_.clear(candidate);
+    return admitted && before.admission == after.admission;
+  }
+
   // Same serialized authentication owner only. Zero denotes no live session.
   // Every successful login changes the epoch, even on the same connection.
   std::uint64_t sessionEpoch(LoginObservation observation) noexcept {

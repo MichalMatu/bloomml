@@ -51,6 +51,45 @@ inline bool encodeOwnerOutputProof(const output::OwnerOutputCommand& command,
   return n == bytes.size();
 }
 
+// Wire format: exact canonical transcript followed by the 32-byte HMAC.
+// Fixed-size binary input prevents JSON duplicate/ambiguous numeric fields.
+inline constexpr std::size_t kOwnerOutputWireBytes =
+    OwnerOutputTranscript{}.size() + LocalSessionToken{}.size();
+
+inline bool decodeOwnerOutputProof(std::string_view wire, output::OwnerOutputCommand& command,
+                                   OwnerOutputProof& proof) noexcept {
+  command = {};
+  proof = {};
+  if (wire.size() != kOwnerOutputWireBytes ||
+      wire.substr(0U, kOwnerOutputProofDomain.size()) != kOwnerOutputProofDomain)
+    return false;
+  std::size_t n = kOwnerOutputProofDomain.size();
+  const auto u64 = [&]() noexcept {
+    std::uint64_t value{};
+    for (unsigned i = 0U; i < 8U; ++i)
+      value = (value << 8U) | static_cast<unsigned char>(wire[n++]);
+    return value;
+  };
+  proof.service = u64();
+  command.session_epoch = u64();
+  proof.counter = u64();
+  command.boot_id = u64();
+  command.configuration_generation = u64();
+  command.lifecycle_generation = u64();
+  command.expected_revision = u64();
+  command.deadline_ms = u64();
+  const auto hi = static_cast<unsigned char>(wire[n++]);
+  const auto lo = static_cast<unsigned char>(wire[n++]);
+  command.endpoint = static_cast<output::OutputEndpointId>((hi << 8U) | lo);
+  command.role = static_cast<output::OutputEndpointRole>(static_cast<unsigned char>(wire[n++]));
+  command.action = static_cast<output::OwnerOutputAction>(static_cast<unsigned char>(wire[n++]));
+  for (auto& byte : proof.tag)
+    byte = static_cast<std::uint8_t>(wire[n++]);
+  OwnerOutputTranscript encoded{};
+  return n == wire.size() && encodeOwnerOutputProof(command, proof, encoded) &&
+         wire.substr(0U, encoded.size()) == std::string_view(encoded.data(), encoded.size());
+}
+
 // One serialized authentication publisher, then the existing command mailbox.
 // The caller must parse a bounded, strict request before entering this method.
 // No HTTP listener, provisioning channel or physical admission is added here.

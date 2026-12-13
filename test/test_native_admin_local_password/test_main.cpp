@@ -1,3 +1,4 @@
+#include "climate/runtime/admin/LocalOwnerProofService.h"
 #include "climate/runtime/admin/LocalSessionCrypto.h"
 #include "climate/runtime/admin/OwnerOutputProof.h"
 #include <cassert>
@@ -81,6 +82,42 @@ void testOwnerProof(LocalSessionCrypto& crypto) {
   session.revoke();
   assert(!submit(command, second));
   crypto.clear(secret);
+
+  now = {10U, 7U};
+  LocalOwnerProofService service(
+      fixtureEntropy,
+      [](const void* ctx) noexcept { return *static_cast<const LoginObservation*>(ctx); }, &now);
+  SessionAdmission grant{};
+  std::uint64_t issued_at{};
+  assert(service.issuePhysical(secret, grant, issued_at));
+  assert(grant.epoch == 1U && grant.service == 7U && issued_at == 10U);
+  assert(!service.issuePhysical(secret, grant, issued_at));
+  OwnerOutputTranscript transcript{};
+  assert(encodeOwnerOutputProof(command, proof, transcript));
+  std::string wire(transcript.data(), transcript.size());
+  wire.append(reinterpret_cast<const char*>(proof.tag.data()), proof.tag.size());
+  out::OwnerOutputCommand decoded{};
+  OwnerOutputProof decoded_proof{};
+  assert(decodeOwnerOutputProof(wire, decoded, decoded_proof));
+  assert(decoded.endpoint == command.endpoint && decoded.action == command.action &&
+         decoded_proof.tag == proof.tag);
+  assert(!decodeOwnerOutputProof(wire.substr(1U), decoded, decoded_proof));
+  auto tampered = wire;
+  tampered[0] ^= 1;
+  assert(!service.submit(tampered, 7U));
+  tampered = wire;
+  tampered[tampered.size() - 1U] ^= 1;
+  assert(!service.submit(tampered, 7U));
+  assert(!service.submit(wire, 8U));
+  assert(service.submit(wire, 7U));
+  assert(!service.submit(wire, 7U));
+  out::OwnerOutputResult result{};
+  assert(service.collect(7U, result) == OwnerOutputCollect::Pending);
+  service.abandon();
+  assert(!service.submit(wire, 7U));
+  service.revoke();
+  assert(!service.submit(wire, 7U));
+  service.clear(secret);
 }
 
 int main() {

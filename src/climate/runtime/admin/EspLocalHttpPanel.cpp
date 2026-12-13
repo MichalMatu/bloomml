@@ -8,7 +8,9 @@
 #include <cstring>
 #include <esp_heap_caps.h>
 #include <esp_log.h>
+#include <esp_random.h>
 #include <esp_timer.h>
+#include <freertos/task.h>
 #include <lwip/sockets.h>
 
 namespace growbox::app::climate_io::runtime::admin {
@@ -64,7 +66,7 @@ ServerStartResult EspLocalHttpPanel::start() noexcept {
   config.server_port = 80;
   config.stack_size = serverStackBytes();
   config.max_open_sockets = 3;
-  config.max_uri_handlers = 3;
+  config.max_uri_handlers = 4;
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
   if (rf_service_)
     ++config.max_uri_handlers;
@@ -93,6 +95,9 @@ ServerStartResult EspLocalHttpPanel::start() noexcept {
   route.uri = "/api/v1/network/scan";
   if (httpd_register_uri_handler(handle_, &route) != ESP_OK)
     return stop() ? ServerStartResult::Absent : ServerStartResult::Uncertain;
+  route.uri = "/api/v1/owner/output";
+  if (httpd_register_uri_handler(handle_, &route) != ESP_OK)
+    return stop() ? ServerStartResult::Absent : ServerStartResult::Uncertain;
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
   if (rf_service_) {
     route.uri = "/api/v1/sockets";
@@ -106,6 +111,7 @@ ServerStartResult EspLocalHttpPanel::start() noexcept {
 }
 
 bool EspLocalHttpPanel::stop() noexcept {
+  owner_proof_.revoke();
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
   revokeRfCommand();
 #endif
@@ -115,6 +121,75 @@ bool EspLocalHttpPanel::stop() noexcept {
     return false;
   handle_ = nullptr;
   return true;
+}
+
+bool EspLocalHttpPanel::ownerEntropy(LocalSessionToken& token) noexcept {
+  // Wi-Fi is active when a listener is admitted; ESP hardware RNG supplies
+  // entropy. No deterministic fallback and no secret in logging.
+  esp_fill_random(token.data(), token.size());
+  return true;
+}
+
+LoginObservation EspLocalHttpPanel::ownerObservation(const void* panel) noexcept {
+  const auto& self = *static_cast<const EspLocalHttpPanel*>(panel);
+  return {nowMs(),
+          self.owner_.healthGate().admission([&] { return self.wifi_.listenerReadiness(); })};
+}
+
+esp_err_t EspLocalHttpPanel::ownerOutputRequest(httpd_req_t& request,
+                                                std::uint64_t service) noexcept {
+  const auto fail = [&](const char* status) noexcept {
+    if (httpd_resp_set_status(&request, status) != ESP_OK)
+      return ESP_FAIL;
+    return httpd_resp_sendstr(&request, "Owner request unavailable");
+  };
+  char content_type[48]{};
+  if (request.method != HTTP_POST || request.content_len != kOwnerOutputWireBytes ||
+      httpd_req_get_hdr_value_str(&request, "Content-Type", content_type, sizeof(content_type)) !=
+          ESP_OK ||
+      std::string_view(content_type) != "application/octet-stream")
+    return fail("400 Bad Request");
+  const auto expires = nowMs() + 3000U;
+  std::array<char, kOwnerOutputWireBytes> bytes{};
+  std::size_t offset{};
+  while (offset < bytes.size()) {
+    if (nowMs() >= expires || ownerObservation(this).admission != service)
+      return fail("503 Service Unavailable");
+    const auto count = httpd_req_recv(&request, bytes.data() + offset, bytes.size() - offset);
+    if (count <= 0)
+      return ESP_FAIL;
+    offset += static_cast<std::size_t>(count);
+  }
+  if (nowMs() >= expires || ownerObservation(this).admission != service ||
+      !owner_proof_.submit(std::string_view(bytes.data(), bytes.size()), service))
+    return fail("403 Forbidden");
+  while (nowMs() < expires && ownerObservation(this).admission == service) {
+    output::OwnerOutputResult result{};
+    const auto collected = owner_proof_.collect(service, result);
+    if (collected == OwnerOutputCollect::Ready) {
+      const bool accepted = result.status == output::OwnerOutputStatus::Accepted;
+      // This response is an owner decision, never relay confirmation.
+      const int size =
+          std::snprintf(response_, kResponseBytes,
+                        "{\"owner_status\":%u,\"intent_accepted\":%s,\"physical_confirmed\":false,"
+                        "\"endpoint\":%u,\"revision\":\"%llu\"}",
+                        static_cast<unsigned>(result.status), accepted ? "true" : "false",
+                        static_cast<unsigned>(result.mode.endpoint),
+                        static_cast<unsigned long long>(result.mode.revision));
+      if (size <= 0 || static_cast<std::size_t>(size) >= kResponseBytes ||
+          ownerObservation(this).admission != service ||
+          httpd_resp_set_status(&request, accepted ? "202 Accepted" : "409 Conflict") != ESP_OK ||
+          httpd_resp_set_type(&request, "application/json") != ESP_OK)
+        return ESP_FAIL;
+      return httpd_resp_send(&request, response_, size);
+    }
+    if (collected == OwnerOutputCollect::Rejected)
+      break;
+    const auto ticks = pdMS_TO_TICKS(20U);
+    vTaskDelay(ticks ? ticks : 1U);
+  }
+  owner_proof_.abandon();
+  return fail("503 Service Unavailable");
 }
 
 bool EspLocalHttpPanel::hostMatches(httpd_req_t& request) const noexcept {
@@ -218,6 +293,10 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
       httpd_resp_set_hdr(request, "Connection", "close") != ESP_OK)
     return ESP_FAIL;
   const std::string_view target(request->uri);
+  if (target == "/api/v1/owner/output") {
+    (void)self.ownerOutputRequest(*request, service);
+    return ESP_FAIL;
+  }
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
   if (target == "/api/v1/sockets") {
     (void)self.rfSocketRequest(*request, service);

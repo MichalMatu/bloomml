@@ -351,6 +351,8 @@ if("$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1")
   endif()
   target_sources(${COMPONENT_LIB} PRIVATE
     "climate/runtime/admin/EspLocalHttpPanel.cpp"
+    "climate/runtime/admin/LocalSessionCrypto.cpp"
+    "climate/runtime/admin/LocalPasswordVerifier.cpp"
     "climate/runtime/network/LocalWifiNvsStore.cpp"
     "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}")
   target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LOCAL_HTTP=1)

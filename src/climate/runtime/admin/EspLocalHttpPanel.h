@@ -1,6 +1,7 @@
 #pragma once
 
 #include "climate/input/ble/BleClimateScanner.h"
+#include "climate/runtime/admin/LocalOwnerProofService.h"
 #include "climate/runtime/admin/NativeAdminAssets.h"
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
 #include "climate/runtime/admin/LocalRfCommandAdmission.h"
@@ -45,6 +46,19 @@ public:
   void beforeMaintenanceTick(bool rf_ready) noexcept;
   void afterMaintenanceTick(bool rf_ready) noexcept;
 #endif
+  bool issueOwnerProof(LocalSessionToken& secret, SessionAdmission& admission,
+                       std::uint64_t& now) noexcept {
+    return owner_proof_.issuePhysical(secret, admission, now);
+  }
+  void revokeOwnerProof() noexcept {
+    owner_proof_.revoke();
+  }
+  void clearOwnerProof(LocalSessionToken& token) const noexcept {
+    owner_proof_.clear(token);
+  }
+  const RuntimeOwnerCommandIngress& ownerIngress() const noexcept {
+    return owner_proof_.ingress();
+  }
   bool begin() noexcept;
   ServerStartResult start() noexcept;
   bool stop() noexcept;
@@ -59,6 +73,9 @@ private:
   LocalRfSocketService* rf_service_{};
   LocalRfCommandAdmission rf_admission_{};
 #endif
+  static bool ownerEntropy(LocalSessionToken& token) noexcept;
+  static LoginObservation ownerObservation(const void* panel) noexcept;
+  esp_err_t ownerOutputRequest(httpd_req_t& request, std::uint64_t service) noexcept;
   bool hostMatches(httpd_req_t& request) const noexcept;
   bool setupClient(httpd_req_t& request, bool require_origin) const noexcept;
   const NativeAdminAsset* findAsset(std::string_view target) const noexcept;
@@ -69,6 +86,7 @@ private:
   const native::BleClimateScanner* const discovery_;
   storage::Stage27TelemetryLogger* const history_;
   ServerOwner owner_{};
+  LocalOwnerProofService owner_proof_{ownerEntropy, ownerObservation, this};
   httpd_handle_t handle_{};
   TaskHandle_t task_{};
   const NativeAdminAsset* assets_{};

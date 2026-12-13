@@ -393,6 +393,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   if (local_rf_psram && local_rf_service.valid() && local_panel.bindRfService(local_rf_service))
     service_console.bindLocalRfPanel(local_panel);
 #endif
+  service_console.bindOwnerProofPanel(local_panel);
   if (wifi_provisioning_ready && !local_panel.begin())
     ESP_LOGE(kTag, "Local HTTP panel task unavailable");
 #endif
@@ -443,6 +444,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
 #endif
 #ifdef BLOOMML_LOCAL_HTTP
   services.support.last_ntp_sync_unix_s = &last_ntp_sync_unix_s;
+  services.outputs.command_ingress = &local_panel.ownerIngress();
 #endif
   runtime::RealInputRuntimeCoordinator coordinator(services);
 #ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
