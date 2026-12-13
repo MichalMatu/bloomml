@@ -212,6 +212,10 @@ AsyncSupervisorEvent OutputSupervisorExecutor::failPending(std::uint64_t now_ms,
     (void)state_store_.recordAttempt(command, now_ms,
                                      {TransportStatus::Failed, TransportError::IoFailure});
     (void)state_store_.invalidateCommandTruth(command.endpoint);
+    (void)state_store_.clearPhysicalObservation(command.endpoint);
+    const auto* binding = findBinding(command.endpoint);
+    if (binding && binding->binary_policy)
+      binding->binary_policy->invalidate();
   }
   return {AsyncSupervisorStatus::CancelledUncertain, command, PhysicalOutputState::Unknown};
 }

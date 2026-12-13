@@ -43,6 +43,12 @@ public:
   bool commit(const BinaryActuatorProposal& proposal, bool command_completed) noexcept;
 
   void synchronize(BinaryOutputState state, std::uint64_t monotonic_ms) noexcept;
+  void invalidate() noexcept {
+    known_ = false;
+    state_ = BinaryOutputState::Off;
+    last_change_ms_ = 0U;
+    ++generation_;
+  }
 
   bool known() const noexcept {
     return known_;

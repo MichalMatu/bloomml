@@ -3,6 +3,7 @@
 #include "climate/output/OutputTransport.h"
 #include "climate/output/lifecycle/OutputSupervisorLifecycle.h"
 #include "climate/output/supervisor/OutputSupervisorResolver.h"
+#include "climate/output/transport/AsyncMaintenanceTransport.h"
 
 #include <array>
 #include <cstddef>
@@ -32,13 +33,16 @@ struct OutputLifecycleExecutionReport {
   std::uint8_t current_attempts = 0U;
   bool has_last_result = false;
   ExecutionStepResult last_result{};
+  bool async_pending{};
+  OutputEndpointId async_endpoint = kInvalidOutputEndpoint;
 };
 
 class OutputLifecycleExecutor final {
 public:
   OutputLifecycleExecutor(const OutputPolicyConfig& policy, OutputSupervisorLifecycle& lifecycle,
                           OutputTransport& transport, OutputStateStore& state_store,
-                          OutputSupervisorResolverConfig resolver_config) noexcept;
+                          OutputSupervisorResolverConfig resolver_config,
+                          AsyncMaintenanceTransport* asynchronous = nullptr) noexcept;
 
   bool valid() const noexcept {
     return valid_;
@@ -57,10 +61,17 @@ public:
     return start(transition, monotonic_ms, ScheduleIntent{});
   }
 
+  // Fresh, owner-supplied snapshot for this exact tick only. No HTTP-supplied authority.
+  void setAsyncContext(const AsyncSupervisorContext& live, std::uint64_t now) noexcept {
+    async_context_ = live;
+    async_context_ms_ = now;
+    async_context_set_ = true;
+  }
+  void safetyDeferred(std::uint64_t now) noexcept;
   OutputLifecycleExecutionReport tick(std::uint64_t monotonic_ms) noexcept;
   // Abort a pending lifecycle plan without fabricating a transport result. This is
   // used only when a higher-priority fault transition supersedes the old plan.
-  bool cancelPending() noexcept;
+  bool cancelPending(std::uint64_t now = 0U) noexcept;
   OutputLifecycleExecutionReport report() const noexcept;
 
 private:
@@ -83,6 +94,14 @@ private:
                  PendingStep& step) noexcept;
   bool commandAlreadyCompleted(const OutputCommand& command) const noexcept;
   void synchronizeBinary(const OutputCommand& command, std::uint64_t monotonic_ms) noexcept;
+  const AsyncSupervisorAdmission* asyncAdmission(OutputEndpointId endpoint,
+                                                 std::uint64_t now) const noexcept;
+  bool quarantined(OutputEndpointId endpoint) const noexcept;
+  void quarantine(const OutputCommand& command, std::uint64_t now, bool uncertain) noexcept;
+  void cancelAsync(std::uint64_t now) noexcept;
+  void failAsyncStep(std::uint64_t now) noexcept;
+  void serviceAsync(PendingStep& step, std::uint64_t now) noexcept;
+  void advanceStep() noexcept;
   std::uint64_t nextSequence() noexcept;
   void clearPlan() noexcept;
   void finishPlan() noexcept;
@@ -107,6 +126,16 @@ private:
   bool valid_{false};
   bool has_last_result_{false};
   ExecutionStepResult last_result_{};
+  AsyncMaintenanceTransport* asynchronous_{};
+  AsyncSupervisorContext async_context_{};
+  std::uint64_t async_context_ms_{};
+  bool async_context_set_{};
+  AsyncMaintenanceRequest async_request_{};
+  std::uint64_t async_config_generation_{};
+  std::uint64_t async_revision_{};
+  std::uint64_t async_last_poll_ms_{};
+  bool async_pending_{};
+  std::array<bool, kOutputEndpointCapacity> async_quarantine_{};
 };
 
 } // namespace growbox::app::output

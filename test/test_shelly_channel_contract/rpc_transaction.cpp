@@ -72,4 +72,15 @@ void testShellyRpcTransaction() {
   binding.channel.actuator = true;
   cmd.source = o::OutputSource::Climate;
   assert(!rpc.start(binding, cmd, 7000U));
+  cmd.source = o::OutputSource::Lifecycle;
+  cmd.reason = o::OutputReason::LifecyclePolicy;
+  cmd.state = o::BinaryOutputState::Off;
+  assert(!rpc.start(binding, cmd, 7100U));
+  assert(rpc.start(binding, cmd, 7100U, o::ShellyExecutionScope::Supervisor));
+  step(Method::GetDeviceInfo, 7101U);
+  step(Method::GetStatus, 7102U);
+  step(Method::Set, 7103U);
+  assert(!req.on);
+  step(Method::GetStatus, 7104U, false);
+  assert(rpc.phase() == Phase::Completed);
 }

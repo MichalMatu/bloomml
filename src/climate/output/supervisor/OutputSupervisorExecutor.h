@@ -8,21 +8,6 @@
 
 namespace growbox::app::output {
 
-// Live authority must be supplied by the existing serialized runtime owner.
-// Revisions are per endpoint (manual/auto), not a browser-supplied generation.
-struct AsyncSupervisorAdmission {
-  OutputEndpointId endpoint = kInvalidOutputEndpoint;
-  std::uint64_t revision{};
-  bool admitted{};
-};
-
-struct AsyncSupervisorContext {
-  std::uint64_t configuration_generation{};
-  std::uint64_t lifecycle_generation{};
-  SupervisorMode mode = SupervisorMode::BootLocked;
-  std::array<AsyncSupervisorAdmission, kOutputEndpointCapacity> endpoints{};
-};
-
 enum class AsyncSupervisorStatus : std::uint8_t {
   Idle,
   Pending,

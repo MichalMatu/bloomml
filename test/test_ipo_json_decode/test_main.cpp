@@ -1,5 +1,5 @@
 #include "climate/runtime/profile/IpoProfileJsonDecode.h"
-#include "climate/runtime/profile/ShellyProfileBindings.h"
+#include "climate/runtime/profile/ShellyRuntimeBindingApply.h"
 #include <cJSON.h>
 #include <cassert>
 #include <cstdio>
@@ -8,6 +8,7 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <utility>
 
 namespace profile = growbox::app::climate_io::runtime::profile;
 namespace ipo = growbox::ipo;
@@ -207,6 +208,66 @@ static void testShellyProfileBindings(const std::string& fixture) {
     assert(location.component == config.targets.locations[i].channel.component);
     assert(config.endpoints[i] >= 100U && config.endpoints[i] < 103U);
   }
+  // Prepare the actual neutral equipment from existing qualified identities,
+  // not from a role-indexed binding manufactured by the draft.
+  rt::ShellyCommissioningConfig provisioned{};
+  provisioned.targets = identities;
+  provisioned.endpoints[0] = 50U;
+  provisioned.endpoints[1] = 51U;
+  assert(provisioned.valid());
+  out::ConfiguredOutputEquipment::Bindings rf_catalog{};
+  std::size_t rf_count = 0U;
+  for (std::size_t i = 0U; i < compiled.output_plan.count; ++i) {
+    const auto& e = compiled.output_plan.entries[i];
+    if (e.driver == ipo::Driver::Rf433BinarySocket)
+      rf_catalog[rf_count++] = {e.driver, e.physical_locator, 1U, 1U, &adapter};
+  }
+  assert(rf_count == 1U);
+  profile::AsyncOnlyOutputRoute async_route;
+  using Equipment = profile::RuntimeEquipmentStatus;
+  auto prepared = profile::prepareRuntimeEquipment(compiled.profile, rf_catalog, rf_count,
+                                                   provisioned, async_route);
+  assert(prepared.valid() && prepared.shelly.targets.count == 2U);
+  for (std::size_t i = 0U; i < prepared.shelly.targets.count; ++i) {
+    const auto endpoint = prepared.shelly.endpoints[i];
+    const auto* route = prepared.equipment->route(endpoint);
+    assert(route && route->adapter == &async_route);
+    assert(ipo::decodeShellyLocator(route->locator, location));
+    assert(endpoint == (location.component == 3U ? 50U : 51U));
+    out::ConfiguredOutputTransport sync(*prepared.equipment);
+    out::OutputCommand command{};
+    command.endpoint = endpoint;
+    command.state = out::BinaryOutputState::On;
+    assert(sync.send(command).status == out::TransportStatus::NotAttempted);
+  }
+  // Draft actuator reorder/role reassignment cannot alter physical identity.
+  auto reordered = compiled.profile;
+  std::swap(reordered.inventory.actuators[0], reordered.inventory.actuators[1]);
+  std::swap(reordered.inventory.actuators[0].role, reordered.inventory.actuators[2].role);
+  auto after =
+      profile::prepareRuntimeEquipment(reordered, rf_catalog, rf_count, provisioned, async_route);
+  assert(after.valid());
+  for (const auto endpoint : {50U, 51U})
+    assert(after.equipment->route(endpoint)->locator ==
+           prepared.equipment->route(endpoint)->locator);
+  auto denied = provisioned;
+  denied.targets.locations[0].channel.actuator = false;
+  assert(
+      profile::prepareRuntimeEquipment(compiled.profile, rf_catalog, rf_count, denied, async_route)
+          .status == Equipment::MeterOnly);
+  denied = provisioned;
+  denied.targets.count = 1U;
+  assert(
+      profile::prepareRuntimeEquipment(compiled.profile, rf_catalog, rf_count, denied, async_route)
+          .status == Equipment::MissingAdapter);
+  denied = provisioned;
+  denied.endpoints[0] = 1U;
+  assert(
+      profile::prepareRuntimeEquipment(compiled.profile, rf_catalog, rf_count, denied, async_route)
+          .status == Equipment::InvalidCatalog);
+  assert(
+      profile::prepareRuntimeEquipment(compiled.profile, rf_catalog, 0U, provisioned, async_route)
+          .status == Equipment::MissingAdapter);
   auto meter_only = identities;
   meter_only.locations[0].channel.actuator = false;
   assert(profile::projectShellyProfileBindings(equipment, meter_only, config) ==

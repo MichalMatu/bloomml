@@ -52,6 +52,9 @@ inline bool shellySourceAllowed(ShellyExecutionScope scope, const OutputCommand&
           command.reason == OutputReason::ScheduleRequest) ||
          (command.source == OutputSource::Manual &&
           command.reason == OutputReason::ManualRequest) ||
+         (command.source == OutputSource::Lifecycle &&
+          (command.reason == OutputReason::LifecyclePolicy ||
+           command.reason == OutputReason::FaultContainment)) ||
          (command.source == OutputSource::Safety &&
           (command.reason == OutputReason::ThermalSafety ||
            command.reason == OutputReason::FaultContainment));

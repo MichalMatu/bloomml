@@ -109,8 +109,15 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   // The explicitly isolated service boot does not run the automatic boot plan.
   // An invalid safety envelope still quarantines the maintenance path.
   if (!safety_envelope_ready || services_.outputs.runtime_lifecycle.transitionActive() ||
-      services_.outputs.lifecycle.mode() != output::SupervisorMode::Automatic)
-    (void)services_.outputs.supervisor_sink.cancelPending(now_ms);
+      services_.outputs.automation_control.transitionActive() ||
+      services_.outputs.maintenance_control.transitionActive() ||
+      services_.outputs.lifecycle.mode() != output::SupervisorMode::Automatic) {
+    if (!services_.outputs.supervisor_sink.cancelPending(now_ms)) {
+      services_.outputs.execution_status.output_ready = false;
+      if (!services_.outputs.runtime_lifecycle.requestFault(now_ms, schedule_intent))
+        services_.outputs.execution_status.transport_available = false;
+    }
+  }
   if (!safety_envelope_ready && services_.outputs.lifecycle.maintenanceOnly()) {
     (void)services_.outputs.lifecycle.apply(output::OutputLifecycleCommand::EnterFault);
   }

@@ -445,9 +445,113 @@ void testRetransmitFalseDedupesFromSuccessfulCommandTruth() {
   assert(fan.lastChangeMs() == 5'000U);
 }
 
+class ScriptedAsync final : public output::AsyncMaintenanceTransport {
+public:
+  bool handles(output::OutputEndpointId endpoint) const noexcept override {
+    return endpoint == kFan;
+  }
+  bool admitsLifecycle(output::OutputEndpointId endpoint) const noexcept override {
+    return admit && handles(endpoint);
+  }
+  bool start(const output::AsyncMaintenanceRequest& r) noexcept override {
+    assert(!active);
+    request = r;
+    active = true;
+    ++starts;
+    return true;
+  }
+  bool poll(const output::AsyncMaintenanceRequest& r, std::uint64_t,
+            output::AsyncMaintenanceCompletion& reply) noexcept override {
+    assert(active && output::sameAsyncRequest(request, r));
+    ++polls;
+    if (!ready)
+      return false;
+    active = false;
+    reply = {request,
+             {output::TransportStatus::Completed, output::TransportError::None},
+             wrong ? output::PhysicalOutputState::On : output::PhysicalOutputState::Off};
+    return true;
+  }
+  void cancel(const output::AsyncMaintenanceRequest& r) noexcept override {
+    assert(output::sameAsyncRequest(request, r));
+    active = false;
+    ++cancels;
+  }
+  output::AsyncMaintenanceRequest request{};
+  unsigned starts{}, polls{}, cancels{};
+  bool admit{true}, active{}, ready{}, wrong{};
+};
+
+void testAsyncLifecycleCompletionAndContainment() {
+  using Status = output::OutputLifecycleExecutionStatus;
+  for (unsigned scenario = 0U; scenario < 5U; ++scenario) {
+    auto policy = makePolicy();
+    auto store = makeStore();
+    output::BinaryActuatorPolicy fan, humidifier;
+    output::OutputSupervisorLifecycle lifecycle(policy);
+    ScriptedTransport transport;
+    ScriptedAsync async;
+    output::OutputLifecycleExecutor executor(policy, lifecycle, transport, store,
+                                             makeResolverConfig(fan, humidifier), &async);
+    assert(executor.start(beginBoot(lifecycle), 100U));
+    output::AsyncSupervisorContext live{};
+    live.configuration_generation = 5U;
+    live.lifecycle_generation = lifecycle.generation();
+    live.mode = lifecycle.mode();
+    live.endpoints[0] = {kFan, 9U, true};
+    auto tick = [&](std::uint64_t now) {
+      executor.setAsyncContext(live, now);
+      return executor.tick(now);
+    };
+    assert(tick(100U).active && transport.sent_count == 1U);
+    if (scenario == 4U)
+      live.endpoints[0].admitted = false;
+    auto first = tick(101U);
+    assert(transport.sent_count == 1U);
+    if (scenario == 4U) {
+      assert(!first.async_pending && async.starts == 0U &&
+             lifecycle.mode() == output::SupervisorMode::FaultLocked);
+      assert(store.find(kFan)->last_transport.status == output::TransportStatus::NotAttempted);
+      continue;
+    }
+    assert(first.async_pending && first.async_endpoint == kFan && async.starts == 1U);
+    assert(!store.find(kFan)->has_attempt && !fan.known());
+    assert(tick(102U).async_pending && async.polls == 1U);
+    if (scenario == 0U) {
+      async.ready = true;
+      assert(!tick(103U).async_pending);
+      assert(store.find(kFan)->has_successful_command && fan.known() && fan.lastChangeMs() == 103U);
+      assert(tick(104U).status == Status::Completed && transport.sent_count == 2U);
+      continue;
+    }
+    if (scenario == 1U) {
+      ++live.endpoints[0].revision;
+      (void)tick(103U);
+    } else if (scenario == 2U) {
+      async.ready = true;
+      async.wrong = true;
+      (void)tick(103U);
+    } else {
+      executor.safetyDeferred(103U);
+    }
+    assert(lifecycle.mode() == output::SupervisorMode::FaultLocked);
+    assert(async.starts == 1U && async.cancels == 1U && !async.active);
+    assert(!store.find(kFan)->has_successful_command && !fan.known());
+    live.lifecycle_generation = lifecycle.generation();
+    live.mode = lifecycle.mode();
+    for (unsigned i = 0; i < 10U && executor.active(); ++i)
+      (void)tick(104U + i);
+    assert(!executor.active() && executor.status() == Status::FaultLocked);
+    assert(async.starts == 1U); // never retry the uncertain endpoint
+    for (std::size_t i = 0; i < transport.sent_count; ++i)
+      assert(transport.sent[i].endpoint != kFan);
+  }
+}
+
 } // namespace
 
 int main() {
+  testAsyncLifecycleCompletionAndContainment();
   testAllSupportedEndpointCountsBootSafe();
   testOrderedZeroDelayExecutesOneStepPerTick();
   testDelayedStepIsNotEarlyAcrossMonotonicWrap();

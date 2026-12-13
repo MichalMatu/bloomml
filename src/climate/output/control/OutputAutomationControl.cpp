@@ -155,6 +155,8 @@ OutputAutomationControlReport OutputAutomationControl::tick(std::uint64_t monoto
   }
 
   const bool safety_deferred = lifecycle_executor_.active() && hardSafetyActive(safety);
+  if (safety_deferred)
+    lifecycle_executor_.safetyDeferred(monotonic_ms);
   if (lifecycle_executor_.active() && !safety_deferred) {
     (void)lifecycle_executor_.tick(monotonic_ms);
   }

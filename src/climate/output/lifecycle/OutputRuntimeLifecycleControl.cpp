@@ -73,7 +73,7 @@ bool OutputRuntimeLifecycleControl::requestFault(std::uint64_t monotonic_ms,
   if (lifecycle_.mode() == SupervisorMode::FaultLocked) {
     return true;
   }
-  if (!executor_.cancelPending()) {
+  if (!executor_.cancelPending(monotonic_ms)) {
     return false;
   }
   operation_ = OutputRuntimeLifecycleOperation::None;
@@ -142,6 +142,9 @@ OutputRuntimeLifecycleControl::tick(std::uint64_t monotonic_ms,
     return makeReport(false);
   }
   if (hardSafetyActive(safety)) {
+    executor_.safetyDeferred(monotonic_ms);
+    if (!executor_.active())
+      finalizeCompletedOperation();
     return makeReport(true);
   }
   if (executor_.active()) {

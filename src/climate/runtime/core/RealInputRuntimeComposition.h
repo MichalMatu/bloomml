@@ -148,7 +148,8 @@ public:
                      RuntimeExecutionStatus& execution_status, RfDiagnostics& diagnostics,
                      const output::OutputPolicyConfig& policy,
                      output::OutputStateStore& state_store,
-                     output::AsyncMaintenanceTransport* async_transport = nullptr) noexcept;
+                     output::AsyncMaintenanceTransport* async_transport = nullptr,
+                     output::AsyncMaintenanceTransport* normal_async = nullptr) noexcept;
 
   RuntimeOutputOwner(const RuntimeOutputOwner&) = delete;
   RuntimeOutputOwner& operator=(const RuntimeOutputOwner&) = delete;

@@ -69,6 +69,10 @@ public:
     return scope_ == ShellyExecutionScope::Supervisor && binding && binding->channel.actuator;
   }
 
+  bool admitsLifecycle(OutputEndpointId endpoint) const noexcept override {
+    return admitsSupervisor(endpoint);
+  }
+
   std::uint64_t transactionBudgetMs() const noexcept override {
     return ShellyRpcTransaction::kTimeoutMs;
   }

@@ -2,15 +2,19 @@
 
 #include <cmath>
 #include <cstddef>
+#include <limits>
 
 namespace growbox::app::output {
 
-OutputLifecycleExecutor::OutputLifecycleExecutor(
-    const OutputPolicyConfig& policy, OutputSupervisorLifecycle& lifecycle,
-    OutputTransport& transport, OutputStateStore& state_store,
-    OutputSupervisorResolverConfig resolver_config) noexcept
+OutputLifecycleExecutor::OutputLifecycleExecutor(const OutputPolicyConfig& policy,
+                                                 OutputSupervisorLifecycle& lifecycle,
+                                                 OutputTransport& transport,
+                                                 OutputStateStore& state_store,
+                                                 OutputSupervisorResolverConfig resolver_config,
+                                                 AsyncMaintenanceTransport* asynchronous) noexcept
     : policy_(policy), lifecycle_(lifecycle), transport_(transport), state_store_(state_store),
-      resolver_config_(resolver_config), valid_(validateComposition()) {
+      resolver_config_(resolver_config), valid_(validateComposition()),
+      asynchronous_(asynchronous) {
   if (!valid_) {
     status_ = OutputLifecycleExecutionStatus::InvalidConfiguration;
   }
@@ -177,6 +181,148 @@ void OutputLifecycleExecutor::synchronizeBinary(const OutputCommand& command,
   }
 }
 
+const AsyncSupervisorAdmission*
+OutputLifecycleExecutor::asyncAdmission(OutputEndpointId endpoint,
+                                        std::uint64_t now) const noexcept {
+  if (!asynchronous_ || !asynchronous_->admitsLifecycle(endpoint) || lifecycle_.maintenanceOnly() ||
+      !async_context_set_ || async_context_ms_ != now || !async_context_.configuration_generation ||
+      async_context_.lifecycle_generation != plan_generation_ ||
+      async_context_.lifecycle_generation != lifecycle_.generation() ||
+      async_context_.mode != lifecycle_.mode())
+    return nullptr;
+  const AsyncSupervisorAdmission* match = nullptr;
+  for (const auto& entry : async_context_.endpoints) {
+    if (entry.endpoint != endpoint)
+      continue;
+    if (match)
+      return nullptr;
+    match = &entry;
+  }
+  return match && match->admitted ? match : nullptr;
+}
+
+bool OutputLifecycleExecutor::quarantined(OutputEndpointId endpoint) const noexcept {
+  for (std::size_t i = 0U; i < policy_.count; ++i)
+    if (policy_.endpoints[i].endpoint == endpoint)
+      return async_quarantine_[i];
+  return true;
+}
+
+void OutputLifecycleExecutor::quarantine(const OutputCommand& command, std::uint64_t now,
+                                         bool uncertain) noexcept {
+  for (std::size_t i = 0U; i < policy_.count; ++i)
+    if (policy_.endpoints[i].endpoint == command.endpoint)
+      async_quarantine_[i] = true;
+  const TxResult tx = uncertain
+                          ? TxResult{TransportStatus::Failed, TransportError::IoFailure}
+                          : TxResult{TransportStatus::NotAttempted, TransportError::Unavailable};
+  (void)state_store_.recordAttempt(command, now, tx);
+  (void)state_store_.invalidateCommandTruth(command.endpoint);
+  (void)state_store_.clearPhysicalObservation(command.endpoint);
+  const auto* binding = findBinding(command.endpoint);
+  if (binding && binding->binary_policy)
+    binding->binary_policy->invalidate();
+  has_last_result_ = true;
+  last_result_ = {command, tx, PhysicalOutputState::Unknown};
+}
+
+void OutputLifecycleExecutor::cancelAsync(std::uint64_t now) noexcept {
+  if (!async_pending_)
+    return;
+  asynchronous_->cancel(async_request_);
+  quarantine(async_request_.command, now < async_last_poll_ms_ ? async_last_poll_ms_ : now, true);
+  async_pending_ = false;
+  async_request_ = {};
+}
+
+void OutputLifecycleExecutor::advanceStep() noexcept {
+  ++cursor_;
+  while (cursor_ < policy_.count && !steps_[cursor_].present)
+    ++cursor_;
+  if (cursor_ >= policy_.count)
+    finishPlan();
+}
+
+void OutputLifecycleExecutor::failAsyncStep(std::uint64_t now) noexcept {
+  cancelAsync(now);
+  ++terminal_failures_;
+  // No retry of an uncertain network effect, even if the configured RF
+  // retry count is nonzero. Continue bounded containment for other endpoints.
+  if (!containment_active_) {
+    (void)beginFaultContainment(now);
+    return;
+  }
+  advanceStep();
+}
+
+void OutputLifecycleExecutor::safetyDeferred(std::uint64_t now) noexcept {
+  if (async_pending_)
+    failAsyncStep(now);
+}
+
+void OutputLifecycleExecutor::serviceAsync(PendingStep& step, std::uint64_t now) noexcept {
+  const auto* admitted = asyncAdmission(step.command.endpoint, now);
+  if (async_pending_) {
+    if (!admitted || async_config_generation_ != async_context_.configuration_generation ||
+        async_revision_ != admitted->revision || now < async_last_poll_ms_ ||
+        now >= async_request_.deadline_ms) {
+      failAsyncStep(now);
+      return;
+    }
+    async_last_poll_ms_ = now;
+    AsyncMaintenanceCompletion reply{};
+    if (!asynchronous_->poll(async_request_, now, reply))
+      return;
+    const auto command = async_request_.command;
+    const auto expected =
+        command.state == BinaryOutputState::On ? PhysicalOutputState::On : PhysicalOutputState::Off;
+    if (!sameAsyncRequest(async_request_, reply.request) ||
+        reply.result.status != TransportStatus::Completed ||
+        reply.result.error != TransportError::None || reply.reported_relay != expected ||
+        !state_store_.recordAttempt(command, now, reply.result)) {
+      failAsyncStep(now);
+      return;
+    }
+    async_pending_ = false;
+    async_request_ = {};
+    synchronizeBinary(command, now);
+    has_last_result_ = true;
+    last_result_ = {command, reply.result, PhysicalOutputState::Unknown};
+    advanceStep();
+    return;
+  }
+  if (quarantined(step.command.endpoint)) {
+    // Preserve the original uncertain attempt; never issue a second write.
+    failAsyncStep(now);
+    return;
+  }
+  auto command = step.command;
+  command.due_ms = now; // reservation timestamp, not an old plan delay
+  const auto budget = asynchronous_->transactionBudgetMs();
+  if (!admitted || !budget || now > std::numeric_limits<std::uint64_t>::max() - budget ||
+      !state_store_.recordDesired(command) || !state_store_.recordResolved(command)) {
+    quarantine(command, now, false);
+    failAsyncStep(now);
+    return;
+  }
+  const AsyncMaintenanceRequest request{command, plan_generation_, now + budget};
+  if (!asynchronous_->start(request)) {
+    quarantine(command, now, false);
+    failAsyncStep(now);
+    return;
+  }
+  ++step.attempts;
+  async_request_ = request;
+  async_config_generation_ = async_context_.configuration_generation;
+  async_revision_ = admitted->revision;
+  async_last_poll_ms_ = now;
+  async_pending_ = true;
+  // A prior successful relay command remains history, not fresh truth while
+  // this transaction is outstanding. Do not commit the binary policy yet.
+  (void)state_store_.invalidateCommandTruth(command.endpoint);
+  (void)state_store_.clearPhysicalObservation(command.endpoint);
+}
+
 void OutputLifecycleExecutor::finishPlan() noexcept {
   active_ = false;
   if (containment_active_ ||
@@ -190,6 +336,7 @@ void OutputLifecycleExecutor::finishPlan() noexcept {
 }
 
 void OutputLifecycleExecutor::failClosed(OutputLifecycleExecutionStatus status) noexcept {
+  cancelAsync(async_last_poll_ms_);
   active_ = false;
   status_ = status;
   if (lifecycle_.valid() && lifecycle_.mode() != SupervisorMode::FaultLocked) {
@@ -265,6 +412,7 @@ OutputLifecycleExecutionReport OutputLifecycleExecutor::tick(std::uint64_t monot
   // under a different lifecycle generation; the current fault policy owns
   // containment, not the superseded schedule or recovery request.
   if (plan_generation_ != lifecycle_.generation()) {
+    cancelAsync(monotonic_ms);
     if (containment_active_) {
       failClosed(OutputLifecycleExecutionStatus::FaultLocked);
     } else {
@@ -283,6 +431,11 @@ OutputLifecycleExecutionReport OutputLifecycleExecutor::tick(std::uint64_t monot
 
   PendingStep& step = steps_[cursor_];
   if (!timeReached(monotonic_ms, step.command.due_ms)) {
+    return report();
+  }
+
+  if (asynchronous_ && asynchronous_->handles(step.command.endpoint)) {
+    serviceAsync(step, monotonic_ms);
     return report();
   }
 
@@ -349,13 +502,14 @@ OutputLifecycleExecutionReport OutputLifecycleExecutor::tick(std::uint64_t monot
   return report();
 }
 
-bool OutputLifecycleExecutor::cancelPending() noexcept {
+bool OutputLifecycleExecutor::cancelPending(std::uint64_t now) noexcept {
   if (!valid_) {
     return false;
   }
   if (!active_) {
     return true;
   }
+  cancelAsync(now);
   clearPlan();
   active_ = false;
   containment_active_ = false;
@@ -377,6 +531,8 @@ OutputLifecycleExecutionReport OutputLifecycleExecutor::report() const noexcept 
   }
   value.has_last_result = has_last_result_;
   value.last_result = last_result_;
+  value.async_pending = async_pending_;
+  value.async_endpoint = async_pending_ ? async_request_.command.endpoint : kInvalidOutputEndpoint;
   return value;
 }
 

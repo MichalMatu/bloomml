@@ -123,13 +123,14 @@ RuntimeOutputOwner::RuntimeOutputOwner(const output::ConfiguredOutputEquipment& 
                                        RfDiagnostics& diagnostics,
                                        const output::OutputPolicyConfig& policy,
                                        output::OutputStateStore& state_store,
-                                       output::AsyncMaintenanceTransport* async_transport) noexcept
+                                       output::AsyncMaintenanceTransport* async_transport,
+                                       output::AsyncMaintenanceTransport* normal_async) noexcept
     : policy_(policy), semantic_output_config_(equipment.semantic()), binary_policies_(equipment),
       configured_transport_(equipment), supervisor_config_(binary_policies_.config()),
       supervisor_transport_(configured_transport_, execution_status),
       output_lifecycle_(policy_, outputStartupMode()),
       lifecycle_executor_(policy_, output_lifecycle_, supervisor_transport_, state_store,
-                          supervisor_config_),
+                          supervisor_config_, normal_async),
       runtime_lifecycle_(output_lifecycle_, lifecycle_executor_),
       automation_control_(output_lifecycle_, lifecycle_executor_),
       manual_control_(policy_, output_lifecycle_), maintenance_rf_transport_(diagnostics),
@@ -137,7 +138,7 @@ RuntimeOutputOwner::RuntimeOutputOwner(const output::ConfiguredOutputEquipment& 
                            state_store, supervisor_config_, maintenance_rf_transport_,
                            async_transport),
       supervisor_resolver_(supervisor_config_),
-      supervisor_executor_(supervisor_transport_, state_store, supervisor_config_),
+      supervisor_executor_(supervisor_transport_, state_store, supervisor_config_, normal_async),
       supervisor_sink_(semantic_output_config_, supervisor_resolver_, supervisor_executor_,
                        state_store) {
   bindings_valid_ =
@@ -149,7 +150,9 @@ RuntimeOutputOwner::RuntimeOutputOwner(const output::ConfiguredOutputEquipment& 
     const auto* expected = output::findOutputPolicyRole(equipment.policy(), ep.role);
     bindings_valid_ = expected && expected->endpoint == ep.endpoint;
   }
-  valid_ = bindings_valid_ && output_lifecycle_.valid() && lifecycle_executor_.valid() &&
+  valid_ = (!normal_async ||
+            (!output_lifecycle_.maintenanceOnly() && normal_async != async_transport)) &&
+           bindings_valid_ && output_lifecycle_.valid() && lifecycle_executor_.valid() &&
            runtime_lifecycle_.valid() && automation_control_.valid() && manual_control_.valid() &&
            maintenance_control_.valid() && supervisor_sink_.valid();
 }

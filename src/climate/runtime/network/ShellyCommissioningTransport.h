@@ -29,6 +29,10 @@ public:
     return adapter_.admitsSupervisor(endpoint);
   }
 
+  bool admitsLifecycle(output::OutputEndpointId endpoint) const noexcept override {
+    return adapter_.admitsLifecycle(endpoint);
+  }
+
   std::uint64_t transactionBudgetMs() const noexcept override {
     return adapter_.transactionBudgetMs();
   }
