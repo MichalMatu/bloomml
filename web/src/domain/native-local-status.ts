@@ -63,7 +63,8 @@ export async function readLocalStatus(
 export async function readLocalObservation(
   signal: AbortSignal,
   onStatus: (rows: StatusSection[] | null) => void,
-  onMeters: (rows: StatusSection[] | null) => void
+  onMeters: (rows: StatusSection[] | null) => void,
+  requestedMeters = ""
 ): Promise<void> {
   if (signal.aborted) return
   let status: StatusSection[]
@@ -80,7 +81,7 @@ export async function readLocalObservation(
   onStatus(status)
   if (signal.aborted) return
   try {
-    const meters = await readShellyMeters(signal)
+    const meters = await readShellyMeters(signal, requestedMeters)
     if (!signal.aborted) onMeters(meters)
   } catch {
     if (!signal.aborted) onMeters(null)

@@ -149,6 +149,8 @@ def add_sensor(page, selector, name):
 def ipo_roundtrip(page, name):
     navigate(page, "Input")
     expect(page.get_by_text("No sensors added.", exact=True)).to_be_visible()
+    expect(page.get_by_text("Detected sensors", exact=True)).to_have_count(0)
+    expect(page.get_by_role("button", name="Add TP357-4455", exact=True)).to_have_count(0)
     add_sensor(page, "Discovered sensors", "TP357-4455")
     add_sensor(page, "Onboard sensors", "SCD41")
     changed = "Inside test " + name
@@ -175,7 +177,9 @@ def ipo_roundtrip(page, name):
     expect(page.get_by_text("No outputs configured.", exact=True)).to_be_visible()
     page.get_by_role("button", name="Add output", exact=True).click()
     sheet.get_by_role("textbox", name="Name", exact=True).fill("Spare fan")
-    sheet.get_by_role("textbox", name="Address", exact=True).fill("socket:4")
+    expect(sheet.get_by_role("combobox", name="RF433 profile")).to_contain_text("Socket 1")
+    expect(sheet.get_by_label("ON code", exact=True)).to_have_value("906118656")
+    expect(sheet.get_by_label("OFF code", exact=True)).to_have_value("1040336384")
     sheet.get_by_role("button", name="Add output", exact=True).click()
     expect(sheet).to_have_count(0)
     expect(page.get_by_role("button", name="Edit Spare fan")).to_be_visible()
@@ -251,7 +255,7 @@ def ipo_roundtrip(page, name):
         )
         for role in ("inside.temperature_c", "inside.humidity_pct")
     )
-    assert any(d["locator"] == "socket:4" and d["label"] == "Spare fan" for d in draft["devices"])
+    assert any(d["locator"] == "socket:1" and d["label"] == "Spare fan" for d in draft["devices"])
     assert len(draft["actuators"]) == 1
     assert {
         next(p["kind"] for p in draft["processes"] if p["id"] == link["process_id"])
@@ -400,6 +404,92 @@ def synthetic_payloads():
         "/api/v1/network": network,
         "/api/v1/network/scan": scan,
     }
+
+
+def run_owner_outputs(browser, assets):
+    # Exercise only newly introduced typed addresses and explicit readback
+    # association. No request in this scenario can reach a physical device.
+    for name, viewport in VIEWPORTS.items():
+        context = browser.new_context(viewport=viewport, locale="pl-PL", service_workers="block")
+        try:
+            payloads = synthetic_payloads()
+            phase = "fresh"
+            requested = []
+            locator = "shelly:192.168.1.20:0"
+            routes = OfflineRoutes(
+                assets, {path: lambda path=path: payloads[path] for path in payloads}
+            )
+
+            def handle(route):
+                req = route.request
+                if req.url == ORIGIN + "/api/v1/shelly" and req.method == "GET":
+                    lookup = req.headers.get("x-bloomml-shelly-locators", "")
+                    requested.append(lookup)
+                    frame = json.loads(json.dumps(payloads["/api/v1/shelly"]))
+                    if locator in lookup.split(",") and phase == "fresh":
+                        frame["channels"][0]["locator"] = locator
+                    if phase == "offline":
+                        route.abort()
+                    else:
+                        route.fulfill(status=200, json=frame)
+                    return
+                routes.handle(route)
+
+            context.route("**/*", handle)
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(ORIGIN + "/", wait_until="domcontentloaded")
+            navigate(page, "Output")
+
+            def add():
+                page.get_by_role("button", name="Add output", exact=True).click()
+                sheet = page.get_by_role("dialog")
+                expect(sheet).to_be_visible()
+                return sheet
+
+            sheet = add()
+            sheet.get_by_role("combobox", name="RF433 profile").click()
+            page.get_by_role("option", name="Custom", exact=True).click()
+            sheet.get_by_role("textbox", name="Name", exact=True).fill("Custom socket")
+            sheet.get_by_label("ON code", exact=True).fill("12345")
+            expect(sheet.get_by_role("button", name="Add output", exact=True)).to_be_disabled()
+            sheet.get_by_label("OFF code", exact=True).fill("54321")
+            sheet.get_by_label("Bit length", exact=True).fill("16")
+            sheet.get_by_role("button", name="Add output", exact=True).click()
+            expect(sheet).to_have_count(0)
+            page.get_by_role("button", name="Edit Custom socket", exact=True).click()
+            expect(sheet.get_by_label("ON code", exact=True)).to_have_value("12345")
+            expect(sheet.get_by_label("OFF code", exact=True)).to_have_value("54321")
+            expect(sheet.get_by_label("Bit length", exact=True)).to_have_value("16")
+            page.keyboard.press("Escape")
+            expect(sheet).to_have_count(0)
+            sheet = add()
+            sheet.get_by_role("combobox", name="Device type").click()
+            page.get_by_role("option", name=re.compile("Shelly.*relay and metering")).click()
+            sheet.get_by_role("textbox", name="Name", exact=True).fill("Bound meter")
+            sheet.get_by_label("IP address", exact=True).fill("8.8.8.8")
+            expect(sheet.get_by_role("button", name="Add output", exact=True)).to_be_disabled()
+            sheet.get_by_label("IP address", exact=True).fill("192.168.1.20")
+            sheet.get_by_role("button", name="Add output", exact=True).click()
+            expect(sheet).to_have_count(0)
+            card = page.get_by_role("button", name="Edit Bound meter", exact=True).locator(
+                'xpath=ancestor::*[@data-slot="card"][1]'
+            )
+            expect(card.get_by_text("245 V", exact=True)).to_be_visible(timeout=12000)
+            expect(card.get_by_text("0 W", exact=True)).to_be_visible()
+            assert any(locator in entry.split(",") for entry in requested)
+            phase = "unbound"
+            expect(card.get_by_text("245 V", exact=True)).to_have_count(0, timeout=12000)
+            expect(card.get_by_text("No verified meter reading", exact=True)).to_be_visible()
+            phase = "fresh"
+            expect(card.get_by_text("245 V", exact=True)).to_be_visible(timeout=12000)
+            phase = "offline"
+            expect(card.get_by_text("245 V", exact=True)).to_have_count(0, timeout=12000)
+            routes.verify(errors)
+            print("OFFLINE_OWNER_OUTPUT_ADDRESS_AND_READBACK_PASS", name, flush=True)
+        finally:
+            context.close()
 
 
 def run_inventory(browser, assets):
@@ -995,7 +1085,16 @@ def main():
     parser.add_argument(
         "--scenario",
         action="append",
-        choices=("ipo", "inventory", "layout", "network", "dialog", "dashboard", "history"),
+        choices=(
+            "ipo",
+            "inventory",
+            "layout",
+            "network",
+            "dialog",
+            "dashboard",
+            "history",
+            "owner_outputs",
+        ),
         help="Repeat to select focused scenarios; default runs all.",
     )
     args = parser.parse_args()
@@ -1010,6 +1109,7 @@ def main():
         try:
             scenarios = {
                 "ipo": run_ipo,
+                "owner_outputs": run_owner_outputs,
                 "inventory": run_inventory,
                 "layout": run_layout,
                 "dashboard": run_dashboard,

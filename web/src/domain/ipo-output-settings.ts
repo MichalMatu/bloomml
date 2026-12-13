@@ -1,3 +1,4 @@
+import { rfAddressesOverlap } from "./native-output-address"
 import {
   DRIVER_CATALOG,
   DRIVER_IDS,
@@ -81,7 +82,9 @@ export function saveDraftOutput(
         d.id !== id &&
         DRIVER_CATALOG[d.driver].transport ===
           DRIVER_CATALOG[settings.driver].transport &&
-        d.locator.toLowerCase() === locator.toLowerCase()
+        (d.locator.toLowerCase() === locator.toLowerCase() ||
+          (settings.driver === "rf433.binary_socket" &&
+            rfAddressesOverlap(d.locator, locator)))
     )
   )
     return { ok: false, reason: "duplicate_device" }

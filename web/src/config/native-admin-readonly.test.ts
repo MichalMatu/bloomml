@@ -79,6 +79,33 @@ describe("native-admin local read-only bridge", () => {
       })
     )
   })
+  it("forwards only bounded explicit Shelly lookup headers on the meter route", async () => {
+    const header = "x-bloomml-shelly-locators"
+    const locator = "shelly:192.168.1.20:0"
+    const ok = await run("/api/v1/shelly", { headers: { [header]: locator } })
+    expect(ok.res.statusCode).toBe(200)
+    expect(ok.upstream).toHaveBeenCalledWith(
+      "http://192.168.1.10/api/v1/shelly",
+      expect.objectContaining({
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+          "X-BloomML-Shelly-Locators": locator,
+        },
+      })
+    )
+    for (const [path, value] of [
+      ["/api/v1/status", locator],
+      ["/api/v1/shelly", "shelly:8.8.8.8:0"],
+      ["/api/v1/shelly", locator + ",bad"],
+      ["/api/v1/shelly", Array(7).fill(locator).join(",")],
+      ["/api/v1/shelly", "x".repeat(193)],
+    ]) {
+      const bad = await run(path, { headers: { [header]: value } })
+      expect(bad.res.statusCode).toBe(403)
+      expect(bad.upstream).not.toHaveBeenCalled()
+    }
+  })
   it("forwards release identity read-only", async () => {
     const r = await run("/api/v1/release")
     expect(r.res.statusCode).toBe(200)

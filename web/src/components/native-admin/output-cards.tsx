@@ -1,3 +1,4 @@
+import type { StatusSection } from "@/domain/native-status-view"
 import { useState } from "react"
 import { Plug, Pencil, Plus, Trash2 } from "lucide-react"
 import {
@@ -52,9 +53,16 @@ import {
 } from "@/domain/ipo-output-settings"
 import type { OutputSettings } from "@/domain/ipo-output-settings"
 import { SensorSelect } from "./sensor-select"
+import { availableRfPresets } from "@/domain/native-rf-presets"
+import { RfAddressFields, ShellyAddressFields } from "./output-address-fields"
 
 type Save = (id: string | null, settings: OutputSettings) => string | null
-type Props = { profile: IpoProfileV2; save: Save; remove: (id: string) => void }
+type Props = {
+  profile: IpoProfileV2
+  save: Save
+  remove: (id: string) => void
+  meters?: readonly StatusSection[]
+}
 
 function OutputForm({
   profile,
@@ -77,7 +85,10 @@ function OutputForm({
     device?.label ?? DRIVER_CATALOG[driver].label
   )
   const [locator, setLocator] = useState(
-    device?.locator ?? createIpoDevice("device", driver).locator
+    device?.locator ??
+      (driver === "rf433.binary_socket"
+        ? (availableRfPresets(profile.devices)[0]?.locator ?? "")
+        : createIpoDevice("device", driver).locator)
   )
   const [enabled, setEnabled] = useState(device?.enabled ?? true)
   const [role, setRole] = useState<OutputRole>(mapping?.role ?? "exhaust_fan")
@@ -119,7 +130,10 @@ function OutputForm({
                   setLocator(
                     next === "shelly.switch_meter"
                       ? ""
-                      : createIpoDevice("device", next).locator
+                      : next === "rf433.binary_socket"
+                        ? (availableRfPresets(profile.devices)[0]?.locator ??
+                          "")
+                        : createIpoDevice("device", next).locator
                   )
                 }}
               />
@@ -133,13 +147,32 @@ function OutputForm({
               onChange={(e) => setName(e.target.value)}
             />
           </AppFormField>
-          <AppFormField label="Address" htmlFor={id + "-locator"}>
-            <Input
-              id={id + "-locator"}
-              value={locator}
-              onChange={(e) => setLocator(e.target.value)}
+          {driver === "rf433.binary_socket" ? (
+            <RfAddressFields
+              key={driver}
+              id={id}
+              device={device}
+              devices={profile.devices}
+              locator={locator}
+              change={setLocator}
             />
-          </AppFormField>
+          ) : driver === "shelly.switch_meter" ? (
+            <ShellyAddressFields
+              key={driver}
+              id={id}
+              devices={profile.devices}
+              locator={locator}
+              change={setLocator}
+            />
+          ) : (
+            <AppFormField label="Address" htmlFor={id + "-locator"}>
+              <Input
+                id={id + "-locator"}
+                value={locator}
+                onChange={(e) => setLocator(e.target.value)}
+              />
+            </AppFormField>
+          )}
           <AppStyled layout="flexItemsCenterJustifyBetween">
             <label htmlFor={id + "-enabled"}>Enabled</label>
             <Switch
@@ -293,8 +326,13 @@ function OutputCard({
   profile,
   save,
   remove,
+  meters = [],
 }: { device: Device } & Props) {
   const mappings = profile.actuators.filter((a) => a.device_id === device.id)
+  const meter =
+    device.enabled && device.driver === "shelly.switch_meter"
+      ? meters.find((m) => m.shellyLocator === device.locator)
+      : undefined
   return (
     <Card size="sm">
       <CardHeader>
@@ -352,6 +390,30 @@ function OutputCard({
               {device.locator}
             </AppStyled>
           </AppStyled>
+          {meter && (
+            <dl>
+              {meter.rows
+                .filter(
+                  (r) => r.label !== "Read status" && r.value !== "Unavailable"
+                )
+                .map((r) => (
+                  <AppStyled
+                    key={r.label}
+                    layout="flexItemsCenterJustifyBetweenGap3"
+                  >
+                    <dt>{r.label}</dt>
+                    <dd>{r.value}</dd>
+                  </AppStyled>
+                ))}
+            </dl>
+          )}
+          {device.enabled &&
+            device.driver === "shelly.switch_meter" &&
+            !meter && (
+              <AppStyled as="p" layout="textXsTextMutedForeground">
+                No verified meter reading
+              </AppStyled>
+            )}
           <AppStyled layout="flexItemsCenterJustifyBetween">
             <AppStyled as="span" layout="textXsTextMutedForeground">
               {DRIVER_CATALOG[device.driver].status === "proposed"

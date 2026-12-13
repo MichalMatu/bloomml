@@ -119,6 +119,7 @@ export type NativeStatusEvidence = {
 
 export type StatusSection = {
   kind?: "output"
+  shellyLocator?: string
   title: string
   rows: { label: string; value: string; detail?: true }[]
 }

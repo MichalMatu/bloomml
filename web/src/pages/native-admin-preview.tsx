@@ -1,3 +1,4 @@
+import { parseShellyAddress } from "@/domain/native-output-address"
 import { useEffect, useRef, useState } from "react"
 import { isIpoGroup } from "@/config/ipo-sections"
 import type { DashboardPage } from "@/components/app-chrome"
@@ -60,6 +61,21 @@ function NativeAdminPanel({
   )
   const [connected, setConnected] = useState(false)
   const [meters, setMeters] = useState<StatusSection[]>([])
+  const requestedMeters = [
+    ...new Set(
+      editor.profile.devices
+        .filter(
+          (d) =>
+            d.driver === "shelly.switch_meter" &&
+            d.enabled &&
+            parseShellyAddress(d.locator)
+        )
+        .map((d) => d.locator)
+    ),
+  ]
+    .slice(0, 6)
+    .sort()
+    .join(",")
   useEffect(() => {
     if (!observe) return
     const controller = new AbortController()
@@ -75,7 +91,8 @@ function NativeAdminPanel({
           (rows) => {
             if (rows === null) setMeters(unavailableShellyMeters)
             else setMeters(rows)
-          }
+          },
+          requestedMeters
         )
       } finally {
         if (!controller.signal.aborted) timer = setTimeout(refresh, 2000)
@@ -86,7 +103,7 @@ function NativeAdminPanel({
       controller.abort()
       clearTimeout(timer)
     }
-  }, [observe])
+  }, [observe, requestedMeters])
   const currentMeters = connected ? meters : unavailableShellyMeters(meters)
   const group = isIpoGroup(page) ? page : undefined
   function navigate(next: typeof page) {
@@ -155,6 +172,7 @@ function NativeAdminPanel({
           nativeGroup={group}
           liveBle={localHttp && page === "input"}
           controllerSections={localHttp && connected ? sections : []}
+          outputMeters={localHttp && connected ? currentMeters : []}
           activeProfileEvidence={
             localHttp && connected
               ? sections

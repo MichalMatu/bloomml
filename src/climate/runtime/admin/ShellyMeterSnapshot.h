@@ -5,6 +5,7 @@
 
 #include <cstdio>
 #include <limits>
+#include <string_view>
 
 namespace growbox::app::climate_io::runtime::admin {
 
@@ -18,6 +19,7 @@ struct ShellyMeterObservation {
 
 struct ShellyMeterFrame {
   std::size_t count{};
+  ShellyReadOnlyTargets bindings{};
   std::array<ShellyMeterObservation, ShellyReadOnlyTargets::kCapacity> channels{};
 };
 
@@ -27,6 +29,9 @@ class ShellyMeterSnapshot final {
 public:
   explicit ShellyMeterSnapshot(std::size_t count) noexcept
       : count_(count <= ShellyReadOnlyTargets::kCapacity ? count : 0U) {}
+  explicit ShellyMeterSnapshot(ShellyReadOnlyTargets bindings) noexcept
+      : count_(bindings.valid() ? bindings.count : 0U),
+        bindings_(bindings.valid() ? bindings : ShellyReadOnlyTargets{}) {}
   ShellyMeterSnapshot(const ShellyMeterSnapshot&) = delete;
   ShellyMeterSnapshot& operator=(const ShellyMeterSnapshot&) = delete;
 
@@ -36,7 +41,9 @@ public:
       return;
     Guard guard(lock_);
     if (!wifi.ready || !wifi.generation || !status.available || now < observed ||
-        now - observed >= kShellyMeterLifetimeMs) {
+        now - observed >= kShellyMeterLifetimeMs ||
+        (bindings_.count &&
+         !output::sameShellyChannel(status.channel, bindings_.locations[index].channel))) {
       channels_[index] = {};
     } else {
       channels_[index] = {wifi.generation, observed, status};
@@ -46,6 +53,7 @@ public:
   ShellyMeterFrame read(std::uint64_t now, WifiReadiness wifi) const noexcept {
     ShellyMeterFrame frame{};
     frame.count = count_;
+    frame.bindings = bindings_;
     {
       Guard guard(lock_);
       frame.channels = channels_;
@@ -83,13 +91,31 @@ private:
   mutable Lock lock_{};
 #endif
   const std::size_t count_;
+  const ShellyReadOnlyTargets bindings_{};
   std::array<ShellyMeterObservation, ShellyReadOnlyTargets::kCapacity> channels_{};
 };
 
-// Encode only logical channel index and measurements. No MAC, IP, role,
-// credentials, inferred load state or write capability in the response.
+// Exact-match lookup in a caller-supplied bounded list. Never enumerate
+// configured addresses or reflect arbitrary header text.
+inline bool requestedMeterLocator(std::string_view requested, std::string_view locator) noexcept {
+  if (requested.size() > 192U || locator.empty())
+    return false;
+  for (std::size_t n = 0U; n < 6U && !requested.empty(); ++n) {
+    const auto comma = requested.find(',');
+    if (requested.substr(0U, comma) == locator)
+      return true;
+    if (comma == std::string_view::npos)
+      break;
+    requested.remove_prefix(comma + 1U);
+  }
+  return false;
+}
+
+// Existing redacted response remains unchanged unless an exact, freshly
+// verified binding is requested. No MAC, credentials or command authority.
 inline std::size_t encodeShellyMeters(const ShellyMeterFrame& frame, std::uint64_t now,
-                                      char* buffer, std::size_t capacity) noexcept {
+                                      char* buffer, std::size_t capacity,
+                                      std::string_view requested = {}) noexcept {
   if (!buffer || !capacity)
     return 0U;
   buffer[0] = 0;
@@ -97,7 +123,12 @@ inline std::size_t encodeShellyMeters(const ShellyMeterFrame& frame, std::uint64
     return 0U;
   std::size_t used = 0U;
   auto append = [&](const char* format, auto... args) {
-    const auto n = std::snprintf(buffer + used, capacity - used, format, args...);
+    const auto n = [&] {
+      if constexpr (sizeof...(args) == 0U)
+        return std::snprintf(buffer + used, capacity - used, "%s", format);
+      else
+        return std::snprintf(buffer + used, capacity - used, format, args...);
+    }();
     if (n < 0 || static_cast<std::size_t>(n) >= capacity - used)
       return false;
     used += static_cast<std::size_t>(n);
@@ -124,7 +155,23 @@ inline std::size_t encodeShellyMeters(const ShellyMeterFrame& frame, std::uint64
         !number(fresh && s.current_a.available, s.current_a.value) || !append(",\"energy_wh\":") ||
         !number(fresh && s.energy_wh.available, s.energy_wh.value) ||
         !append(",\"temperature_c\":") ||
-        !number(fresh && s.temperature_c.available, s.temperature_c.value) || !append("}"))
+        !number(fresh && s.temperature_c.available, s.temperature_c.value))
+      return 0U;
+    if (fresh && i < frame.bindings.count && frame.bindings.valid()) {
+      const auto& binding = frame.bindings.locations[i];
+      if (output::sameShellyChannel(binding.channel, s.channel)) {
+        char locator[32]{};
+        const auto n = std::snprintf(
+            locator, sizeof(locator), "shelly:%u.%u.%u.%u:%u",
+            static_cast<unsigned>(binding.ipv4[0]), static_cast<unsigned>(binding.ipv4[1]),
+            static_cast<unsigned>(binding.ipv4[2]), static_cast<unsigned>(binding.ipv4[3]),
+            static_cast<unsigned>(binding.channel.component));
+        if (n > 0 && static_cast<std::size_t>(n) < sizeof(locator) &&
+            requestedMeterLocator(requested, locator) && !append(",\"locator\":\"%s\"", locator))
+          return 0U;
+      }
+    }
+    if (!append("}"))
       return 0U;
   }
   return append("]}") ? used : 0U;

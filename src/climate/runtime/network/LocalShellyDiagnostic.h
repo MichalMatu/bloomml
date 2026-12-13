@@ -12,7 +12,7 @@ namespace growbox::app::climate_io::runtime {
 class LocalShellyDiagnostic final {
 public:
   explicit LocalShellyDiagnostic(ShellyReadOnlyTargets targets) noexcept
-      : pass_(targets), count_(targets.count), meters_(targets.valid() ? targets.count : 0U) {}
+      : pass_(targets), count_(targets.count), meters_(targets) {}
 
   const admin::ShellyMeterSnapshot& meters() const noexcept {
     return meters_;

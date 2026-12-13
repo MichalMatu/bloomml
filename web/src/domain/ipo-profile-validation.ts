@@ -1,3 +1,4 @@
+import { rfFrameKeys } from "./native-output-address"
 import {
   DRIVER_CATALOG,
   EFFECT_ROLE,
@@ -77,6 +78,7 @@ export function validateIpoProfile(
     errors.push("devices: at least one device required")
   const deviceSeen = new Set<string>()
   const locators = new Set<string>()
+  const rfFrames = new Set<string>()
   const deviceMap = new Map<string, { driver: DriverId; enabled: boolean }>()
   for (const [i, item] of devices.entries()) {
     const p = "devices[" + i + "]"
@@ -110,6 +112,10 @@ export function validateIpoProfile(
       typeof d.enabled === "boolean"
     ) {
       deviceMap.set(d.id, { driver: d.driver, enabled: d.enabled })
+      if (d.driver === "rf433.binary_socket" && typeof d.locator === "string") {
+        for (const key of rfFrameKeys(d.locator))
+          unique(key, rfFrames, p + ".locator: RF frame", errors)
+      }
       if (d.enabled && typeof d.locator === "string") {
         const endpoint = DRIVER_CATALOG[d.driver].transport + ":" + d.locator
         unique(endpoint, locators, p + ".locator", errors)

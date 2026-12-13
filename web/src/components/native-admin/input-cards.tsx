@@ -2,7 +2,6 @@ import { useEffect, useState } from "react"
 import { Plus } from "lucide-react"
 import { AppNavbarActions, AppStack, AppStyled } from "@/components/app-chrome"
 import { Button } from "@/components/ui/button"
-import { NativeStatusCards } from "./status-cards"
 import type { StatusSection } from "@/domain/native-status-view"
 import {
   Sheet,
@@ -15,10 +14,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet"
 import { readLocalStatusEvidence } from "@/domain/native-local-status"
-import {
-  formatInputAge,
-  projectOnboardReadings,
-} from "@/domain/native-onboard-readings"
+import { projectOnboardReadings } from "@/domain/native-onboard-readings"
 import type { OnboardReadings } from "@/domain/native-onboard-readings"
 import {
   BOARD_INPUTS,
@@ -35,12 +31,7 @@ import type {
 } from "@/domain/native-ble-sensors"
 import type { IpoProfileV2 } from "@/domain/ipo-profile"
 import { SensorSelect } from "./sensor-select"
-import {
-  BoardCard,
-  SensorCard,
-  ConfiguredInputCard,
-  DetectedInputCard,
-} from "./input-device-card"
+import { BoardCard, SensorCard, ConfiguredInputCard } from "./input-device-card"
 import { draftInputDevices } from "@/domain/ipo-input-settings"
 import { reading } from "./input-card-values"
 import type { SaveSensorSettings } from "./sensor-settings-sheet"
@@ -64,7 +55,6 @@ type Props = {
 
 export function NativeInputCards({
   profile,
-  controllerSections = [],
   activeProfileEvidence,
   live,
   add,
@@ -137,10 +127,6 @@ export function NativeInputCards({
       )
   )
   const selectedBoard = boardAvailable.find((d) => d.locator === chosen)
-  const detectedCo2 =
-    live && onboard.co2.main !== "—"
-      ? boardAvailable.find((d) => d.driver === "i2c.scd41")
-      : undefined
   return (
     <AppStack>
       <AppNavbarActions page="input">
@@ -259,61 +245,6 @@ export function NativeInputCards({
         )}
       </AppStyled>
       {!devices.length && <p>No sensors added.</p>}
-      {(available.length > 0 || detectedCo2) && (
-        <AppStack>
-          <AppStyled as="p" layout="textSmFontMedium">
-            Detected sensors
-          </AppStyled>
-          <AppStyled layout="gridGap3MdGridCols2">
-            {available.map((s) => (
-              <DetectedInputCard
-                key={sensorLocator(s)}
-                label={sensorName(s)}
-                observation={{
-                  main: reading(s, "temperature", "°C"),
-                  secondary: reading(s, "humidity", "% RH"),
-                  metaLeft:
-                    s.age !== null && s.age >= 30000
-                      ? "Stale"
-                      : s.battery !== null
-                        ? "Battery " + s.battery + "%"
-                        : "",
-                  metaRight:
-                    s.age !== null
-                      ? "Last valid " + formatInputAge(s.age)
-                      : "Unavailable",
-                }}
-                onAdd={() => add(s)}
-              />
-            ))}
-            {detectedCo2 && (
-              <DetectedInputCard
-                label={detectedCo2.label}
-                observation={onboard.co2}
-                onAdd={() => addBoard(detectedCo2)}
-              />
-            )}
-          </AppStyled>
-        </AppStack>
-      )}
-      {!devices.length &&
-        !available.length &&
-        !detectedCo2 &&
-        activeProfileEvidence &&
-        activeProfileEvidence !== "Unavailable" && (
-          <AppStack>
-            <AppStyled as="p" layout="textSmTextMutedForeground">
-              Active controller readings
-            </AppStyled>
-            <NativeStatusCards
-              sections={controllerSections.filter(
-                (s) =>
-                  s.title === "Sensors" &&
-                  s.rows.some((r) => r.value !== "Unavailable")
-              )}
-            />
-          </AppStack>
-        )}
     </AppStack>
   )
 }

@@ -393,8 +393,12 @@ add_executable(
   "${PROJECT_ROOT}/src/climate/output/control/OutputManualControl.cpp"
   "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputSupervisorLifecycle.cpp"
   "${PROJECT_ROOT}/src/climate/output/policy/OutputPolicyConfig.cpp"
+  "${PROJECT_ROOT}/src/climate/output/supervisor/OutputSupervisorResolver.cpp"
+  "${PROJECT_ROOT}/src/climate/output/OutputStateStore.cpp"
+  "${PROJECT_ROOT}/src/climate/output/policy/BinaryActuatorPolicy.cpp"
+  "${PROJECT_ROOT}/src/climate/output/LampSafety.cpp"
 )
-target_include_directories(output_manual_control_tests PRIVATE "${PROJECT_ROOT}/src")
+target_include_directories(output_manual_control_tests PRIVATE "${PROJECT_ROOT}/src" "${PROJECT_ROOT}/lib/environment_control/src")
 target_compile_features(output_manual_control_tests PRIVATE cxx_std_17)
 target_compile_options(output_manual_control_tests PRIVATE -Wall -Wextra -Wpedantic)
 

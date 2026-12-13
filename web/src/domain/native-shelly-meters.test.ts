@@ -59,6 +59,25 @@ describe("local Shelly dashboard", () => {
       projectShellyMeters(frame({ ...sample, voltage_v: NaN }))
     ).toThrow()
   })
+  it("associates only exact fresh explicitly bound readings", () => {
+    const locator = "shelly:192.168.1.20:0"
+    const bound = projectShellyMeters(
+      frame({ ...sample, locator } as typeof sample)
+    )[0]
+    expect(bound.shellyLocator).toBe(locator)
+    expect(unavailableShellyMeters([bound])[0].shellyLocator).toBeUndefined()
+    expect(projectShellyMeters(frame())[0].shellyLocator).toBeUndefined()
+    expect(() =>
+      projectShellyMeters(
+        frame({ ...sample, locator, available: false } as typeof sample)
+      )
+    ).toThrow()
+    expect(() =>
+      projectShellyMeters(
+        frame({ ...sample, locator: "shelly:8.8.8.8:0" } as typeof sample)
+      )
+    ).toThrow()
+  })
   it("supports a controller with no configured meters", () => {
     expect(projectShellyMeters({ ...frame(), channels: [] })).toEqual([])
   })

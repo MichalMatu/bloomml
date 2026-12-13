@@ -74,7 +74,8 @@
               "gpio.relay",
               "pwm.channel",
               "modbus.relay",
-              "shelly.meter"
+              "shelly.meter",
+              "shelly.switch_meter"
             ]
           },
           "locator": {

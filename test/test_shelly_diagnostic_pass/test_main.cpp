@@ -95,6 +95,33 @@ int main() {
   assert(!meters.read(104U, {true, 1U}).channels[0].status.available);
   assert(r::admin::encodeShellyMeters({}, 104U, json, sizeof(json)));
   assert(std::strstr(json, "\"channels\":[]"));
+  // Bound snapshot refuses cross-channel evidence and only reveals the exact
+  // requested fresh locator, not a list of operator-local addresses.
+  const auto configured = targets();
+  r::admin::ShellyMeterSnapshot bound(configured);
+  measurement.channel = configured.locations[0].channel;
+  bound.publish(0U, 102U, {true, 1U}, 100U, measurement);
+  const auto bound_frame = bound.read(103U, {true, 1U});
+  assert(bound_frame.channels[0].status.available);
+  char locator[32]{};
+  const auto& location = configured.locations[0];
+  std::snprintf(locator, sizeof(locator), "shelly:%u.%u.%u.%u:%u",
+                static_cast<unsigned>(location.ipv4[0]), static_cast<unsigned>(location.ipv4[1]),
+                static_cast<unsigned>(location.ipv4[2]), static_cast<unsigned>(location.ipv4[3]),
+                static_cast<unsigned>(location.channel.component));
+  char request[96]{};
+  std::snprintf(request, sizeof(request), "shelly:10.1.1.1:0,%s", locator);
+  assert(r::admin::encodeShellyMeters(bound_frame, 103U, json, sizeof(json)));
+  assert(!std::strstr(json, locator));
+  assert(r::admin::encodeShellyMeters(bound_frame, 103U, json, sizeof(json), request));
+  assert(std::strstr(json, locator) && std::strstr(json, "\"locator\":"));
+  assert(r::admin::encodeShellyMeters(bound_frame, 10100U, json, sizeof(json), request));
+  assert(!std::strstr(json, locator));
+  assert(r::admin::encodeShellyMeters(bound_frame, 103U, json, sizeof(json), "shelly:10.1.1.1:0"));
+  assert(!std::strstr(json, locator));
+  measurement.channel = configured.locations[1].channel;
+  bound.publish(0U, 105U, {true, 1U}, 104U, measurement);
+  assert(!bound.read(106U, {true, 1U}).channels[0].status.available);
   using State = r::ShellyProbeState;
   using Failure = r::ShellyProbeFailure;
   using Pass = r::ShellyDiagnosticPass<FakeWorker>;

@@ -363,7 +363,15 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
     const auto wifi = self.wifi_.readiness();
     const auto now = nowMs();
     const auto frame = self.meters_ ? self.meters_->read(now, wifi) : ShellyMeterFrame{};
-    const auto size = encodeShellyMeters(frame, now, self.response_, kResponseBytes);
+    char requested[193]{};
+    const auto length = httpd_req_get_hdr_value_len(request, "X-BloomML-Shelly-Locators");
+    if (length && (length >= sizeof(requested) ||
+                   httpd_req_get_hdr_value_str(request, "X-BloomML-Shelly-Locators", requested,
+                                               sizeof(requested)) != ESP_OK)) {
+      (void)httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Invalid meter lookup");
+      return ESP_FAIL;
+    }
+    const auto size = encodeShellyMeters(frame, now, self.response_, kResponseBytes, requested);
     const auto after = nowMs();
     const auto current = self.wifi_.readiness();
     bool fresh =

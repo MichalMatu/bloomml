@@ -4,7 +4,7 @@ namespace growbox::app::output {
 
 OutputManualControl::OutputManualControl(const OutputPolicyConfig& policy,
                                          const OutputSupervisorLifecycle& lifecycle) noexcept
-    : policy_(policy), lifecycle_(lifecycle),
+    : policy_(policy), lifecycle_(lifecycle), lifecycle_generation_(lifecycle.generation()),
       valid_(validateOutputPolicyConfig(policy_) == OutputPolicyConfigStatus::Ok &&
              lifecycle_.valid()) {}
 
@@ -23,6 +23,7 @@ std::uint64_t OutputManualControl::nextSequence() noexcept {
 OutputManualRequestReport OutputManualControl::request(OutputEndpointRole role,
                                                        BinaryOutputState state,
                                                        std::uint64_t monotonic_ms) noexcept {
+  reconcileGeneration();
   OutputManualRequestReport report{};
   report.mode = lifecycle_.mode();
   report.role = role;
@@ -51,6 +52,11 @@ OutputManualRequestReport OutputManualControl::request(OutputEndpointRole role,
     return report;
   }
 
+  if (held(role)) {
+    report.status = OutputManualRequestStatus::Busy;
+    return report;
+  }
+
   ManualIntent intent{};
   intent.metadata.sequence = nextSequence();
   intent.metadata.monotonic_ms = monotonic_ms;
@@ -70,15 +76,114 @@ OutputManualRequestReport OutputManualControl::request(OutputEndpointRole role,
   return report;
 }
 
+bool OutputManualControl::generationCurrent() const noexcept {
+  return lifecycle_generation_ == lifecycle_.generation() &&
+         lifecycle_.mode() == SupervisorMode::Automatic;
+}
+
+void OutputManualControl::reconcileGeneration() noexcept {
+  if (!generationCurrent()) {
+    pending_intent_ = {};
+    held_intent_ = {};
+    pending_ = false;
+    lifecycle_generation_ = lifecycle_.generation();
+  }
+}
+
+bool OutputManualControl::held(OutputEndpointRole role) const noexcept {
+  if (!valid_ || !generationCurrent())
+    return false;
+  const auto* binding = findOutputPolicyRole(policy_, role);
+  if (!binding)
+    return false;
+  for (const auto& ep : held_intent_.endpoints)
+    if (endpointIntentActive(ep) && ep.endpoint == binding->endpoint)
+      return true;
+  return false;
+}
+
+OutputManualRequestReport OutputManualControl::requestHeld(OutputEndpointRole role,
+                                                           BinaryOutputState state,
+                                                           std::uint64_t monotonic_ms) noexcept {
+  reconcileGeneration();
+  OutputManualRequestReport report{};
+  report.mode = lifecycle_.mode();
+  report.role = role;
+  report.state = state;
+  if (!valid_)
+    return report;
+  if (!validState(state)) {
+    report.status = OutputManualRequestStatus::InvalidState;
+    return report;
+  }
+  if (!generationCurrent()) {
+    report.status = OutputManualRequestStatus::ModeDenied;
+    return report;
+  }
+  const auto* binding = findOutputPolicyRole(policy_, role);
+  if (!binding || !isValidOutputEndpoint(binding->endpoint)) {
+    report.status = OutputManualRequestStatus::InvalidRole;
+    return report;
+  }
+  const auto index = static_cast<std::size_t>(binding - policy_.endpoints.data());
+  // Index is bounded by the validated policy's endpoint count. One slot per
+  // endpoint; neither a new transport nor another output execution owner.
+  if (!setEndpointIntent(held_intent_.endpoints[index], binding->endpoint,
+                         state == BinaryOutputState::On ? 1.0F : 0.0F)) {
+    report.status = OutputManualRequestStatus::InvalidRole;
+    return report;
+  }
+  if (pending_ && pending_intent_.endpoints[0].endpoint == binding->endpoint) {
+    pending_intent_ = {};
+    pending_ = false;
+  }
+  held_intent_.metadata = {nextSequence(), monotonic_ms, OutputSource::Manual,
+                           OutputReason::ManualRequest};
+  report.status = OutputManualRequestStatus::Accepted;
+  report.endpoint = binding->endpoint;
+  report.sequence = held_intent_.metadata.sequence;
+  return report;
+}
+
+bool OutputManualControl::returnToAuto(OutputEndpointRole role) noexcept {
+  reconcileGeneration();
+  if (!valid_ || !generationCurrent())
+    return false;
+  const auto* binding = findOutputPolicyRole(policy_, role);
+  if (!binding)
+    return false;
+  const auto index = static_cast<std::size_t>(binding - policy_.endpoints.data());
+  held_intent_.endpoints[index] = {};
+  if (pending_ && pending_intent_.endpoints[0].endpoint == binding->endpoint) {
+    pending_intent_ = {};
+    pending_ = false;
+  }
+  // Release only this endpoint; next cycle selects current schedule/climate.
+  return true;
+}
+
 bool OutputManualControl::consume(ManualIntent& intent) noexcept {
   intent = {};
-  if (!valid_ || !pending_) {
+  reconcileGeneration();
+  if (!valid_ || !generationCurrent())
     return false;
+  std::size_t count = 0U;
+  for (const auto& ep : held_intent_.endpoints)
+    if (endpointIntentActive(ep))
+      intent.endpoints[count++] = ep;
+  if (count != 0U)
+    intent.metadata = held_intent_.metadata;
+  if (pending_) {
+    // Legacy request is accepted only for an endpoint without a held override.
+    if (count < intent.endpoints.size()) {
+      intent.endpoints[count++] = pending_intent_.endpoints[0];
+      if (pending_intent_.metadata.sequence > intent.metadata.sequence)
+        intent.metadata = pending_intent_.metadata;
+    }
+    pending_intent_ = {};
+    pending_ = false;
   }
-  intent = pending_intent_;
-  pending_intent_ = {};
-  pending_ = false;
-  return true;
+  return count != 0U;
 }
 
 } // namespace growbox::app::output

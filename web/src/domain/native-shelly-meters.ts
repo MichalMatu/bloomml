@@ -1,3 +1,4 @@
+import { parseShellyAddress } from "./native-output-address"
 import { withNativeRequestTimeout } from "./native-request-timeout"
 import type { StatusSection } from "./native-status-view"
 
@@ -25,6 +26,7 @@ export function projectShellyMeters(value: unknown): StatusSection[] {
     root.channels.length > 6
   )
     throw new Error("Invalid meter frame")
+  const seen = new Set<string>()
   return root.channels.map((raw, index) => {
     const channel = record(raw)
     if (channel.channel !== index || typeof channel.available !== "boolean")
@@ -39,7 +41,20 @@ export function projectShellyMeters(value: unknown): StatusSection[] {
         channel.age_ms >= 10000)
     )
       throw new Error("Invalid observation")
+    let locator: string | undefined
+    if (channel.locator !== undefined) {
+      if (
+        !fresh ||
+        typeof channel.locator !== "string" ||
+        !parseShellyAddress(channel.locator) ||
+        seen.has(channel.locator)
+      )
+        throw new Error("Invalid meter binding")
+      locator = channel.locator
+      seen.add(locator)
+    }
     return {
+      ...(locator ? { shellyLocator: locator } : {}),
       title: "Shelly " + (index + 1),
       rows: [
         { label: "Read status", value: fresh ? "Available" : unavailable },
@@ -85,7 +100,8 @@ export function unavailableShellyMeters(
 }
 
 export async function readShellyMeters(
-  signal: AbortSignal
+  signal: AbortSignal,
+  requested = ""
 ): Promise<StatusSection[]> {
   return withNativeRequestTimeout(
     4000,
@@ -96,14 +112,23 @@ export async function readShellyMeters(
         credentials: "omit",
         redirect: "error",
         signal: requestSignal,
-        headers: { Accept: "application/json" },
+        headers: {
+          Accept: "application/json",
+          ...(requested ? { "X-BloomML-Shelly-Locators": requested } : {}),
+        },
       })
       if (
         !response.ok ||
         !response.headers.get("content-type")?.includes("application/json")
       )
         throw new Error("Meters unavailable")
-      return projectShellyMeters(await response.json())
+      const rows = projectShellyMeters(await response.json())
+      const wanted = requested.split(",")
+      if (
+        rows.some((r) => r.shellyLocator && !wanted.includes(r.shellyLocator))
+      )
+        throw new Error("Unrequested meter binding")
+      return rows
     },
     signal
   )

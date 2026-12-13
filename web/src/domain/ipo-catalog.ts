@@ -1,3 +1,4 @@
+import { parseRfAddress, parseShellyAddress } from "./native-output-address"
 /** Catalog of declared capabilities, not permission to actuate hardware. Driver 'present'
  * means the existing firmware contains a driver, not that dynamic v2 registration is live. */
 export const SIGNAL_ROLES = {
@@ -308,13 +309,18 @@ export function validEffect(id: unknown): id is Effect {
 }
 export function locatorMatches(driver: DriverId, locator: string): boolean {
   const type = DRIVER_CATALOG[driver].transport
-  if (type === "shelly") return /^shelly:[a-zA-Z0-9_-]{1,64}$/.test(locator)
+  if (type === "shelly")
+    return (
+      /^shelly:[a-zA-Z0-9_-]{1,64}$/.test(locator) ||
+      !!parseShellyAddress(locator)
+    )
   if (type === "ble")
     return /^(runtime:(tp357|xiaomi)|ble:([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2})$/.test(
       locator
     )
   if (type === "i2c") return /^i2c:0x[0-7][0-9a-fA-F]$/.test(locator)
-  if (type === "rf433") return /^socket:([1-9]|1[0-6])$/.test(locator)
+  if (type === "rf433")
+    return /^socket:([1-9]|1[0-6])$/.test(locator) || !!parseRfAddress(locator)
   if (type === "gpio") return /^gpio:([0-9]|[1-3][0-9]|4[0-8])$/.test(locator)
   if (type === "pwm") return /^pwm:([0-9]|1[0-5])$/.test(locator)
   if (type === "modbus")

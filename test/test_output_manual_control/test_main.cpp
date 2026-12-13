@@ -1,4 +1,6 @@
+#include "climate/output/LampSafety.h"
 #include "climate/output/control/OutputManualControl.h"
+#include "climate/output/supervisor/OutputSupervisorResolver.h"
 
 #include <cassert>
 
@@ -117,6 +119,167 @@ void testSequenceAdvancesAcrossConsumedRequests() {
   assert(intent.endpoints[0].level == 0.0F);
 }
 
+void testHeldModesAreIndependentAndExplicitlyReleased() {
+  const auto config = policy();
+  auto lifecycle = automaticLifecycle(config);
+  output::OutputManualControl control(config, lifecycle);
+  using Role = output::OutputEndpointRole;
+  using State = output::BinaryOutputState;
+  using Status = output::OutputManualRequestStatus;
+  assert(control.requestHeld(Role::ExhaustFan, State::On, 1U).status == Status::Accepted);
+  assert(control.requestHeld(Role::Humidifier, State::Off, 2U).status == Status::Accepted);
+  assert(control.held(Role::ExhaustFan) && control.held(Role::Humidifier));
+  assert(!control.held(Role::ScheduledLight));
+  output::ManualIntent intent{};
+  for (int i = 0; i < 3; ++i) {
+    assert(control.consume(intent));
+    assert(intent.endpoints[0].endpoint == 1U && intent.endpoints[0].level == 1.0F);
+    assert(intent.endpoints[1].endpoint == 3U && intent.endpoints[1].level == 0.0F);
+    assert(!output::endpointIntentActive(intent.endpoints[2]));
+  }
+  assert(control.request(Role::ExhaustFan, State::Off, 3U).status == Status::Busy);
+  assert(control.returnToAuto(Role::ExhaustFan));
+  assert(!control.held(Role::ExhaustFan) && control.held(Role::Humidifier));
+  assert(control.consume(intent));
+  assert(intent.endpoints[0].endpoint == 3U);
+  assert(!output::endpointIntentActive(intent.endpoints[1]));
+  assert(control.returnToAuto(Role::Humidifier));
+  assert(!control.consume(intent));
+}
+
+void testHeldAndPendingCannotSurviveLifecycleGeneration() {
+  const auto config = policy();
+  auto lifecycle = automaticLifecycle(config);
+  output::OutputManualControl control(config, lifecycle);
+  using Role = output::OutputEndpointRole;
+  using State = output::BinaryOutputState;
+  using Status = output::OutputManualRequestStatus;
+  using Command = output::OutputLifecycleCommand;
+  assert(control.requestHeld(Role::ExhaustFan, State::On, 1U).status == Status::Accepted);
+  assert(control.request(Role::ScheduledLight, State::On, 2U).status == Status::Accepted);
+  lifecycle.apply(Command::EnterFault);
+  assert(!control.held(Role::ExhaustFan) && !control.pending());
+  // Even if no cycle consumed the old state during the fault, it cannot replay.
+  lifecycle.apply(Command::BeginRecovery);
+  lifecycle.apply(Command::RecoverySucceeded);
+  output::ManualIntent intent{};
+  assert(!control.consume(intent));
+  assert(control.requestHeld(Role::Humidifier, State::Off, 3U).status == Status::Accepted);
+  assert(control.consume(intent));
+  assert(intent.endpoints[0].endpoint == 3U && intent.endpoints[0].level == 0.0F);
+}
+
+void testAutoReleaseAndHeldRequestDiscardSupersededOneShot() {
+  const auto config = policy();
+  auto lifecycle = automaticLifecycle(config);
+  output::OutputManualControl control(config, lifecycle);
+  using Role = output::OutputEndpointRole;
+  using State = output::BinaryOutputState;
+  using Status = output::OutputManualRequestStatus;
+  assert(control.request(Role::ScheduledLight, State::On, 1U).status == Status::Accepted);
+  assert(control.requestHeld(Role::ScheduledLight, State::Off, 2U).status == Status::Accepted);
+  output::ManualIntent intent{};
+  assert(control.consume(intent));
+  assert(intent.endpoints[0].endpoint == 2U && intent.endpoints[0].level == 0.0F);
+  assert(control.returnToAuto(Role::ScheduledLight));
+  assert(control.request(Role::ExhaustFan, State::On, 3U).status == Status::Accepted);
+  assert(control.returnToAuto(Role::ExhaustFan));
+  assert(!control.consume(intent));
+}
+
+// New integration scenario: use the real manual owner, lifecycle, resolver,
+// binary dwell policy and thermal envelope. No transport is instantiated.
+void testHeldManualSafetyAndAutoArbitration() {
+  using Role = output::OutputEndpointRole;
+  using State = output::BinaryOutputState;
+  using Source = output::OutputSource;
+  using Status = output::OutputManualRequestStatus;
+  namespace thermal = growbox::app::climate_io::stage28d;
+  auto config = policy();
+  auto lifecycle = automaticLifecycle(config);
+  output::OutputManualControl manual(config, lifecycle);
+  output::OutputStateStore store;
+  assert(store.configure({1U, 2U, 3U}, 3U));
+  output::BinaryActuatorPolicyConfig dwell{};
+  dwell.min_on_ms = 1000U;
+  dwell.min_off_ms = 1000U;
+  output::BinaryActuatorPolicy fan(dwell), humidifier(dwell);
+  output::OutputSupervisorResolverConfig mapping{};
+  mapping.count = 3U;
+  mapping.endpoints[0] = {1U, &fan};
+  mapping.endpoints[1] = {2U, nullptr};
+  mapping.endpoints[2] = {3U, &humidifier};
+  output::OutputSupervisorResolver resolver(mapping);
+  output::OutputSupervisorCycleInput cycle{};
+  cycle.mode = lifecycle.mode();
+  cycle.monotonic_ms = 1000U;
+  assert(output::setEndpointIntent(cycle.control.endpoints[0], 1U, 0.0F));
+  assert(output::setEndpointIntent(cycle.control.endpoints[1], 3U, 1.0F));
+  assert(output::setEndpointIntent(cycle.schedule.endpoints[0], 2U, 0.0F));
+  assert(manual.requestHeld(Role::ExhaustFan, State::On, 1000U).status == Status::Accepted);
+  assert(manual.requestHeld(Role::ScheduledLight, State::On, 1000U).status == Status::Accepted);
+  assert(manual.consume(cycle.manual));
+  output::OutputSupervisorResolution result{};
+  assert(resolver.resolve(cycle, store, result));
+  assert(result.endpoints[0].source == Source::Manual);
+  assert(result.endpoints[0].resolved_state == State::On);
+  assert(result.endpoints[1].source == Source::Manual);
+  assert(result.endpoints[1].resolved_state == State::On);
+  assert(result.endpoints[2].source == Source::Climate);
+  assert(fan.commit(result.endpoints[0].policy_proposal, true));
+  assert(manual.requestHeld(Role::ExhaustFan, State::Off, 1100U).status == Status::Accepted);
+  cycle.monotonic_ms = 1100U;
+  assert(manual.consume(cycle.manual));
+  assert(resolver.resolve(cycle, store, result));
+  assert(result.endpoints[0].source == Source::Manual);
+  assert(result.endpoints[0].held_by_dwell);
+  // The resolver reports the proposed target even while dwell suppresses
+  // execution. Actual command state remains ON; no fan command is queued.
+  assert(result.endpoints[0].resolved_state == State::Off);
+  assert(fan.known() && fan.state() == State::On);
+  assert(!result.endpoints[0].policy_proposal.command_required);
+  for (std::size_t i = 0U; i < result.plan.size; ++i)
+    assert(result.plan.steps[i].endpoint != 1U);
+  // Actual independent thermal safety applies even while timer is OFF and
+  // manual requests lamp ON and fan OFF. Missing temperature forces the
+  // same conservative protection.
+  thermal::LampSafetyController safety;
+  thermal::LampSafetyInput input{};
+  input.scheduled_light_level = 0.0F;
+  input.exhaust_fan_available = true;
+  input.monotonic_ms = 1100U;
+  thermal::LampSafetyEnvelopeSnapshot envelope{};
+  assert(thermal::buildLampSafetyEnvelope(input, safety.evaluate(input), 10U, 2U, 1U, envelope));
+  cycle.safety = envelope.envelope;
+  assert(resolver.resolve(cycle, store, result));
+  assert(result.endpoints[0].source == Source::Safety &&
+         result.endpoints[0].resolved_state == State::On);
+  assert(result.endpoints[1].source == Source::Safety &&
+         result.endpoints[1].resolved_state == State::Off);
+  assert(result.endpoints[2].source == Source::Climate);
+  // Explicit AUTO releases only the specified endpoint, not the other held mode.
+  assert(manual.returnToAuto(Role::ScheduledLight));
+  assert(manual.consume(cycle.manual));
+  cycle.safety = {};
+  cycle.monotonic_ms = 2500U;
+  assert(resolver.resolve(cycle, store, result));
+  assert(result.endpoints[0].source == Source::Manual &&
+         result.endpoints[0].resolved_state == State::Off);
+  assert(result.endpoints[1].source == Source::Schedule &&
+         result.endpoints[1].resolved_state == State::Off);
+  assert(manual.returnToAuto(Role::ExhaustFan));
+  assert(!manual.consume(cycle.manual));
+  assert(resolver.resolve(cycle, store, result));
+  assert(result.endpoints[0].source == Source::Climate);
+  // Do not admit ordinary manual action in a fault or replay after recovery.
+  assert(manual.requestHeld(Role::ScheduledLight, State::On, 2600U).status == Status::Accepted);
+  lifecycle.apply(output::OutputLifecycleCommand::EnterFault);
+  assert(manual.requestHeld(Role::ScheduledLight, State::On, 2700U).status == Status::ModeDenied);
+  lifecycle.apply(output::OutputLifecycleCommand::BeginRecovery);
+  lifecycle.apply(output::OutputLifecycleCommand::RecoverySucceeded);
+  assert(!manual.consume(cycle.manual));
+}
+
 } // namespace
 
 int main() {
@@ -125,5 +288,9 @@ int main() {
   testNonAutomaticModesDenyRequests();
   testInvalidConfigurationFailsClosed();
   testSequenceAdvancesAcrossConsumedRequests();
+  testHeldModesAreIndependentAndExplicitlyReleased();
+  testHeldAndPendingCannotSurviveLifecycleGeneration();
+  testAutoReleaseAndHeldRequestDiscardSupersededOneShot();
+  testHeldManualSafetyAndAutoArbitration();
   return 0;
 }

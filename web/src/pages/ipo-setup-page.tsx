@@ -36,6 +36,7 @@ type IpoSetupProps = {
   liveBle?: boolean
   activeProfileEvidence?: string
   controllerSections?: readonly StatusSection[]
+  outputMeters?: readonly StatusSection[]
 }
 
 export function IpoSetupPage(props: IpoSetupProps = {}) {
@@ -51,6 +52,7 @@ export function IpoSetupContent({
   liveBle = false,
   activeProfileEvidence,
   controllerSections = [],
+  outputMeters = [],
   editor,
 }: IpoSetupProps & { editor: ReturnType<typeof useIpoEditor> }) {
   const {
@@ -272,6 +274,7 @@ export function IpoSetupContent({
           {nativeGroup === "output" && (
             <>
               <NativeOutputCards
+                meters={outputMeters}
                 profile={profile}
                 save={saveOutputSettings}
                 remove={removeDevice}

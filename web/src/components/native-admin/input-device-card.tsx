@@ -145,34 +145,6 @@ function InputCardRows({
   )
 }
 
-export function DetectedInputCard({
-  label,
-  observation,
-  onAdd,
-}: {
-  label: string
-  observation: OnboardReading
-  onAdd: () => void
-}) {
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>{label}</CardTitle>
-        <CardAction>
-          <Button variant="outline" aria-label={"Add " + label} onClick={onAdd}>
-            Add
-          </Button>
-        </CardAction>
-      </CardHeader>
-      <InputCardRows reading={observation}>
-        <AppStyled as="span" layout="textXsTextMutedForeground">
-          Detected · not configured
-        </AppStyled>
-      </InputCardRows>
-    </Card>
-  )
-}
-
 export function SensorCard({
   device,
   profile,

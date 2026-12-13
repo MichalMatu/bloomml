@@ -35,7 +35,7 @@ public:
     return valid_;
   }
   bool pending() const noexcept {
-    return pending_;
+    return pending_ && generationCurrent();
   }
   SupervisorMode mode() const noexcept {
     return lifecycle_.mode();
@@ -43,15 +43,26 @@ public:
 
   OutputManualRequestReport request(OutputEndpointRole role, BinaryOutputState state,
                                     std::uint64_t monotonic_ms) noexcept;
+  // Called on the existing control owner thread. Explicit state selection
+  // atomically acquires per-endpoint manual ownership until returnToAuto.
+  // Never restores an override across a lifecycle generation change.
+  OutputManualRequestReport requestHeld(OutputEndpointRole role, BinaryOutputState state,
+                                        std::uint64_t monotonic_ms) noexcept;
+  bool returnToAuto(OutputEndpointRole role) noexcept;
+  bool held(OutputEndpointRole role) const noexcept;
   bool consume(ManualIntent& intent) noexcept;
 
 private:
   static bool validState(BinaryOutputState state) noexcept;
   std::uint64_t nextSequence() noexcept;
+  bool generationCurrent() const noexcept;
+  void reconcileGeneration() noexcept;
 
   OutputPolicyConfig policy_{};
   const OutputSupervisorLifecycle& lifecycle_;
   ManualIntent pending_intent_{};
+  ManualIntent held_intent_{};
+  std::uint64_t lifecycle_generation_{0U};
   bool valid_{false};
   bool pending_{false};
   std::uint64_t sequence_{0U};

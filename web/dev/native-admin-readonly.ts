@@ -1,3 +1,4 @@
+import { parseShellyAddress } from "../src/domain/native-output-address"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { isIP } from "node:net"
 import type { Plugin } from "vite"
@@ -66,12 +67,26 @@ export function readonlyControllerMiddleware(origin: string, upstream = fetch) {
     ) {
       return jsonResponse(res, 403, { error: "Read-only preview" })
     }
+    const requested = req.headers["x-bloomml-shelly-locators"]
+    if (
+      requested !== undefined &&
+      (path !== "/api/v1/shelly" ||
+        typeof requested !== "string" ||
+        requested.length > 192 ||
+        requested.split(",").length > 6 ||
+        !requested.split(",").every((v) => !!parseShellyAddress(v)))
+    ) {
+      return jsonResponse(res, 403, { error: "Invalid meter lookup" })
+    }
     try {
       const history = path === "/api/v1/history/recent"
       const contentType = history ? "application/x-ndjson" : "application/json"
       const response = await upstream(origin + path, {
         method: "GET",
-        headers: { Accept: contentType },
+        headers: {
+          Accept: contentType,
+          ...(requested ? { "X-BloomML-Shelly-Locators": requested } : {}),
+        },
         credentials: "omit",
         redirect: "error",
         signal: AbortSignal.timeout(3500),
