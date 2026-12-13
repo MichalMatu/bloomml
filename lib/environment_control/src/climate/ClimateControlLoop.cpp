@@ -116,9 +116,10 @@ ClimateLoopResult ClimateControlLoop::tick(std::uint64_t monotonic_ms,
 
   result.runtime_status = runtime_.step(input, monotonic_ms, decision);
   ClimateExecutionProjection execution{};
-  result.command_applied =
-      actuator_sink_.applyAndReportExecution(decision.applied, monotonic_ms, execution);
-  if (result.command_applied) {
+  const auto outcome = actuator_sink_.executeAndReport(decision.applied, monotonic_ms, execution);
+  result.command_applied = outcome == ClimateExecutionOutcome::Complete;
+  result.command_pending = outcome == ClimateExecutionOutcome::Pending;
+  if (result.command_applied || result.command_pending) {
     runtime_.reconcileExecution(execution, input.capabilities, decision);
     // Keep the historical snapshot only as a compatibility mirror. The next
     // cycle consumes execution feedback first, so production supervisor truth

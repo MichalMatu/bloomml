@@ -22,6 +22,13 @@ public:
   ShellyReadOnlyWorker& operator=(const ShellyReadOnlyWorker&) = delete;
 
   bool begin() noexcept;
+  bool replaceTargets(const ShellyReadOnlyTargets& targets) noexcept {
+    if (!mailbox_.replaceTargets(targets))
+      return false;
+    http_.replaceTargets(targets);
+    valid_ = targets.valid();
+    return true;
+  }
   bool submit(const output::ShellyRpcRequest& request, std::uint64_t deadline_ms) noexcept;
   bool poll(output::ShellyRpcResponse& response,
             ShellyReadOnlyDiagnostic* diagnostic = nullptr) noexcept;
@@ -40,7 +47,7 @@ private:
   static std::uint64_t nowMs() noexcept;
   ShellyReadOnlyMailbox mailbox_;
   ShellyReadOnlyHttp http_;
-  const bool valid_;
+  bool valid_;
   TaskHandle_t task_{};
 };
 
@@ -57,6 +64,12 @@ public:
   }
   bool idle() const noexcept override {
     return begun_ && worker_.idle();
+  }
+  bool drained() const noexcept override {
+    return worker_.idle();
+  }
+  bool replaceTargets(const ShellyReadOnlyTargets& targets) noexcept {
+    return worker_.replaceTargets(targets);
   }
   bool dispatch(const output::ShellyRpcRequest& request,
                 std::uint64_t deadline_ms) noexcept override {
@@ -102,6 +115,27 @@ public:
     return valid_ && port_.begin();
   }
 
+  // Serialized runtime owner only, after supervisor/lifecycle quiescence.
+  // Reconfigure the SAME worker and port; old wire/logical tokens survive,
+  // identity leases do not. This does not grant physical admission.
+  bool rebind(const ShellyCommissioningConfig& config) noexcept {
+    if ((config.targets.count && !config.valid()) || !port_.drained() || adapter_.active() ||
+        probe_.active())
+      return false;
+    if (!port_.replaceTargets(config.targets))
+      return false;
+    if (!adapter_.replaceBindings(config.bindings(), config.targets.count) ||
+        !probe_.replaceConfig(config)) {
+      valid_ = false;
+      probe_.revoke();
+      (void)port_.replaceTargets({});
+      (void)adapter_.replaceBindings({}, 0U);
+      return false;
+    }
+    valid_ = config.valid() && adapter_.valid();
+    return true;
+  }
+
   // Serialized maintenance owner only; never start while a command is reserved.
   bool startProbe(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi,
                   bool maintenance_idle) noexcept {
@@ -138,7 +172,7 @@ private:
   output::ShellyMaintenanceAdapter adapter_;
   ShellyCommissioningProbe probe_;
   ShellyCommissioningTransport transport_;
-  const bool valid_;
+  bool valid_;
 };
 
 } // namespace growbox::app::climate_io::runtime

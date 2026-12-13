@@ -24,7 +24,9 @@
 #include "climate/runtime/admin/EspLocalHttpPanel.h"
 #endif
 #ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
+#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DEFAULTS
 #include "LocalShellyDiagnosticTargets.h"
+#endif
 #include "climate/runtime/network/LocalShellyDiagnostic.h"
 #endif
 #ifdef BLOOMML_LAB_NATIVE_COMMISSIONING
@@ -367,7 +369,12 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   static runtime::admin::CycleSnapshotMailbox cycle_observer(boot_identity.boot_id);
 #ifdef BLOOMML_LOCAL_HTTP
 #ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
+#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DEFAULTS
   static runtime::LocalShellyDiagnostic local_shelly(runtime::localShellyDiagnosticTargets());
+#else
+  static runtime::LocalShellyDiagnostic local_shelly({});
+#endif
+  service_console.bindLocalShellyDiagnostic(local_shelly);
   static runtime::admin::EspLocalHttpPanel local_panel(
       wifi_provisioning, cycle_observer, &local_shelly.meters(), &ble, &storage_logger);
 #else

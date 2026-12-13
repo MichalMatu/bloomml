@@ -24,6 +24,7 @@ struct ClimateLoopResult {
   bool command_applied = false;
   bool fail_safe_attempted = false;
   bool fail_safe_applied = false;
+  bool command_pending = false;
 };
 
 // Fail-safe success is not confirmation of the normal climate command.

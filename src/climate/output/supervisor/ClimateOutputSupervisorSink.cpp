@@ -166,6 +166,8 @@ bool ClimateOutputSupervisorSink::executeCycle(const ::growbox::app::output::Con
                                                std::uint64_t monotonic_ms,
                                                bool& transport_completed) noexcept {
   transport_completed = false;
+  last_async_ = {};
+  last_pending_ = false;
   last_resolution_ = {};
   last_report_ = {};
   if (!valid()) {
@@ -184,11 +186,26 @@ bool ClimateOutputSupervisorSink::executeCycle(const ::growbox::app::output::Con
     last_resolution_ = {};
     return false;
   }
-  if (!executor_.execute(last_resolution_, monotonic_ms, last_report_)) {
+  using Status = ::growbox::app::output::AsyncSupervisorStatus;
+  auto live = context_.async;
+  live.mode = context_.mode;
+  if (!executor_.executeMixed(last_resolution_, monotonic_ms, live, last_report_, last_async_)) {
     last_report_ = {};
     return false;
   }
-  transport_completed = reportTransportCompleted(last_report_);
+  if (!reportTransportCompleted(last_report_))
+    return true;
+  if (last_async_.status != Status::Idle && last_async_.status != Status::Completed &&
+      last_async_.status != Status::Pending)
+    return true;
+  last_pending_ = last_async_.status == Status::Pending;
+  for (std::size_t i = 0U; i < last_resolution_.plan.size; ++i) {
+    const auto endpoint = last_resolution_.plan.steps[i].endpoint;
+    if (executor_.handlesAsync(endpoint) &&
+        !(last_async_.status == Status::Completed && last_async_.command.endpoint == endpoint))
+      last_pending_ = true;
+  }
+  transport_completed = !last_pending_;
   return true;
 }
 
@@ -230,6 +247,9 @@ bool ClimateOutputSupervisorSink::projectExecutedClimate(
       projection = {};
       return false;
     }
+    if (last_async_.status == ::growbox::app::output::AsyncSupervisorStatus::Pending &&
+        last_async_.command.endpoint == mapping.endpoint)
+      continue; // An in-flight write may already have changed the relay.
     if (!endpoint->has_executed_state) {
       // Lifecycle arming/recovery can legitimately leave command truth unknown
       // for an endpoint that has not been executed yet. Preserve that unknown
@@ -253,23 +273,37 @@ bool ClimateOutputSupervisorSink::apply(const ::growbox::climate::ClimatePolicyR
 bool ClimateOutputSupervisorSink::applyAndReportExecution(
     const ::growbox::climate::ClimatePolicyRequest& request, std::uint64_t monotonic_ms,
     ::growbox::climate::ClimateExecutionProjection& execution) noexcept {
+  return executeAndReport(request, monotonic_ms, execution) ==
+         ::growbox::climate::ClimateExecutionOutcome::Complete;
+}
+
+::growbox::climate::ClimateExecutionOutcome ClimateOutputSupervisorSink::executeAndReport(
+    const ::growbox::climate::ClimatePolicyRequest& request, std::uint64_t monotonic_ms,
+    ::growbox::climate::ClimateExecutionProjection& execution) noexcept {
+  using Outcome = ::growbox::climate::ClimateExecutionOutcome;
   execution = {};
   last_control_intent_ = {};
+  last_pending_ = false;
   ::growbox::app::output::ControlIntent control{};
   if (!buildControlIntent(request, monotonic_ms, control)) {
-    return false;
+    (void)cancelPending(monotonic_ms);
+    return Outcome::Failed;
   }
 
   last_control_intent_ = control;
   bool transport_completed = false;
   if (!executeCycle(control, monotonic_ms, transport_completed)) {
-    return false;
+    (void)cancelPending(monotonic_ms);
+    return Outcome::Failed;
   }
   if (!projectExecutedClimate(execution)) {
     execution = {};
-    return false;
+    (void)cancelPending(monotonic_ms);
+    return Outcome::Failed;
   }
-  return transport_completed;
+  if (last_pending_)
+    return Outcome::Pending;
+  return transport_completed ? Outcome::Complete : Outcome::Failed;
 }
 
 bool ClimateOutputSupervisorSink::applyAndReport(
@@ -282,6 +316,14 @@ bool ClimateOutputSupervisorSink::applyAndReport(
                           static_cast<std::uint8_t>(::growbox::climate::ClimateExecutionKnownAll);
 }
 
+bool ClimateOutputSupervisorSink::cancelPending(std::uint64_t now_ms) noexcept {
+  if (!executor_.asyncPending())
+    return true;
+  last_async_ = executor_.cancelPending(now_ms);
+  last_pending_ = false;
+  return false; // cancellation is uncertain, not a confirmed OFF
+}
+
 bool ClimateOutputSupervisorSink::applyFailSafeOff(std::uint64_t monotonic_ms) noexcept {
   using ::growbox::app::output::OutputReason;
   using ::growbox::app::output::OutputSource;
@@ -290,6 +332,8 @@ bool ClimateOutputSupervisorSink::applyFailSafeOff(std::uint64_t monotonic_ms) n
   last_control_intent_ = {};
   last_resolution_ = {};
   last_report_ = {};
+  last_pending_ = false;
+  const bool cancelled_cleanly = cancelPending(monotonic_ms);
   if (!valid()) {
     return false;
   }
@@ -349,11 +393,19 @@ bool ClimateOutputSupervisorSink::applyFailSafeOff(std::uint64_t monotonic_ms) n
     last_resolution_ = {};
     return false;
   }
-  if (!executor_.execute(last_resolution_, monotonic_ms, last_report_)) {
+  // Keep the existing synchronous containment path executable even if the
+  // async channel is locked. No normal async admission during fail-safe.
+  ::growbox::app::output::AsyncSupervisorContext denied{};
+  ::growbox::app::output::AsyncSupervisorEvent event{};
+  if (!executor_.executeMixed(last_resolution_, monotonic_ms, denied, last_report_, event)) {
     last_report_ = {};
     return false;
   }
-  return reportTransportCompleted(last_report_);
+  bool requires_async = false;
+  for (std::size_t i = 0U; i < last_resolution_.plan.size; ++i)
+    requires_async |= executor_.handlesAsync(last_resolution_.plan.steps[i].endpoint);
+  return cancelled_cleanly && !requires_async && !executor_.asyncFaulted() &&
+         reportTransportCompleted(last_report_);
 }
 
 } // namespace growbox::app::climate_io

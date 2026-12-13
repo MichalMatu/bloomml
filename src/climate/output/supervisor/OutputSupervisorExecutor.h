@@ -60,6 +60,12 @@ public:
   bool executeMixed(const OutputSupervisorResolution& resolution, std::uint64_t now_ms,
                     const AsyncSupervisorContext& live, ExecutionReport& synchronous,
                     AsyncSupervisorEvent& asynchronous) noexcept;
+  bool hasAsyncTransport() const noexcept {
+    return asynchronous_ != nullptr;
+  }
+  bool handlesAsync(OutputEndpointId endpoint) const noexcept {
+    return asynchronous_ && asynchronous_->handles(endpoint);
+  }
   bool asyncPending() const noexcept {
     return pending_.active;
   }

@@ -354,12 +354,13 @@ if("$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1")
     "climate/runtime/network/LocalWifiNvsStore.cpp"
     "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}")
   target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LOCAL_HTTP=1)
+  target_sources(${COMPONENT_LIB} PRIVATE
+    "climate/runtime/network/ShellyReadOnlyHttp.cpp"
+    "climate/runtime/network/ShellyReadOnlyWorker.cpp"
+    "climate/output/transport/ShellyRpcCodec.cpp")
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LOCAL_SHELLY_DIAGNOSTIC=1)
   if(DEFINED ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR} AND NOT "$ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR}" STREQUAL "")
-    target_sources(${COMPONENT_LIB} PRIVATE
-      "climate/runtime/network/ShellyReadOnlyHttp.cpp"
-      "climate/runtime/network/ShellyReadOnlyWorker.cpp"
-      "climate/output/transport/ShellyRpcCodec.cpp")
     target_include_directories(${COMPONENT_LIB} PRIVATE "$ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR}")
-    target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LOCAL_SHELLY_DIAGNOSTIC=1)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DEFAULTS=1)
   endif()
 endif()

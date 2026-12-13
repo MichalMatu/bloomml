@@ -16,6 +16,14 @@ public:
                            output::ShellyRpcPort& port) noexcept
       : config_(config), port_(port) {}
 
+  bool replaceConfig(const ShellyCommissioningConfig& config) noexcept {
+    if (active_ || !port_.drained() || (config.targets.count && !config.valid()))
+      return false;
+    revoke();
+    config_ = config.targets.count ? config : ShellyCommissioningConfig{};
+    return true;
+  }
+
   bool start(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi) noexcept {
     observe(now, wifi);
     const auto index = find(endpoint);
@@ -178,7 +186,7 @@ private:
                           deadline_);
   }
 
-  const ShellyCommissioningConfig config_;
+  ShellyCommissioningConfig config_;
   output::ShellyRpcPort& port_;
   std::array<Evidence, ShellyReadOnlyTargets::kCapacity> evidence_{};
   std::size_t index_{};

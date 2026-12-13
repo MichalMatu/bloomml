@@ -18,7 +18,37 @@ public:
     return meters_;
   }
 
+  bool requestTargets(const ShellyReadOnlyTargets& targets) noexcept {
+    if (rebind_pending_ || (targets.count && !targets.valid()))
+      return false;
+    for (std::size_t i = 0U; i < targets.count; ++i)
+      if (targets.locations[i].channel.actuator)
+        return false;
+    pending_ = targets.count ? targets : ShellyReadOnlyTargets{};
+    rebind_pending_ = true;
+    pass_.cancelForRebind();
+    (void)meters_.replaceBindings({});
+    return true;
+  }
+
   void tick(std::uint64_t now, WifiReadiness wifi) noexcept {
+    if (rebind_pending_) {
+      pass_.tick(now, wifi); // drain cancelled read, never start another task
+      if (!pass_.replaceTargets(pending_))
+        return;
+      count_ = pending_.count;
+      (void)meters_.replaceBindings(pending_);
+      pending_ = {};
+      rebind_pending_ = false;
+      reported_ = {};
+      last_attempt_ = now;
+      if (started_ && count_ && wifi.ready)
+        (void)pass_.restart(now, wifi);
+      ESP_LOGI("shelly_diag", "runtime_observation_bindings=%u read_only=1",
+               static_cast<unsigned>(count_));
+    }
+    if (!count_)
+      return;
     if (!started_) {
       if (!wifi.ready || wifi.generation == 0U)
         return;
@@ -63,12 +93,14 @@ public:
 
 private:
   ShellyDiagnosticPass<ShellyReadOnlyWorker> pass_;
-  const std::size_t count_;
+  std::size_t count_;
   admin::ShellyMeterSnapshot meters_;
   std::array<bool, ShellyReadOnlyTargets::kCapacity> reported_{};
   static constexpr std::uint64_t kPeriodMs = 8000U;
   std::uint64_t last_attempt_{};
   bool started_{};
+  bool rebind_pending_{};
+  ShellyReadOnlyTargets pending_{};
 };
 
 } // namespace growbox::app::climate_io::runtime

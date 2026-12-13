@@ -122,6 +122,7 @@ private:
   bool valid_{false};
   bool pending_{false};
   std::uint64_t sequence_{0U};
+  std::array<std::uint64_t, kOutputEndpointCapacity> endpoint_revisions_{};
 };
 
 } // namespace growbox::app::output

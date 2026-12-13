@@ -1,6 +1,10 @@
 #include "climate/runtime/console/Stage28ServiceConsole.h"
 
 #include "climate/runtime/console/Stage28ServiceConsoleRouter.h"
+#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
+#include "climate/runtime/network/LocalShellyDiagnostic.h"
+#include "climate/runtime/network/LocalShellyObservationRequest.h"
+#endif
 #if defined(BLOOMML_LOCAL_HTTP) && defined(BLOOMML_WIFI_PROVISIONING)
 #include "climate/runtime/network/LocalWifiConfigRequest.h"
 #endif
@@ -172,6 +176,18 @@ void Stage28ServiceConsole::poll(std::uint64_t now_ms) noexcept {
 }
 
 void Stage28ServiceConsole::processLine(std::uint64_t now_ms) noexcept {
+#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
+  const std::string_view observation(line_.data(), length_);
+  if (observation.substr(0U, 15U) == "shelly observe ") {
+    ShellyReadOnlyTargets targets{};
+    const bool accepted = local_shelly_ && real_outputs_active_ && !realOutputsActive() &&
+                          decodeLocalShellyObservationRequest(observation, targets) &&
+                          local_shelly_->requestTargets(targets);
+    writeFormatted("shelly_observe queued=%d read_only=1 count=%u\r\n", accepted,
+                   accepted ? static_cast<unsigned>(targets.count) : 0U);
+    return;
+  }
+#endif
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
   const std::string_view line(line_.data(), length_);
   if (line == "http rf revoke") {

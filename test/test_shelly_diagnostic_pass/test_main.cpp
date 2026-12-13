@@ -1,4 +1,5 @@
 #include "climate/runtime/admin/ShellyMeterSnapshot.h"
+#include "climate/runtime/network/LocalShellyObservationRequest.h"
 #include "climate/runtime/network/ShellyDiagnosticPass.h"
 #include <cstring>
 
@@ -41,6 +42,9 @@ struct FakeWorker {
     return true;
   }
   bool idle() const {
+    return !pending;
+  }
+  bool replaceTargets(const r::ShellyReadOnlyTargets&) {
     return !pending;
   }
   void cancel() {
@@ -140,6 +144,22 @@ int main() {
   auto too_many = configured;
   too_many.count = configured.locations.size() + 1U;
   assert(!too_many.valid());
+  r::ShellyReadOnlyTargets decoded{};
+  assert(
+      r::decodeLocalShellyObservationRequest("shelly observe C0A801140201020304050402", decoded));
+  assert(decoded.count == 1U && decoded.locations[0].channel.component == 2U &&
+         !decoded.locations[0].channel.actuator);
+  assert(
+      !r::decodeLocalShellyObservationRequest("shelly observe C0A801140201020304050302", decoded));
+  assert(
+      !r::decodeLocalShellyObservationRequest("shelly observe 080808080201020304050402", decoded));
+  assert(!r::decodeLocalShellyObservationRequest(
+      "shelly observe C0A801140201020304050402C0A801140201020304050402", decoded));
+  assert(r::decodeLocalShellyObservationRequest("shelly observe clear", decoded) && !decoded.count);
+  assert(bound.replaceBindings(single));
+  assert(bound.read(106U, {true, 1U}).count == 1U);
+  assert(!bound.read(106U, {true, 1U}).channels[0].status.available);
+  assert(bound.replaceBindings({}) && bound.read(106U, {true, 1U}).count == 0U);
   using State = r::ShellyProbeState;
   using Failure = r::ShellyProbeFailure;
   using Pass = r::ShellyDiagnosticPass<FakeWorker>;
@@ -181,6 +201,14 @@ int main() {
   assert(!pass.active() && FakeWorker::starts == 1U && FakeWorker::submissions == 24U);
   assert(read(pass, 5U, 213U, {true, 3U}).state == State::Completed);
   assert(!pass.restart(212U, {true, 3U}));
+  assert(pass.replaceTargets(single));
+  assert(!read(pass, 0U, 214U, {true, 3U}).status.available);
+  assert(pass.restart(214U, {true, 3U}));
+  assert(!pass.replaceTargets(subset));
+  pass.tick(215U, {true, 3U});
+  pass.tick(216U, {true, 3U});
+  assert(FakeWorker::starts == 1U && FakeWorker::submissions == 26U);
+  assert(pass.replaceTargets({}) && !pass.restart(217U, {true, 3U}));
   FakeWorker::submissions = 0U;
   FakeWorker::deny_first_identity = true;
   r::ShellyDiagnosticPass<FakeWorker> mixed(targets());

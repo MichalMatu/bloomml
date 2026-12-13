@@ -30,6 +30,7 @@ class Ds3231ClockSource;
 } // namespace growbox::app::climate_io::native
 namespace growbox::app::climate_io::runtime {
 class RfDiagnostics;
+class LocalShellyDiagnostic;
 namespace admin {
 class EspLocalHttpPanel;
 }
@@ -70,6 +71,11 @@ public:
     local_rf_panel_ = &panel;
   }
 #endif
+#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
+  void bindLocalShellyDiagnostic(LocalShellyDiagnostic& diagnostic) noexcept {
+    local_shelly_ = &diagnostic;
+  }
+#endif
   bool begin() noexcept;
   void poll(std::uint64_t now_ms) noexcept;
   bool ready() const noexcept {
@@ -94,6 +100,9 @@ private:
   std::size_t length_{0U};
   bool discarding_{false};
   bool ready_{false};
+#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
+  LocalShellyDiagnostic* local_shelly_{};
+#endif
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
   admin::EspLocalHttpPanel* local_rf_panel_{};
 #endif

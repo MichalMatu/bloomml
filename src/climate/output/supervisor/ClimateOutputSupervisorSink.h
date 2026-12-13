@@ -13,6 +13,7 @@ struct ClimateOutputSupervisorCycleContext {
   ::growbox::app::output::ScheduleIntent schedule{};
   ::growbox::app::output::ManualIntent manual{};
   ::growbox::app::output::SafetyEnvelope safety{};
+  ::growbox::app::output::AsyncSupervisorContext async{};
 };
 
 class ClimateOutputSupervisorSink final : public ::growbox::climate::ClimateActuatorSink {
@@ -36,7 +37,15 @@ public:
   bool applyAndReportExecution(
       const ::growbox::climate::ClimatePolicyRequest& request, std::uint64_t monotonic_ms,
       ::growbox::climate::ClimateExecutionProjection& execution) noexcept override;
+  ::growbox::climate::ClimateExecutionOutcome
+  executeAndReport(const ::growbox::climate::ClimatePolicyRequest& request,
+                   std::uint64_t monotonic_ms,
+                   ::growbox::climate::ClimateExecutionProjection& execution) noexcept override;
   bool applyFailSafeOff(std::uint64_t monotonic_ms) noexcept override;
+  bool cancelPending(std::uint64_t now_ms) noexcept;
+  const ::growbox::app::output::AsyncSupervisorEvent& lastAsyncEvent() const noexcept {
+    return last_async_;
+  }
 
   const ::growbox::app::output::OutputSupervisorResolution& lastResolution() const noexcept {
     return last_resolution_;
@@ -74,6 +83,8 @@ private:
   ::growbox::app::output::ControlIntent last_control_intent_{};
   ::growbox::app::output::OutputSupervisorResolution last_resolution_{};
   ::growbox::app::output::ExecutionReport last_report_{};
+  ::growbox::app::output::AsyncSupervisorEvent last_async_{};
+  bool last_pending_{};
   std::uint64_t sequence_{0U};
 };
 

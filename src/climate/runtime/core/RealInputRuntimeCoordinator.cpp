@@ -108,6 +108,9 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       services_.outputs.lamp_endpoint, services_.outputs.exhaust_endpoint, safety_snapshot);
   // The explicitly isolated service boot does not run the automatic boot plan.
   // An invalid safety envelope still quarantines the maintenance path.
+  if (!safety_envelope_ready || services_.outputs.runtime_lifecycle.transitionActive() ||
+      services_.outputs.lifecycle.mode() != output::SupervisorMode::Automatic)
+    (void)services_.outputs.supervisor_sink.cancelPending(now_ms);
   if (!safety_envelope_ready && services_.outputs.lifecycle.maintenanceOnly()) {
     (void)services_.outputs.lifecycle.apply(output::OutputLifecycleCommand::EnterFault);
   }
@@ -216,6 +219,7 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       now_ms, decision, ::growbox::climate::ClimateFaultObservation::Disabled, captured_step);
 #endif
   if (services_.outputs.execution_status.transport_available && !loop_result.command_applied &&
+      !loop_result.command_pending &&
       services_.outputs.lifecycle.mode() != output::SupervisorMode::FaultLocked) {
     ESP_LOGE(kTag, "Supervisor output apply failed; requesting lifecycle fault containment");
     if (!services_.outputs.runtime_lifecycle.requestFault(now_ms, schedule_intent)) {
@@ -293,7 +297,7 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
     }
     // Failed or latched cycles may retain an earlier resolution. Keep their
     // command history but do not label it as a new requested/resolved state.
-    if (loop_result.command_applied &&
+    if ((loop_result.command_applied || loop_result.command_pending) &&
         (loop_result.io_status == ::growbox::climate::ClimateLoopIoStatus::Ok ||
          loop_result.io_status == ::growbox::climate::ClimateLoopIoStatus::InputUnavailable)) {
       (void)admin::attachOutputResolution(evidence.outputs,

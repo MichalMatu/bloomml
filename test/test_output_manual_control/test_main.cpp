@@ -450,9 +450,28 @@ void testAdmittedOwnerMailbox() {
   assert(result.status == Status::StaleContext && !control.consume(intent));
 }
 
+void testPerEndpointRevision() {
+  using Role = output::OutputEndpointRole;
+  using State = output::BinaryOutputState;
+  using Status = output::OutputManualRequestStatus;
+  const auto config = policy();
+  auto lifecycle = automaticLifecycle(config);
+  output::OutputManualControl control(config, lifecycle);
+  const auto before = control.ownerMode(Role::ExhaustFan).revision;
+  assert(control.requestHeld(Role::Humidifier, State::On, 1U).status == Status::Accepted);
+  assert(control.ownerMode(Role::ExhaustFan).revision == before);
+  const auto humidifier = control.ownerMode(Role::Humidifier).revision;
+  assert(control.requestHeld(Role::ExhaustFan, State::Off, 2U).status == Status::Accepted);
+  assert(control.ownerMode(Role::ExhaustFan).revision != before);
+  assert(control.ownerMode(Role::Humidifier).revision == humidifier);
+  assert(control.returnToAuto(Role::ExhaustFan));
+  assert(control.ownerMode(Role::Humidifier).revision == humidifier);
+}
+
 } // namespace
 
 int main() {
+  testPerEndpointRevision();
   testRoleMappingAndConsumeOnce();
   testBusyDoesNotReplacePendingCommand();
   testNonAutomaticModesDenyRequests();

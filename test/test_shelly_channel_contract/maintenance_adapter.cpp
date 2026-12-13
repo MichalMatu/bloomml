@@ -339,4 +339,42 @@ void testShellyMaintenanceAdapter() {
   invalid[1].channel = invalid[0].channel;
   o::ShellyMaintenanceAdapter duplicateChannel(invalid, invalid.size(), shared);
   assert(!duplicateChannel.valid());
+
+  // Runtime rebind is possible only when the old transport is drained.
+  FakePort rebind_port;
+  auto initial = bindings[0];
+  o::ShellyMaintenanceAdapter rebindable(initial, rebind_port);
+  auto rebound = o::ShellyMaintenanceAdapter::Bindings{bindings[4]};
+  auto first = req;
+  first.command.endpoint = initial.endpoint;
+  assert(rebindable.start(first));
+  assert(!rebindable.replaceBindings(rebound, 1U));
+  rebindable.cancel(first);
+  assert(rebindable.replaceBindings(rebound, 1U));
+  assert(!rebindable.handles(initial.endpoint) && rebindable.handles(rebound[0].endpoint));
+  assert(!rebindable.start(first));
+  first.command.endpoint = rebound[0].endpoint;
+  assert(rebindable.start(first));
+  rebindable.cancel(first);
+  assert(rebindable.replaceBindings({}, 0U) && !rebindable.valid());
+  assert(!rebindable.handles(first.command.endpoint));
+  FakePort fresh_port;
+  fresh_port.expected_deadline = 10100U;
+  r::ShellyCommissioningProbe fresh(config, fresh_port);
+  assert(fresh.start(config.endpoints[0], 100U, wifi));
+  auto new_config = config;
+  new_config.targets.count = 1U;
+  new_config.targets.locations[0] = config.targets.locations[4];
+  new_config.endpoints[0] = config.endpoints[4];
+  assert(new_config.valid());
+  assert(!fresh.replaceConfig(new_config));
+  fresh_port.ready = true;
+  fresh.tick(101U, wifi);
+  fresh_port.ready = true;
+  fresh.tick(102U, wifi);
+  assert(fresh.read(config.endpoints[0], 102U, wifi, observed));
+  assert(fresh.replaceConfig(new_config));
+  assert(!fresh.read(config.endpoints[0], 103U, wifi, observed));
+  assert(!fresh.read(new_config.endpoints[0], 103U, wifi, observed));
+  assert(fresh.replaceConfig({}));
 }

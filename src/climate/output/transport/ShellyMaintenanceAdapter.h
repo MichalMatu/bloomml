@@ -13,6 +13,9 @@ class ShellyRpcPort {
 public:
   virtual ~ShellyRpcPort() = default;
   virtual bool idle() const noexcept = 0;
+  virtual bool drained() const noexcept {
+    return idle();
+  }
   virtual bool dispatch(const ShellyRpcRequest& request, std::uint64_t deadline_ms) noexcept = 0;
   virtual bool receive(ShellyRpcResponse& response) noexcept = 0;
   virtual void cancel() noexcept = 0;
@@ -30,14 +33,26 @@ public:
 
   ShellyMaintenanceAdapter(Bindings bindings, std::size_t count, ShellyRpcPort& port,
                            ShellyExecutionScope scope = ShellyExecutionScope::Maintenance) noexcept
-      : bindings_(bindings), count_(count), port_(port), scope_(scope), valid_(validBindings()) {}
+      : bindings_(bindings), count_(count), port_(port), scope_(scope),
+        valid_(validBindings(bindings_, count_)) {}
 
   bool valid() const noexcept {
     return valid_;
   }
 
+  bool replaceBindings(const Bindings& bindings, std::size_t count) noexcept {
+    if (active_ || !port_.drained() || (count && !validBindings(bindings, count)))
+      return false;
+    bindings_ = count ? bindings : Bindings{};
+    count_ = count;
+    valid_ = count != 0U;
+    request_ = {};
+    awaiting_ = false;
+    return true;
+  }
+
   bool handles(OutputEndpointId endpoint) const noexcept override {
-    // Ownership is immutable, even when the channel is invalid or offline.
+    // Ownership changes only after the serialized owner drains and rebinds.
     for (std::size_t i = 0U; i < count_ && i < bindings_.size(); ++i)
       if (bindings_[i].endpoint == endpoint)
         return true;
@@ -118,15 +133,15 @@ public:
   }
 
 private:
-  bool validBindings() const noexcept {
-    if (count_ == 0U || count_ > bindings_.size())
+  static bool validBindings(const Bindings& bindings, std::size_t count) noexcept {
+    if (count == 0U || count > bindings.size())
       return false;
-    for (std::size_t i = 0U; i < count_; ++i) {
-      const auto& a = bindings_[i];
+    for (std::size_t i = 0U; i < count; ++i) {
+      const auto& a = bindings[i];
       if (!isValidOutputEndpoint(a.endpoint) || !validShellyChannel(a.channel))
         return false;
       for (std::size_t j = 0U; j < i; ++j) {
-        const auto& b = bindings_[j];
+        const auto& b = bindings[j];
         if (a.endpoint == b.endpoint || sameShellyChannel(a.channel, b.channel) ||
             (a.channel.mac == b.channel.mac && a.channel.generation != b.channel.generation))
           return false;
@@ -163,11 +178,11 @@ private:
     return true;
   }
 
-  const Bindings bindings_;
-  const std::size_t count_;
+  Bindings bindings_;
+  std::size_t count_;
   ShellyRpcPort& port_;
   const ShellyExecutionScope scope_;
-  const bool valid_;
+  bool valid_;
   ShellyRpcTransaction rpc_{};
   AsyncMaintenanceRequest request_{};
   bool active_{false};

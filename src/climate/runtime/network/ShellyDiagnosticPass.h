@@ -6,7 +6,7 @@
 namespace growbox::app::climate_io::runtime {
 
 // One explicit diagnostic pass at a time; no discovery or physical authority.
-// One firmware-lifetime worker owns the entire immutable allowlist.
+// One firmware-lifetime worker owns the entire currently bound allowlist.
 // The caller may explicitly restart only after the previous worker is drained.
 template <class Worker> class ShellyDiagnosticPass final {
 public:
@@ -19,6 +19,22 @@ public:
 
   explicit ShellyDiagnosticPass(ShellyReadOnlyTargets targets) noexcept
       : targets_(targets), worker_(targets) {}
+
+  void cancelForRebind() noexcept {
+    if (active_)
+      worker_.cancel();
+    active_ = false;
+    results_ = {};
+  }
+
+  bool replaceTargets(const ShellyReadOnlyTargets& targets) noexcept {
+    if (active_ || !worker_.idle() || (targets.count && !targets.valid()) ||
+        !worker_.replaceTargets(targets))
+      return false;
+    targets_ = targets.count ? targets : ShellyReadOnlyTargets{};
+    results_ = {};
+    return true;
+  }
 
   bool start(std::uint64_t now, WifiReadiness wifi) noexcept {
     if (started_ || !targets_.valid() || !wifi.ready || wifi.generation == 0U ||
@@ -38,8 +54,8 @@ public:
 
   // Never create another worker, reuse a token, or accept an outstanding reply.
   bool restart(std::uint64_t now, WifiReadiness wifi) noexcept {
-    if (!started_ || !worker_started_ || active_ || !worker_.idle() || !wifi.ready ||
-        wifi.generation == 0U || now < last_tick_ ||
+    if (!started_ || !worker_started_ || !targets_.valid() || active_ || !worker_.idle() ||
+        !wifi.ready || wifi.generation == 0U || now < last_tick_ ||
         now > std::numeric_limits<std::uint64_t>::max() - kDeadlineMs ||
         token_ > output::kShellyRpcMaxToken - targets_.count * 2U)
       return false;
@@ -196,7 +212,7 @@ private:
     }
   }
 
-  const ShellyReadOnlyTargets targets_;
+  ShellyReadOnlyTargets targets_;
   Worker worker_;
   std::array<ChannelResult, ShellyReadOnlyTargets::kCapacity> results_{};
   bool started_ = false;

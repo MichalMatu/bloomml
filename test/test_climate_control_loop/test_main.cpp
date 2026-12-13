@@ -409,6 +409,52 @@ void testDoubleActuatorFailureLatchesFault() {
   assert(recovered.io_status == ClimateLoopIoStatus::Ok);
 }
 
+class PendingSink final : public ClimateActuatorSink {
+public:
+  bool apply(const ClimatePolicyRequest&, std::uint64_t) noexcept override {
+    return false;
+  }
+  ClimateExecutionOutcome
+  executeAndReport(const ClimatePolicyRequest& request, std::uint64_t,
+                   ClimateExecutionProjection& execution) noexcept override {
+    execution = {};
+    if (outcome == ClimateExecutionOutcome::Complete) {
+      execution.executed = request;
+      execution.known_mask = ClimateExecutionKnownAll;
+    } else if (outcome == ClimateExecutionOutcome::Pending) {
+      execution.known_mask = ClimateExecutionKnownExhaustFan;
+      execution.executed.exhaust_fan = 1.0F;
+    }
+    return outcome;
+  }
+  bool applyFailSafeOff(std::uint64_t) noexcept override {
+    ++failsafe;
+    return false;
+  }
+  ClimateExecutionOutcome outcome = ClimateExecutionOutcome::Pending;
+  unsigned failsafe{};
+};
+void testPendingIsNotSuccessOrFailure() {
+  ClimateRuntimeController runtime{};
+  FakeInputSource source{};
+  PendingSink sink{};
+  ClimateControlLoop loop(runtime, source, sink);
+  ClimateRuntimeDecision decision{};
+  const auto pending = loop.tick(1000U, decision);
+  assert(pending.command_pending && !pending.command_applied && !pending.fail_safe_attempted);
+  assert(!hasNormalExecutionEvidence(pending) && !loop.actuatorFaultLatched());
+  assert(decision.execution.known(ClimateExecutionKnownExhaustFan));
+  assert(!decision.execution.known(ClimateExecutionKnownHeater));
+  assert(sink.failsafe == 0U);
+  sink.outcome = ClimateExecutionOutcome::Complete;
+  const auto complete = loop.tick(2000U, decision);
+  assert(complete.command_applied && !complete.command_pending);
+  sink.outcome = ClimateExecutionOutcome::Failed;
+  const auto failed = loop.tick(3000U, decision);
+  assert(!failed.command_pending && !failed.command_applied && failed.fail_safe_attempted);
+  assert(loop.actuatorFaultLatched() && sink.failsafe == 1U);
+}
+
 void testOptionalStepObservation() {
   ClimateRuntimeController runtime{};
   FakeInputSource source{};
@@ -467,5 +513,6 @@ int main() {
   testRejectedCommandAttemptsOffAndRecoversEstimator();
   testDoubleActuatorFailureLatchesFault();
   testOptionalStepObservation();
+  testPendingIsNotSuccessOrFailure();
   return 0;
 }

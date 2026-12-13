@@ -68,6 +68,8 @@ OutputManualRequestReport OutputManualControl::request(OutputEndpointRole role,
     return report;
   }
 
+  endpoint_revisions_[static_cast<std::size_t>(endpoint - policy_.endpoints.data())] =
+      intent.metadata.sequence;
   pending_intent_ = intent;
   pending_ = true;
   report.status = OutputManualRequestStatus::Accepted;
@@ -142,6 +144,7 @@ OutputManualRequestReport OutputManualControl::requestHeld(OutputEndpointRole ro
   report.status = OutputManualRequestStatus::Accepted;
   report.endpoint = binding->endpoint;
   report.sequence = held_intent_.metadata.sequence;
+  endpoint_revisions_[index] = report.sequence;
   return report;
 }
 
@@ -159,7 +162,7 @@ bool OutputManualControl::returnToAuto(OutputEndpointRole role) noexcept {
     pending_ = false;
   }
   // Every accepted owner mutation invalidates older compare-and-set commands.
-  nextSequence();
+  endpoint_revisions_[index] = nextSequence();
   // Release only this endpoint; next cycle selects current schedule/climate.
   return true;
 }
@@ -171,10 +174,12 @@ OwnerOutputMode OutputManualControl::ownerMode(OutputEndpointRole role) const no
 
 OwnerOutputMode OutputManualControl::endpointMode(OutputEndpointId endpoint) const noexcept {
   OwnerOutputMode result{};
-  result.revision = sequence_;
   result.lifecycle_generation = lifecycle_.generation();
-  if (!valid_ || !isValidOutputEndpoint(endpoint) || !findOutputPolicyEndpoint(policy_, endpoint))
+  const auto* binding = valid_ ? findOutputPolicyEndpoint(policy_, endpoint) : nullptr;
+  if (!binding || !isValidOutputEndpoint(endpoint))
     return result;
+  result.revision =
+      endpoint_revisions_[static_cast<std::size_t>(binding - policy_.endpoints.data())];
   result.endpoint = endpoint;
   result.valid = generationCurrent();
   if (result.valid) {
@@ -207,11 +212,11 @@ OwnerOutputResult OutputManualControl::applyOwnerCommand(const OwnerOutputComman
     return result(OwnerOutputStatus::InvalidConfiguration);
   if (!generationCurrent())
     return result(OwnerOutputStatus::ModeDenied);
-  if (command.expected_revision != sequence_)
-    return result(OwnerOutputStatus::StaleRevision);
   const auto* binding = findOutputPolicyRole(policy_, command.role);
   if (!binding || !isValidOutputEndpoint(command.endpoint) || binding->endpoint != command.endpoint)
     return result(OwnerOutputStatus::BindingMismatch);
+  if (command.expected_revision != endpointMode(command.endpoint).revision)
+    return result(OwnerOutputStatus::StaleRevision);
   if (command.action == OwnerOutputAction::Auto)
     return result(returnToAuto(command.role) ? OwnerOutputStatus::Accepted
                                              : OwnerOutputStatus::ModeDenied);

@@ -12,6 +12,8 @@ public:
   virtual bool sample(std::uint64_t monotonic_ms, ClimateControllerInput& input) noexcept = 0;
 };
 
+enum class ClimateExecutionOutcome : std::uint8_t { Complete, Pending, Failed };
+
 class ClimateActuatorSink {
 public:
   virtual ~ClimateActuatorSink() = default;
@@ -40,6 +42,16 @@ public:
     execution.executed = confirmed_applied;
     execution.known_mask = ClimateExecutionKnownAll;
     return true;
+  }
+
+  // Synchronous implementations remain source-compatible. Pending is neither
+  // a successful command nor a failure; only known execution may be reconciled.
+  virtual ClimateExecutionOutcome executeAndReport(const ClimatePolicyRequest& request,
+                                                   std::uint64_t monotonic_ms,
+                                                   ClimateExecutionProjection& execution) noexcept {
+    return applyAndReportExecution(request, monotonic_ms, execution)
+               ? ClimateExecutionOutcome::Complete
+               : ClimateExecutionOutcome::Failed;
   }
 
   // Fail-safe OFF must bypass ordinary dwell/hysteresis in hardware adapters.

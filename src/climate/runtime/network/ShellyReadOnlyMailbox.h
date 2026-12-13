@@ -44,13 +44,25 @@ public:
     return state_ == State::Idle;
   }
 
-  bool submit(const output::ShellyRpcRequest& request, std::uint64_t now_ms,
-              std::uint64_t deadline_ms) noexcept {
-    if (!allowedShellyRpc(targets_, access_, request) || request.token == 0U ||
-        request.token > output::kShellyRpcMaxToken || now_ms >= deadline_ms)
+  // Single producer, only when no queued/running/uncollected work exists.
+  // Empty inventory removes all authority; never resets the token fence.
+  bool replaceTargets(const ShellyReadOnlyTargets& targets) noexcept {
+    if (targets.count != 0U && !targets.valid())
       return false;
     Guard guard(lock_);
-    if (state_ != State::Idle || request.token <= last_token_)
+    if (state_ != State::Idle)
+      return false;
+    targets_ = targets.count ? targets : ShellyReadOnlyTargets{};
+    return true;
+  }
+
+  bool submit(const output::ShellyRpcRequest& request, std::uint64_t now_ms,
+              std::uint64_t deadline_ms) noexcept {
+    if (request.token == 0U || request.token > output::kShellyRpcMaxToken || now_ms >= deadline_ms)
+      return false;
+    Guard guard(lock_);
+    if (state_ != State::Idle || request.token <= last_token_ ||
+        !allowedShellyRpc(targets_, access_, request))
       return false;
     request_ = request;
     deadline_ms_ = deadline_ms;
@@ -181,7 +193,7 @@ private:
   using Guard = std::lock_guard<Lock>;
   mutable Lock lock_;
 #endif
-  const ShellyReadOnlyTargets targets_;
+  ShellyReadOnlyTargets targets_;
   const ShellyRpcAccess access_;
   State state_{State::Idle};
   output::ShellyRpcRequest request_{};

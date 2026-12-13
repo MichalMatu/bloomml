@@ -141,6 +141,30 @@ void testShellyReadOnlyMailbox() {
   unknown.target = targets.locations[0].channel;
   assert(!rejected.submit(unknown, now, 400));
 
+  auto replacement = r::ShellyReadOnlyTargets::single(targets.locations[5]);
+  o::ShellyRpcRequest old{7U, o::ShellyRpcMethod::GetStatus, targets.locations[0].channel, false};
+  assert(shared.submit(old, now, 400));
+  assert(!shared.replaceTargets(replacement));
+  assert(shared.workOnce(clock, [&](const auto& request, auto& out) {
+    assert(!shared.replaceTargets(replacement));
+    return exchange(request, out);
+  }));
+  assert(!shared.replaceTargets(replacement));
+  assert(shared.poll(now, response) && response.ok);
+  assert(shared.replaceTargets(replacement));
+  ++old.token;
+  assert(!shared.submit(old, now, 400));
+  auto next = old;
+  next.target = replacement.locations[0].channel;
+  next.token = 7U;
+  assert(!shared.submit(next, now, 400)); // old wire token is never reused
+  ++next.token;
+  assert(shared.submit(next, now, 400));
+  assert(shared.workOnce(clock, exchange) && shared.poll(now, response) && response.ok);
+  assert(shared.replaceTargets({}));
+  ++next.token;
+  assert(!shared.submit(next, now, 400));
+
   // Switching mode is explicit; a meter cannot be promoted by a request.
   location.channel.actuator = true;
   auto writable = r::ShellyReadOnlyTargets::single(location);

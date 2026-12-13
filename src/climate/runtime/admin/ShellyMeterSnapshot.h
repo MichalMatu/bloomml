@@ -35,11 +35,21 @@ public:
   ShellyMeterSnapshot(const ShellyMeterSnapshot&) = delete;
   ShellyMeterSnapshot& operator=(const ShellyMeterSnapshot&) = delete;
 
+  bool replaceBindings(const ShellyReadOnlyTargets& bindings) noexcept {
+    if (bindings.count && !bindings.valid())
+      return false;
+    Guard guard(lock_);
+    bindings_ = bindings.count ? bindings : ShellyReadOnlyTargets{};
+    count_ = bindings_.count;
+    channels_ = {};
+    return true;
+  }
+
   void publish(std::size_t index, std::uint64_t now, WifiReadiness wifi, std::uint64_t observed,
                const output::ShellySwitchReadback& status) noexcept {
+    Guard guard(lock_);
     if (index >= count_)
       return;
-    Guard guard(lock_);
     if (!wifi.ready || !wifi.generation || !status.available || now < observed ||
         now - observed >= kShellyMeterLifetimeMs ||
         (bindings_.count &&
@@ -52,10 +62,10 @@ public:
 
   ShellyMeterFrame read(std::uint64_t now, WifiReadiness wifi) const noexcept {
     ShellyMeterFrame frame{};
-    frame.count = count_;
-    frame.bindings = bindings_;
     {
       Guard guard(lock_);
+      frame.count = count_;
+      frame.bindings = bindings_;
       frame.channels = channels_;
     }
     for (auto& sample : frame.channels) {
@@ -90,8 +100,8 @@ private:
   using Guard = std::lock_guard<Lock>;
   mutable Lock lock_{};
 #endif
-  const std::size_t count_;
-  const ShellyReadOnlyTargets bindings_{};
+  std::size_t count_;
+  ShellyReadOnlyTargets bindings_{};
   std::array<ShellyMeterObservation, ShellyReadOnlyTargets::kCapacity> channels_{};
 };
 

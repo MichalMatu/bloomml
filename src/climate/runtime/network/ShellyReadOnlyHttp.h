@@ -113,7 +113,13 @@ public:
                                             output::ShellyRpcResponse& response) noexcept;
 
 private:
-  const ShellyReadOnlyTargets targets_;
+  friend class ShellyReadOnlyWorker;
+  // The worker's single producer calls this only after mailbox drain.
+  // No network exchange can be running or start before the next submission.
+  void replaceTargets(const ShellyReadOnlyTargets& targets) noexcept {
+    targets_ = targets.count ? targets : ShellyReadOnlyTargets{};
+  }
+  ShellyReadOnlyTargets targets_;
   const ShellyRpcAccess access_;
   std::array<char, output::kShellyRpcMaxBody> body_{};
 };
