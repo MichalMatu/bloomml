@@ -32,12 +32,22 @@ public:
   // epoch is always read again from the authentication publisher.
   bool service(output::OutputManualControl& owner, const SessionAdmissionMailbox& sessions,
                std::uint64_t service, output::OwnerOutputContext live) noexcept {
+    return serviceQualified(owner, sessions, service, live, [](auto) { return true; });
+  }
+
+  // Existing runtime owner checks the actual endpoint after claiming the
+  // queued request. A globally ready transport is not endpoint admission.
+  template <typename Qualified>
+  bool serviceQualified(output::OutputManualControl& owner, const SessionAdmissionMailbox& sessions,
+                        std::uint64_t service, output::OwnerOutputContext live,
+                        const Qualified& qualified) noexcept {
     auto expected = State::Queued;
     if (!state_.compare_exchange_strong(expected, State::Running, std::memory_order_acq_rel))
       return false;
     live.session_epoch = service == service_ ? sessions.read(service, live.now_ms) : 0U;
     authorized_ = live.session_epoch != 0U && live.session_epoch == command_.session_epoch &&
                   live.now_ms < command_.deadline_ms;
+    live.output_admitted = live.output_admitted && qualified(command_.endpoint);
     result_ = authorized_ ? owner.applyOwnerCommand(command_, live) : output::OwnerOutputResult{};
     state_.store(State::Done, std::memory_order_release);
     return true;

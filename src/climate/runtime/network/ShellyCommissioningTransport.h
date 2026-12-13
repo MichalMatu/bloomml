@@ -33,6 +33,13 @@ public:
     return adapter_.admitsLifecycle(endpoint);
   }
 
+  bool hasFreshEvidence(output::OutputEndpointId endpoint,
+                        std::uint64_t now) const noexcept override {
+    output::ShellySwitchReadback status{};
+    return (adapter_.admitsSupervisor(endpoint) || adapter_.admitsCommissioning(endpoint)) &&
+           probe_.read(endpoint, now, wifi_, status);
+  }
+
   std::uint64_t transactionBudgetMs() const noexcept override {
     return adapter_.transactionBudgetMs();
   }

@@ -1,4 +1,5 @@
 #include "climate/runtime/admin/LocalSessionCrypto.h"
+#include "climate/runtime/admin/OwnerOutputProof.h"
 #include <cassert>
 #include <string>
 using namespace growbox::app::climate_io::runtime::admin;
@@ -24,6 +25,64 @@ bool zeroSalt(std::array<std::uint8_t, 16U>& salt) noexcept {
   salt.fill(0U);
   return true;
 }
+// Independently generated HMAC-SHA256 vector for the exact canonical
+// transcript and synthetic key 0x07 repeated 32 times.
+void testOwnerProof(LocalSessionCrypto& crypto) {
+  namespace out = growbox::app::output;
+  LocalSessionOwner<LocalSessionCrypto> session(crypto);
+  LocalSessionToken secret{};
+  LoginObservation now{10U, 7U};
+  const auto read = [&]() { return now; };
+  assert(session.loginForProof("fixture-only-password", read, secret));
+  assert(!session.authorize(secret, read)); // never a reusable HTTP bearer
+  out::OwnerOutputCommand command{};
+  command.boot_id = 2U;
+  command.configuration_generation = 3U;
+  command.session_epoch = 1U;
+  command.lifecycle_generation = 4U;
+  command.expected_revision = 5U;
+  command.deadline_ms = 1000U;
+  command.endpoint = 9U;
+  command.action = out::OwnerOutputAction::ManualOn;
+  OwnerOutputProof proof{7U, 1U, {0x43U, 0xdfU, 0x3bU, 0x5fU, 0x2cU, 0x4eU, 0x9dU, 0x28U,
+                                  0xacU, 0xceU, 0x66U, 0xbcU, 0x74U, 0xb2U, 0x74U, 0x0aU,
+                                  0xe9U, 0x31U, 0x2dU, 0x8dU, 0x50U, 0x3aU, 0xfeU, 0x60U,
+                                  0x36U, 0x6dU, 0x3bU, 0xcaU, 0xadU, 0xe9U, 0x65U, 0x2eU}};
+  OwnerOutputProof second{7U, 2U, {0x8eU, 0x8fU, 0xc1U, 0x17U, 0x1eU, 0xa3U, 0x6dU, 0xa9U,
+                                   0xd3U, 0xf5U, 0x77U, 0x0fU, 0x28U, 0xa7U, 0x35U, 0x10U,
+                                   0x34U, 0xbeU, 0xb1U, 0xd4U, 0x60U, 0x42U, 0x16U, 0xbdU,
+                                   0x9fU, 0xa4U, 0xa4U, 0x97U, 0x4cU, 0x89U, 0xbaU, 0xf9U}};
+  SessionAdmissionMailbox sessions;
+  OwnerOutputMailbox mailbox;
+  const auto submit = [&](const auto& c, const auto& p) {
+    return submitAuthenticatedOwnerOutput(session, sessions, mailbox, c, p, read);
+  };
+  auto altered = command;
+  altered.action = out::OwnerOutputAction::ManualOff;
+  assert(!submit(altered, proof));
+  altered = command;
+  ++altered.expected_revision;
+  assert(!submit(altered, proof));
+  auto wrong = proof;
+  ++wrong.service;
+  assert(!submit(command, wrong));
+  wrong = proof;
+  wrong.tag[0] ^= 1U;
+  assert(!submit(command, wrong));
+  assert(submit(command, proof));
+  assert(!submit(command, proof));
+  // A valid proof is consumed even when a previous command occupies mailbox.
+  assert(!submit(command, second));
+  assert(mailbox.cancelQueued());
+  assert(!submit(command, second));
+  assert(!submit(command, proof));
+  now.now_ms = 1000U;
+  assert(!submit(command, second));
+  session.revoke();
+  assert(!submit(command, second));
+  crypto.clear(secret);
+}
+
 int main() {
   // Public synthetic test vector, independently generated with Python hashlib.
   LocalPasswordRecord record{};
@@ -61,6 +120,7 @@ int main() {
   assert(crypto.equal(token, token) && !crypto.equal(token, empty));
   crypto.clear(token);
   assert(token == empty);
+  testOwnerProof(crypto);
   LocalSessionOwner<LocalSessionCrypto> session(crypto);
   const auto read = []() { return LoginObservation{0U, 1U}; };
   assert(session.login("fixture-only-password", read, issued));

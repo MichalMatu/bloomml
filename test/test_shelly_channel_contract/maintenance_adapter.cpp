@@ -152,6 +152,17 @@ void testShellyMaintenanceAdapter() {
   assert(slow.writes == 1U && paced.writeMayHaveBeenDispatched());
   assert(paced.poll(req, 5100U, result));
   assert(result.result.status == o::TransportStatus::Failed && slow.dispatches == 3U);
+  assert(!paced.admitsCommissioning(binding.endpoint) && !paced.start(req));
+  auto remapped = binding;
+  remapped.endpoint = 91U;
+  assert(paced.replaceBindings(o::ShellyMaintenanceAdapter::Bindings{remapped}, 1U));
+  auto remapped_request = req;
+  remapped_request.command.endpoint = remapped.endpoint;
+  assert(!paced.admitsCommissioning(remapped.endpoint) && !paced.start(remapped_request));
+  remapped.channel.component = 2U;
+  assert(paced.replaceBindings(o::ShellyMaintenanceAdapter::Bindings{remapped}, 1U));
+  assert(paced.admitsCommissioning(remapped.endpoint) && paced.start(remapped_request));
+  paced.cancel(remapped_request);
 
   // The actual owner first polls after reservation. Keep separate safety-
   // authorized polls and tolerate nominal cycle jitter without retrying Set.

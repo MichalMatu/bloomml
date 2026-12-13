@@ -61,12 +61,14 @@ public:
 
   bool admitsCommissioning(OutputEndpointId endpoint) const noexcept override {
     const auto* binding = find(endpoint);
-    return scope_ == ShellyExecutionScope::Maintenance && binding && binding->channel.actuator;
+    return scope_ == ShellyExecutionScope::Maintenance && binding && binding->channel.actuator &&
+           !quarantined(binding->channel);
   }
 
   bool admitsSupervisor(OutputEndpointId endpoint) const noexcept override {
     const auto* binding = find(endpoint);
-    return scope_ == ShellyExecutionScope::Supervisor && binding && binding->channel.actuator;
+    return scope_ == ShellyExecutionScope::Supervisor && binding && binding->channel.actuator &&
+           !quarantined(binding->channel);
   }
 
   bool admitsLifecycle(OutputEndpointId endpoint) const noexcept override {
@@ -79,7 +81,7 @@ public:
 
   bool start(const AsyncMaintenanceRequest& request) noexcept override {
     const auto* binding = find(request.command.endpoint);
-    if (!valid_ || !binding || active_ || !port_.idle() ||
+    if (!valid_ || !binding || quarantined(binding->channel) || active_ || !port_.idle() ||
         request.deadline_ms <= request.command.due_ms ||
         !rpc_.start(*binding, request.command, request.command.due_ms, scope_))
       return false;
@@ -121,6 +123,7 @@ public:
 
   void cancel(const AsyncMaintenanceRequest& request) noexcept override {
     if (active_ && sameAsyncRequest(request_, request)) {
+      quarantineUncertainWrite();
       port_.cancel();
       rpc_.cancel();
       awaiting_ = false;
@@ -163,8 +166,38 @@ private:
     return nullptr;
   }
 
+  bool quarantined(const ShellyChannel& channel) const noexcept {
+    if (quarantine_overflow_)
+      return true;
+    for (std::size_t i = 0U; i < quarantine_count_; ++i)
+      if (sameShellyChannel(quarantine_[i], channel))
+        return true;
+    return false;
+  }
+
+  // This is the single transport instance shared by supervisor/lifecycle.
+  // Never clear a possibly dispatched write by rebinding or changing roles.
+  // A different physical channel remains independent. No automatic recovery.
+  void quarantineUncertainWrite() noexcept {
+    if (!rpc_.writeDispatched())
+      return;
+    const auto* binding = find(request_.command.endpoint);
+    if (!binding) {
+      quarantine_overflow_ = true;
+      return;
+    }
+    if (quarantined(binding->channel))
+      return;
+    if (quarantine_count_ == quarantine_.size()) {
+      quarantine_overflow_ = true;
+      return;
+    }
+    quarantine_[quarantine_count_++] = binding->channel;
+  }
+
   bool finish(bool ok, AsyncMaintenanceCompletion& completion) noexcept {
     if (!ok) {
+      quarantineUncertainWrite();
       port_.cancel();
       rpc_.cancel();
     }
@@ -191,6 +224,9 @@ private:
   AsyncMaintenanceRequest request_{};
   bool active_{false};
   bool awaiting_{false};
+  std::array<ShellyChannel, kCapacity> quarantine_{};
+  std::size_t quarantine_count_{};
+  bool quarantine_overflow_{};
 };
 
 } // namespace growbox::app::output

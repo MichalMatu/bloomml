@@ -36,6 +36,21 @@ public:
   template <typename ReadObservation>
   bool login(std::string_view password, const ReadObservation& read,
              LocalSessionToken& issued) noexcept {
+    return loginImpl(password, read, issued, false);
+  }
+
+  // Proof-only session secret must be delivered through an independently
+  // trusted local enrollment channel. Never serve it over plain HTTP.
+  template <typename ReadObservation>
+  bool loginForProof(std::string_view password, const ReadObservation& read,
+                     LocalSessionToken& issued) noexcept {
+    return loginImpl(password, read, issued, true);
+  }
+
+private:
+  template <typename ReadObservation>
+  bool loginImpl(std::string_view password, const ReadObservation& read, LocalSessionToken& issued,
+                 bool proof_only) noexcept {
     backend_.clear(issued);
     const auto before = read();
     refresh(before);
@@ -55,6 +70,8 @@ public:
       token_ = candidate;
       issued = candidate;
       active_ = true;
+      proof_only_ = proof_only;
+      last_proof_counter_ = 0U;
       ++epoch_;
     } else {
       refresh(after);
@@ -63,14 +80,37 @@ public:
     return admitted && before.admission == after.admission;
   }
 
+public:
   template <typename ReadObservation>
   bool authorize(const LocalSessionToken& supplied, const ReadObservation& read) noexcept {
     const auto before = read();
-    if (!refresh(before))
+    if (!refresh(before) || proof_only_)
       return false;
     const bool matches = backend_.equal(supplied, token_);
     const auto after = read();
     return refresh(after) && before.admission == after.admission && matches;
+  }
+
+  // The caller supplies canonical domain-separated request bytes, not a
+  // bearer token. A successful proof is spent before mailbox submission.
+  // Counter gaps are allowed; replay and reordering are rejected.
+  template <typename ReadObservation>
+  bool authorizeProof(std::string_view canonical, const LocalSessionToken& tag,
+                      std::uint64_t service, std::uint64_t epoch, std::uint64_t counter,
+                      std::uint64_t deadline, const ReadObservation& read) noexcept {
+    const auto before = read();
+    if (!refresh(before) || !proof_only_ || !epoch || epoch != epoch_ ||
+        service != before.admission || !counter || counter <= last_proof_counter_ ||
+        before.now_ms >= deadline || deadline - before.now_ms > 5000U || canonical.empty() ||
+        canonical.size() > 32768U)
+      return false;
+    const bool matches = backend_.verifyProof(token_, canonical, tag);
+    const auto after = read();
+    if (!refresh(after) || !matches || !proof_only_ || epoch != epoch_ ||
+        before.admission != after.admission || after.now_ms >= deadline)
+      return false;
+    last_proof_counter_ = counter;
+    return true;
   }
 
   // Same serialized authentication owner only. Zero denotes no live session.
@@ -100,6 +140,8 @@ private:
   void clearToken() noexcept {
     backend_.clear(token_);
     active_ = false;
+    proof_only_ = false;
+    last_proof_counter_ = 0U;
   }
 
   Backend& backend_;
@@ -107,6 +149,8 @@ private:
   LocalSessionToken token_{};
   bool active_ = false;
   std::uint64_t epoch_ = 0U;
+  std::uint64_t last_proof_counter_ = 0U;
+  bool proof_only_ = false;
 };
 
 } // namespace growbox::app::climate_io::runtime::admin

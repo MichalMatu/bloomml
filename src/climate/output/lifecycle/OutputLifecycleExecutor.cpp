@@ -435,6 +435,8 @@ OutputLifecycleExecutionReport OutputLifecycleExecutor::tick(std::uint64_t monot
   }
 
   if (asynchronous_ && asynchronous_->handles(step.command.endpoint)) {
+    if (async_reader_)
+      setAsyncContext(async_reader_(async_reader_context_, monotonic_ms), monotonic_ms);
     serviceAsync(step, monotonic_ms);
     return report();
   }

@@ -7,6 +7,7 @@
 
 namespace growbox::app::output {
 class ConfiguredOutputEquipment;
+class AsyncMaintenanceTransport;
 class OutputAutomationControl;
 class OutputLifecycleExecutor;
 class OutputMaintenanceControl;
@@ -43,6 +44,8 @@ class RuntimeOutputTransport;
 class Stage28ServiceConsole;
 class TelemetryReporter;
 struct RuntimeExecutionStatus;
+struct RuntimeOutputAdmission;
+struct RuntimeOwnerCommandIngress;
 struct RuntimeTimingMetrics;
 namespace admin {
 class CycleSnapshotMailbox;
@@ -74,6 +77,9 @@ struct RealInputRuntimeOutputServices final {
   output::OutputEndpointId lamp_endpoint{output::kInvalidOutputEndpoint};
   output::OutputEndpointId exhaust_endpoint{output::kInvalidOutputEndpoint};
   const output::ConfiguredOutputEquipment* equipment{nullptr};
+  output::AsyncMaintenanceTransport* normal_async{nullptr};
+  const RuntimeOutputAdmission* admission{nullptr};
+  const RuntimeOwnerCommandIngress* command_ingress{nullptr};
 };
 
 struct RealInputRuntimeSupportServices final {

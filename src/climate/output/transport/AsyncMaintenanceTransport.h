@@ -63,6 +63,10 @@ public:
   virtual bool admitsLifecycle(OutputEndpointId) const noexcept {
     return false;
   }
+  // Fresh identity/status evidence, separate from physical admission.
+  virtual bool hasFreshEvidence(OutputEndpointId, std::uint64_t) const noexcept {
+    return false;
+  }
   virtual std::uint64_t transactionBudgetMs() const noexcept {
     return 5000U;
   }

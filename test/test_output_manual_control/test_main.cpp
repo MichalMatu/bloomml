@@ -2,6 +2,7 @@
 #include "climate/output/control/OutputManualControl.h"
 #include "climate/output/supervisor/OutputSupervisorResolver.h"
 #include "climate/runtime/admin/OwnerOutputMailbox.h"
+#include "climate/runtime/core/RuntimeOutputAdmission.h"
 
 #include <cassert>
 
@@ -468,9 +469,75 @@ void testPerEndpointRevision() {
   assert(control.ownerMode(Role::Humidifier).revision == humidifier);
 }
 
+void testRuntimeOwnerAdmissionContext() {
+  namespace rt = growbox::app::climate_io::runtime;
+  class Port final : public output::AsyncMaintenanceTransport {
+  public:
+    bool fresh{true};
+    bool handles(output::OutputEndpointId endpoint) const noexcept override {
+      return endpoint == 1U || endpoint == 3U;
+    }
+    bool admitsSupervisor(output::OutputEndpointId endpoint) const noexcept override {
+      return handles(endpoint);
+    }
+    bool admitsLifecycle(output::OutputEndpointId endpoint) const noexcept override {
+      return handles(endpoint);
+    }
+    bool hasFreshEvidence(output::OutputEndpointId, std::uint64_t) const noexcept override {
+      return fresh;
+    }
+    bool start(const output::AsyncMaintenanceRequest&) noexcept override {
+      assert(false);
+      return false;
+    }
+    bool poll(const output::AsyncMaintenanceRequest&, std::uint64_t,
+              output::AsyncMaintenanceCompletion&) noexcept override {
+      assert(false);
+      return false;
+    }
+    void cancel(const output::AsyncMaintenanceRequest&) noexcept override {
+      assert(false);
+    }
+  } port;
+  const auto config = policy();
+  auto lifecycle = automaticLifecycle(config);
+  output::OutputManualControl manual(config, lifecycle);
+  rt::RuntimeOutputAdmission grant{
+      11U, 22U,
+      [](const void*, auto endpoint, auto generation, auto now) noexcept {
+        return endpoint == 1U && generation == 22U && now < 100U;
+      },
+      nullptr};
+  const auto read = [&](const auto* g, bool ready, bool safety, bool normal, std::uint64_t now) {
+    return rt::makeRuntimeAsyncContext(config, lifecycle, manual, &port, g, ready, safety, normal,
+                                       now);
+  };
+  assert(read(static_cast<const rt::RuntimeOutputAdmission*>(nullptr), true, true, true, 10U)
+             .configuration_generation == 0U);
+  auto context = read(&grant, true, true, true, 10U);
+  assert(context.configuration_generation == 22U && context.endpoints[0].admitted &&
+         !context.endpoints[1].admitted && !context.endpoints[2].admitted);
+  const auto revision = context.endpoints[0].revision;
+  assert(
+      manual.requestHeld(output::OutputEndpointRole::ExhaustFan, output::BinaryOutputState::On, 11U)
+          .status == output::OutputManualRequestStatus::Accepted);
+  assert(read(&grant, true, true, true, 12U).endpoints[0].revision != revision);
+  assert(!read(&grant, true, true, true, 100U).endpoints[0].admitted);
+  assert(!read(&grant, false, true, true, 12U).endpoints[0].admitted);
+  assert(!read(&grant, true, false, true, 12U).endpoints[0].admitted);
+  port.fresh = false;
+  assert(!read(&grant, true, true, true, 12U).endpoints[0].admitted);
+  port.fresh = true;
+  lifecycle.apply(output::OutputLifecycleCommand::DisableAutomation);
+  assert(!read(&grant, true, true, true, 12U).endpoints[0].admitted);
+  context = read(&grant, true, true, false, 12U);
+  assert(context.mode == output::SupervisorMode::Disabled && context.endpoints[0].admitted);
+}
+
 } // namespace
 
 int main() {
+  testRuntimeOwnerAdmissionContext();
   testPerEndpointRevision();
   testRoleMappingAndConsumeOnce();
   testBusyDoesNotReplacePendingCommand();

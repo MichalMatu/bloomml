@@ -24,6 +24,7 @@
 #endif
 #include "climate/runtime/RuntimeBuildConfig.h"
 #include "climate/runtime/console/Stage28ServiceConsole.h"
+#include "climate/runtime/core/RuntimeOutputAdmission.h"
 #include "climate/runtime/core/RuntimeOutputTransport.h"
 #include "climate/runtime/diagnostics/RfDiagnostics.h"
 #include "climate/runtime/diagnostics/Stage28eDiagnosticsCore.h"
@@ -142,6 +143,20 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   // Runtime boot/recovery/fault owns the lifecycle executor only while its own transition is
   // active. Automation/maintenance retain executor ownership outside those windows. Hard safety
   // defers lifecycle TX and remains executable by the supervisor resolver below.
+  struct AsyncCycle {
+    RealInputRuntimeOutputServices& outputs;
+    bool safety_valid;
+  } async_cycle{services_.outputs, safety_envelope_ready};
+  const auto readAsync = [](const void* ctx, std::uint64_t now) noexcept {
+    const auto& cycle = *static_cast<const AsyncCycle*>(ctx);
+    const auto& o = cycle.outputs;
+    if (!o.equipment || !o.equipment->valid() || !o.bindings_valid)
+      return output::AsyncSupervisorContext{};
+    return makeRuntimeAsyncContext(
+        o.equipment->policy(), o.lifecycle, o.manual_control, o.normal_async, o.admission,
+        o.execution_status.transport_available, cycle.safety_valid, false, now);
+  };
+  services_.outputs.lifecycle_executor.setAsyncContextReader(readAsync, &async_cycle);
   bool control_services_valid = true;
   const auto runtime_report =
       services_.outputs.runtime_lifecycle.tick(now_ms, safety_snapshot.envelope);
@@ -179,6 +194,7 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       control_services_valid = false;
     }
   }
+  services_.outputs.lifecycle_executor.setAsyncContextReader(nullptr, nullptr);
   if (!control_services_valid) {
     ESP_LOGE(kTag, "Output control service invalid; disabling physical transport");
     services_.outputs.execution_status.transport_available = false;
@@ -190,6 +206,38 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       services_.outputs.runtime_lifecycle.bootCompleted() &&
       services_.outputs.lifecycle.mode() != output::SupervisorMode::FaultLocked;
 
+  // Apply authenticated mailbox commands on the existing serialized owner.
+  // Read service and physical binding independently; no HTTP task writes.
+  const auto& o = services_.outputs;
+  if (o.command_ingress && o.command_ingress->mailbox && o.command_ingress->sessions &&
+      o.command_ingress->live_service) {
+    const auto& ingress = *o.command_ingress;
+    output::OwnerOutputContext live{};
+    if (o.admission) {
+      live.boot_id = o.admission->boot_id;
+      live.configuration_generation = o.admission->configuration_generation;
+    }
+    live.now_ms = now_ms;
+    live.output_admitted =
+        o.admission && o.equipment && o.equipment->valid() && o.bindings_valid &&
+        safety_envelope_ready && o.execution_status.output_ready &&
+        o.lifecycle.mode() == output::SupervisorMode::Automatic && !o.lifecycle_executor.active() &&
+        !o.automation_control.transitionActive() && !o.maintenance_control.transitionActive();
+    const auto qualified = [&](output::OutputEndpointId endpoint) noexcept {
+      const auto* route = o.equipment->route(endpoint);
+      if (!route || !o.state_store.find(endpoint) || !o.admission->permits(endpoint, now_ms))
+        return false;
+      if (route->driver == ::growbox::ipo::Driver::ShellySwitchMeter)
+        return o.normal_async && o.normal_async->handles(endpoint) &&
+               o.normal_async->admitsSupervisor(endpoint) &&
+               o.normal_async->hasFreshEvidence(endpoint, now_ms);
+      return route->driver == ::growbox::ipo::Driver::Rf433BinarySocket &&
+             (!o.normal_async || !o.normal_async->handles(endpoint));
+    };
+    (void)ingress.mailbox->serviceQualified(o.manual_control, *ingress.sessions,
+                                            ingress.live_service(ingress.context), live, qualified);
+  }
+
   output::ManualIntent manual_intent{};
   (void)services_.outputs.manual_control.consume(manual_intent);
 
@@ -198,6 +246,13 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   supervisor_context.schedule = schedule_intent;
   supervisor_context.manual = manual_intent;
   supervisor_context.safety = safety_snapshot.envelope;
+  if (o.equipment && o.equipment->valid() && o.bindings_valid)
+    supervisor_context.async = makeRuntimeAsyncContext(
+        o.equipment->policy(), o.lifecycle, o.manual_control, o.normal_async, o.admission,
+        o.execution_status.output_ready,
+        safety_envelope_ready && !o.lifecycle_executor.active() &&
+            !o.automation_control.transitionActive() && !o.maintenance_control.transitionActive(),
+        true, now_ms);
   services_.outputs.supervisor_sink.setCycleContext(supervisor_context);
 
   ::growbox::climate::ClimateStepObservation step_observation{};

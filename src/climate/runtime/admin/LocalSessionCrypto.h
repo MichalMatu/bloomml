@@ -21,6 +21,8 @@ public:
   bool generate(LocalSessionToken& token) const noexcept;
   bool equal(const LocalSessionToken& a, const LocalSessionToken& b) const noexcept;
   void clear(LocalSessionToken& token) const noexcept;
+  bool verifyProof(const LocalSessionToken& key, std::string_view canonical,
+                   const LocalSessionToken& tag) const noexcept;
 
 private:
   const LocalPasswordRecord& record_;

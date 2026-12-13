@@ -67,6 +67,15 @@ public:
     async_context_ms_ = now;
     async_context_set_ = true;
   }
+  using AsyncContextReader = AsyncSupervisorContext (*)(const void*, std::uint64_t) noexcept;
+  // Existing serialized runtime calls this for its tick, including transitions
+  // that change the lifecycle generation inside automation control.
+  void setAsyncContextReader(AsyncContextReader read, const void* context) noexcept {
+    async_reader_ = read;
+    async_reader_context_ = context;
+    if (!read)
+      async_context_set_ = false;
+  }
   void safetyDeferred(std::uint64_t now) noexcept;
   OutputLifecycleExecutionReport tick(std::uint64_t monotonic_ms) noexcept;
   // Abort a pending lifecycle plan without fabricating a transport result. This is
@@ -127,6 +136,8 @@ private:
   bool has_last_result_{false};
   ExecutionStepResult last_result_{};
   AsyncMaintenanceTransport* asynchronous_{};
+  AsyncContextReader async_reader_{};
+  const void* async_reader_context_{};
   AsyncSupervisorContext async_context_{};
   std::uint64_t async_context_ms_{};
   bool async_context_set_{};
