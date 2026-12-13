@@ -1,4 +1,7 @@
-import { parseShellyAddress } from "../src/domain/native-output-address"
+import {
+  parseShellyAddress,
+  SHELLY_CHANNEL_CAPACITY,
+} from "../src/domain/native-output-address"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { isIP } from "node:net"
 import type { Plugin } from "vite"
@@ -73,7 +76,7 @@ export function readonlyControllerMiddleware(origin: string, upstream = fetch) {
       (path !== "/api/v1/shelly" ||
         typeof requested !== "string" ||
         requested.length > 192 ||
-        requested.split(",").length > 6 ||
+        requested.split(",").length > SHELLY_CHANNEL_CAPACITY ||
         !requested.split(",").every((v) => !!parseShellyAddress(v)))
     ) {
       return jsonResponse(res, 403, { error: "Invalid meter lookup" })

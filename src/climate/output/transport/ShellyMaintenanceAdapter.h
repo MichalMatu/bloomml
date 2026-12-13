@@ -22,14 +22,15 @@ public:
 // channels. No automatic authority, discovery or network I/O here.
 class ShellyMaintenanceAdapter final : public AsyncMaintenanceTransport {
 public:
-  static constexpr std::size_t kCapacity = 6U;
+  static constexpr std::size_t kCapacity = kShellyChannelCapacity;
   using Bindings = std::array<ShellyBinding, kCapacity>;
 
   ShellyMaintenanceAdapter(ShellyBinding binding, ShellyRpcPort& port) noexcept
       : ShellyMaintenanceAdapter(Bindings{binding}, 1U, port) {}
 
-  ShellyMaintenanceAdapter(Bindings bindings, std::size_t count, ShellyRpcPort& port) noexcept
-      : bindings_(bindings), count_(count), port_(port), valid_(validBindings()) {}
+  ShellyMaintenanceAdapter(Bindings bindings, std::size_t count, ShellyRpcPort& port,
+                           ShellyExecutionScope scope = ShellyExecutionScope::Maintenance) noexcept
+      : bindings_(bindings), count_(count), port_(port), scope_(scope), valid_(validBindings()) {}
 
   bool valid() const noexcept {
     return valid_;
@@ -45,7 +46,12 @@ public:
 
   bool admitsCommissioning(OutputEndpointId endpoint) const noexcept override {
     const auto* binding = find(endpoint);
-    return binding && binding->channel.actuator;
+    return scope_ == ShellyExecutionScope::Maintenance && binding && binding->channel.actuator;
+  }
+
+  bool admitsSupervisor(OutputEndpointId endpoint) const noexcept override {
+    const auto* binding = find(endpoint);
+    return scope_ == ShellyExecutionScope::Supervisor && binding && binding->channel.actuator;
   }
 
   std::uint64_t transactionBudgetMs() const noexcept override {
@@ -56,7 +62,7 @@ public:
     const auto* binding = find(request.command.endpoint);
     if (!valid_ || !binding || active_ || !port_.idle() ||
         request.deadline_ms <= request.command.due_ms ||
-        !rpc_.start(*binding, request.command, request.command.due_ms))
+        !rpc_.start(*binding, request.command, request.command.due_ms, scope_))
       return false;
     request_ = request;
     active_ = true;
@@ -117,8 +123,7 @@ private:
       return false;
     for (std::size_t i = 0U; i < count_; ++i) {
       const auto& a = bindings_[i];
-      if (!isValidOutputEndpoint(a.endpoint) || !validShellyChannel(a.channel) ||
-          (a.channel.generation == 3U && a.channel.component != 0U))
+      if (!isValidOutputEndpoint(a.endpoint) || !validShellyChannel(a.channel))
         return false;
       for (std::size_t j = 0U; j < i; ++j) {
         const auto& b = bindings_[j];
@@ -161,6 +166,7 @@ private:
   const Bindings bindings_;
   const std::size_t count_;
   ShellyRpcPort& port_;
+  const ShellyExecutionScope scope_;
   const bool valid_;
   ShellyRpcTransaction rpc_{};
   AsyncMaintenanceRequest request_{};

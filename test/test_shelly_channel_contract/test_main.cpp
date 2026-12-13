@@ -63,6 +63,21 @@ int main() {
              ShellyAdmission::MissingStatus);
     }
   }
+  // The supported Gen3 subset is channel 0; Gen4 supports 0..3.
+  // This constraint applies consistently to direct bindings, RPC and workers.
+  output::ShellyChannel invalid_gen3{{2U, 2U, 3U, 4U, 5U, 6U}, 3U, 1U, true};
+  assert(!output::validShellyChannel(invalid_gen3));
+  auto valid_gen3 = invalid_gen3;
+  valid_gen3.component = 0U;
+  assert(output::validShellyChannel(valid_gen3));
+  auto invalid_gen4 = valid_gen3;
+  invalid_gen4.generation = 4U;
+  invalid_gen4.component = 4U;
+  assert(!output::validShellyChannel(invalid_gen4));
+  output::OutputCommand cmd{};
+  cmd.endpoint = 1U;
+  assert(output::admitShellyCommand({1U, invalid_gen3}, invalid_gen3, cmd) ==
+         output::ShellyAdmission::InvalidBinding);
   assert(!output::validShellyChannel({}));
   return 0;
 }

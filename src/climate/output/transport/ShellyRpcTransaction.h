@@ -38,6 +38,25 @@ enum class ShellyRpcPhase : std::uint8_t {
   TimedOut
 };
 
+enum class ShellyExecutionScope : std::uint8_t { Maintenance, Supervisor };
+
+inline bool shellySourceAllowed(ShellyExecutionScope scope, const OutputCommand& command) noexcept {
+  if (scope == ShellyExecutionScope::Maintenance)
+    return command.source == OutputSource::Maintenance &&
+           command.reason == OutputReason::MaintenanceRequest;
+  if (scope != ShellyExecutionScope::Supervisor)
+    return false;
+  return (command.source == OutputSource::Climate &&
+          command.reason == OutputReason::ClimateDecision) ||
+         (command.source == OutputSource::Schedule &&
+          command.reason == OutputReason::ScheduleRequest) ||
+         (command.source == OutputSource::Manual &&
+          command.reason == OutputReason::ManualRequest) ||
+         (command.source == OutputSource::Safety &&
+          (command.reason == OutputReason::ThermalSafety ||
+           command.reason == OutputReason::FaultContainment));
+}
+
 class ShellyRpcTransaction final {
 public:
   // Four request/reply pairs, each on a distinct owner poll. Allow the
@@ -54,10 +73,9 @@ public:
     return write_dispatched_;
   }
 
-  bool start(const ShellyBinding& binding, const OutputCommand& command,
-             std::uint64_t now) noexcept {
-    if (active() || command.source != OutputSource::Maintenance ||
-        command.reason != OutputReason::MaintenanceRequest ||
+  bool start(const ShellyBinding& binding, const OutputCommand& command, std::uint64_t now,
+             ShellyExecutionScope scope = ShellyExecutionScope::Maintenance) noexcept {
+    if (active() || !shellySourceAllowed(scope, command) ||
         admitShellyCommand(binding, binding.channel, command) != ShellyAdmission::Accepted ||
         token_ > kShellyRpcMaxToken - 4U ||
         now > std::numeric_limits<std::uint64_t>::max() - kTimeoutMs)

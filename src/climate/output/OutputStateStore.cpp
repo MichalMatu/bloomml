@@ -146,6 +146,17 @@ bool OutputStateStore::recordAttempt(const OutputCommand& command, std::uint64_t
   return true;
 }
 
+bool OutputStateStore::invalidateCommandTruth(OutputEndpointId endpoint) noexcept {
+  auto* entry = findMutable(endpoint);
+  if (!entry)
+    return false;
+  entry->has_successful_command = false;
+  entry->last_successful_command = {};
+  entry->last_successful_ms = 0U;
+  entry->last_successful_restored = false;
+  return true;
+}
+
 bool OutputStateStore::restoreLastSuccessfulCommand(OutputEndpointId endpoint,
                                                     BinaryOutputState state) noexcept {
   if (state != BinaryOutputState::Off && state != BinaryOutputState::On) {

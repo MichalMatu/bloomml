@@ -1,5 +1,8 @@
 import { RF_PRESETS } from "./native-rf-presets"
 
+// Mirror the qualified firmware transport capacity, not a required inventory size.
+export const SHELLY_CHANNEL_CAPACITY = 6
+
 export type RfAddress = {
   on: string
   off: string

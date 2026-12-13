@@ -100,7 +100,7 @@ private:
 inline bool requestedMeterLocator(std::string_view requested, std::string_view locator) noexcept {
   if (requested.size() > 192U || locator.empty())
     return false;
-  for (std::size_t n = 0U; n < 6U && !requested.empty(); ++n) {
+  for (std::size_t n = 0U; n < ShellyReadOnlyTargets::kCapacity && !requested.empty(); ++n) {
     const auto comma = requested.find(',');
     if (requested.substr(0U, comma) == locator)
       return true;

@@ -89,8 +89,10 @@ private:
 // No automatic start, device discovery, or output admission.
 class ShellyCommissioningOwner final {
 public:
-  explicit ShellyCommissioningOwner(const ShellyCommissioningConfig& config) noexcept
-      : port_(config.targets), adapter_(config.bindings(), config.targets.count, port_),
+  explicit ShellyCommissioningOwner(
+      const ShellyCommissioningConfig& config,
+      output::ShellyExecutionScope scope = output::ShellyExecutionScope::Maintenance) noexcept
+      : port_(config.targets), adapter_(config.bindings(), config.targets.count, port_, scope),
         probe_(config, port_), transport_(adapter_, probe_),
         valid_(config.valid() && adapter_.valid()) {}
   ShellyCommissioningOwner(const ShellyCommissioningOwner&) = delete;

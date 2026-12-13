@@ -1,4 +1,7 @@
-import { rfAddressesOverlap } from "./native-output-address"
+import {
+  rfAddressesOverlap,
+  SHELLY_CHANNEL_CAPACITY,
+} from "./native-output-address"
 import {
   DRIVER_CATALOG,
   DRIVER_IDS,
@@ -168,7 +171,17 @@ export function saveNativeDraftOutput(
   const prior =
     id === null ? undefined : profile.actuators.find((a) => a.device_id === id)
   const result = saveDraftOutput(profile, id, settings)
-  if (!result.ok || prior?.role === settings.role) return result
+  if (!result.ok) return result
+  const enabledShelly = (p: IpoProfileV2) =>
+    p.devices.filter((d) => d.driver === "shelly.switch_meter" && d.enabled)
+      .length
+  const before = enabledShelly(profile)
+  const after = enabledShelly(result.profile)
+  // Do not silently drop newly configured channels from the bounded native
+  // transport. Preserve imported oversized drafts and allow reducing them.
+  if (after > SHELLY_CHANNEL_CAPACITY && after > before)
+    return { ok: false, reason: "capacity" }
+  if (prior?.role === settings.role) return result
   const next = result.profile
   const device =
     id === null ? next.devices.at(-1) : next.devices.find((d) => d.id === id)

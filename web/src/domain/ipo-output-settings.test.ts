@@ -163,3 +163,72 @@ describe("native role-first draft outputs", () => {
     expect(result.profile.links).toEqual([])
   })
 })
+
+describe("native Shelly endpoint capacity", () => {
+  const shelly = (locator: string): OutputSettings => ({
+    ...settings,
+    driver: "shelly.switch_meter",
+    locator,
+    label: locator,
+  })
+  it("supports one channel, a multi-channel subset, mixed inventory and reassignment without requiring six", () => {
+    let p = emptyNativeInputDraft(createDefaultIpoProfile())
+    for (const locator of [
+      "shelly:192.168.1.20:2",
+      "shelly:192.168.1.20:0",
+      "shelly:192.168.1.21:0",
+    ]) {
+      const result = saveNativeDraftOutput(p, null, shelly(locator))
+      if (!result.ok) throw Error(result.reason)
+      p = result.profile
+    }
+    const first = p.devices.find((d) => d.locator === "shelly:192.168.1.20:2")!
+    expect(
+      saveNativeDraftOutput(p, first.id, shelly("shelly:192.168.1.20:0"))
+    ).toEqual({ ok: false, reason: "duplicate_device" })
+    const changed = saveNativeDraftOutput(
+      p,
+      first.id,
+      shelly("shelly:192.168.1.20:3")
+    )
+    if (!changed.ok) throw Error(changed.reason)
+    expect(
+      changed.profile.devices.find((d) => d.id === first.id)?.locator
+    ).toBe("shelly:192.168.1.20:3")
+    expect(changed.profile.devices.length).toBe(p.devices.length)
+    expect(changed.profile.deployment_status).toBe("draft_not_applied")
+  })
+  it("rejects a seventh enabled Shelly endpoint atomically and allows a disabled draft", () => {
+    let p = emptyNativeInputDraft(createDefaultIpoProfile())
+    for (const locator of [
+      "shelly:192.168.1.20:0",
+      "shelly:192.168.1.20:1",
+      "shelly:192.168.1.20:2",
+      "shelly:192.168.1.20:3",
+      "shelly:192.168.1.21:0",
+      "shelly:192.168.1.22:0",
+    ]) {
+      const result = saveNativeDraftOutput(p, null, shelly(locator))
+      if (!result.ok) throw Error(result.reason)
+      p = result.profile
+    }
+    const before = structuredClone(p)
+    const seventh = shelly("shelly:192.168.1.23:0")
+    expect(saveNativeDraftOutput(p, null, seventh)).toEqual({
+      ok: false,
+      reason: "capacity",
+    })
+    expect(p).toEqual(before)
+    const disabled = saveNativeDraftOutput(p, null, {
+      ...seventh,
+      enabled: false,
+    })
+    if (!disabled.ok) throw Error(disabled.reason)
+    const device = disabled.profile.devices.find(
+      (d) => d.locator === seventh.locator
+    )!
+    expect(saveNativeDraftOutput(disabled.profile, device.id, seventh)).toEqual(
+      { ok: false, reason: "capacity" }
+    )
+  })
+})

@@ -1,4 +1,5 @@
 #include "climate/runtime/profile/IpoProfileJsonDecode.h"
+#include "IpoShellyLocator.h"
 
 #include <cJSON.h>
 
@@ -232,8 +233,10 @@ constexpr NamedEnum<Effect> kEffects[]{
 };
 
 bool physicalLocator(Driver driver, const char* source, std::uint32_t& target) noexcept {
-  // Only current board identities are understood. Other legal v2 driver/locator
-  // strings belong to a future driver-specific adapter, never guessed here.
+  // Legacy board identities remain unchanged. Shelly location is parsed
+  // for neutral compilation only; the fixed-board execution gate still applies.
+  if (driver == Driver::ShellyMeter || driver == Driver::ShellySwitchMeter)
+    return source && parseShellyLocator(source, target);
   if (driver == Driver::Tp357 && equals(source, "runtime:tp357"))
     target = 1U;
   else if (driver == Driver::Xiaomi && equals(source, "runtime:xiaomi"))

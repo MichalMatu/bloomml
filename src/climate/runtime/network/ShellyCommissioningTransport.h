@@ -25,6 +25,10 @@ public:
     return adapter_.admitsCommissioning(endpoint);
   }
 
+  bool admitsSupervisor(output::OutputEndpointId endpoint) const noexcept override {
+    return adapter_.admitsSupervisor(endpoint);
+  }
+
   std::uint64_t transactionBudgetMs() const noexcept override {
     return adapter_.transactionBudgetMs();
   }

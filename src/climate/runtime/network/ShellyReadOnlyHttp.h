@@ -23,7 +23,7 @@ inline bool validShellyReadOnlyLocation(const ShellyReadOnlyLocation& location) 
 // buffer. A multi-channel device may share its IP and MAC, but aliases,
 // conflicting identities and duplicate channels are rejected.
 struct ShellyReadOnlyTargets {
-  static constexpr std::size_t kCapacity = 6U;
+  static constexpr std::size_t kCapacity = output::kShellyChannelCapacity;
   std::array<ShellyReadOnlyLocation, kCapacity> locations{};
   std::size_t count = 0U;
 
@@ -39,8 +39,7 @@ struct ShellyReadOnlyTargets {
       return false;
     for (std::size_t i = 0; i < count; ++i) {
       const auto& a = locations[i];
-      if (!validShellyReadOnlyLocation(a) ||
-          (a.channel.generation == 3U && a.channel.component != 0U))
+      if (!validShellyReadOnlyLocation(a))
         return false;
       for (std::size_t j = 0; j < i; ++j) {
         const auto& b = locations[j];

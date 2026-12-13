@@ -122,6 +122,24 @@ int main() {
   measurement.channel = configured.locations[1].channel;
   bound.publish(0U, 105U, {true, 1U}, 104U, measurement);
   assert(!bound.read(106U, {true, 1U}).channels[0].status.available);
+  // Resource capacity is a ceiling, not the physical inventory size.
+  auto single = r::ShellyReadOnlyTargets::single(configured.locations[4]);
+  assert(single.valid());
+  auto subset = configured;
+  subset.count = 2U;
+  assert(subset.valid());
+  auto mixed_subset = subset;
+  mixed_subset.locations[1] = configured.locations[4];
+  assert(mixed_subset.valid());
+  auto duplicate = mixed_subset;
+  duplicate.locations[1] = duplicate.locations[0];
+  assert(!duplicate.valid());
+  auto invalid_gen3 = single;
+  invalid_gen3.locations[0].channel.component = 1U;
+  assert(!invalid_gen3.valid());
+  auto too_many = configured;
+  too_many.count = configured.locations.size() + 1U;
+  assert(!too_many.valid());
   using State = r::ShellyProbeState;
   using Failure = r::ShellyProbeFailure;
   using Pass = r::ShellyDiagnosticPass<FakeWorker>;

@@ -1,6 +1,10 @@
-import { parseShellyAddress } from "@/domain/native-output-address"
+import {
+  parseShellyAddress,
+  SHELLY_CHANNEL_CAPACITY,
+} from "@/domain/native-output-address"
 import { useEffect, useRef, useState } from "react"
 import { isIpoGroup } from "@/config/ipo-sections"
+import { navigateNativeAdmin, useNativeAdminPage } from "@/lib/routing"
 import type { DashboardPage } from "@/components/app-chrome"
 import {
   NativeDashboard,
@@ -51,9 +55,9 @@ function NativeAdminPanel({
   onLogout?: () => void
   onSessionExpired?: () => void
 }) {
-  const [page, setPage] = useState<DashboardPage>("status")
-  const editor = useIpoEditor(false)
   const localHttp = window.location.protocol === "http:"
+  const page = useNativeAdminPage(localHttp)
+  const editor = useIpoEditor(false)
   const observe = localHttp && observesLocalStatus(page)
   const { theme, setTheme } = useTheme()
   const [sections, setSections] = useState<StatusSection[]>(() =>
@@ -73,7 +77,7 @@ function NativeAdminPanel({
         .map((d) => d.locator)
     ),
   ]
-    .slice(0, 6)
+    .slice(0, SHELLY_CHANNEL_CAPACITY)
     .sort()
     .join(",")
   useEffect(() => {
@@ -102,22 +106,17 @@ function NativeAdminPanel({
     return () => {
       controller.abort()
       clearTimeout(timer)
-    }
-  }, [observe, requestedMeters])
-  const currentMeters = connected ? meters : unavailableShellyMeters(meters)
-  const group = isIpoGroup(page) ? page : undefined
-  function navigate(next: typeof page) {
-    if (!observe && localHttp && observesLocalStatus(next)) {
       setConnected(false)
       setSections(projectNativeStatus(null))
       setMeters(unavailableShellyMeters)
     }
-    setPage(next)
-  }
+  }, [observe, requestedMeters])
+  const currentMeters = connected ? meters : unavailableShellyMeters(meters)
+  const group = isIpoGroup(page) ? page : undefined
   return (
     <AppDashboardShell
       page={page}
-      onNavigate={navigate}
+      onNavigate={navigateNativeAdmin}
       localHttp={localHttp}
       theme={theme}
       onThemeChange={() =>

@@ -10,6 +10,8 @@ namespace growbox::app::output {
 
 // Transport-neutral, bounded identity. Network location is supplied by the
 // future RPC client; it is not the identity or authorization of a channel.
+inline constexpr std::size_t kShellyChannelCapacity = 6U;
+
 struct ShellyChannel {
   std::array<std::uint8_t, 6U> mac{};
   std::uint8_t generation{};
@@ -25,7 +27,8 @@ inline bool validShellyChannel(const ShellyChannel& channel) noexcept {
     all_ff &= byte == 255U;
   }
   return any && !all_ff && (channel.mac[0] & 1U) == 0U &&
-         (channel.generation == 3U || channel.generation == 4U) && channel.component < 4U;
+         ((channel.generation == 3U && channel.component == 0U) ||
+          (channel.generation == 4U && channel.component < 4U));
 }
 
 inline bool sameShellyChannel(const ShellyChannel& a, const ShellyChannel& b) noexcept {

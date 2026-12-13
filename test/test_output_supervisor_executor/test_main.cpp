@@ -1,4 +1,5 @@
 #include "climate/output/supervisor/OutputSupervisorExecutor.h"
+#include "climate/runtime/network/ShellyCommissioningTransport.h"
 
 #include <array>
 #include <cassert>
@@ -253,6 +254,250 @@ void testTransportNeverOverwritesIndependentPhysicalFeedback() {
   assert(lamp->physical.sequence == 91U);
 }
 
+class FakeAsync final : public output::AsyncMaintenanceTransport {
+public:
+  bool handles(output::OutputEndpointId endpoint) const noexcept override {
+    return endpoint == kFan || endpoint == kHumidifier;
+  }
+  bool admitsSupervisor(output::OutputEndpointId endpoint) const noexcept override {
+    return admitted && handles(endpoint);
+  }
+  bool start(const output::AsyncMaintenanceRequest& request) noexcept override {
+    assert(!active);
+    ++starts;
+    pending = request;
+    active = true;
+    return true;
+  }
+  bool poll(const output::AsyncMaintenanceRequest& request, std::uint64_t,
+            output::AsyncMaintenanceCompletion& reply) noexcept override {
+    assert(active && output::sameAsyncRequest(pending, request));
+    ++polls;
+    if (!ready)
+      return false;
+    reply = {pending,
+             {output::TransportStatus::Completed, output::TransportError::None},
+             pending.command.state == output::BinaryOutputState::On
+                 ? output::PhysicalOutputState::On
+                 : output::PhysicalOutputState::Off};
+    if (wrong_reply)
+      ++reply.request.command.sequence;
+    active = false;
+    ready = false;
+    return true;
+  }
+  void cancel(const output::AsyncMaintenanceRequest&) noexcept override {
+    ++cancels;
+    active = false;
+  }
+  output::AsyncMaintenanceRequest pending{};
+  unsigned starts{}, polls{}, cancels{};
+  bool active{}, ready{}, wrong_reply{}, admitted{true};
+};
+
+void testMixedAsyncExecutionAndModeFence() {
+  using Status = output::AsyncSupervisorStatus;
+  output::BinaryActuatorPolicy fan, humidifier;
+  auto store = makeStore();
+  const auto config = makeConfig(fan, humidifier);
+  output::OutputSupervisorResolver resolver(config);
+  FakeTransport rf;
+  FakeAsync shelly;
+  output::OutputSupervisorExecutor executor(rf, store, config, &shelly);
+  output::AsyncSupervisorContext live{};
+  live.configuration_generation = 1U;
+  live.lifecycle_generation = 2U;
+  live.mode = output::SupervisorMode::Automatic;
+  live.endpoints[0] = {kFan, 1U, true};
+  live.endpoints[1] = {kHumidifier, 1U, true};
+  output::OutputSupervisorResolution resolution{};
+  output::ExecutionReport sync{};
+  output::AsyncSupervisorEvent event{};
+  auto cycle = [&](std::uint64_t now) {
+    assert(resolver.resolve(allOnInput(now), store, resolution));
+    assert(executor.executeMixed(resolution, now, live, sync, event));
+  };
+  assert(resolver.resolve(allOnInput(100U), store, resolution));
+  assert(!executor.execute(resolution, 100U, sync)); // no synchronous fallback
+  assert(rf.sent_count == 0U);
+  cycle(100U);
+  assert(event.status == Status::Pending && event.command.endpoint == kFan);
+  assert(executor.asyncPending() && shelly.starts == 1U && shelly.polls == 0U);
+  assert(sync.size == 1U && rf.sent_count == 1U && rf.sent[0].endpoint == kLamp);
+  assert(!fan.known() && !store.find(kFan)->has_successful_command);
+  cycle(200U);
+  assert(event.status == Status::Pending && shelly.starts == 1U && shelly.polls == 1U);
+  shelly.ready = true;
+  cycle(300U);
+  assert(event.status == Status::Completed &&
+         event.reported_relay == output::PhysicalOutputState::On);
+  assert(!executor.asyncPending() && fan.known() && fan.on() && fan.lastChangeMs() == 300U);
+  assert(store.find(kFan)->last_successful_ms == 300U);
+  assertPhysicalUnknown(store, kFan);
+  cycle(400U);
+  assert(event.status == Status::Pending && event.command.endpoint == kHumidifier);
+  assert(shelly.starts == 2U && rf.sent_count == 1U);
+  // A mode change for another endpoint must not revoke this reservation.
+  ++live.endpoints[0].revision;
+  cycle(500U);
+  assert(event.status == Status::Pending && shelly.polls == 3U);
+  ++live.endpoints[1].revision;
+  cycle(600U);
+  assert(event.status == Status::CancelledUncertain && shelly.cancels == 1U);
+  assert(executor.asyncFaulted() && !executor.asyncPending());
+  assert(!store.find(kHumidifier)->has_successful_command);
+  cycle(700U);
+  assert(event.status == Status::FaultLocked && shelly.starts == 2U);
+}
+
+void testAsyncVetoAndInvalidReply() {
+  using Status = output::AsyncSupervisorStatus;
+  for (unsigned kind = 0U; kind < 5U; ++kind) {
+    output::BinaryActuatorPolicy fan, humidifier;
+    auto store = makeStore();
+    const auto config = makeConfig(fan, humidifier);
+    output::OutputSupervisorResolver resolver(config);
+    FakeTransport rf;
+    FakeAsync shelly;
+    output::OutputSupervisorExecutor executor(rf, store, config, &shelly);
+    output::AsyncSupervisorContext live{};
+    live.configuration_generation = 1U;
+    live.lifecycle_generation = 1U;
+    live.mode = output::SupervisorMode::Automatic;
+    live.endpoints[0] = {kFan, 1U, true};
+    live.endpoints[1] = {kHumidifier, 1U, true};
+    output::OutputSupervisorResolution resolution{};
+    output::ExecutionReport sync{};
+    output::AsyncSupervisorEvent event{};
+    assert(resolver.resolve(allOnInput(100U), store, resolution));
+    assert(executor.executeMixed(resolution, 100U, live, sync, event));
+    assert(event.status == Status::Pending);
+    auto next = allOnInput(kind == 4U ? 5100U : 200U);
+    if (kind == 0U)
+      assert(output::setSafetyConstraint(next.safety.endpoints[0], kFan,
+                                         output::SafetyConstraint::ForceOff,
+                                         output::OutputReason::ThermalSafety));
+    if (kind == 1U)
+      ++live.configuration_generation;
+    if (kind == 2U)
+      ++live.lifecycle_generation;
+    if (kind == 3U) {
+      shelly.ready = true;
+      shelly.wrong_reply = true;
+    }
+    assert(resolver.resolve(next, store, resolution));
+    assert(executor.executeMixed(resolution, next.monotonic_ms, live, sync, event));
+    assert(event.status == Status::CancelledUncertain && executor.asyncFaulted());
+    assert(!fan.known() && !store.find(kFan)->has_successful_command);
+    assert(shelly.polls == (kind == 3U ? 1U : 0U));
+    assert(shelly.cancels == 1U && shelly.starts == 1U);
+  }
+}
+
+class ScriptedShellyPort final : public output::ShellyRpcPort {
+public:
+  bool idle() const noexcept override {
+    return !busy;
+  }
+  bool dispatch(const output::ShellyRpcRequest& req, std::uint64_t) noexcept override {
+    assert(!busy);
+    busy = true;
+    last = req;
+    if (req.method == output::ShellyRpcMethod::Set) {
+      ++writes;
+      relay = req.on;
+    }
+    return true;
+  }
+  bool receive(output::ShellyRpcResponse& response) noexcept override {
+    if (!busy)
+      return false;
+    busy = false;
+    response = {last.token, last.method, true, last.target, {last.target, true, relay, true, 0.0F}};
+    return true;
+  }
+  void cancel() noexcept override {
+    busy = false;
+    ++cancels;
+  }
+  output::ShellyRpcRequest last{};
+  bool busy{}, relay{};
+  unsigned writes{}, cancels{};
+};
+
+void testRealShellyAdapterThroughSupervisor() {
+  namespace rt = growbox::app::climate_io::runtime;
+  using Status = output::AsyncSupervisorStatus;
+  output::BinaryActuatorPolicy fan, humidifier;
+  auto store = makeStore();
+  const auto config = makeConfig(fan, humidifier);
+  output::OutputSupervisorResolver resolver(config);
+  FakeTransport rf;
+  ScriptedShellyPort port;
+  rt::ShellyCommissioningConfig shelly{};
+  shelly.targets.count = 1U;
+  shelly.targets.locations[0] = {{192, 168, 1, 20}, {{2, 1, 2, 3, 4, 5}, 3, 0, true}};
+  shelly.endpoints[0] = kFan;
+  assert(shelly.valid());
+  output::ShellyMaintenanceAdapter maintenance(shelly.bindings(), 1U, port);
+  assert(maintenance.admitsCommissioning(kFan) && !maintenance.admitsSupervisor(kFan));
+  output::ShellyMaintenanceAdapter adapter(shelly.bindings(), 1U, port,
+                                           output::ShellyExecutionScope::Supervisor);
+  assert(!adapter.admitsCommissioning(kFan) && adapter.admitsSupervisor(kFan));
+  rt::ShellyCommissioningProbe probe(shelly, port);
+  rt::ShellyCommissioningTransport transport(adapter, probe);
+  output::OutputSupervisorExecutor executor(rf, store, config, &transport);
+  output::AsyncSupervisorContext live{};
+  live.configuration_generation = 1U;
+  live.lifecycle_generation = 2U;
+  live.mode = output::SupervisorMode::Automatic;
+  live.endpoints[0] = {kFan, 1U, true};
+  const rt::WifiReadiness wifi{true, 1U};
+  output::OutputSupervisorResolution resolution{};
+  output::ExecutionReport sync{};
+  output::AsyncSupervisorEvent event{};
+  auto cycle = [&](std::uint64_t now, bool on) {
+    auto input = allOnInput(now);
+    setIntent(input.control.endpoints[0], kFan, on ? 1.0F : 0.0F);
+    transport.observe(now, wifi);
+    assert(resolver.resolve(input, store, resolution));
+    assert(executor.executeMixed(resolution, now, live, sync, event));
+  };
+  cycle(100U, true);
+  assert(event.status == Status::NotAdmitted && port.writes == 0U);
+  assert(probe.start(kFan, 101U, wifi));
+  transport.observe(102U, wifi);
+  transport.observe(103U, wifi);
+  cycle(104U, true);
+  assert(event.status == Status::Pending && port.writes == 0U);
+  for (std::uint64_t i = 1U; i <= 8U; ++i) {
+    cycle(104U + i * 100U, true);
+    assert(event.status == (i == 8U ? Status::Completed : Status::Pending));
+    if (i < 8U)
+      assert(!store.find(kFan)->has_successful_command);
+  }
+  assert(port.writes == 1U && port.relay && fan.on());
+  assert(event.reported_relay == output::PhysicalOutputState::On);
+  assertPhysicalUnknown(store, kFan);
+  // Respect dwell, then independently admit OFF. The identity lease must
+  // be fresh again; a command readback cannot extend it.
+  cycle(121000U, false);
+  assert(event.status == Status::NotAdmitted && port.writes == 1U);
+  assert(probe.start(kFan, 121001U, wifi));
+  transport.observe(121002U, wifi);
+  transport.observe(121003U, wifi);
+  cycle(121004U, false);
+  assert(event.status == Status::Pending);
+  for (std::uint64_t i = 1U; i <= 8U; ++i) {
+    cycle(121004U + i * 100U, false);
+    assert(event.status == (i == 8U ? Status::Completed : Status::Pending));
+  }
+  assert(port.writes == 2U && !port.relay && fan.known() && !fan.on());
+  assert(event.reported_relay == output::PhysicalOutputState::Off);
+  assert(rf.sent_count == 2U); // lamp and humidifier still synchronous
+  assertPhysicalUnknown(store, kFan);
+}
+
 } // namespace
 
 int main() {
@@ -261,5 +506,8 @@ int main() {
   testSuccessfulCommandsDeduplicateOnNextResolution();
   testStalePolicyProposalFailsBeforeTransport();
   testTransportNeverOverwritesIndependentPhysicalFeedback();
+  testMixedAsyncExecutionAndModeFence();
+  testAsyncVetoAndInvalidReply();
+  testRealShellyAdapterThroughSupervisor();
   return 0;
 }

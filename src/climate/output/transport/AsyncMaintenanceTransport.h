@@ -39,6 +39,11 @@ public:
   virtual bool admitsCommissioning(OutputEndpointId) const noexcept {
     return false;
   }
+  // Normal execution is a separately qualified composition, never implied
+  // by a maintenance binding. Existing firmware keeps this false.
+  virtual bool admitsSupervisor(OutputEndpointId) const noexcept {
+    return false;
+  }
   virtual std::uint64_t transactionBudgetMs() const noexcept {
     return 5000U;
   }

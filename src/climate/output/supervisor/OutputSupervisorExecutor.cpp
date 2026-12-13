@@ -1,14 +1,16 @@
 #include "climate/output/supervisor/OutputSupervisorExecutor.h"
 
 #include <cstddef>
+#include <limits>
 
 namespace growbox::app::output {
 
 OutputSupervisorExecutor::OutputSupervisorExecutor(OutputTransport& transport,
                                                    OutputStateStore& state_store,
-                                                   OutputSupervisorResolverConfig config) noexcept
+                                                   OutputSupervisorResolverConfig config,
+                                                   AsyncMaintenanceTransport* asynchronous) noexcept
     : transport_(transport), state_store_(state_store), config_(config),
-      valid_(validConfig(config_)) {}
+      valid_(validConfig(config_)), asynchronous_(asynchronous) {}
 
 bool OutputSupervisorExecutor::validConfig(const OutputSupervisorResolverConfig& config) noexcept {
   if (config.count == 0U || config.count > kOutputEndpointCapacity) {
@@ -104,6 +106,19 @@ bool OutputSupervisorExecutor::execute(const OutputSupervisorResolution& resolut
                                        std::uint64_t attempted_ms,
                                        ExecutionReport& report) noexcept {
   report = {};
+  if (pending_.active || !validateResolution(resolution))
+    return false;
+  if (asynchronous_)
+    for (std::size_t i = 0U; i < resolution.plan.size; ++i)
+      if (asynchronous_->handles(resolution.plan.steps[i].endpoint))
+        return false; // never fall back to a synchronous send for an async owner
+  return executeSync(resolution, attempted_ms, report);
+}
+
+bool OutputSupervisorExecutor::executeSync(const OutputSupervisorResolution& resolution,
+                                           std::uint64_t attempted_ms,
+                                           ExecutionReport& report) noexcept {
+  report = {};
   if (!validateResolution(resolution)) {
     return false;
   }
@@ -143,6 +158,157 @@ bool OutputSupervisorExecutor::execute(const OutputSupervisorResolution& resolut
   }
 
   return internal_ok;
+}
+
+const AsyncSupervisorAdmission*
+OutputSupervisorExecutor::admission(const AsyncSupervisorContext& live,
+                                    OutputEndpointId endpoint) const noexcept {
+  const AsyncSupervisorAdmission* found = nullptr;
+  for (const auto& entry : live.endpoints) {
+    if (entry.endpoint != endpoint)
+      continue;
+    if (found)
+      return nullptr;
+    found = &entry;
+  }
+  return found && found->admitted ? found : nullptr;
+}
+
+bool OutputSupervisorExecutor::current(const OutputSupervisorResolution& resolution,
+                                       const AsyncSupervisorContext& live,
+                                       std::uint64_t now_ms) const noexcept {
+  const auto& request = pending_.request;
+  const auto endpoint = request.command.endpoint;
+  const auto* admitted = admission(live, endpoint);
+  const auto* selected = findResolution(resolution, endpoint);
+  const auto* binding = findBinding(endpoint);
+  if (!admitted || !selected || !binding || !asynchronous_ ||
+      !asynchronous_->admitsSupervisor(endpoint) || live.mode != SupervisorMode::Automatic ||
+      live.configuration_generation != pending_.configuration_generation ||
+      live.lifecycle_generation != request.lifecycle_generation ||
+      admitted->revision != pending_.revision || now_ms < pending_.last_poll_ms ||
+      now_ms >= request.deadline_ms || !selected->has_selected_input || selected->inhibited ||
+      !selected->has_resolved_state || selected->held_by_dwell ||
+      selected->resolved_state != request.command.state ||
+      selected->source != request.command.source || selected->reason != request.command.reason)
+    return false;
+  // Check current arbitration and policy generation before every RPC poll.
+  // Climate sequences can advance each tick; the endpoint owner revision fences
+  // manual/auto changes even when the requested binary state is unchanged.
+  if (pending_.has_policy)
+    return binding->binary_policy && selected->has_policy_proposal &&
+           selected->policy_proposal.command_required &&
+           binding->binary_policy->generation() == pending_.proposal.generation;
+  return !binding->binary_policy;
+}
+
+AsyncSupervisorEvent OutputSupervisorExecutor::failPending(std::uint64_t now_ms,
+                                                           bool same_owner) noexcept {
+  const auto command = pending_.request.command;
+  asynchronous_->cancel(pending_.request);
+  pending_ = {};
+  async_faulted_ = true;
+  if (same_owner) {
+    (void)state_store_.recordAttempt(command, now_ms,
+                                     {TransportStatus::Failed, TransportError::IoFailure});
+    (void)state_store_.invalidateCommandTruth(command.endpoint);
+  }
+  return {AsyncSupervisorStatus::CancelledUncertain, command, PhysicalOutputState::Unknown};
+}
+
+AsyncSupervisorEvent OutputSupervisorExecutor::cancelPending(std::uint64_t now_ms) noexcept {
+  return pending_.active ? failPending(now_ms, true) : AsyncSupervisorEvent{};
+}
+
+AsyncSupervisorEvent
+OutputSupervisorExecutor::advanceAsync(const OutputSupervisorResolution& resolution,
+                                       const AsyncSupervisorContext& live,
+                                       std::uint64_t now_ms) noexcept {
+  if (pending_.active) {
+    const bool same_owner = live.configuration_generation == pending_.configuration_generation &&
+                            live.lifecycle_generation == pending_.request.lifecycle_generation;
+    if (!current(resolution, live, now_ms))
+      return failPending(now_ms, same_owner);
+    pending_.last_poll_ms = now_ms;
+    AsyncMaintenanceCompletion reply{};
+    if (!asynchronous_->poll(pending_.request, now_ms, reply))
+      return {AsyncSupervisorStatus::Pending, pending_.request.command};
+    const auto command = pending_.request.command;
+    const auto expected =
+        command.state == BinaryOutputState::On ? PhysicalOutputState::On : PhysicalOutputState::Off;
+    if (!sameAsyncRequest(pending_.request, reply.request) ||
+        reply.result.status != TransportStatus::Completed ||
+        reply.result.error != TransportError::None || reply.reported_relay != expected)
+      return failPending(now_ms, same_owner);
+    const auto* binding = findBinding(command.endpoint);
+    if (pending_.has_policy) {
+      auto proposal = pending_.proposal;
+      // Dwell starts at correlated completion, not the earlier reservation.
+      proposal.proposed_at_ms = now_ms;
+      if (!binding || !binding->binary_policy || !binding->binary_policy->commit(proposal, true))
+        return failPending(now_ms, same_owner);
+    }
+    if (!state_store_.recordAttempt(command, now_ms, reply.result))
+      return failPending(now_ms, same_owner);
+    pending_ = {};
+    return {AsyncSupervisorStatus::Completed, command, reply.reported_relay};
+  }
+  if (async_faulted_)
+    return {AsyncSupervisorStatus::FaultLocked};
+  for (std::size_t i = 0U; i < resolution.plan.size; ++i) {
+    const auto& command = resolution.plan.steps[i];
+    if (!asynchronous_->handles(command.endpoint))
+      continue;
+    const auto* admitted = admission(live, command.endpoint);
+    const auto budget = asynchronous_->transactionBudgetMs();
+    if (!admitted || !asynchronous_->admitsSupervisor(command.endpoint) ||
+        live.mode != SupervisorMode::Automatic || !live.configuration_generation ||
+        !live.lifecycle_generation || command.due_ms > now_ms || command.due_ms != now_ms ||
+        !budget || now_ms > std::numeric_limits<std::uint64_t>::max() - budget)
+      return {AsyncSupervisorStatus::NotAdmitted, command};
+    const auto* endpoint = findResolution(resolution, command.endpoint);
+    const AsyncMaintenanceRequest request{command, live.lifecycle_generation, now_ms + budget};
+    if (!state_store_.recordResolved(command))
+      return {AsyncSupervisorStatus::NotAdmitted, command};
+    if (!asynchronous_->start(request))
+      return {AsyncSupervisorStatus::NotAdmitted, command};
+    pending_ = {request,
+                endpoint->policy_proposal,
+                live.configuration_generation,
+                admitted->revision,
+                now_ms,
+                endpoint->has_policy_proposal,
+                true};
+    return {AsyncSupervisorStatus::Pending, command};
+  }
+  return {};
+}
+
+bool OutputSupervisorExecutor::executeMixed(const OutputSupervisorResolution& resolution,
+                                            std::uint64_t now_ms,
+                                            const AsyncSupervisorContext& live,
+                                            ExecutionReport& synchronous,
+                                            AsyncSupervisorEvent& asynchronous) noexcept {
+  synchronous = {};
+  asynchronous = {};
+  if (!asynchronous_)
+    return execute(resolution, now_ms, synchronous);
+  if (!validateResolution(resolution)) {
+    if (pending_.active)
+      asynchronous = failPending(
+          now_ms, live.configuration_generation == pending_.configuration_generation &&
+                      live.lifecycle_generation == pending_.request.lifecycle_generation);
+    return false;
+  }
+  // Reuse the unchanged synchronous executor for all other endpoints.
+  auto sync = resolution;
+  sync.plan = {};
+  for (std::size_t i = 0U; i < resolution.plan.size; ++i)
+    if (!asynchronous_->handles(resolution.plan.steps[i].endpoint))
+      (void)appendOutputCommand(sync.plan, resolution.plan.steps[i]);
+  // Cancel stale asynchronous work before executing another current plan.
+  asynchronous = advanceAsync(resolution, live, now_ms);
+  return executeSync(sync, now_ms, synchronous);
 }
 
 } // namespace growbox::app::output

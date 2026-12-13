@@ -1,4 +1,7 @@
-import { parseShellyAddress } from "./native-output-address"
+import {
+  parseShellyAddress,
+  SHELLY_CHANNEL_CAPACITY,
+} from "./native-output-address"
 import { withNativeRequestTimeout } from "./native-request-timeout"
 import type { StatusSection } from "./native-status-view"
 
@@ -23,7 +26,7 @@ export function projectShellyMeters(value: unknown): StatusSection[] {
     root.kind !== "bloomml.shelly-meters" ||
     root.schema_version !== 1 ||
     !Array.isArray(root.channels) ||
-    root.channels.length > 6
+    root.channels.length > SHELLY_CHANNEL_CAPACITY
   )
     throw new Error("Invalid meter frame")
   const seen = new Set<string>()

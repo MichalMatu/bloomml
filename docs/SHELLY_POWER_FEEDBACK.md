@@ -1,5 +1,7 @@
 # Shelly power-feedback reference
 
+**Current universal-output scope (2026-12-13):** the existing six-channel ceiling is a bounded diagnostic/maintenance transport capacity (fixed arrays, single-flight RPC, meter header and response budgets), not a required inventory or a proof of maximum ESP32 capability. Normal OutputSupervisor has seven endpoint slots. Preserve both limits until measured justification for change. Current supported generation/channel subset is Gen3 channel 0 and Gen4 channels 0–3; verified device identity and a successful channel status are still required, and discovery/readback grants no write permission. Native draft addition rejects growth beyond the enabled Shelly capacity while preserving imported drafts for correction. No new physical qualification or output admission is implied.
+
 Updated: 2026-09-14
 
 ## Device/reference state

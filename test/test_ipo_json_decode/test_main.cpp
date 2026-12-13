@@ -1,6 +1,8 @@
 #include "climate/runtime/profile/IpoProfileJsonDecode.h"
+#include "climate/runtime/profile/ShellyProfileBindings.h"
 #include <cJSON.h>
 #include <cassert>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
@@ -135,6 +137,91 @@ static void testNeutralMigration(const std::string& fixture) {
   assertRejected(decodeTree(root.get()));
 }
 
+static void testShellyProfileBindings(const std::string& fixture) {
+  namespace rt = growbox::app::climate_io::runtime;
+  namespace out = growbox::app::output;
+  std::uint32_t code{}, second{};
+  ipo::ShellyLocator location{};
+  for (const char* valid :
+       {"shelly:10.255.255.254:3", "shelly:172.31.0.1:0", "shelly:192.168.255.254:1"}) {
+    assert(ipo::parseShellyLocator(valid, code));
+    assert(ipo::decodeShellyLocator(code, location));
+    assert(ipo::encodeShellyLocator(location) == code);
+  }
+  for (const char* invalid :
+       {"shelly:8.8.8.8:0", "shelly:172.32.0.1:0", "shelly:192.168.1.0:0", "shelly:192.168.1.255:0",
+        "shelly:192.168.01.2:0", "shelly:10.0.0.1:4", "shelly:10.0.0.1:0x", "shelly:10.0.0.1:00",
+        "shelly:10.0.0.256:0"}) {
+    assert(!ipo::parseShellyLocator(invalid, code) && code == 0U);
+  }
+  assert(!ipo::decodeShellyLocator(0xC0040001U, location));
+  assert(ipo::parseShellyLocator("shelly:192.168.1.20:2", code));
+  assert(ipo::parseShellyLocator("shelly:192.168.1.20:3", second) && second != code);
+  auto root = parse(fixture);
+  auto* rows = member(root.get(), "devices");
+  unsigned changed = 0U;
+  for (int i = 0; i < cJSON_GetArraySize(rows); ++i) {
+    auto* row = cJSON_GetArrayItem(rows, i);
+    auto* driver = member(row, "driver");
+    if (std::string(driver->valuestring) != "rf433.binary_socket" || changed >= 2U)
+      continue;
+    assert(cJSON_SetValuestring(driver, "shelly.switch_meter"));
+    assert(cJSON_SetValuestring(member(row, "locator"),
+                                changed == 0U ? "shelly:192.168.1.20:2" : "shelly:192.168.1.20:3"));
+    ++changed;
+  }
+  assert(changed == 2U);
+  const auto migrated = migrateTree(root.get());
+  assert(migrated.valid());
+  // Legacy physical execution remains locked even with a valid neutral draft.
+  assertRejected(decodeTree(root.get()));
+  const auto compiled = profile::compileNeutralProfile(migrated.migration.profile);
+  assert(compiled.valid() && compiled.output_plan.count == 3U);
+  class NoSend final : public out::OutputTransport {
+    out::TxResult send(const out::OutputCommand&) noexcept override {
+      assert(false && "profile preparation must not issue transport requests");
+      return {};
+    }
+  } adapter;
+  out::ConfiguredOutputEquipment::Bindings bindings{};
+  for (std::size_t i = 0; i < compiled.output_plan.count; ++i) {
+    const auto& e = compiled.output_plan.entries[i];
+    bindings[i] = {e.driver, e.physical_locator, static_cast<out::OutputEndpointId>(100U + i),
+                   static_cast<out::OutputEndpointId>(200U + i), &adapter};
+  }
+  out::ConfiguredOutputEquipment equipment(compiled.profile.inventory, bindings,
+                                           compiled.output_plan.count);
+  assert(equipment.valid());
+  rt::ShellyReadOnlyTargets identities{};
+  identities.count = 2U;
+  identities.locations[0] = {{192, 168, 1, 20}, {{2, 1, 2, 3, 4, 5}, 4, 3, true}};
+  identities.locations[1] = {{192, 168, 1, 20}, {{2, 1, 2, 3, 4, 5}, 4, 2, true}};
+  rt::ShellyCommissioningConfig config{};
+  using Status = profile::ShellyProfileBindingStatus;
+  assert(profile::projectShellyProfileBindings(equipment, identities, config) == Status::Ok);
+  assert(config.valid() && config.targets.count == 2U);
+  for (std::size_t i = 0; i < config.targets.count; ++i) {
+    const auto* route = equipment.configured(config.endpoints[i]);
+    assert(route && route->driver == ipo::Driver::ShellySwitchMeter);
+    assert(ipo::decodeShellyLocator(route->physical_locator, location));
+    assert(location.component == config.targets.locations[i].channel.component);
+    assert(config.endpoints[i] >= 100U && config.endpoints[i] < 103U);
+  }
+  auto meter_only = identities;
+  meter_only.locations[0].channel.actuator = false;
+  assert(profile::projectShellyProfileBindings(equipment, meter_only, config) ==
+             Status::MeterOnly &&
+         config.targets.count == 0U);
+  identities.count = 1U;
+  assert(profile::projectShellyProfileBindings(equipment, identities, config) ==
+             Status::MissingIdentity &&
+         config.targets.count == 0U);
+  // Configured device identities are separate from draft addresses.
+  assert(profile::projectShellyProfileBindings(equipment, {}, config) == Status::MissingIdentity &&
+         config.targets.count == 0U);
+  std::puts("SHELLY_NEUTRAL_JSON_AND_EQUIPMENT_BINDING_PASS_NO_ACTIVATION");
+}
+
 void testProfileVerticalHost(const profile::DurableIpoProfile& decoded);
 
 int main(int argc, char** argv) {
@@ -144,6 +231,7 @@ int main(int argc, char** argv) {
   const std::string fixture((std::istreambuf_iterator<char>(input)), {});
   testResourceBudget(fixture);
   testNeutralMigration(fixture);
+  testShellyProfileBindings(fixture);
   const auto decoded = decode(fixture);
   assert(decoded.admitted && decoded.status == profile::IpoJsonStatus::Ok);
   assert(decoded.profile.graph.actuator_count == 3U);

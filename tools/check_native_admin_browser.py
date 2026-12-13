@@ -1075,6 +1075,47 @@ def run_dialog(browser, assets):
             context.close()
 
 
+def run_navigation(browser, assets):
+    # Same native package, both supported entry paths, no physical access.
+    for name, viewport in VIEWPORTS.items():
+        for entry in ("/", "/native-admin.html"):
+            context = browser.new_context(viewport=viewport, service_workers="block")
+            try:
+                payloads = synthetic_payloads()
+                routes = OfflineRoutes(
+                    {**assets, "/native-admin.html": assets["/"]},
+                    {path: lambda path=path: payloads[path] for path in payloads},
+                )
+                context.route("**/*", routes.handle)
+                page = context.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.goto(ORIGIN + entry, wait_until="domcontentloaded")
+                heading = page.locator("header h1")
+                expect(heading).to_have_text("Dashboard")
+                for label in ("Input", "Output", "Processing", "Safety", "Settings"):
+                    navigate(page, label)
+                    expect(heading).to_have_text(label)
+                    page.reload(wait_until="domcontentloaded")
+                    expect(heading).to_have_text(label)
+                    assert urlsplit(page.url).path == entry
+                page.go_back()
+                expect(heading).to_have_text("Safety")
+                page.go_forward()
+                expect(heading).to_have_text("Settings")
+                page.goto(ORIGIN + entry + "#not-a-page")
+                expect(heading).to_have_text("Dashboard")
+                page.reload(wait_until="domcontentloaded")
+                expect(heading).to_have_text("Dashboard")
+                navigate(page, "Output")
+                expect(heading).to_have_text("Output")
+                assert urlsplit(page.url).path == entry
+                routes.verify(errors)
+                print("OFFLINE_NATIVE_NAVIGATION_PASS", name, entry, flush=True)
+            finally:
+                context.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", type=Path, required=True)
@@ -1094,6 +1135,7 @@ def main():
             "dashboard",
             "history",
             "owner_outputs",
+            "navigation",
         ),
         help="Repeat to select focused scenarios; default runs all.",
     )
@@ -1114,6 +1156,7 @@ def main():
                 "layout": run_layout,
                 "dashboard": run_dashboard,
                 "history": run_history,
+                "navigation": run_navigation,
                 "network": run_network,
                 "dialog": run_dialog,
             }
