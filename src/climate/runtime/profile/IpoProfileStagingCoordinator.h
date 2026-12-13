@@ -74,9 +74,9 @@ public:
       preview.status = IpoStagingStatus::GenerationConflict;
       return preview;
     }
-    NeutralCompilation local{};
-    auto& compilation = neutral ? *neutral : local;
-    const auto decoded = decodeIpoDeviceProfileJson(json, length, generation + 1U, &compilation);
+    auto& compilation = neutral ? *neutral : compilation_scratch_;
+    decodeIpoDeviceProfileJsonInto(json, length, generation + 1U, decoded_scratch_, &compilation);
+    const auto& decoded = decoded_scratch_;
     preview.json_status = decoded.status;
     preview.board_status = decoded.board_status;
     preview.neutral_status = compilation.status;
@@ -91,16 +91,14 @@ public:
       preview.status = IpoStagingStatus::InvalidNeutralProfile;
       return preview;
     }
-    EncodedIpoProfile encoded{};
-    if (encodeIpoProfile(decoded.profile, encoded) != IpoProfileCodecStatus::Ok ||
-        encoded.size == 0U) {
+    if (encodeIpoProfile(decoded.profile, prepared_encoding_) != IpoProfileCodecStatus::Ok ||
+        prepared_encoding_.size == 0U) {
       preview.status = IpoStagingStatus::UnsupportedHardware;
       return preview;
     }
     prepared_ = decoded.profile;
-    prepared_encoding_ = encoded;
     base_generation_ = generation;
-    prepared_crc32_ = profileRecordFingerprint(encoded);
+    prepared_crc32_ = profileRecordFingerprint(prepared_encoding_);
     ready_ = true;
 
     preview.status = IpoStagingStatus::Prepared;
@@ -122,10 +120,10 @@ public:
       preview.status = IpoStagingStatus::GenerationConflict;
       return preview;
     }
-    NeutralCompilation local{};
-    auto& compilation = neutral ? *neutral : local;
-    const auto decoded =
-        decodeIpoDeviceProfileJson(json, length, active_generation + 1U, &compilation);
+    auto& compilation = neutral ? *neutral : compilation_scratch_;
+    decodeIpoDeviceProfileJsonInto(json, length, active_generation + 1U, decoded_scratch_,
+                                   &compilation);
+    const auto& decoded = decoded_scratch_;
     preview.json_status = decoded.status;
     preview.board_status = decoded.board_status;
     preview.neutral_status = compilation.status;
@@ -134,22 +132,18 @@ public:
       preview.status = IpoStagingStatus::InvalidNeutralProfile;
       return preview;
     }
-    DurableIpoProfile candidate{};
-    EncodedIpoProfile encoded{};
-    if (!makeNeutralDraftRecord(compilation.profile, active_generation + 1U, candidate) ||
-        encodeIpoProfile(candidate, encoded) != IpoProfileCodecStatus::Ok) {
+    if (!makeNeutralDraftRecord(compilation.profile, active_generation + 1U, prepared_) ||
+        encodeIpoProfile(prepared_, prepared_encoding_) != IpoProfileCodecStatus::Ok) {
       preview.status = IpoStagingStatus::InvalidNeutralProfile;
       return preview;
     }
-    prepared_ = candidate;
-    prepared_encoding_ = encoded;
     base_generation_ = active_generation;
-    prepared_crc32_ = profileRecordFingerprint(encoded);
+    prepared_crc32_ = profileRecordFingerprint(prepared_encoding_);
     ready_ = true;
     ram_only_ = true;
     preview.status = IpoStagingStatus::Prepared;
     preview.base_generation = base_generation_;
-    preview.candidate_generation = candidate.generation;
+    preview.candidate_generation = prepared_.generation;
     preview.candidate_crc32 = prepared_crc32_;
     preview.valid_candidate = true;
     return preview;
@@ -171,23 +165,19 @@ public:
       preview.status = IpoStagingStatus::GenerationConflict;
       return preview;
     }
-    NeutralClimateProfile draft{};
-    DurableIpoProfile candidate{};
-    EncodedIpoProfile encoded{};
+    auto& draft = compilation_scratch_.profile;
     if (!restoreNeutralDraft(stored.profile, draft) ||
-        !makeNeutralDraftRecord(draft, active_generation + 1U, candidate) ||
-        encodeIpoProfile(candidate, encoded) != IpoProfileCodecStatus::Ok) {
+        !makeNeutralDraftRecord(draft, active_generation + 1U, prepared_) ||
+        encodeIpoProfile(prepared_, prepared_encoding_) != IpoProfileCodecStatus::Ok) {
       preview.status = IpoStagingStatus::InvalidNeutralProfile;
       return preview;
     }
-    prepared_ = candidate;
-    prepared_encoding_ = encoded;
     base_generation_ = active_generation;
-    prepared_crc32_ = profileRecordFingerprint(encoded);
+    prepared_crc32_ = profileRecordFingerprint(prepared_encoding_);
     ready_ = ram_only_ = true;
     preview.status = IpoStagingStatus::Prepared;
     preview.base_generation = base_generation_;
-    preview.candidate_generation = candidate.generation;
+    preview.candidate_generation = prepared_.generation;
     preview.candidate_crc32 = prepared_crc32_;
     preview.valid_candidate = preview.neutral_compiled = true;
     preview.neutral_status = NeutralProfileStatus::Ok;
@@ -219,7 +209,7 @@ public:
       cancel();
       return IpoStagingStatus::ReadbackFailed;
     }
-    EncodedIpoProfile check{};
+    auto& check = readback_encoding_;
     if (encodeIpoProfile(stored.profile, check) != IpoProfileCodecStatus::Ok ||
         check.size != prepared_encoding_.size ||
         std::memcmp(check.bytes.data(), prepared_encoding_.bytes.data(), check.size) != 0) {
@@ -252,6 +242,10 @@ private:
   IpoProfileNvsJournal& journal_;
   DurableIpoProfile prepared_{};
   EncodedIpoProfile prepared_encoding_{};
+  // Scratch belongs to the single serialized owner, not to the control stack.
+  NeutralCompilation compilation_scratch_{};
+  IpoJsonDecodeResult decoded_scratch_{};
+  EncodedIpoProfile readback_encoding_{};
   std::uint32_t prepared_crc32_{0U};
   std::uint32_t base_generation_{0U};
   bool ready_{false};

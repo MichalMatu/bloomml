@@ -140,6 +140,11 @@ IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* json, std::size_t len
   }
   return result;
 }
+void decodeIpoDeviceProfileJsonInto(const char* json, std::size_t length, std::uint32_t generation,
+                                    IpoJsonDecodeResult& result,
+                                    NeutralCompilation* neutral) noexcept {
+  result = decodeIpoDeviceProfileJson(json, length, generation, neutral);
+}
 } // namespace growbox::app::climate_io::runtime::profile
 
 namespace {
@@ -173,7 +178,15 @@ void reset() {
 struct NeutralGate final : profile::IpoActivationSafetyGate {
   profile::DurableIpoProfile active{}, previous{};
   bool begun{}, fail_readback{}, fail_restore{}, locked{}, paused{true};
-  bool boot_admitted{true}, boot_restored{};
+  bool boot_admitted{true}, boot_restored{}, identity_matches{true}, seal_allowed{true};
+  bool storedIdentityMatches(const profile::DurableIpoProfile&) const noexcept override {
+    return identity_matches;
+  }
+  bool sealStoredIdentity(const profile::DurableIpoProfile&) noexcept override {
+    if (seal_allowed)
+      identity_matches = true;
+    return seal_allowed;
+  }
   void restoredAtBoot() noexcept override {
     boot_restored = true;
   }
@@ -276,14 +289,20 @@ void testStoredBootRestoreUsesLiveGateAndIsSuperseded() {
   NeutralGate cold_gate;
   cold_gate.boot_admitted = false;
   profile::IpoProfileActivationTransaction restored(journal, cold, cold_store, cold_gate);
+  cold_gate.identity_matches = false;
+  assert(!restored.previewStoredNeutral().valid_candidate);
+  cold_gate.identity_matches = true;
   assert(restored.armStoredBootRestore(100U));
   assert(!restored.serviceStoredBootRestore(100U));
   assert(!restored.readback().active_is_neutral_ram && !cold_gate.boot_restored);
   cold_gate.boot_admitted = true;
+  cold_gate.identity_matches = false;
   assert(!restored.serviceStoredBootRestore(101U));
-  assert(restored.serviceStoredBootRestore(2100U));
+  assert(!restored.serviceStoredBootRestore(2100U));
+  cold_gate.identity_matches = true;
+  assert(restored.serviceStoredBootRestore(4100U));
   assert(restored.readback().active_is_neutral_ram && cold_gate.boot_restored);
-  assert(!restored.serviceStoredBootRestore(4100U) && profile::fake.commits == 1U);
+  assert(!restored.serviceStoredBootRestore(6100U) && profile::fake.commits == 1U);
   runtime::RuntimeScheduleProfileOwner second;
   auto second_store = journal.load();
   NeutralGate second_gate;
@@ -319,6 +338,9 @@ void testNeutralDurableSaveAndQualifiedRestore() {
   gate.paused = false;
   assert(txn.saveActiveNeutral() == Result::QualificationMissing && profile::fake.commits == 0U);
   gate.paused = true;
+  gate.seal_allowed = false;
+  assert(txn.saveActiveNeutral() == Result::StorageFailed && profile::fake.commits == 0U);
+  gate.seal_allowed = true;
   assert(txn.saveActiveNeutral() == Result::SavedVerified);
   assert(txn.readback().stored_is_neutral_draft && txn.readback().stored_generation == 1U);
   assert(txn.saveActiveNeutral() == Result::SavedVerified && profile::fake.commits == 1U);
@@ -344,6 +366,15 @@ void testNeutralDurableSaveAndQualifiedRestore() {
   profile::fake.fail_after_switch = false;
   assert(txn.saveActiveNeutral() == Result::SavedVerified);
   assert(txn.readback().stored_generation == 2U);
+  gate.identity_matches = false;
+  gate.seal_allowed = false;
+  assert(txn.saveActiveNeutral() == Result::StorageFailed);
+  assert(txn.readback().stored_generation == 2U);
+  gate.seal_allowed = true;
+  assert(txn.saveActiveNeutral() == Result::SavedVerified);
+  assert(txn.readback().stored_generation == 3U);
+  const auto commits = profile::fake.commits;
+  assert(txn.saveActiveNeutral() == Result::SavedVerified && profile::fake.commits == commits);
 }
 
 void testClosedGateAndNoStoredEqualsActive() {

@@ -25,6 +25,7 @@ bool keyPresent(nvs_handle_t handle, const char* key) noexcept {
 }
 
 IpoProfileCodecStatus decodeSlot(nvs_handle_t handle, std::uint8_t slot, DurableIpoProfile& profile,
+                                 EncodedIpoProfile& bytes,
                                  std::uint32_t* fingerprint = nullptr) noexcept {
   profile = {};
   std::size_t size = 0U;
@@ -32,7 +33,6 @@ IpoProfileCodecStatus decodeSlot(nvs_handle_t handle, std::uint8_t slot, Durable
       size > kMaximumProfileWireBytes) {
     return IpoProfileCodecStatus::InvalidLength;
   }
-  EncodedIpoProfile bytes{};
   bytes.size = size;
   std::size_t read_size = size;
   if (nvs_get_blob(handle, slotKey(slot), bytes.bytes.data(), &read_size) != ESP_OK ||
@@ -48,12 +48,11 @@ IpoProfileCodecStatus decodeSlot(nvs_handle_t handle, std::uint8_t slot, Durable
   return status;
 }
 
-bool matchesEncoded(nvs_handle_t handle, std::uint8_t slot,
-                    const EncodedIpoProfile& expected) noexcept {
+bool matchesEncoded(nvs_handle_t handle, std::uint8_t slot, const EncodedIpoProfile& expected,
+                    EncodedIpoProfile& on_disk) noexcept {
   std::size_t size = 0U;
   if (nvs_get_blob(handle, slotKey(slot), nullptr, &size) != ESP_OK || size != expected.size)
     return false;
-  EncodedIpoProfile on_disk{};
   std::size_t read_size = size;
   if (nvs_get_blob(handle, slotKey(slot), on_disk.bytes.data(), &read_size) != ESP_OK ||
       read_size != size)
@@ -90,11 +89,9 @@ IpoJournalReadResult IpoProfileNvsJournal::load() noexcept {
     return result;
   }
 
-  DurableIpoProfile selected{};
-  if (decodeSlot(handle, active, selected, &result.stored_record_fingerprint) ==
+  if (decodeSlot(handle, active, result.profile, read_buffer_, &result.stored_record_fingerprint) ==
       IpoProfileCodecStatus::Ok) {
     result.status = IpoJournalStatus::Ok;
-    result.profile = selected;
     result.stored = true;
     result.stored_fingerprint_valid = true;
     nvs_close(handle);
@@ -103,11 +100,9 @@ IpoJournalReadResult IpoProfileNvsJournal::load() noexcept {
 
   // Never promote or overwrite corrupt state on read. Allow a known-good slot
   // to be reported for separate operator-approved recovery.
-  DurableIpoProfile previous{};
-  if (decodeSlot(handle, static_cast<std::uint8_t>(1U - active), previous,
+  if (decodeSlot(handle, static_cast<std::uint8_t>(1U - active), result.profile, read_buffer_,
                  &result.stored_record_fingerprint) == IpoProfileCodecStatus::Ok) {
     result.status = IpoJournalStatus::RecoveredFromBackup;
-    result.profile = previous;
     result.stored = true;
     result.selected_backup = true;
     result.stored_fingerprint_valid = true;
@@ -141,7 +136,7 @@ IpoProfileNvsJournal::commitNeutralDraft(const NeutralClimateProfile& draft,
 
 IpoJournalStatus IpoProfileNvsJournal::commitRecord(const DurableIpoProfile& candidate,
                                                     std::uint32_t expected_generation) noexcept {
-  const IpoJournalReadResult current = load();
+  auto current = load();
   if (current.status != IpoJournalStatus::Ok && current.status != IpoJournalStatus::NotFound) {
     return current.status == IpoJournalStatus::StorageUnavailable
                ? IpoJournalStatus::StorageUnavailable
@@ -155,7 +150,7 @@ IpoJournalStatus IpoProfileNvsJournal::commitRecord(const DurableIpoProfile& can
     return IpoJournalStatus::GenerationConflict;
   }
 
-  EncodedIpoProfile bytes{};
+  auto& bytes = write_buffer_;
   if (encodeIpoProfile(candidate, bytes) != IpoProfileCodecStatus::Ok) {
     return IpoJournalStatus::InvalidCandidate;
   }
@@ -183,9 +178,9 @@ IpoJournalStatus IpoProfileNvsJournal::commitRecord(const DurableIpoProfile& can
     nvs_close(handle);
     return IpoJournalStatus::WriteFailed;
   }
-  DurableIpoProfile verified{};
-  if (!matchesEncoded(handle, next_slot, bytes) ||
-      decodeSlot(handle, next_slot, verified) != IpoProfileCodecStatus::Ok ||
+  auto& verified = current.profile;
+  if (!matchesEncoded(handle, next_slot, bytes, read_buffer_) ||
+      decodeSlot(handle, next_slot, verified, read_buffer_) != IpoProfileCodecStatus::Ok ||
       verified.generation != candidate.generation || verified.kind != candidate.kind) {
     nvs_close(handle);
     return IpoJournalStatus::ReadbackFailed;
@@ -213,7 +208,7 @@ IpoJournalStatus IpoProfileNvsJournal::commitRecord(const DurableIpoProfile& can
 
 IpoJournalStatus IpoProfileNvsJournal::rollbackTo(std::uint32_t expected_current_generation,
                                                   std::uint32_t previous_generation) noexcept {
-  const auto before = load();
+  auto before = load();
   if (before.status != IpoJournalStatus::Ok ||
       before.profile.generation != expected_current_generation ||
       previous_generation >= expected_current_generation) {
@@ -236,9 +231,9 @@ IpoJournalStatus IpoProfileNvsJournal::rollbackTo(std::uint32_t expected_current
     // torn transaction rather than a genuine NotFound state.
     result = nvs_erase_all(handle);
   } else {
-    DurableIpoProfile previous{};
+    auto& previous = before.profile;
     const std::uint8_t other = static_cast<std::uint8_t>(1U - selected);
-    if (decodeSlot(handle, other, previous) != IpoProfileCodecStatus::Ok ||
+    if (decodeSlot(handle, other, previous, read_buffer_) != IpoProfileCodecStatus::Ok ||
         previous.generation != previous_generation) {
       nvs_close(handle);
       return IpoJournalStatus::ReadbackFailed;

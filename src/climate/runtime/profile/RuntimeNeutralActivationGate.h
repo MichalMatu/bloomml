@@ -162,6 +162,13 @@ public:
     execution_.transport_available = true;
     execution_.output_ready = false;
   }
+  bool storedIdentityMatches(const DurableIpoProfile& candidate) const noexcept override {
+    return enabled_ && identity_store_.profileMatches(candidate, enrolled_shelly_);
+  }
+  bool sealStoredIdentity(const DurableIpoProfile& candidate) noexcept override {
+    return enabled_ && quiesced() && matchesNeutral(candidate) &&
+           identity_store_.sealProfile(candidate, enrolled_shelly_);
+  }
   void restoredAtBoot() noexcept override {
     boot_resume_required_ = true;
   }
@@ -388,19 +395,16 @@ public:
   bool matchesNeutral(const DurableIpoProfile& candidate) const noexcept override {
     if (quarantined_ || !equipment_.valid() || !owner_.valid())
       return false;
-    NeutralClimateProfile actual{};
-    actual.inventory = inputs_.inventory();
-    actual.schedule = candidate.schedule; // transaction verifies actual schedule separately
-    actual.temperature_enabled = schedule_.temperatureEnabled();
-    actual.humidity_enabled = schedule_.humidityEnabled();
-    DurableIpoProfile record{};
-    EncodedIpoProfile a{}, b{};
-    if (!makeNeutralDraftRecord(actual, candidate.generation, record) ||
-        encodeIpoProfile(record, a) != IpoProfileCodecStatus::Ok ||
-        encodeIpoProfile(candidate, b) != IpoProfileCodecStatus::Ok || a.size != b.size ||
-        std::memcmp(a.bytes.data(), b.bytes.data(), a.size) != 0)
+    // Compare the same ordered fields that the V3 canonical wire encodes.
+    // The transaction independently verifies the actual schedule.
+    const auto& actual = inputs_.inventory();
+    if (candidate.kind != IpoStoredProfileKind::NeutralDraft ||
+        validateIpoStoredRecord(candidate) != IpoProfileCodecStatus::Ok ||
+        candidate.neutral_temperature_enabled != schedule_.temperatureEnabled() ||
+        candidate.neutral_humidity_enabled != schedule_.humidityEnabled() ||
+        !sameNeutralInventory(actual, candidate.graph))
       return false;
-    const auto plan = ::growbox::ipo::buildOutputPlan(actual.inventory);
+    const auto plan = ::growbox::ipo::buildOutputPlan(actual);
     if (!plan.valid() || plan.count != equipment_.policy().count)
       return false;
     const auto& worker = shelly_.configuration();

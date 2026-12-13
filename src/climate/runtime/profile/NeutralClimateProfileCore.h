@@ -62,6 +62,38 @@ inline NeutralProfileStatus validateNeutralProfile(const ::growbox::ipo::Invento
   return plan.valid() ? NeutralProfileStatus::Ok : NeutralProfileStatus::UnsupportedEquipment;
 }
 
+// Ordered exact comparison of canonical inventory fields, not struct padding.
+inline bool sameNeutralInventory(const ::growbox::ipo::Inventory& a,
+                                 const ::growbox::ipo::Inventory& b) noexcept {
+  using namespace ::growbox::ipo;
+  if (validateInventory(a) != GraphStatus::Ok || validateInventory(b) != GraphStatus::Ok ||
+      a.device_count != b.device_count || a.signal_count != b.signal_count ||
+      a.actuator_count != b.actuator_count)
+    return false;
+  for (std::size_t i = 0; i < a.device_count; ++i) {
+    const auto& x = a.devices[i];
+    const auto& y = b.devices[i];
+    if (x.id != y.id || x.driver != y.driver || x.physical_locator != y.physical_locator ||
+        x.enabled != y.enabled)
+      return false;
+  }
+  for (std::size_t i = 0; i < a.signal_count; ++i) {
+    const auto& x = a.signals[i];
+    const auto& y = b.signals[i];
+    if (x.role != y.role || x.device_id != y.device_id || x.channel != y.channel ||
+        x.priority != y.priority)
+      return false;
+  }
+  for (std::size_t i = 0; i < a.actuator_count; ++i) {
+    const auto& x = a.actuators[i];
+    const auto& y = b.actuators[i];
+    if (x.id != y.id || x.device_id != y.device_id || x.channel != y.channel || x.role != y.role ||
+        x.safe_off != y.safe_off || x.min_on_ms != y.min_on_ms || x.min_off_ms != y.min_off_ms)
+      return false;
+  }
+  return true;
+}
+
 inline NeutralCompilation compileNeutralProfile(const NeutralClimateProfile& profile) noexcept {
   ::growbox::ipo::OutputPlan plan{};
   const auto status = validateNeutralProfile(profile.inventory, profile.schedule, plan);

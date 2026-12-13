@@ -45,6 +45,11 @@ IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* bytes, std::size_t by
                                                std::uint32_t target_generation,
                                                NeutralCompilation* neutral = nullptr) noexcept;
 
+// Same strict decoder with caller-owned result storage for the serialized runtime.
+void decodeIpoDeviceProfileJsonInto(const char* bytes, std::size_t byte_count,
+                                    std::uint32_t target_generation, IpoJsonDecodeResult& result,
+                                    NeutralCompilation* neutral = nullptr) noexcept;
+
 // Offline migration result deliberately has no storage/activation admission.
 struct NeutralJsonMigration {
   IpoJsonStatus json_status{IpoJsonStatus::InvalidJson};

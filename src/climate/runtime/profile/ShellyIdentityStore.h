@@ -1,4 +1,5 @@
 #pragma once
+#include "IpoShellyLocator.h"
 #include "climate/runtime/network/ShellyReadOnlyHttp.h"
 #include "climate/runtime/profile/IpoProfileWire.h"
 #include <nvs.h>
@@ -70,6 +71,55 @@ public:
     targets = candidate;
     return true;
   }
+  // Exact canonical profile bytes and selected identity pins. The existing
+  // serialized runtime owner is the only caller. Scratch lives in its static
+  // object (internal RAM for NVS), not nested control-stack frames.
+  static constexpr std::size_t kSealHeaderBytes = 4U;
+  static constexpr std::size_t kMaximumSealBytes =
+      kSealHeaderBytes + kMaximumProfileWireBytes + Wire{}.size();
+
+  bool profileMatches(const DurableIpoProfile& profile,
+                      const ShellyReadOnlyTargets& catalog) const noexcept {
+    Wire pins{};
+    bool needed{};
+    if (!projectPins(profile, catalog, pins, needed))
+      return false;
+    if (!needed)
+      return true;
+    return encodeIpoProfile(profile, encoded_) == IpoProfileCodecStatus::Ok &&
+           durablePinsMatch(profile, pins) && readSeal(profile.generation, pins);
+  }
+  bool sealProfile(const DurableIpoProfile& profile,
+                   const ShellyReadOnlyTargets& catalog) const noexcept {
+    Wire pins{};
+    bool needed{};
+    if (!projectPins(profile, catalog, pins, needed))
+      return false;
+    if (!needed)
+      return true;
+    if (encodeIpoProfile(profile, encoded_) != IpoProfileCodecStatus::Ok ||
+        !durablePinsMatch(profile, pins))
+      return false;
+    if (readSeal(profile.generation, pins))
+      return true;
+    // Write only the actual encoded length, not a padded maximum-size blob.
+    seal_buffer_[0] = 'P';
+    seal_buffer_[1] = 'S';
+    seal_buffer_[2] = static_cast<std::uint8_t>(encoded_.size);
+    seal_buffer_[3] = static_cast<std::uint8_t>(encoded_.size >> 8U);
+    std::memcpy(seal_buffer_.data() + kSealHeaderBytes, encoded_.bytes.data(), encoded_.size);
+    std::memcpy(seal_buffer_.data() + kSealHeaderBytes + encoded_.size, pins.data(), pins.size());
+    nvs_handle_t handle{};
+    if (nvs_open("gb_ipoident", NVS_READWRITE, &handle) != ESP_OK)
+      return false;
+    const auto written =
+        nvs_set_blob(handle, sealKey(profile.generation), seal_buffer_.data(), sealSize());
+    if (written == ESP_OK)
+      (void)nvs_commit(handle);
+    nvs_close(handle);
+    return readSeal(profile.generation, pins);
+  }
+
   Result load(ShellyReadOnlyTargets& targets) const noexcept {
     targets = {};
     nvs_handle_t handle{};
@@ -118,5 +168,75 @@ public:
       return Result::Unavailable;
     return Result::Indeterminate;
   }
+
+private:
+  static bool projectPins(const DurableIpoProfile& profile, const ShellyReadOnlyTargets& catalog,
+                          Wire& pins, bool& needed) noexcept {
+    pins = {};
+    needed = false;
+    if (profile.kind != IpoStoredProfileKind::NeutralDraft ||
+        validateIpoStoredRecord(profile) != IpoProfileCodecStatus::Ok)
+      return false;
+    const auto plan = ::growbox::ipo::buildOutputPlan(
+        static_cast<const ::growbox::ipo::Inventory&>(profile.graph));
+    if (!plan.valid())
+      return false;
+    ShellyReadOnlyTargets selected{};
+    for (std::size_t i = 0; i < plan.count; ++i) {
+      const auto& entry = plan.entries[i];
+      if (entry.driver != ::growbox::ipo::Driver::ShellySwitchMeter)
+        continue;
+      needed = true;
+      ::growbox::ipo::ShellyLocator locator{};
+      if (!catalog.valid() ||
+          !::growbox::ipo::decodeShellyLocator(entry.physical_locator, locator) ||
+          selected.count >= selected.locations.size())
+        return false;
+      const ShellyReadOnlyLocation* found = nullptr;
+      for (std::size_t j = 0; j < catalog.count; ++j) {
+        const auto& item = catalog.locations[j];
+        if (item.ipv4 == locator.ipv4 && item.channel.component == locator.component) {
+          if (found)
+            return false;
+          found = &item;
+        }
+      }
+      if (!found)
+        return false;
+      selected.locations[selected.count] = *found;
+      selected.locations[selected.count++].channel.actuator = false;
+    }
+    return !needed || encode(selected, pins);
+  }
+  static const char* sealKey(std::uint32_t generation) noexcept {
+    return generation % 2U ? "profile_odd" : "profile_even";
+  }
+  std::size_t sealSize() const noexcept {
+    return kSealHeaderBytes + encoded_.size + Wire{}.size();
+  }
+  bool readSeal(std::uint32_t generation, const Wire& pins) const noexcept {
+    nvs_handle_t handle{};
+    if (nvs_open("gb_ipoident", NVS_READONLY, &handle) != ESP_OK)
+      return false;
+    std::size_t size = seal_buffer_.size();
+    const auto status = nvs_get_blob(handle, sealKey(generation), seal_buffer_.data(), &size);
+    nvs_close(handle);
+    return status == ESP_OK && size == sealSize() && seal_buffer_[0] == 'P' &&
+           seal_buffer_[1] == 'S' && seal_buffer_[2] == static_cast<std::uint8_t>(encoded_.size) &&
+           seal_buffer_[3] == static_cast<std::uint8_t>(encoded_.size >> 8U) &&
+           std::memcmp(seal_buffer_.data() + kSealHeaderBytes, encoded_.bytes.data(),
+                       encoded_.size) == 0 &&
+           std::memcmp(seal_buffer_.data() + kSealHeaderBytes + encoded_.size, pins.data(),
+                       pins.size()) == 0;
+  }
+  bool durablePinsMatch(const DurableIpoProfile& profile, const Wire& expected) const noexcept {
+    ShellyReadOnlyTargets durable{};
+    Wire actual{};
+    bool needed{};
+    return load(durable) == Result::Ok && projectPins(profile, durable, actual, needed) && needed &&
+           actual == expected;
+  }
+  mutable EncodedIpoProfile encoded_{};
+  mutable std::array<std::uint8_t, kMaximumSealBytes> seal_buffer_{};
 };
 } // namespace growbox::app::climate_io::runtime::profile

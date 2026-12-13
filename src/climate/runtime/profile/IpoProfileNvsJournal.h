@@ -53,6 +53,8 @@ public:
                               std::uint32_t previous_generation) noexcept;
 
 private:
+  // Separate exact write/read buffers on the serialized journal owner.
+  EncodedIpoProfile read_buffer_{}, write_buffer_{};
   IpoJournalStatus commitRecord(const DurableIpoProfile& candidate,
                                 std::uint32_t expected_generation) noexcept;
 };

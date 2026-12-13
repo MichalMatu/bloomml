@@ -478,21 +478,22 @@ bool parseControl(const cJSON* root, RuntimeScheduleProfile& config) noexcept {
 }
 
 // Shared strict parser. Parsed drafts do not carry admission authority.
-IpoJsonDecodeResult parseIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,
-                                              std::uint32_t target_generation) noexcept {
-  IpoJsonDecodeResult result{};
+void parseIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,
+                               std::uint32_t target_generation,
+                               IpoJsonDecodeResult& result) noexcept {
+  result = {};
   result.status = IpoJsonStatus::InvalidLength;
   if (bytes == nullptr || byte_count == 0U || byte_count > kMaximumIpoProfileJsonBytes ||
       target_generation == 0U)
-    return result;
+    return;
   for (std::size_t i = 0; i < byte_count; ++i) {
     if (bytes[i] == '\0')
-      return result;
+      return;
   }
 
   if (!withinJsonResourceBudget(bytes, byte_count)) {
     result.status = IpoJsonStatus::ResourceLimit;
-    return result;
+    return;
   }
 
   const char* parse_end = nullptr;
@@ -506,17 +507,17 @@ IpoJsonDecodeResult parseIpoDeviceProfileJson(const char* bytes, std::size_t byt
   result.status = IpoJsonStatus::InvalidJson;
   if (root == nullptr || parse_end == nullptr || parse_end < bytes ||
       parse_end > bytes + byte_count)
-    return result;
+    return;
   for (const char* p = parse_end; p < bytes + byte_count; ++p) {
     if (*p != ' ' && *p != '\n' && *p != '\r' && *p != '\t')
-      return result;
+      return;
   }
   constexpr const char* root_fields[]{
       "kind",    "schema_version", "deployment_status", "profile_id", "board",  "devices",
       "signals", "actuators",      "processes",         "links",      "control"};
   result.status = IpoJsonStatus::InvalidFields;
   if (!exactObject(root, root_fields))
-    return result;
+    return;
 
   std::uint32_t version = 0U;
   result.status = IpoJsonStatus::UnsupportedSchema;
@@ -525,9 +526,9 @@ IpoJsonDecodeResult parseIpoDeviceProfileJson(const char* bytes, std::size_t byt
       !equals(stringItem(root, "deployment_status"), "draft_not_applied") ||
       !validIdentifier(stringItem(root, "profile_id")) ||
       !equals(stringItem(root, "board"), "crowpanel-esp32s3-2_9-n8r8"))
-    return result;
+    return;
 
-  DurableIpoProfile candidate{};
+  auto& candidate = result.profile;
   candidate.generation = target_generation;
   DecodeTables tables{};
   result.status = IpoJsonStatus::InvalidReference;
@@ -535,12 +536,12 @@ IpoJsonDecodeResult parseIpoDeviceProfileJson(const char* bytes, std::size_t byt
       !parseSignals(root, candidate.graph, tables) ||
       !parseActuators(root, candidate.graph, tables) ||
       !parseProcesses(root, candidate.graph, tables) ||
-      !parseLinks(root, candidate.graph, tables) || !parseControl(root, candidate.schedule))
-    return result;
-
-  result.profile = candidate;
+      !parseLinks(root, candidate.graph, tables) || !parseControl(root, candidate.schedule)) {
+    result.profile = {};
+    return;
+  }
   result.status = IpoJsonStatus::Ok;
-  return result;
+  return;
 }
 
 // Use the same typed draft and C2 compiler for offline preparation. The
@@ -555,14 +556,14 @@ NeutralCompilation compileParsedNeutral(DurableIpoProfile draft) noexcept {
 
 } // namespace
 
-IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,
-                                               std::uint32_t target_generation,
-                                               NeutralCompilation* neutral) noexcept {
+void decodeIpoDeviceProfileJsonInto(const char* bytes, std::size_t byte_count,
+                                    std::uint32_t target_generation, IpoJsonDecodeResult& result,
+                                    NeutralCompilation* neutral) noexcept {
   if (neutral)
     *neutral = {};
-  auto result = parseIpoDeviceProfileJson(bytes, byte_count, target_generation);
+  parseIpoDeviceProfileJson(bytes, byte_count, target_generation, result);
   if (result.status != IpoJsonStatus::Ok)
-    return result;
+    return;
   if (neutral)
     *neutral = compileParsedNeutral(result.profile);
   const auto admission = validateDurableIpoProfile(result.profile);
@@ -572,15 +573,24 @@ IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* bytes, std::size_t by
                         ? IpoJsonStatus::InvalidGraph
                         : IpoJsonStatus::UnsupportedBoard;
     result.profile = {};
-    return result;
+    return;
   }
   result.admitted = true; // storage candidate, not physical output authority
+  return;
+}
+
+IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,
+                                               std::uint32_t target_generation,
+                                               NeutralCompilation* neutral) noexcept {
+  IpoJsonDecodeResult result{};
+  decodeIpoDeviceProfileJsonInto(bytes, byte_count, target_generation, result, neutral);
   return result;
 }
 
 NeutralJsonMigration migrateLegacyIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,
                                                        std::uint32_t source_generation) noexcept {
-  auto draft = parseIpoDeviceProfileJson(bytes, byte_count, source_generation);
+  IpoJsonDecodeResult draft{};
+  parseIpoDeviceProfileJson(bytes, byte_count, source_generation, draft);
   if (draft.status != IpoJsonStatus::Ok)
     return {draft.status, {}};
   // Legacy JSON has no availability flags. Derive them from its declared

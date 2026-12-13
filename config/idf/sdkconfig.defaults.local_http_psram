@@ -8,3 +8,6 @@ CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
 
 # ESP-IDF coexistence guidance: keep Wi-Fi away from BLE controller/host core 0.
 CONFIG_ESP_WIFI_TASK_PINNED_TO_CORE_1=y
+
+# Serialized profile JSON / NVS owner: measured nested stack plus SDK margin.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=24576

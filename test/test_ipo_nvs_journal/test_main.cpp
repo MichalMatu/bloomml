@@ -537,6 +537,80 @@ void testPhysicalIdentityStore() {
   assert(store.save(a) == Result::Invalid);
 }
 
+void testPhysicalProfileSeal() {
+  using namespace growbox::ipo;
+  reset();
+  profile::ShellyIdentityStore store;
+  runtime::ShellyReadOnlyTargets pins{};
+  pins.count = 1U;
+  pins.locations[0] = {{192, 168, 1, 20}, {{2, 1, 2, 3, 4, 5}, 4, 2, false}};
+  assert(store.save(pins) == profile::ShellyIdentityStore::Result::Ok);
+  profile::NeutralClimateProfile draft{};
+  auto& inv = draft.inventory;
+  inv.device_count = inv.actuator_count = 1U;
+  inv.devices[0] = {1U, Driver::ShellySwitchMeter,
+                    encodeShellyLocator({pins.locations[0].ipv4, 2U}), true};
+  inv.actuators[0] = {2U, 1U, Channel::Switch, OutputRole::Heater, true, 0U, 0U};
+  profile::DurableIpoProfile first{}, second{};
+  assert(profile::makeNeutralDraftRecord(draft, 1U, first));
+  assert(validateGraph(first.graph) == GraphStatus::MissingCo2Safety);
+  assert(buildOutputPlan(static_cast<const Inventory&>(first.graph)).valid());
+  assert(!store.profileMatches(first, pins));
+  assert(!store.sealProfile(first, {}));
+  assert(store.sealProfile(first, pins));
+  assert(store.profileMatches(first, pins));
+  assert(profile::sameNeutralInventory(first.graph, first.graph));
+  auto changed_inventory = first.graph;
+  assert(changed_inventory.actuator_count > 0);
+  changed_inventory.actuators[0].min_on_ms += 1U;
+  assert(!profile::sameNeutralInventory(first.graph, changed_inventory));
+  changed_inventory = first.graph;
+  changed_inventory.devices[0].physical_locator ^= 1U;
+  assert(!profile::sameNeutralInventory(first.graph, changed_inventory));
+  profile::EncodedIpoProfile wire{};
+  assert(profile::encodeIpoProfile(first, wire) == profile::IpoProfileCodecStatus::Ok);
+  assert(persistent.at("gb_ipoident").at("profile_odd").size() ==
+         profile::ShellyIdentityStore::kSealHeaderBytes + wire.size +
+             profile::ShellyIdentityStore::Wire{}.size());
+  assert(persistent.at("gb_ipoident").at("profile_odd").size() <
+         profile::ShellyIdentityStore::kMaximumSealBytes);
+  const auto commits = commit_counter;
+  assert(store.sealProfile(first, pins) && commit_counter == commits);
+  draft.schedule.day.temperature_c += 1.0F;
+  assert(profile::makeNeutralDraftRecord(draft, 2U, second));
+  assert(!store.profileMatches(second, pins));
+  failCommit(1U, false);
+  assert(!store.sealProfile(second, pins));
+  reboot();
+  assert(store.profileMatches(first, pins) && !store.profileMatches(second, pins));
+  failCommit(1U, true);
+  assert(store.sealProfile(second, pins)); // ambiguous commit: exact durable readback
+  reboot();
+  fail_commit_number = 0U;
+  fail_after_persist = false;
+  assert(store.profileMatches(first, pins) && store.profileMatches(second, pins));
+  auto changed = pins;
+  changed.locations[0].channel.mac[5] = 9U;
+  assert(store.save(changed) == profile::ShellyIdentityStore::Result::Ok);
+  assert(!store.profileMatches(first, pins) && !store.profileMatches(first, changed));
+  assert(!store.profileMatches(second, changed));
+  // An explicit new Apply+Save may select the replacement. The old seal
+  // remains nonmatching; no automatic authorization follows the IP address.
+  auto replacement = second;
+  replacement.generation = 3U;
+  assert(store.sealProfile(replacement, changed));
+  assert(store.profileMatches(replacement, changed) && !store.profileMatches(second, changed));
+  assert(store.save(pins) == profile::ShellyIdentityStore::Result::Ok);
+  assert(store.profileMatches(second, pins) && !store.profileMatches(replacement, pins));
+  assert(store.save(changed) == profile::ShellyIdentityStore::Result::Ok);
+  corrupt("gb_ipoident", "profile_odd");
+  assert(!store.profileMatches(replacement, changed));
+  profile::NeutralClimateProfile empty{};
+  profile::DurableIpoProfile sensor{};
+  assert(profile::makeNeutralDraftRecord(empty, 3U, sensor));
+  assert(store.profileMatches(sensor, {}) && store.sealProfile(sensor, {}));
+}
+
 int main(int argc, char** argv) {
 #ifdef BLOOMML_P1_PRODUCT_INTEGRATION
   if (argc == 2) {
@@ -548,6 +622,7 @@ int main(int argc, char** argv) {
   (void)argv;
 #endif
   testPhysicalIdentityStore();
+  testPhysicalProfileSeal();
   testWifiWriteVerification();
   testInternetTimeStore();
   testLocalWifiStore();
