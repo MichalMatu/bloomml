@@ -26,6 +26,10 @@ struct OutputHistoryEntry {
   bool has_requested = false;
   float requested_level = 0.0F;
   output::OutputSource requested_source = output::OutputSource::None;
+  // Owner intent only: never a relay observation or a command grant.
+  enum class ControlMode : std::uint8_t { Unavailable, Locked, Auto, Manual };
+  ControlMode control_mode = ControlMode::Unavailable;
+  output::BinaryOutputState manual_requested = output::BinaryOutputState::Off;
   bool has_resolved = false;
   output::BinaryOutputState resolved_state = output::BinaryOutputState::Off;
 };

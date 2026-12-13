@@ -187,6 +187,15 @@ function validateOutputs(value: unknown): void {
     const id = e.endpoint_id
     requireValid(typeof id === "number" && uint(id, 65534) && !ids.has(id))
     ids.add(id)
+    if ("owner_mode" in e) {
+      const mode = record(e.owner_mode)
+      requireValid(
+        oneOf(mode.mode, "locked", "auto", "manual") &&
+          (mode.mode === "manual"
+            ? state(mode.manual_requested)
+            : mode.manual_requested === null)
+      )
+    }
     requireValid(e.resolved === null || state(e.resolved))
     if (e.requested !== null) {
       const r = record(e.requested)

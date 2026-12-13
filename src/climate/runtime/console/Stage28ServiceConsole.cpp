@@ -281,6 +281,9 @@ void Stage28ServiceConsole::printHelp() noexcept {
   writeText("  output lamp on|off               supervised manual lamp command\r\n");
   writeText("  output fan on|off                supervised manual fan command\r\n");
   writeText("  output humidifier on|off         supervised manual humidifier command\r\n");
+  writeText(
+      "  output <device> hold on|off      held supervisor intent; real admission required\r\n");
+  writeText("  output <device> auto|status      release hold / report owner intent\r\n");
   writeText("  rf <device> on|off               compatibility alias for output command\r\n");
   writeText("  rf raw <device> on|off           maintenance-only raw RF diagnostic TX\r\n");
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE

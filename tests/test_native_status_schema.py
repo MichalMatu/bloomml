@@ -203,3 +203,23 @@ def test_optional_goal_diagnostics_preserve_old_frames_and_reject_unknown_bits()
     VALIDATOR.validate(data)
     del decision["ml_goals"]["disabled"]
     assert not VALIDATOR.is_valid(data)
+
+
+def test_owner_mode_is_optional_and_not_physical_truth():
+    data = frame()
+    entry = {
+        "endpoint_id": 1,
+        "requested": None,
+        "resolved": None,
+        "attempt": None,
+        "last_successful_command": None,
+        "physical_observation": None,
+    }
+    data["outputs"] = {"captured_ms": 1000, "endpoints": [entry]}
+    VALIDATOR.validate(data)
+    for mode, requested in (("locked", None), ("auto", None), ("manual", "on"), ("manual", "off")):
+        entry["owner_mode"] = {"mode": mode, "manual_requested": requested}
+        VALIDATOR.validate(data)
+    for mode, requested in (("locked", "on"), ("auto", "off"), ("manual", None), ("unknown", None)):
+        entry["owner_mode"] = {"mode": mode, "manual_requested": requested}
+        assert not VALIDATOR.is_valid(data)

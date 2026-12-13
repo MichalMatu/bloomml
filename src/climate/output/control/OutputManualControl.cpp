@@ -158,8 +158,72 @@ bool OutputManualControl::returnToAuto(OutputEndpointRole role) noexcept {
     pending_intent_ = {};
     pending_ = false;
   }
+  // Every accepted owner mutation invalidates older compare-and-set commands.
+  nextSequence();
   // Release only this endpoint; next cycle selects current schedule/climate.
   return true;
+}
+
+OwnerOutputMode OutputManualControl::ownerMode(OutputEndpointRole role) const noexcept {
+  const auto* binding = valid_ ? findOutputPolicyRole(policy_, role) : nullptr;
+  return endpointMode(binding ? binding->endpoint : kInvalidOutputEndpoint);
+}
+
+OwnerOutputMode OutputManualControl::endpointMode(OutputEndpointId endpoint) const noexcept {
+  OwnerOutputMode result{};
+  result.revision = sequence_;
+  result.lifecycle_generation = lifecycle_.generation();
+  if (!valid_ || !isValidOutputEndpoint(endpoint) || !findOutputPolicyEndpoint(policy_, endpoint))
+    return result;
+  result.endpoint = endpoint;
+  result.valid = generationCurrent();
+  if (result.valid) {
+    for (const auto& ep : held_intent_.endpoints)
+      if (endpointIntentActive(ep) && ep.endpoint == result.endpoint) {
+        result.manual = true;
+        result.requested = ep.level > 0.0F ? BinaryOutputState::On : BinaryOutputState::Off;
+      }
+  }
+  return result;
+}
+
+OwnerOutputResult OutputManualControl::applyOwnerCommand(const OwnerOutputCommand& command,
+                                                         const OwnerOutputContext& live) noexcept {
+  reconcileGeneration();
+  const auto result = [&](OwnerOutputStatus status) {
+    return OwnerOutputResult{status, ownerMode(command.role)};
+  };
+  if (!live.output_admitted || !live.boot_id || !live.configuration_generation ||
+      !live.session_epoch)
+    return result(OwnerOutputStatus::NotAdmitted);
+  if (live.now_ms >= command.deadline_ms || command.deadline_ms - live.now_ms > 5000U)
+    return result(OwnerOutputStatus::Expired);
+  if (command.boot_id != live.boot_id ||
+      command.configuration_generation != live.configuration_generation ||
+      command.session_epoch != live.session_epoch ||
+      command.lifecycle_generation != lifecycle_.generation())
+    return result(OwnerOutputStatus::StaleContext);
+  if (!valid_)
+    return result(OwnerOutputStatus::InvalidConfiguration);
+  if (!generationCurrent())
+    return result(OwnerOutputStatus::ModeDenied);
+  if (command.expected_revision != sequence_)
+    return result(OwnerOutputStatus::StaleRevision);
+  const auto* binding = findOutputPolicyRole(policy_, command.role);
+  if (!binding || !isValidOutputEndpoint(command.endpoint) || binding->endpoint != command.endpoint)
+    return result(OwnerOutputStatus::BindingMismatch);
+  if (command.action == OwnerOutputAction::Auto)
+    return result(returnToAuto(command.role) ? OwnerOutputStatus::Accepted
+                                             : OwnerOutputStatus::ModeDenied);
+  if (command.action != OwnerOutputAction::ManualOff &&
+      command.action != OwnerOutputAction::ManualOn)
+    return result(OwnerOutputStatus::InvalidAction);
+  const auto state = command.action == OwnerOutputAction::ManualOn ? BinaryOutputState::On
+                                                                   : BinaryOutputState::Off;
+  const auto report = requestHeld(command.role, state, live.now_ms);
+  return result(report.status == OutputManualRequestStatus::Accepted
+                    ? OwnerOutputStatus::Accepted
+                    : OwnerOutputStatus::InvalidConfiguration);
 }
 
 bool OutputManualControl::consume(ManualIntent& intent) noexcept {

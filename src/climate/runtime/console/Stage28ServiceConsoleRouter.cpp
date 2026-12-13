@@ -9,6 +9,9 @@ ServiceConsoleCommandDomain serviceConsoleCommandDomain(ServiceConsoleCommandKin
   case ServiceConsoleCommandKind::Help:
     return ServiceConsoleCommandDomain::Builtin;
   case ServiceConsoleCommandKind::ManualOutput:
+  case ServiceConsoleCommandKind::ManualHold:
+  case ServiceConsoleCommandKind::ManualAuto:
+  case ServiceConsoleCommandKind::ManualStatus:
   case ServiceConsoleCommandKind::AutomationStatus:
   case ServiceConsoleCommandKind::AutomationEnable:
   case ServiceConsoleCommandKind::AutomationDisable:

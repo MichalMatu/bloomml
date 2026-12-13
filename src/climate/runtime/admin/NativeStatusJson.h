@@ -269,6 +269,22 @@ inline void writeEndpoint(StatusJsonWriter& w, const OutputHistoryEntry& e,
   w.raw(",");
   w.key("physical_observation");
   writePhysical(w, e, captured_ms);
+  using Mode = OutputHistoryEntry::ControlMode;
+  if (e.control_mode != Mode::Unavailable) {
+    const char* mode = e.control_mode == Mode::Locked   ? "locked"
+                       : e.control_mode == Mode::Auto   ? "auto"
+                       : e.control_mode == Mode::Manual ? "manual"
+                                                        : nullptr;
+    w.raw(",");
+    w.key("owner_mode");
+    w.raw("{");
+    w.key("mode");
+    w.token(mode);
+    w.raw(",");
+    w.key("manual_requested");
+    e.control_mode == Mode::Manual ? w.token(binaryName(e.manual_requested)) : w.null();
+    w.raw("}");
+  }
   w.raw("}");
 }
 

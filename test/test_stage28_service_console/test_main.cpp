@@ -1,7 +1,10 @@
+#include "climate/output/control/OutputManualControl.h"
 #include "climate/runtime/console/Stage28ServiceConsoleCommand.h"
+#include "climate/runtime/console/Stage28ServiceConsoleOutputCommands.h"
 #include "climate/runtime/console/Stage28ServiceConsoleRouter.h"
 #include <cassert>
 #include <cstring>
+#include <string>
 using namespace growbox::app::climate_io::runtime;
 namespace {
 void testReadOnlyMenuCommands() {
@@ -73,6 +76,68 @@ void testSupervisedManualOutputCommands() {
   assert(parseServiceConsoleCommand("output lamp maybe").kind ==
          ServiceConsoleCommandKind::Invalid);
 }
+class CaptureSink final : public ServiceConsoleTextSink {
+public:
+  void writeText(const char* text) noexcept override {
+    if (text)
+      value += text;
+  }
+  std::string value;
+};
+void testHeldHandlerAdmission() {
+  namespace o = growbox::app::output;
+  const auto config = o::makeSafeDefaultOutputPolicyConfig(1U, 2U, 3U);
+  o::OutputSupervisorLifecycle lifecycle(config);
+  o::OutputManualControl control(config, lifecycle);
+  bool real = false;
+  CaptureSink sink;
+  Stage28ServiceConsoleOutputCommands handler({&real, nullptr, &control, nullptr}, sink);
+  auto send = [&](const char* line) {
+    sink.value.clear();
+    assert(handler.handle(parseServiceConsoleCommand(line), 1000U));
+  };
+  lifecycle.apply(o::OutputLifecycleCommand::BeginArming);
+  lifecycle.apply(o::OutputLifecycleCommand::ArmingSucceeded);
+  send("output fan hold on");
+  assert(sink.value.find("accepted=0") != std::string::npos);
+  assert(!control.held(o::OutputEndpointRole::ExhaustFan));
+  real = true; // host-only fixture, no real transport or hardware.
+  send("output fan hold on");
+  assert(sink.value.find("accepted=1") != std::string::npos);
+  assert(sink.value.find("physical_state=unconfirmed") != std::string::npos);
+  assert(control.held(o::OutputEndpointRole::ExhaustFan));
+  send("output humidifier hold off");
+  assert(control.held(o::OutputEndpointRole::Humidifier));
+  send("output fan status");
+  assert(sink.value.find("mode=manual intent=on") != std::string::npos);
+  send("output fan auto");
+  assert(!control.held(o::OutputEndpointRole::ExhaustFan));
+  assert(control.held(o::OutputEndpointRole::Humidifier));
+  lifecycle.apply(o::OutputLifecycleCommand::EnterFault);
+  send("output fan hold on");
+  assert(sink.value.find("accepted=0") != std::string::npos);
+  assert(sink.value.find("mode=locked") != std::string::npos);
+  o::ManualIntent intent{};
+  assert(!control.consume(intent));
+}
+void testHeldOwnerCommands() {
+  auto c = parseServiceConsoleCommand("output fan hold on");
+  assert(c.kind == ServiceConsoleCommandKind::ManualHold &&
+         c.device == ServiceConsoleRfDevice::Fan && c.state == ServiceConsoleRfState::On);
+  c = parseServiceConsoleCommand("OUTPUT HUMIDIFIER HOLD OFF");
+  assert(c.kind == ServiceConsoleCommandKind::ManualHold &&
+         c.device == ServiceConsoleRfDevice::Humidifier && c.state == ServiceConsoleRfState::Off);
+  assert(parseServiceConsoleCommand("output lamp auto").kind ==
+         ServiceConsoleCommandKind::ManualAuto);
+  assert(parseServiceConsoleCommand("output fan status").kind ==
+         ServiceConsoleCommandKind::ManualStatus);
+  for (const char* invalid : {"output fan hold", "output fan hold auto", "output all auto",
+                              "output fan auto on", "rf fan auto"})
+    assert(parseServiceConsoleCommand(invalid).kind == ServiceConsoleCommandKind::Invalid);
+  for (auto kind : {ServiceConsoleCommandKind::ManualHold, ServiceConsoleCommandKind::ManualAuto,
+                    ServiceConsoleCommandKind::ManualStatus})
+    assert(serviceConsoleCommandDomain(kind) == ServiceConsoleCommandDomain::Output);
+}
 void testRfReceiveTimeoutBounds() {
   auto c = parseServiceConsoleCommand("rf rx");
   assert(c.kind == ServiceConsoleCommandKind::RfReceive && c.timeout_ms == 1000U);
@@ -139,6 +204,8 @@ int main() {
   testMaintenanceCommands();
   testSocketCommands();
   testSupervisedManualOutputCommands();
+  testHeldOwnerCommands();
+  testHeldHandlerAdmission();
   testRfReceiveTimeoutBounds();
   testRtcSetUnixCommand();
   testSdLogCommands();

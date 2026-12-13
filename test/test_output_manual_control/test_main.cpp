@@ -280,6 +280,86 @@ void testHeldManualSafetyAndAutoArbitration() {
   assert(!manual.consume(cycle.manual));
 }
 
+void testOwnerCommandContextAndReplay() {
+  using Status = output::OwnerOutputStatus;
+  using Action = output::OwnerOutputAction;
+  using Role = output::OutputEndpointRole;
+  using State = output::BinaryOutputState;
+  const auto config = policy();
+  auto lifecycle = automaticLifecycle(config);
+  output::OutputManualControl control(config, lifecycle);
+  output::OwnerOutputContext live{11U, 22U, 33U, 1000U, true};
+  auto fan = control.ownerMode(Role::ExhaustFan);
+  assert(fan.valid && !fan.manual && fan.endpoint == 1U);
+  output::OwnerOutputCommand on{11U,
+                                22U,
+                                33U,
+                                fan.lifecycle_generation,
+                                fan.revision,
+                                2000U,
+                                Role::ExhaustFan,
+                                1U,
+                                Action::ManualOn};
+  auto bad = on;
+  bad.endpoint = 2U;
+  assert(control.applyOwnerCommand(bad, live).status == Status::BindingMismatch);
+  bad = on;
+  bad.role = static_cast<Role>(255U);
+  assert(control.applyOwnerCommand(bad, live).status == Status::BindingMismatch);
+  bad = on;
+  bad.action = static_cast<Action>(255U);
+  assert(control.applyOwnerCommand(bad, live).status == Status::InvalidAction);
+  bad = on;
+  bad.deadline_ms = live.now_ms;
+  assert(control.applyOwnerCommand(bad, live).status == Status::Expired);
+  bad.deadline_ms = live.now_ms + 5001U;
+  assert(control.applyOwnerCommand(bad, live).status == Status::Expired);
+  bad = on;
+  ++bad.boot_id;
+  assert(control.applyOwnerCommand(bad, live).status == Status::StaleContext);
+  bad = on;
+  ++bad.configuration_generation;
+  assert(control.applyOwnerCommand(bad, live).status == Status::StaleContext);
+  bad = on;
+  ++bad.session_epoch;
+  assert(control.applyOwnerCommand(bad, live).status == Status::StaleContext);
+  auto denied = live;
+  denied.output_admitted = false;
+  assert(control.applyOwnerCommand(on, denied).status == Status::NotAdmitted);
+  denied = live;
+  denied.session_epoch = 0U;
+  assert(control.applyOwnerCommand(on, denied).status == Status::NotAdmitted);
+  output::ManualIntent intent{};
+  assert(!control.consume(intent));
+  assert(control.ownerMode(Role::ExhaustFan).revision == fan.revision);
+  const auto accepted = control.applyOwnerCommand(on, live);
+  assert(accepted.status == Status::Accepted && accepted.mode.manual);
+  assert(accepted.mode.requested == State::On && accepted.mode.revision > fan.revision);
+  assert(control.endpointMode(1U).manual && control.endpointMode(1U).requested == State::On);
+  assert(!control.endpointMode(3U).manual);
+  assert(!control.endpointMode(999U).valid);
+  assert(control.consume(intent) && intent.endpoints[0].endpoint == 1U);
+  assert(control.applyOwnerCommand(on, live).status == Status::StaleRevision);
+  auto release = on;
+  release.action = Action::Auto;
+  release.expected_revision = accepted.mode.revision;
+  const auto released = control.applyOwnerCommand(release, live);
+  assert(released.status == Status::Accepted && !released.mode.manual);
+  assert(released.mode.revision > accepted.mode.revision);
+  assert(!control.consume(intent));
+  assert(control.applyOwnerCommand(on, live).status == Status::StaleRevision);
+  auto old = on;
+  old.expected_revision = released.mode.revision;
+  lifecycle.apply(output::OutputLifecycleCommand::EnterFault);
+  assert(control.applyOwnerCommand(old, live).status == Status::StaleContext);
+  old.lifecycle_generation = lifecycle.generation();
+  assert(control.applyOwnerCommand(old, live).status == Status::ModeDenied);
+  lifecycle.apply(output::OutputLifecycleCommand::BeginRecovery);
+  lifecycle.apply(output::OutputLifecycleCommand::RecoverySucceeded);
+  assert(control.applyOwnerCommand(old, live).status == Status::StaleContext);
+  assert(!control.consume(intent));
+}
+
 } // namespace
 
 int main() {
@@ -292,5 +372,6 @@ int main() {
   testHeldAndPendingCannotSurviveLifecycleGeneration();
   testAutoReleaseAndHeldRequestDiscardSupersededOneShot();
   testHeldManualSafetyAndAutoArbitration();
+  testOwnerCommandContextAndReplay();
   return 0;
 }

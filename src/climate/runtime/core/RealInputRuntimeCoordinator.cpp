@@ -260,6 +260,21 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
                            services_.outputs.execution_status.transport_available,
                            services_.outputs.execution_status.output_ready};
     evidence.outputs = admin::captureOutputHistory(services_.outputs.state_store, now_ms);
+    // Observe the existing owner after lifecycle and execution, without
+    // publishing a command grant or inferring mode from the resolver source.
+    for (std::size_t i = 0; i < evidence.outputs.count; ++i) {
+      auto& entry = evidence.outputs.entries[i];
+      using Mode = admin::OutputHistoryEntry::ControlMode;
+      const auto mode = services_.outputs.manual_control.endpointMode(entry.endpoint);
+      if (mode.endpoint != entry.endpoint)
+        continue;
+      entry.control_mode =
+          mode.valid && evidence.supervisor.output_ready && evidence.supervisor.transport_available
+              ? (mode.manual ? Mode::Manual : Mode::Auto)
+              : Mode::Locked;
+      if (entry.control_mode == Mode::Manual)
+        entry.manual_requested = mode.requested;
+    }
     // Failed or latched cycles may retain an earlier resolution. Keep their
     // command history but do not label it as a new requested/resolved state.
     if (loop_result.command_applied &&

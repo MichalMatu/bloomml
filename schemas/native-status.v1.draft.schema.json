@@ -926,6 +926,18 @@
           "minimum": 0,
           "maximum": 65534
         },
+        "owner_mode": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "manual_requested"],
+          "properties": {
+            "mode": {"enum": ["locked", "auto", "manual"]},
+            "manual_requested": {"enum": [null, "off", "on"]}
+          },
+          "if": {"properties": {"mode": {"const": "manual"}}},
+          "then": {"properties": {"manual_requested": {"enum": ["off", "on"]}}},
+          "else": {"properties": {"manual_requested": {"type": "null"}}}
+        },
         "requested": {
           "anyOf": [
             {

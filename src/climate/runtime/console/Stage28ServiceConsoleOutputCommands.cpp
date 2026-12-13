@@ -61,6 +61,11 @@ bool Stage28ServiceConsoleOutputCommands::handle(const ServiceConsoleCommand& co
   case ServiceConsoleCommandKind::ManualOutput:
     handleManualOutput(command, now_ms);
     return true;
+  case ServiceConsoleCommandKind::ManualHold:
+  case ServiceConsoleCommandKind::ManualAuto:
+  case ServiceConsoleCommandKind::ManualStatus:
+    handleHeldMode(command, now_ms);
+    return true;
   case ServiceConsoleCommandKind::AutomationStatus:
     printAutomationStatus();
     return true;
@@ -179,6 +184,41 @@ void Stage28ServiceConsoleOutputCommands::handleMaintenanceRaw(const ServiceCons
                        serviceConsoleRfDeviceName(command.device),
                        serviceConsoleRfStateName(command.state), accepted,
                        supervisorModeName(config_.maintenance_control->mode()));
+}
+
+void Stage28ServiceConsoleOutputCommands::handleHeldMode(const ServiceConsoleCommand& command,
+                                                         std::uint64_t now_ms) noexcept {
+  using namespace ::growbox::app::output;
+  auto* control = config_.manual_control;
+  const auto role = socketRole(command.device);
+  if (!control) {
+    sink_.writeText("manual_mode unavailable\r\n");
+    return;
+  }
+  bool accepted = false;
+  // Existing serialized physical UART owner only. Never grant physical
+  // admission or change lifecycle here.
+  if (command.kind == ServiceConsoleCommandKind::ManualStatus) {
+    accepted = control->ownerMode(role).valid;
+  } else if (realOutputsActive()) {
+    if (command.kind == ServiceConsoleCommandKind::ManualAuto)
+      accepted = control->returnToAuto(role);
+    else if (command.kind == ServiceConsoleCommandKind::ManualHold) {
+      const auto state = command.state == ServiceConsoleRfState::On ? BinaryOutputState::On
+                                                                    : BinaryOutputState::Off;
+      accepted =
+          control->requestHeld(role, state, now_ms).status == OutputManualRequestStatus::Accepted;
+    }
+  }
+  const auto mode = control->ownerMode(role);
+  sink_.writeFormatted(
+      "manual_mode device=%s accepted=%d valid=%d mode=%s intent=%s "
+      "revision=%llu lifecycle=%llu outputs=%s physical_state=unconfirmed\r\n",
+      serviceConsoleRfDeviceName(command.device), accepted, mode.valid,
+      mode.valid ? (mode.manual ? "manual" : "auto") : "locked",
+      mode.valid && mode.manual ? (mode.requested == BinaryOutputState::On ? "on" : "off") : "none",
+      static_cast<unsigned long long>(mode.revision),
+      static_cast<unsigned long long>(mode.lifecycle_generation), outputModeName());
 }
 
 void Stage28ServiceConsoleOutputCommands::handleManualOutput(const ServiceConsoleCommand& command,

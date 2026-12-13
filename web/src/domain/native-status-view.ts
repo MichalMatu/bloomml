@@ -9,6 +9,10 @@ type Measurement = {
 type SwitchState = "off" | "on"
 type Endpoint = {
   endpoint_id: number
+  owner_mode?: {
+    mode: "locked" | "auto" | "manual"
+    manual_requested: SwitchState | null
+  }
   requested: { level: number; source: string } | null
   resolved: SwitchState | null
   attempt: {
@@ -345,6 +349,14 @@ function endpointSection(endpoint: Endpoint): StatusSection {
           ? (request.level * 100).toFixed(0) + "% · " + request.source
           : unavailable
       ),
+      ...(endpoint.owner_mode
+        ? [
+            row("Control mode", endpoint.owner_mode.mode.toUpperCase()),
+            ...(endpoint.owner_mode.mode === "manual"
+              ? [row("Manual intent", stateLabel(endpoint.owner_mode.manual_requested))]
+              : []),
+          ]
+        : []),
       row("Resolution", stateLabel(endpoint.resolved)),
       row(
         "Execution attempt",

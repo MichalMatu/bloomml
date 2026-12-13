@@ -613,6 +613,16 @@ add_executable(
   "${PROJECT_ROOT}/test/test_stage28_service_console/test_main.cpp"
   "${PROJECT_ROOT}/src/climate/runtime/console/Stage28ServiceConsoleCommand.cpp"
   "${PROJECT_ROOT}/src/climate/runtime/console/Stage28ServiceConsoleRouter.cpp"
+  "${PROJECT_ROOT}/src/climate/runtime/console/Stage28ServiceConsoleOutputCommands.cpp"
+  "${PROJECT_ROOT}/src/climate/runtime/console/ServiceConsoleTextSink.cpp"
+  "${PROJECT_ROOT}/src/climate/output/control/OutputManualControl.cpp"
+  "${PROJECT_ROOT}/src/climate/output/control/OutputAutomationControl.cpp"
+  "${PROJECT_ROOT}/src/climate/output/control/OutputMaintenanceControl.cpp"
+  "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputLifecycleExecutor.cpp"
+  "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputSupervisorLifecycle.cpp"
+  "${PROJECT_ROOT}/src/climate/output/policy/OutputPolicyConfig.cpp"
+  "${PROJECT_ROOT}/src/climate/output/OutputStateStore.cpp"
+  "${PROJECT_ROOT}/src/climate/output/policy/BinaryActuatorPolicy.cpp"
 )
 target_include_directories(stage28_service_console_tests PRIVATE "${PROJECT_ROOT}/src")
 target_compile_features(stage28_service_console_tests PRIVATE cxx_std_17)

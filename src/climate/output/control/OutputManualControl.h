@@ -26,6 +26,56 @@ struct OutputManualRequestReport {
   std::uint64_t sequence = 0U;
 };
 
+// Typed command from the future authenticated owner ingress. The live context
+// is supplied independently by the serialized runtime owner, never by the wire.
+enum class OwnerOutputAction : std::uint8_t { Auto, ManualOff, ManualOn };
+enum class OwnerOutputStatus : std::uint8_t {
+  Accepted,
+  NotAdmitted,
+  Expired,
+  StaleContext,
+  StaleRevision,
+  BindingMismatch,
+  InvalidAction,
+  ModeDenied,
+  InvalidConfiguration
+};
+
+struct OwnerOutputCommand {
+  std::uint64_t boot_id{};
+  std::uint64_t configuration_generation{};
+  std::uint64_t session_epoch{};
+  std::uint64_t lifecycle_generation{};
+  std::uint64_t expected_revision{};
+  std::uint64_t deadline_ms{};
+  OutputEndpointRole role = OutputEndpointRole::ExhaustFan;
+  OutputEndpointId endpoint = kInvalidOutputEndpoint;
+  OwnerOutputAction action = OwnerOutputAction::Auto;
+};
+
+struct OwnerOutputContext {
+  std::uint64_t boot_id{};
+  std::uint64_t configuration_generation{};
+  std::uint64_t session_epoch{};
+  std::uint64_t now_ms{};
+  // Set only by the actual owner after independent hardware/role admission.
+  bool output_admitted{};
+};
+
+struct OwnerOutputMode {
+  bool valid{};
+  bool manual{};
+  BinaryOutputState requested = BinaryOutputState::Off;
+  OutputEndpointId endpoint = kInvalidOutputEndpoint;
+  std::uint64_t lifecycle_generation{};
+  std::uint64_t revision{};
+};
+
+struct OwnerOutputResult {
+  OwnerOutputStatus status = OwnerOutputStatus::NotAdmitted;
+  OwnerOutputMode mode{};
+};
+
 class OutputManualControl final {
 public:
   OutputManualControl(const OutputPolicyConfig& policy,
@@ -51,6 +101,12 @@ public:
   bool returnToAuto(OutputEndpointRole role) noexcept;
   bool held(OutputEndpointRole role) const noexcept;
   bool consume(ManualIntent& intent) noexcept;
+  // Same serialized owner as requestHeld/consume. No transport execution,
+  // authentication, NVS writes or safety-policy override in this boundary.
+  OwnerOutputMode ownerMode(OutputEndpointRole role) const noexcept;
+  OwnerOutputMode endpointMode(OutputEndpointId endpoint) const noexcept;
+  OwnerOutputResult applyOwnerCommand(const OwnerOutputCommand& command,
+                                      const OwnerOutputContext& live) noexcept;
 
 private:
   static bool validState(BinaryOutputState state) noexcept;

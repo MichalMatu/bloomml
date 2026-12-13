@@ -41,6 +41,7 @@ void testFullyPopulated(bool print) {
   for (std::size_t i = 0; i < e.outputs.count; ++i) {
     auto& endpoint = e.outputs.entries[i];
     endpoint.endpoint = static_cast<output::OutputEndpointId>(65534U - i);
+    endpoint.control_mode = OutputHistoryEntry::ControlMode::Locked;
     endpoint.has_requested = true;
     endpoint.requested_level = level;
     endpoint.requested_source = output::OutputSource::Maintenance;
@@ -116,6 +117,22 @@ int main(int argc, char** argv) {
   check(encodeNativeStatus(snapshot, buffer, size) == 0U && buffer[0] == '\0');
   check(encodeNativeStatus(snapshot, buffer, size + 1U) == size);
   check(std::strstr(buffer, "\"local_clock\"") == nullptr);
+  e.outputs.entries[0].control_mode = OutputHistoryEntry::ControlMode::Locked;
+  check(encodeNativeStatus(snapshot, buffer, sizeof(buffer)) > 0U);
+  check(std::strstr(buffer, R"("owner_mode":{"mode":"locked","manual_requested":null})") !=
+        nullptr);
+  e.supervisor = {true, output::SupervisorMode::Automatic, true, true};
+  e.outputs.entries[0].control_mode = OutputHistoryEntry::ControlMode::Manual;
+  e.outputs.entries[0].manual_requested = output::BinaryOutputState::On;
+  e.outputs.entries[1].control_mode = OutputHistoryEntry::ControlMode::Auto;
+  check(encodeNativeStatus(snapshot, buffer, sizeof(buffer)) > 0U);
+  check(std::strstr(buffer, R"("owner_mode":{"mode":"manual","manual_requested":"on"})") !=
+        nullptr);
+  check(std::strstr(buffer, R"("owner_mode":{"mode":"auto","manual_requested":null})") != nullptr);
+  check(std::strstr(buffer, R"("physical_observation":null)") != nullptr);
+  e.supervisor = {true, output::SupervisorMode::BootLocked, false, false};
+  e.outputs.entries[0].control_mode = OutputHistoryEntry::ControlMode::Locked;
+  e.outputs.entries[1].control_mode = OutputHistoryEntry::ControlMode::Locked;
   e.local_clock_visible = true;
   e.rtc = {true, 1796588733U};
   e.last_ntp_sync_unix_s = 1796588730U;

@@ -38,6 +38,7 @@ private:
   void handleIdentify(const ServiceConsoleCommand& command, std::uint64_t now_ms) noexcept;
   void handleMaintenanceRaw(const ServiceConsoleCommand& command, std::uint64_t now_ms) noexcept;
   void handleManualOutput(const ServiceConsoleCommand& command, std::uint64_t now_ms) noexcept;
+  void handleHeldMode(const ServiceConsoleCommand& command, std::uint64_t now_ms) noexcept;
 
   Config config_{};
   ServiceConsoleTextSink& sink_;
