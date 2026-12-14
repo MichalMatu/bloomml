@@ -251,15 +251,15 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
         o.lifecycle.mode() == output::SupervisorMode::Automatic && !o.lifecycle_executor.active() &&
         !o.automation_control.transitionActive() && !o.maintenance_control.transitionActive();
     const auto qualified = [&](output::OutputEndpointId endpoint,
-                               output::OwnerOutputAction action) noexcept {
+                               output::OwnerOutputAction) noexcept {
       const auto* route = o.equipment->route(endpoint);
       if (!route || !o.state_store.find(endpoint) || !o.admission->permits(endpoint, now_ms))
         return false;
       if (route->driver == ::growbox::ipo::Driver::ShellySwitchMeter)
+        // Admit the authenticated intent for the bound endpoint. The existing
+        // supervisor dispatcher owns fresh evidence and exclusive RPC admission.
         return o.normal_async && o.normal_async->handles(endpoint) &&
-               o.normal_async->admitsSupervisor(endpoint) &&
-               (action == output::OwnerOutputAction::ManualOff ||
-                o.normal_async->hasFreshEvidence(endpoint, now_ms));
+               o.normal_async->admitsSupervisor(endpoint);
       return route->driver == ::growbox::ipo::Driver::Rf433BinarySocket &&
              (!o.normal_async || !o.normal_async->handles(endpoint));
     };

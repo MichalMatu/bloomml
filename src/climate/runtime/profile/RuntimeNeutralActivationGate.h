@@ -270,7 +270,7 @@ public:
                      (equipment_.route(endpoint.endpoint) &&
                       (equipment_.route(endpoint.endpoint)->driver ==
                            ::growbox::ipo::Driver::Rf433BinarySocket ||
-                       shelly_.transport().hasFreshEvidence(endpoint.endpoint, now)));
+                       shelly_.transport().admitsSupervisor(endpoint.endpoint)));
     }
     return result;
   }
