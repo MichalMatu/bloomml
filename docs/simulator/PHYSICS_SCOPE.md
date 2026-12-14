@@ -1,4 +1,4 @@
-# Physics scope (draft — fill after SOURCES)
+# Physics scope — research reference (historical draft, not a current work order)
 
 This file will define **what the training simulator is allowed to model** and what it deliberately
 approximates. Do not put new ML features here — only dynamics behind existing contract slots.

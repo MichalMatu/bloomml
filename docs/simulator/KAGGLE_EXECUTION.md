@@ -1,6 +1,6 @@
 # BloomML — Kaggle 2×Tesla T4 / Mac Local Agent
 
-**Active purpose (2026-12-11):** offline compute for [ML-first contract](../ML_FIRST_CONTRACT.md), C3 of [roadmap](../PROJECT_ROADMAP.md). Prior MPC plan historical. Dual-T4 physics verified historically; fresh access, quota and assigned accelerators require verification. No cloud runtime dependency.
+**Purpose:** offline compute on demand for a specific question in [ML-first contract](../ML_FIRST_CONTRACT.md) and [single roadmap](../PROJECT_ROADMAP.md). Prior C3/MPC experiments are historical; no automatic continuation. Dual-T4 physics verified historically; fresh access, quota and assigned accelerators require verification. No cloud runtime dependency.
 
 ## Istniejące połączenie (R4 — historyczny, nie MPC)
 

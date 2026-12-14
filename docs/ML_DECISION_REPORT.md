@@ -106,9 +106,9 @@ Revealed/burned seeds must not be reused as untouched final seeds:
 
 Stage-14 A/B reserved test metrics remain uninspected.
 
-## Frozen next direction
+## Historical proposed direction (superseded by current product roadmap)
 
-Do not start another broad training sweep from the same synthetic assumptions. The next product stages are:
+Do not start another broad training sweep from the same synthetic assumptions. The following were the proposed stages at that date, not current assignments. Current scope: [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md).
 
 1. runtime policy modes: `Rule`, `MlShadow`, gated `MlActive`;
 2. shadow diagnostics while Rule remains authoritative;

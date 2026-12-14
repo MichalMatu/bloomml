@@ -1,8 +1,8 @@
 # N8R8 memory audit — 2026-12-05
 
 For the ML-first target use [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md)
-and [technical audit](AUDIT_STATUS.md). Measurements below are historical
-exact-build observations, not the current free-RAM guarantee. Actual ML and
+and [technical audit](AUDIT_STATUS.md). Measurements and unfinished optimization proposals below are historical
+exact-build observations, not current instructions or a free-RAM guarantee. Revisit only demonstrated resource issues in the integrated target. Actual ML and
 learning benchmark must include all concurrent services and respect existing
 internal-memory targets. No speculative SDK/stack migration.
 

@@ -1,6 +1,6 @@
 # Control dependencies catalog (living document)
 
-**Purpose:** slowly collect *what interacts with what* so growbox behavior stays sensible.
+**Scope:** historical v4 research dependency catalog, not the production model or a gradual product design plan. The complete production coupled target is [ML_FIRST_CONTRACT.md](../ML_FIRST_CONTRACT.md); use these physical examples only where relevant, with actual evidence.
 This is **not** a list of thousands of `if` rules. It feeds three different mechanisms.
 
 | Layer | What it is | Scales how? | Where in code |

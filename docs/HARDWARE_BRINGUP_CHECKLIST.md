@@ -1,6 +1,6 @@
 # Hardware Bring-up Checklist
 
-Status: historical bring-up reference. Current debugging state is tracked in `docs/CURRENT_STATUS.md`.
+Status: historical bring-up reference, not a mandatory ordered product phase. Current state and applicable hardware scope are in [CURRENT_STATUS.md](CURRENT_STATUS.md), [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) and [AGENTS.md](../AGENTS.md).
 
 Passing software checks is software evidence only; it is not hardware validation.
 

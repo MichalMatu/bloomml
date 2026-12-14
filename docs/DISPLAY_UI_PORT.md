@@ -1,8 +1,8 @@
 # Display UI / Clay port contract
 
-Status: active. Phases 0-6 are implementation milestones. Phase 7 has autonomous exact-SHA hardware evidence, but final stabilization is OPEN for physical buttons and SCD41-with-device-present.
+Status: technical display reference. Phases 0-6 are historical implementation milestones; Phase 7 has scoped hardware evidence, not current live state. Any outstanding display/SCD41 qualification is evaluated only if affected by current work.
 
-Qualification note: historical `DONE` labels below describe implementation/build milestones. They do not override current physical evidence. Until the stabilization handoff is closed, treat the five-key input path as physically unqualified and do not expand menu/settings behavior.
+Qualification note: historical `DONE` labels below describe implementation/build milestones. They do not override current physical evidence. The five-key path was not fully physically qualified in that evidence. Do not expand display behavior without need or claim unverified qualification.
 
 Documentation re-audit baseline: `bloomml@6d083e5b00a29b20a8a9bb6f2bb83a395634aff5`.
 Donor snapshot: `esp32s3_LiteGraph@5b8c758c365547ddeaab65bbe9f849bdd071695d` under `vendor/litegraph_epd_port/`.
@@ -343,14 +343,6 @@ Use the smallest gate first:
 5. GitHub CI;
 6. physical board qualification only for hardware claims.
 
-## Starting a future session
+## Use in current work
 
-Before implementation:
-
-1. read `../AGENTS.md`, `README.md`, `CURRENT_STATUS.md`, `ARCHITECTURE.md`, this file and `vendor/litegraph_epd_port/README.md`;
-2. fetch fresh `main` and verify Local Agent is idle before direct writes;
-3. confirm the vendor source pins have not drifted;
-4. continue from the first incomplete qualification item above; currently the remaining manual Phase 7 checks;
-5. preserve the shared `growbox_display_model` boundary and existing `DisplayNavigation` ownership;
-6. preserve the backend-owned single framebuffer, async transaction and C++17/C++20 boundary;
-7. do not reopen SSD1680 pin mapping, rotation, async ownership or SCD41 recovery without new evidence.
+Follow [current roadmap](PROJECT_ROADMAP.md) and [status](CURRENT_STATUS.md); revisit display-specific checks only if affected. Preserve single framebuffer, backend/worker/navigation ownership, donor pins and C++ boundary. [Historical resume details](https://github.com/MichalMatu/bloomml/blob/05c34a70de20059252f6f67c009ee6a8582d90a5/docs/DISPLAY_UI_PORT.md).
