@@ -16,7 +16,6 @@ import {
 } from "@/domain/ipo-output-settings"
 import type { OutputSettings } from "@/domain/ipo-output-settings"
 import { addDraftProcessLink } from "@/domain/ipo-process-view"
-import { editProcessInput } from "@/domain/ipo-process-inputs"
 import { patchDraftTarget } from "@/domain/ipo-control-draft"
 import { applyInputSettings, draftInputDevices } from "@/domain/ipo-input-settings"
 import type { InputSettings } from "@/domain/ipo-input-settings"
@@ -267,18 +266,6 @@ export function useIpoEditor(showResearchLinks: boolean) {
           (effect) => EFFECT_ROLE[effect] === linkActuator.role
         )
       : undefined
-  function changeProcessInput(
-    process: Process,
-    role: SignalRole,
-    priority: number,
-    selected: string
-  ): boolean {
-    const next = editProcessInput(profile, process, role, priority, selected)
-    if (!next) return false
-    setProfile(next)
-    setMessage(null)
-    return true
-  }
   function linkProcessOutput(processId: string, outputId: string): boolean {
     const next = addDraftProcessLink(profile, processId, outputId)
     if (!next) {
@@ -469,7 +456,6 @@ export function useIpoEditor(showResearchLinks: boolean) {
     removeProcess,
     candidateEffect,
     linkProcessOutput,
-    changeProcessInput,
     addLink,
     removeLink,
     changeProfileId,
