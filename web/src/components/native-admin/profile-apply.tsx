@@ -113,6 +113,35 @@ export function ProfileApply({
             return
           }
         }
+        // Warm the existing observation path before one authenticated Apply.
+        // This is read-only orchestration, not a second admission authority.
+        async function waitForOff(locators: string[], timeout: number) {
+          if (!locators.length) return true
+          const deadline = performance.now() + timeout
+          while (performance.now() < deadline) {
+            const status = await owner.request("status")
+            setReply(status)
+            const meters = await readShellyMeters(
+              AbortSignal.timeout(4000),
+              locators.join(",")
+            ).catch(() => [])
+            if (
+              status.runtime_quiesced &&
+              locators.every((locator) =>
+                meters.some(
+                  (section) =>
+                    section.shellyLocator === locator &&
+                    section.rows.some(
+                      (row) => row.label === "Relay" && row.value === "OFF"
+                    )
+                )
+              )
+            )
+              return true
+            await new Promise((resolve) => setTimeout(resolve, 750))
+          }
+          return false
+        }
         for (const pin of pins) {
           const record = shellyIdentityRecord(
             pin.locator,
@@ -125,28 +154,7 @@ export function ProfileApply({
             setMessage("Shelly identity or binding rejected.")
             return
           }
-          const deadline = performance.now() + 30000
-          let ready = false
-          while (performance.now() < deadline) {
-            const status = await owner.request("status")
-            setReply(status)
-            const meters = await readShellyMeters(
-              AbortSignal.timeout(4000),
-              pin.locator
-            )
-            ready =
-              status.runtime_quiesced &&
-              meters.some(
-                (section) =>
-                  section.shellyLocator === pin.locator &&
-                  section.rows.some(
-                    (row) => row.label === "Relay" && row.value === "OFF"
-                  )
-              )
-            if (ready) break
-            await new Promise((resolve) => setTimeout(resolve, 750))
-          }
-          if (!ready) {
+          if (!(await waitForOff([pin.locator], 30000))) {
             setMessage("New Shelly identity or OFF readback not confirmed.")
             return
           }
@@ -156,10 +164,31 @@ export function ProfileApply({
             return
           }
         }
+        if (op === "apply") {
+          const selected = profile.devices
+            .filter(
+              (device) =>
+                device.enabled &&
+                device.driver === "shelly.switch_meter" &&
+                profile.actuators.some((a) => a.device_id === device.id)
+            )
+            .map((device) => device.locator)
+          if (selected.length) {
+            setMessage("Preparing outputs for Apply…")
+            // Give already-enrolled channels time to obtain real readback.
+            // A presentation timeout must not veto an authoritative Apply.
+            // The firmware still decides once; never retry an ambiguous write.
+            await waitForOff(selected, 15000)
+          }
+        }
         const result = await owner.request("apply", "", preview.preview)
         setReply(result)
         if (result.result !== 13 || !result.active.neutral_ram) {
-          setMessage("Apply rejected or rolled back (" + result.failure + ")")
+          setMessage(
+            "Apply rejected or rolled back (" +
+              (result.failure || result.result) +
+              ")"
+          )
           return
         }
         setMessage("Configuration applied · RAM")
