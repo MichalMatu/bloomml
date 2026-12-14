@@ -141,7 +141,7 @@ void testOwnerProfileProof() {
     append(grant.service, 8);
     append(grant.epoch, 8);
     append(counter, 8);
-    append(1000U, 8);
+    append(now.now_ms + 990U, 8);
     append(0U, 4);
     append(0U, 4);
     append(static_cast<unsigned>(op), 1);
@@ -169,16 +169,34 @@ void testOwnerProfileProof() {
     response.status = IpoAdminStatus::Handled;
     return response;
   };
-  assert(service.serviceProfile(handle));
+  assert(service.profileWorkPending());
+  assert(!service.serviceProfile(handle, false) && count == 0);
+  assert(service.profileWorkPending());
+  assert(service.serviceProfile(handle, true));
   assert(!service.serviceProfile(handle) && count == 1);
   IpoAdminResponse response{};
   assert(service.collectProfile(7U, response) == OwnerOutputCollect::Ready);
   assert(response.status == IpoAdminStatus::Handled);
+  assert(!service.profileWorkPending());
   assert(!service.submitProfile(wire, 7U));
   auto second = frame(3U, IpoAdminOperation::Preview, "{fixture}");
   assert(service.submitProfile(second, 7U));
+  assert(!service.serviceProfile(handle, false) && count == 1);
+  service.abandonProfile(); // HTTP timeout/cancellation while still queued
+  assert(!service.profileWorkPending());
+  assert(!service.serviceProfile(handle, true) && count == 1);
+  auto third = frame(4U, IpoAdminOperation::Preview, "{fixture}");
+  assert(service.submitProfile(third, 7U));
+  assert(!service.serviceProfile(handle, false));
+  now.now_ms = 1000U; // original signed deadline expires while draining
+  assert(service.serviceProfile(handle, true) && count == 1);
+  assert(service.collectProfile(7U, response) == OwnerOutputCollect::Rejected);
+  assert(!service.profileWorkPending());
+  auto fourth = frame(5U, IpoAdminOperation::Preview, "{fixture}");
+  assert(service.submitProfile(fourth, 7U));
+  assert(!service.serviceProfile(handle, false));
   now.admission = 8U;
-  assert(service.serviceProfile(handle) && count == 1);
+  assert(service.serviceProfile(handle, true) && count == 1);
   assert(service.collectProfile(7U, response) == OwnerOutputCollect::Rejected);
   service.revoke();
   assert(!service.submitProfile(second, 7U));

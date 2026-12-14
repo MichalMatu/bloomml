@@ -66,10 +66,13 @@ public:
     profile_api_.emplace(transaction, owner_proof_.sessions(), ownerObservation, this);
     return true;
   }
-  void serviceProfileOwner() noexcept {
+  bool profileWorkPending() const noexcept {
+    return owner_proof_.profileWorkPending();
+  }
+  void serviceProfileOwner(bool transport_drained = true) noexcept {
     if (profile_api_)
       (void)owner_proof_.serviceProfile(
-          [&](const IpoAdminRequest& r) { return profile_api_->handle(r); });
+          [&](const IpoAdminRequest& r) { return profile_api_->handle(r); }, transport_drained);
   }
   bool begin() noexcept;
   ServerStartResult start() noexcept;

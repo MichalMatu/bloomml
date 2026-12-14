@@ -100,8 +100,15 @@ public:
     profile_mailbox_.discardDone(); // never cancel a queued or Running request
     return profile_mailbox_.submit(r, sessions_, live);
   }
-  template <typename Handle> bool serviceProfile(const Handle& handle) noexcept {
-    return read_ && profile_mailbox_.service(sessions_, [&] { return read_(context_); }, handle);
+  bool profileWorkPending() const noexcept {
+    return !profile_mailbox_.idle();
+  }
+  template <typename Handle>
+  bool serviceProfile(const Handle& handle, bool transport_drained = true) noexcept {
+    // Defer before claiming the queued body. Existing cancellation, session
+    // and deadline checks still govern the eventual single service attempt.
+    return transport_drained && read_ &&
+           profile_mailbox_.service(sessions_, [&] { return read_(context_); }, handle);
   }
   OwnerOutputCollect collectProfile(std::uint64_t listener_service,
                                     IpoAdminResponse& response) noexcept {

@@ -672,7 +672,10 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
     }
 #endif
 #ifdef BLOOMML_LOCAL_HTTP
-    local_panel.serviceProfileOwner();
+#if defined(BLOOMML_LOCAL_SHELLY_DIAGNOSTIC) && defined(BLOOMML_WIFI_PROVISIONING)
+    if (!production_neutral_apply)
+#endif
+      local_panel.serviceProfileOwner();
 #endif
     coordinator.tick(loop_started_us);
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
@@ -688,9 +691,26 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
     }
 #endif
 #ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
+    bool allow_shelly_probe = true;
+#if defined(BLOOMML_LOCAL_HTTP) && defined(BLOOMML_WIFI_PROVISIONING)
+    // Only reserve a drain window when normal automation is not running.
+    // The coordinator above still evaluates Safety and services its owner.
+    const bool profile_drain_window =
+        production_neutral_apply &&
+        (!execution_status.transport_available ||
+         output_owner.lifecycle().mode() == output::SupervisorMode::Disabled);
+    allow_shelly_probe = !profile_drain_window || !local_panel.profileWorkPending();
+#endif
     if (wifi_provisioning_ready)
-      local_shelly.tick(loop_started_us / 1000U, wifi_provisioning.readiness());
+      local_shelly.tick(loop_started_us / 1000U, wifi_provisioning.readiness(), allow_shelly_probe);
 #if defined(BLOOMML_WIFI_PROVISIONING)
+#ifdef BLOOMML_LOCAL_HTTP
+    // Complete existing observation first; do not start a second one over a
+    // queued profile request. Never bypass the transaction's fresh OFF,
+    // station, lifecycle, identity or safety checks.
+    if (production_neutral_apply)
+      local_panel.serviceProfileOwner(!profile_drain_window || local_shelly.drained());
+#endif
     if (production_neutral_apply)
       (void)ipo_activation.serviceStoredBootRestore(
           static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U);
