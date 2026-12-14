@@ -33,10 +33,16 @@ describe("existing SD history projection", () => {
       activeTemperatureTarget: null,
       ruleHeating: null,
       ruleExhaust: null,
+      ruleHumidifier: null,
+      shadowHumidifier: null,
       shadowExhaust: null,
       shadowHeating: null,
       commandHeating: null,
       commandExhaust: null,
+      commandCooling: null,
+      commandHumidifier: null,
+      commandDehumidifier: null,
+      commandCo2Doser: null,
     })
   })
   it("keeps unavailable, stale and invalid channels as gaps", () => {
@@ -90,6 +96,40 @@ describe("existing SD history projection", () => {
       shadowHeating: null,
       shadowExhaust: null,
       commandHeating: null,
+    })
+  })
+  it("projects existing humidity decisions and all command roles without inferring feedback", () => {
+    const current = {
+      ...record,
+      cl: [1, 23, 1, 24, 0, 0],
+      ml: [1, 0, 0, 0, 0.75, 0, 0.25],
+      c: [0, 1, 0, 0, 0.125, 0.25, 0.375, 0.5, 0.75, 1],
+      ek: 63,
+    }
+    expect(projectHistorySample(current)).toMatchObject({
+      ruleHumidifier: 75,
+      shadowHumidifier: 25,
+      commandHeating: 12.5,
+      commandCooling: 25,
+      commandExhaust: 37.5,
+      commandHumidifier: 50,
+      commandDehumidifier: 75,
+      commandCo2Doser: 100,
+    })
+    expect(projectHistorySample({ ...current, ek: 8, ml: [0, 0, 0, 0, 0.75, 0, 0.25] })).toMatchObject({
+      shadowHumidifier: null,
+      commandCooling: null,
+      commandHumidifier: 50,
+      commandDehumidifier: null,
+      commandCo2Doser: null,
+    })
+    expect(projectHistorySample({ ...current, cl: undefined, ek: 64 })).toMatchObject({
+      ruleHumidifier: null,
+      shadowHumidifier: null,
+      commandCooling: null,
+      commandHumidifier: null,
+      commandDehumidifier: null,
+      commandCo2Doser: null,
     })
   })
   it("rejects unknown schemas and invalid uptime", () => {

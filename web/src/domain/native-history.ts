@@ -17,10 +17,16 @@ export type HistorySample = {
   activeTemperatureTarget: number | null
   ruleHeating: number | null
   ruleExhaust: number | null
+  ruleHumidifier: number | null
+  shadowHumidifier: number | null
   shadowExhaust: number | null
   shadowHeating: number | null
   commandHeating: number | null
   commandExhaust: number | null
+  commandCooling: number | null
+  commandHumidifier: number | null
+  commandDehumidifier: number | null
+  commandCo2Doser: number | null
 }
 
 type NumericFields = Record<string, unknown>
@@ -83,10 +89,16 @@ export function projectHistorySample(record: unknown): HistorySample | null {
     activeTemperatureTarget: cl?.[2] === 1 ? range(cl[3], 10, 40) : null,
     ruleHeating: cl ? percent(cl[4]) : null,
     ruleExhaust: cl && ml ? percent(ml[3]) : null,
+    ruleHumidifier: cl && ml ? percent(ml[4]) : null,
+    shadowHumidifier: cl && ml?.[0] === 1 ? percent(ml[6]) : null,
     shadowExhaust: cl && ml?.[0] === 1 ? percent(ml[5]) : null,
     shadowHeating: cl && ml?.[0] === 1 ? percent(cl[5]) : null,
     commandHeating: execution && mask & 1 ? percent(execution[4]) : null,
     commandExhaust: execution && mask & 4 ? percent(execution[6]) : null,
+    commandCooling: execution && mask & 2 ? percent(execution[5]) : null,
+    commandHumidifier: execution && mask & 8 ? percent(execution[7]) : null,
+    commandDehumidifier: execution && mask & 16 ? percent(execution[8]) : null,
+    commandCo2Doser: execution && mask & 32 ? percent(execution[9]) : null,
   }
 }
 
@@ -140,6 +152,12 @@ export const historyMetrics = [
   { key: "shadowHeating", label: "ML Shadow · Heating decision", unit: "%" },
   { key: "commandHeating", label: "Heating · Command projection", unit: "%" },
   { key: "commandExhaust", label: "Exhaust · Command projection", unit: "%" },
+  { key: "ruleHumidifier", label: "Rule · Humidification decision", unit: "%" },
+  { key: "shadowHumidifier", label: "ML Shadow · Humidification decision", unit: "%" },
+  { key: "commandCooling", label: "Cooling · Command projection", unit: "%" },
+  { key: "commandHumidifier", label: "Humidification · Command projection", unit: "%" },
+  { key: "commandDehumidifier", label: "Dehumidification · Command projection", unit: "%" },
+  { key: "commandCo2Doser", label: "CO₂ dosing · Command projection", unit: "%" },
   { key: "scdTemperature", label: "SCD41 · Temperature", unit: "°C" },
   { key: "scdHumidity", label: "SCD41 · Humidity", unit: "%" },
   { key: "co2", label: "SCD41 · CO₂", unit: "ppm" },
