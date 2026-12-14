@@ -212,6 +212,35 @@ void testFrameCaptureRacePreservesRealAgeAndStrictSafetyRead() {
   assert(!state.sampleFrameTp357(34000U, reading));
 }
 
+void testLiveSafetyReadUsesActualCaptureTime() {
+  BleClimateState state;
+  assert(state.configure("F7:5F:8D:0F:76:20", "A4:C1:38:4F:24:CD"));
+  BleClimateReading reading{};
+  assert(!state.sampleTp357(1000U, reading));
+  assert(state.ingestNimbleAdvertisement(kTp357NimbleAddress.data(), kTp357Advertisement.data(),
+                                         kTp357Advertisement.size(),
+                                         1000U) == BleClimateIngestResult::MeasurementAccepted);
+  auto hot = kTp357Advertisement;
+  hot[21] = 0x2CU; // 30.0 C, raw 300 tenths, little endian
+  hot[22] = 0x01U;
+  assert(state.ingestNimbleAdvertisement(kTp357NimbleAddress.data(), hot.data(), hot.size(),
+                                         2001U) == BleClimateIngestResult::MeasurementAccepted);
+  // Old safety path incorrectly queried at the earlier frame timestamp.
+  assert(!state.sampleTp357(2000U, reading));
+  // Frame fallback is NOT the safety fix: it would hide the new hot sample.
+  assert(state.sampleFrameTp357(2000U, reading));
+  assert(closeEnough(reading.temperature_c, 23.6F));
+  // Actual live capture time, while the ingest lock is held, sees the hot
+  // sample and its genuine age. No previous-value fallback or age clamping.
+  assert(state.sampleTp357(2002U, reading));
+  assert(closeEnough(reading.temperature_c, 30.0F));
+  assert(reading.valid_measurement_ms == 2001U && reading.age_ms == 1U);
+  assert(state.sampleTp357(32002U, reading) && reading.age_ms == 30001U);
+  assert(!state.sampleTp357(2000U, reading));
+  assert(!state.configure("invalid", "invalid"));
+  assert(!state.sampleTp357(32003U, reading));
+}
+
 void testReplacementSensorIdentityAndFreshness() {
   BleClimateState state;
   assert(state.configure("B8:59:CE:33:87:38", "A4:C1:38:4F:24:CD"));
@@ -277,6 +306,7 @@ int main() {
   testMetadataDoesNotRefreshClimate();
   testCoherentDiagnosticSnapshot();
   testFrameCaptureRacePreservesRealAgeAndStrictSafetyRead();
+  testLiveSafetyReadUsesActualCaptureTime();
   testReplacementSensorIdentityAndFreshness();
   testEarlyFilterMatchesOnlyConfiguredIdentities();
   testInvalidConfigurationIsRejected();

@@ -23,6 +23,9 @@ public:
 
   bool begin(const char* tp357_inside_mac, const char* xiaomi_nearby_mac) noexcept;
   bool sampleTp357(std::uint64_t monotonic_ms, BleClimateReading& output) const noexcept;
+  // Strict live safety observation: take the current monotonic time under
+  // the same lock as BLE ingest, never select an earlier frame's sample.
+  bool sampleLiveTp357(std::uint64_t frame_ms, BleClimateReading& output) const noexcept;
   bool sampleXiaomi(std::uint64_t monotonic_ms, BleClimateReading& output) const noexcept;
   bool sampleFrameTp357(std::uint64_t monotonic_ms, BleClimateReading& output) const noexcept;
   bool sampleFrameXiaomi(std::uint64_t monotonic_ms, BleClimateReading& output) const noexcept;

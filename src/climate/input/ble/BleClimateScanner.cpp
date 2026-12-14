@@ -179,6 +179,17 @@ bool BleClimateScanner::sampleTp357(std::uint64_t monotonic_ms,
   return sampled;
 }
 
+bool BleClimateScanner::sampleLiveTp357(std::uint64_t frame_ms,
+                                        BleClimateReading& output) const noexcept {
+  output = {};
+  if (mutex_ == nullptr || xSemaphoreTake(mutex_, pdMS_TO_TICKS(20)) != pdTRUE)
+    return false;
+  const auto read_ms = monotonicMilliseconds();
+  const bool sampled = read_ms >= frame_ms && state_.sampleTp357(read_ms, output);
+  xSemaphoreGive(mutex_);
+  return sampled;
+}
+
 bool BleClimateScanner::sampleXiaomi(std::uint64_t monotonic_ms,
                                      BleClimateReading& output) const noexcept {
   output = {};
