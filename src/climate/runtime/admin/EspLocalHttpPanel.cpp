@@ -537,7 +537,11 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
     }
     return ESP_FAIL;
   }
-  if (target == "/api/v1/network") {
+  if (target == "/api/v1/owner/client") {
+    const bool enabled = self.profile_api_ && self.profile_wire_;
+    if (admitted() == service && httpd_resp_set_type(request, "application/json") == ESP_OK)
+      (void)httpd_resp_sendstr(request, enabled ? "{\"enabled\":true}" : "{\"enabled\":false}");
+  } else if (target == "/api/v1/network") {
     const auto station = self.wifi_.readiness();
     const auto ap = self.wifi_.apReadiness();
     const auto configured = self.wifi_.configuredMode();

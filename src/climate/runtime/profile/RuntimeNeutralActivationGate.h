@@ -148,7 +148,6 @@ public:
       needs_station = true;
       if (!wifi.ready || !wifi.generation || !route ||
           route->driver != ::growbox::ipo::Driver::ShellySwitchMeter ||
-          !shelly_.explicitlyObserved() || !shelly_.started() ||
           !shelly_.transport().admitsSupervisor(endpoint) || !pinnedShellyRoute(endpoint) ||
           !shelly_.readObservation(endpoint, now, wifi, status, observed) || !status.available ||
           status.output || !shelly_.transport().hasFreshEvidence(endpoint, now))
@@ -287,7 +286,7 @@ public:
           return false;
         continue;
       }
-      if (item.driver != ::growbox::ipo::Driver::ShellySwitchMeter || !shelly_.explicitlyObserved())
+      if (item.driver != ::growbox::ipo::Driver::ShellySwitchMeter)
         return false;
       ::growbox::ipo::ShellyLocator locator{};
       if (!::growbox::ipo::decodeShellyLocator(item.physical_locator, locator))
@@ -389,7 +388,10 @@ public:
     schedule_.replaceCapabilities(equipment_.capabilities());
     schedule_.replaceGoals(draft.temperature_enabled, draft.humidity_enabled);
     application_->reset();
-    return matchesNeutral(candidate);
+    if (!matchesNeutral(candidate))
+      return false;
+    boot_resume_required_ = false;
+    return true;
   }
 
   bool matchesNeutral(const DurableIpoProfile& candidate) const noexcept override {

@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest"
 import {
   parseOwnerGrant,
   profileTranscript,
-  localTrustedOrigin,
+  localOwnerOrigin,
   decodeProfileReply,
+  ownerTag,
 } from "./native-owner-profile"
 describe("trusted owner profile wire", () => {
   it("uses the exact firmware domain and big-endian metadata", () => {
@@ -32,12 +33,27 @@ describe("trusted owner profile wire", () => {
     expect(() => profileTranscript(1n, 2n, 3n, 4n, "save", "{}")).toThrow()
     expect(() => profileTranscript(1n, 2n, 3n, 4n, "apply")).toThrow()
   })
-  it("only imports exact physical grant on the local trusted origin", () => {
+  it("scopes owner UI to local HTTP without treating the address as authentication", () => {
+    expect(localOwnerOrigin({ protocol: "http:", hostname: "127.0.0.1" })).toBe(
+      true
+    )
     expect(
-      localTrustedOrigin({ protocol: "http:", hostname: "127.0.0.1" })
+      localOwnerOrigin({ protocol: "http:", hostname: "192.168.1.1" })
     ).toBe(true)
+    expect(localOwnerOrigin({ protocol: "http:", hostname: "10.0.0.4" })).toBe(
+      true
+    )
     expect(
-      localTrustedOrigin({ protocol: "http:", hostname: "192.168.1.1" })
+      localOwnerOrigin({ protocol: "http:", hostname: "172.16.0.4" })
+    ).toBe(true)
+    expect(localOwnerOrigin({ protocol: "http:", hostname: "8.8.8.8" })).toBe(
+      false
+    )
+    expect(
+      localOwnerOrigin({ protocol: "http:", hostname: "192.168.1.999" })
+    ).toBe(false)
+    expect(
+      localOwnerOrigin({ protocol: "http:", hostname: "example.com" })
     ).toBe(false)
     const g = parseOwnerGrant(
       "owner_proof service=1 epoch=2 now_ms=3 expires_ms=4 key=" +
@@ -83,4 +99,16 @@ describe("owner output context", () => {
       outputTranscript(1n, 2n, 4n, 4000n, context, endpoint, "on")
     ).toThrow()
   })
+})
+
+// RFC 4231 test case 1: the same HMAC implementation signs the exact
+// existing transcripts on plain HTTP and loopback.
+it("matches the standard HMAC-SHA256 known answer", () => {
+  const tag = ownerTag(
+    new Uint8Array(20).fill(0x0b),
+    new TextEncoder().encode("Hi There")
+  )
+  expect(Array.from(tag, (x) => x.toString(16).padStart(2, "0")).join("")).toBe(
+    "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
+  )
 })

@@ -27,9 +27,6 @@ public:
   bool drained() const noexcept {
     return !rebind_pending_ && owner_.drained();
   }
-  bool explicitlyObserved() const noexcept {
-    return explicitly_observed_;
-  }
   bool readObservation(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi,
                        output::ShellySwitchReadback& status,
                        std::uint64_t& observed_ms) const noexcept {
@@ -84,7 +81,6 @@ public:
       if (!owner_.drained() || !owner_.rebind(pending_))
         return;
       (void)meters_.replaceBindings(pending_.targets);
-      explicitly_observed_ = pending_.targets.count != 0U;
       pending_ = {};
       rebind_pending_ = false;
       last_attempt_ = 0U;
@@ -154,7 +150,6 @@ private:
   std::uint64_t last_attempt_{};
   bool started_{};
   bool rebind_pending_{};
-  bool explicitly_observed_{};
   ShellyCommissioningConfig pending_{};
 };
 

@@ -444,6 +444,24 @@ void testAdmittedOwnerMailbox() {
   command.session_epoch = 35U;
   command.expected_revision = control.ownerMode(Role::ExhaustFan).revision;
   command.action = Action::ManualOn;
+  // Stale telemetry may deny ON, but must not prevent a bound held OFF intent.
+  const auto off_only = [](auto endpoint, auto action) {
+    return endpoint == 1U && action == Action::ManualOff;
+  };
+  assert(mailbox.submit(command, sessions, 44U, 1000U));
+  assert(mailbox.serviceQualified(control, sessions, 44U, live, off_only));
+  assert(mailbox.collect(sessions, 44U, 1001U, result) == Collect::Ready);
+  assert(result.status == Status::NotAdmitted && !control.consume(intent));
+  command.action = Action::ManualOff;
+  assert(mailbox.submit(command, sessions, 44U, 1000U));
+  assert(mailbox.serviceQualified(control, sessions, 44U, live, off_only));
+  assert(mailbox.collect(sessions, 44U, 1001U, result) == Collect::Ready);
+  assert(result.status == Status::Accepted && result.mode.manual &&
+         result.mode.requested == output::BinaryOutputState::Off);
+  assert(control.consume(intent) && intent.endpoints[0].endpoint == 1U &&
+         intent.endpoints[0].level == 0.0F);
+  command.expected_revision = control.ownerMode(Role::ExhaustFan).revision;
+  command.action = Action::ManualOn;
   assert(mailbox.submit(command, sessions, 44U, 1000U));
   lifecycle.apply(output::OutputLifecycleCommand::EnterFault);
   assert(mailbox.service(control, sessions, 44U, live));

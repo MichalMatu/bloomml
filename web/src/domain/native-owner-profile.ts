@@ -1,3 +1,6 @@
+import { hmac } from "@noble/hashes/hmac.js"
+import { sha256 } from "@noble/hashes/sha2.js"
+
 export const profileOps = {
   status: 0,
   preview: 1,
@@ -53,13 +56,27 @@ function positive64(raw: string): bigint {
   if (n <= 0n || n > u64max) throw new Error("Invalid owner proof")
   return n
 }
-export function localTrustedOrigin(
+// This is an address scope, not a claim that HTTP authenticates the
+// server. Use the device-served panel only on a trusted local network.
+export function localOwnerOrigin(
   location: Pick<Location, "protocol" | "hostname">
 ) {
-  return (
-    location.protocol === "http:" &&
-    ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname)
+  if (location.protocol !== "http:") return false
+  if (["127.0.0.1", "localhost", "[::1]"].includes(location.hostname))
+    return true
+  const parts = location.hostname.split(".")
+  if (
+    parts.length !== 4 ||
+    parts.some((p) => !/^(0|[1-9]\d{0,2})$/.test(p) || Number(p) > 255)
   )
+    return false
+  const [a, b] = parts.map(Number)
+  return (
+    a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+  )
+}
+export function ownerTag(key: Uint8Array, transcript: Uint8Array) {
+  return hmac(sha256, key, transcript)
 }
 export function parseOwnerGrant(line: string) {
   const match =
@@ -238,39 +255,31 @@ export class NativeOwnerProfile {
   private readonly service: bigint
   private readonly epoch: bigint
   private readonly expires: bigint
-  private readonly key: CryptoKey
+  private readonly key: Uint8Array
   private constructor(
     service: bigint,
     epoch: bigint,
     expires: bigint,
-    key: CryptoKey
+    key: Uint8Array
   ) {
     this.service = service
     this.epoch = epoch
     this.expires = expires
     this.key = key
   }
-  static async connect(line: string) {
-    if (!localTrustedOrigin(window.location) || !crypto.subtle)
-      throw new Error("Trusted local panel required")
+  static connect(line: string) {
+    if (!localOwnerOrigin(window.location))
+      throw new Error("Local panel required")
     const grant = parseOwnerGrant(line)
-    try {
-      const key = await crypto.subtle.importKey(
-        "raw",
-        grant.key,
-        { name: "HMAC", hash: "SHA-256" },
-        false,
-        ["sign"]
-      )
-      return new NativeOwnerProfile(
-        grant.service,
-        grant.epoch,
-        grant.expires,
-        key
-      )
-    } finally {
-      grant.key.fill(0)
-    }
+    return new NativeOwnerProfile(
+      grant.service,
+      grant.epoch,
+      grant.expires,
+      grant.key
+    )
+  }
+  dispose() {
+    this.key.fill(0)
   }
   async output(
     context: OwnerContext,
@@ -330,9 +339,7 @@ export class NativeOwnerProfile {
     return deadline
   }
   private async send(path: string, transcript: Uint8Array<ArrayBuffer>) {
-    const tag = new Uint8Array(
-      await crypto.subtle.sign("HMAC", this.key, transcript)
-    )
+    const tag = ownerTag(this.key, transcript)
     const wire = new Uint8Array(transcript.length + tag.length)
     wire.set(transcript)
     wire.set(tag, transcript.length)

@@ -7,12 +7,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import type { IpoProfileV2 } from "@/domain/ipo-profile"
 import {
   NativeOwnerProfile,
-  localTrustedOrigin,
+  localOwnerOrigin,
 } from "@/domain/native-owner-profile"
 import type {
   ProfileOperation,
   ProfileReply,
-  PreviewToken,
 } from "@/domain/native-owner-profile"
 
 export function ProfileApply({
@@ -27,15 +26,11 @@ export function ProfileApply({
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
   const [reply, setReply] = useState<ProfileReply | null>(null)
-  const [prepared, setPrepared] = useState<{
-    token: PreviewToken
-    draft: string | null
-  } | null>(null)
   const client = useRef<NativeOwnerProfile | null>(null)
   const active = useRef(false)
   const draft = JSON.stringify(profile)
   useEffect(() => {
-    if (!localTrustedOrigin(window.location) || !crypto.subtle) return
+    if (!localOwnerOrigin(window.location)) return
     const controller = new AbortController()
     void fetch("/api/v1/owner/client", {
       cache: "no-store",
@@ -48,7 +43,11 @@ export function ProfileApply({
         if (!controller.signal.aborted) setAvailable(v)
       })
       .catch(() => {})
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      client.current?.dispose()
+      client.current = null
+    }
   }, [])
   async function connect(line: string) {
     if (active.current) return
@@ -56,11 +55,12 @@ export function ProfileApply({
     setBusy(true)
     setMessage("")
     try {
-      client.current = await NativeOwnerProfile.connect(line)
+      client.current = NativeOwnerProfile.connect(line)
       const r = await client.current.request("status")
       setReply(r)
       setConnected(true)
     } catch {
+      client.current?.dispose()
       client.current = null
       setConnected(false)
       setMessage("Owner proof rejected or expired.")
@@ -71,51 +71,70 @@ export function ProfileApply({
   }
   async function run(op: ProfileOperation) {
     if (active.current || !client.current) return
-    if (
-      op === "apply" &&
-      (!prepared || (prepared.draft !== null && prepared.draft !== draft))
-    )
-      return
+    const owner = client.current
     active.current = true
     setBusy(true)
     setMessage("")
-    if (op !== "status") setPrepared(null)
     try {
-      const r = await client.current.request(
-        op,
-        op === "preview" ? draft : "",
-        op === "apply" ? prepared!.token : undefined
-      )
-      setReply(r)
-      if (
-        (op === "preview" || op === "restore") &&
-        r.preview.valid &&
-        r.result === 1
-      )
-        setPrepared({
-          token: r.preview,
-          draft: op === "preview" ? draft : null,
-        })
-      if (op === "apply")
-        setMessage(
-          r.result === 13 && r.active.neutral_ram
-            ? "Configuration applied · RAM"
-            : "Apply rejected or rolled back"
+      if (op === "apply" || op === "restore") {
+        const preview = await owner.request(
+          op === "apply" ? "preview" : "restore",
+          op === "apply" ? draft : ""
         )
-      else if (op === "save")
+        setReply(preview)
+        if (!preview.preview.valid || preview.result !== 1) {
+          setMessage("Validation rejected (" + preview.preview.status + ")")
+          return
+        }
+        if (!preview.runtime_quiesced) {
+          setMessage("Preparing outputs for Apply…")
+          const pause = await owner.request("quiesce")
+          setReply(pause)
+          if (!pause.operation_accepted) {
+            setMessage("Controller could not prepare outputs for Apply.")
+            return
+          }
+          // Await the existing serialized transition; read status only.
+          // A timeout never authorizes reconfiguration or retries a write.
+          let status = pause
+          const deadline = performance.now() + 15000
+          while (!status.runtime_quiesced && performance.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 350))
+            status = await owner.request("status")
+            setReply(status)
+          }
+          if (!status.runtime_quiesced) {
+            setMessage("Outputs not confirmed safe for Apply.")
+            return
+          }
+        }
+        const result = await owner.request("apply", "", preview.preview)
+        setReply(result)
+        if (result.result !== 13 || !result.active.neutral_ram) {
+          setMessage("Apply rejected or rolled back (" + result.failure + ")")
+          return
+        }
+        setMessage("Configuration applied · RAM")
+        try {
+          setReply(await owner.request("status"))
+        } catch {
+          setMessage("Configuration applied · refresh status")
+        }
+        return
+      }
+      const result = await owner.request(op)
+      setReply(result)
+      if (op === "save")
         setMessage(
-          r.result === 14 ? "Configuration saved" : "Save not confirmed"
+          result.result === 14 ? "Configuration saved" : "Save not confirmed"
         )
       else if (op === "quiesce" || op === "resume")
         setMessage(
-          r.operation_accepted
-            ? "Request accepted · check status"
+          result.operation_accepted
+            ? "Request accepted"
             : "Request not admitted"
         )
-      else if (op === "preview" || op === "restore")
-        setMessage(r.preview.valid ? "Validated" : "Validation rejected")
     } catch {
-      setPrepared(null)
       setMessage("Result unknown or rejected. Read status before retrying.")
     } finally {
       active.current = false
@@ -124,16 +143,38 @@ export function ProfileApply({
   }
   async function command(endpoint: OwnerEndpoint, action: OwnerAction) {
     if (active.current || !client.current || !reply?.owner) return
+    const owner = client.current
+    const previous = reply.owner
     active.current = true
     setBusy(true)
     setMessage("")
-    setPrepared(null)
-    const context = reply.owner
-    setReply(null)
     try {
-      await client.current.output(context, endpoint, action)
+      // Read the actual current binding instead of freezing a transient
+      // admission bit into a disabled button. Never act on a changed binding,
+      // lifecycle or revision, and never retry an ambiguous physical request.
+      const current = await owner.request("status")
+      setReply(current)
+      const context = current.owner
+      const fresh = context?.endpoints.find(
+        (row) => row.endpoint === endpoint.endpoint
+      )
+      if (
+        !context ||
+        !fresh ||
+        context.boot_id !== previous.boot_id ||
+        context.configuration_generation !==
+          previous.configuration_generation ||
+        fresh.role !== endpoint.role ||
+        fresh.lifecycle_generation !== endpoint.lifecycle_generation ||
+        fresh.revision !== endpoint.revision
+      ) {
+        setMessage("Output changed · choose again")
+        return
+      }
+      setReply(null)
+      await owner.output(context, fresh, action)
       setMessage("Intent accepted · physical confirmation is separate")
-      setReply(await client.current.request("status"))
+      setReply(await owner.request("status"))
     } catch {
       setMessage("Result unknown or rejected. Refresh status before retrying.")
     } finally {
@@ -148,10 +189,7 @@ export function ProfileApply({
           <CardTitle>Controller configuration</CardTitle>
         </CardHeader>
         <CardContent>
-          <p>
-            Apply changes from the trusted local admin. This session edits
-            drafts only.
-          </p>
+          <p>Controller owner control unavailable.</p>
         </CardContent>
       </Card>
     )
@@ -173,6 +211,7 @@ export function ProfileApply({
               }}
             >
               <AppStack>
+                <p>Use only on a trusted local network (HTTP).</p>
                 <Input
                   name="proof"
                   type="password"
@@ -192,17 +231,6 @@ export function ProfileApply({
               <AppActionRow>
                 <Button
                   disabled={busy || !valid}
-                  onClick={() => void run("preview")}
-                >
-                  Validate
-                </Button>
-                <Button
-                  disabled={
-                    busy ||
-                    !prepared ||
-                    (prepared.draft !== null && prepared.draft !== draft) ||
-                    !reply?.runtime_quiesced
-                  }
                   onClick={() => void run("apply")}
                 >
                   Apply
@@ -246,16 +274,16 @@ export function ProfileApply({
                   disabled={busy || !reply?.active.stored_generation}
                   onClick={() => void run("restore")}
                 >
-                  Validate stored
+                  Apply stored
                 </Button>
                 <Button
                   variant="ghost"
                   disabled={busy}
                   onClick={() => {
+                    client.current?.dispose()
                     client.current = null
                     setConnected(false)
                     setReply(null)
-                    setPrepared(null)
                     setMessage("")
                   }}
                 >
@@ -285,21 +313,21 @@ export function ProfileApply({
                   <AppActionRow>
                     <Button
                       variant="outline"
-                      disabled={busy || !endpoint.admitted}
+                      disabled={busy}
                       onClick={() => void command(endpoint, "auto")}
                     >
                       AUTO
                     </Button>
                     <Button
                       variant="outline"
-                      disabled={busy || !endpoint.admitted}
+                      disabled={busy}
                       onClick={() => void command(endpoint, "off")}
                     >
                       OFF
                     </Button>
                     <Button
                       variant="outline"
-                      disabled={busy || !endpoint.admitted}
+                      disabled={busy}
                       onClick={() => void command(endpoint, "on")}
                     >
                       ON

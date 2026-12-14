@@ -1,5 +1,8 @@
 # Native controller administration
 
+**Current owner scope (2026-12-14):** [Production Unlock directive](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/handoffs/BLOOMML_2026-12-13_PRODUCTION_UNLOCK.md). Normal product is the device-served HTTP panel on a trusted local network; the desktop bridge is optional development tooling, not required UX. Authenticated neutral RAM Apply and single Shelly physical owner control have passed, actual trusted-local browser Apply passed. The direct panel path is being simplified using the same signed owner service and physical enrollment, no separate execution path. No claim of MITM protection on HTTP, no credential in network responses. Final acceptance requires actual device-served Add/Apply, MANUAL/AUTO/ON/OFF and real readback. Earlier locked/draft-only/loopback-only milestones below are historical evidence.
+
+
 ## 2026-12-13 — native MVP operator flow (candidate)
 
 Overview: Dashboard and Datalogger. Configuration: Input and Output. Control: Processing and Safety. System: Network, Diagnostics and Settings. The dashboard edits shared browser draft day/night temperature, RH or VPD, optional CO₂ and schedule; observed values are not proof of applied targets. New/reset drafts start empty; existing imported or persisted profiles are preserved. Native output role selection derives supported existing catalog links on new mappings. Incompatible imported legacy role changes are rejected without mutating the graph; explicitly remove/re-add if desired. Planned processes and drivers remain unqualified. The separate legacy editor is retained.

@@ -1,14 +1,12 @@
 # BloomML — target configuration and current IPO v2 compatibility
 
-**2026-12-13 native candidate:** one browser draft spans Dashboard Targets, Input, Output and Settings. New/reset native drafts can contain zero devices; strict default v2/firmware admission remains unchanged, and an empty native draft cannot be applied. New output roles derive supported routes from existing enabled non-planned catalog processes; imported explicit incompatible links are never silently removed. The legacy graph editor remains separate. Live active targets, observations, stored generation and browser draft are distinct; no production activation endpoint.
-
-**Stan: browser DRAFT; host qualification PASS; CrowPanel firmware BUILD PASS; physical apply CLOSED.** This document distinguishes target operator contract from current v2 wire implementation. Historia i dokładne SHA są w [checkpointach](checkpoints/2026-11-07-bloomml-documentation-freeze-handoff.md).
+**Current Production Unlock — 2026-12-14:** [owner directive](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/handoffs/BLOOMML_2026-12-13_PRODUCTION_UNLOCK.md). One native browser draft spans Targets/Input/Output/Settings. Authenticated neutral RAM Preview/Apply and actual one-channel Shelly Gen4 owner ON/OFF qualified; actual trusted-local browser Add/Apply passed. UI increment ebd19e37 published, direct device-served HTTP path is the current implementation priority. No claim of durable physical restore or unqualified channels. Real identity, Safety and OutputSupervisor remain. Empty native drafts and partial inventory are legitimate; actual runtime validation decides admission, not fixed Mint compatibility. Prior closed/draft-only language below describes historical compatibility only.
 
 ## Target flow (2026-12-11)
 
 [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) is normative. One adaptive ML-primary controller: available Inside/Outside measurements, selected targets, equipment functions. Joint optimization of feasible goals, no manually wired climate processes, no mandatory full inventory. Automatic installation-specific learning and validated persistent state on ESP32. Rule fallback; independent Safety and OutputSupervisor. Offline Kaggle training. Current Rule/Shadow authority and hardware gates unchanged until qualified. A neutral compiler derives compatible routes. V2 migration preserves explicit intentions or rejects ambiguity; independently required safety routes remain. Partial inventory can be structurally valid without physical admission.
 
-## Current implementation (legacy v2 compatibility, not target flow)
+## Historical implementation (legacy fixed Mint v2 compatibility, not current product scope)
 
 ```text
 Konfigurator / (DeviceProfile v2, offline JSON)
