@@ -54,9 +54,9 @@ inline output::AsyncSupervisorContext makeRuntimeAsyncContext(
         (!normal || mode.valid) && port->handles(endpoint) &&
         (normal ? port->admitsSupervisor(endpoint) : port->admitsLifecycle(endpoint)) &&
         admission->permits(endpoint, now);
-    result.endpoints[i] = {endpoint, mode.revision,
-                           qualified && port->hasFreshEvidence(endpoint, now),
-                           qualified && port->readOnlyBusy()};
+    const bool fresh = qualified && port->hasFreshEvidence(endpoint, now);
+    result.endpoints[i] = {endpoint, mode.revision, fresh,
+                           qualified && (port->readOnlyBusy() || (normal && !fresh))};
   }
   return result;
 }

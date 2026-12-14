@@ -256,6 +256,18 @@ bool ClimateOutputSupervisorSink::projectExecutedClimate(
     if (last_async_.status == ::growbox::app::output::AsyncSupervisorStatus::Pending &&
         last_async_.command.endpoint == mapping.endpoint)
       continue; // An in-flight write may already have changed the relay.
+    // A qualified endpoint awaiting a fresh observation must not present
+    // old command history as current execution while its demand is pending.
+    bool awaiting_observation = false;
+    for (std::size_t i = 0U; i < last_resolution_.plan.size; ++i) {
+      if (last_resolution_.plan.steps[i].endpoint != mapping.endpoint)
+        continue;
+      for (const auto& admission : context_.async.endpoints)
+        awaiting_observation |= admission.endpoint == mapping.endpoint && !admission.admitted &&
+                                admission.read_only_wait;
+    }
+    if (awaiting_observation)
+      continue;
     if (!endpoint->has_executed_state) {
       // Lifecycle arming/recovery can legitimately leave command truth unknown
       // for an endpoint that has not been executed yet. Preserve that unknown

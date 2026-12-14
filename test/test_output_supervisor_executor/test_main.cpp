@@ -541,6 +541,84 @@ void testReadOnlyReservationDefersWithoutWrite() {
   assert(event.status == Status::CancelledUncertain && shelly.cancels == 1U);
 }
 
+void testQualifiedUnavailableOnDefersWithoutBlockingPeerOff() {
+  using Status = output::AsyncSupervisorStatus;
+  output::BinaryActuatorPolicy fan, humidifier;
+  auto store = makeStore();
+  const auto config = makeConfig(fan, humidifier);
+  output::OutputSupervisorResolver resolver(config);
+  FakeTransport rf;
+  FakeAsync shelly;
+  output::OutputSupervisorExecutor executor(rf, store, config, &shelly);
+  for (const auto endpoint : {kFan, kHumidifier}) {
+    output::OutputCommand cmd{};
+    cmd.endpoint = endpoint;
+    cmd.state = endpoint == kFan ? output::BinaryOutputState::Off : output::BinaryOutputState::On;
+    cmd.source = output::OutputSource::Climate;
+    cmd.reason = output::OutputReason::ClimateDecision;
+    cmd.sequence = 1U;
+    cmd.due_ms = 100U;
+    assert(store.recordAttempt(cmd, 100U,
+                               {output::TransportStatus::Completed, output::TransportError::None}));
+    (endpoint == kFan ? fan : humidifier).synchronize(cmd.state, 100U);
+  }
+  output::AsyncSupervisorContext live{};
+  live.configuration_generation = 1U;
+  live.lifecycle_generation = 2U;
+  live.mode = output::SupervisorMode::Automatic;
+  live.endpoints[0] = {kFan, 1U, false, true};
+  live.endpoints[1] = {kHumidifier, 1U, true};
+  output::OutputSupervisorResolution resolution{};
+  output::ExecutionReport sync{};
+  output::AsyncSupervisorEvent event{};
+  const auto cycle = [&](std::uint64_t now, bool hard_safety = false, bool manual = true,
+                         bool peer_on = false) {
+    auto input = allOnInput(now);
+    input.schedule = {};
+    if (manual) {
+      input.manual.metadata.sequence = 20U;
+      input.manual.metadata.reason = output::OutputReason::ManualRequest;
+      setIntent(input.manual.endpoints[0], kFan, 1.0F);
+    }
+    setIntent(input.control.endpoints[1], kHumidifier, peer_on ? 1.0F : 0.0F);
+    if (hard_safety)
+      assert(output::setSafetyConstraint(input.safety.endpoints[0], kFan,
+                                         output::SafetyConstraint::ForceOn,
+                                         output::OutputReason::ThermalSafety));
+    assert(resolver.resolve(input, store, resolution));
+    assert(executor.executeMixed(resolution, now, live, sync, event));
+  };
+  cycle(130000U);
+  assert(event.status == Status::Pending && event.command.endpoint == kHumidifier);
+  assert(shelly.starts == 1U && !executor.asyncFaulted());
+  assert(store.find(kFan)->last_attempt_ms == 100U && fan.known() && !fan.on());
+  shelly.ready = true;
+  cycle(130100U);
+  assert(event.status == Status::Completed && event.command.endpoint == kHumidifier);
+  cycle(130200U);
+  assert(event.status == Status::DeferredReadOnly && event.command.endpoint == kFan);
+  cycle(160200U);
+  assert(event.status == Status::DeferredReadOnly && shelly.starts == 1U);
+  assert(!executor.asyncPending() && !executor.asyncFaulted());
+  assertPhysicalUnknown(store, kFan);
+  cycle(160300U, true);
+  assert(event.status == Status::NotAdmitted && shelly.starts == 1U);
+  live.endpoints[0].read_only_wait = false;
+  cycle(160400U);
+  assert(event.status == Status::NotAdmitted && shelly.starts == 1U);
+  live.endpoints[0].read_only_wait = true;
+  cycle(260400U, false, false); // Climate may contain mandatory safety demand.
+  assert(event.status == Status::NotAdmitted && shelly.starts == 1U);
+  cycle(260500U, false, true, true); // Peer ON, no new deferral authority.
+  assert(event.status == Status::NotAdmitted && shelly.starts == 1U);
+  live.endpoints[0].admitted = true;
+  cycle(260600U);
+  assert(event.status == Status::Pending && event.command.endpoint == kFan);
+  shelly.ready = true;
+  cycle(260700U);
+  assert(event.status == Status::Completed && fan.on() && shelly.starts == 2U);
+}
+
 void testSafetyOnlyNonAutomaticAndUncertainChannelIsolation() {
   using Status = output::AsyncSupervisorStatus;
   output::BinaryActuatorPolicy fan, humidifier;
@@ -597,6 +675,7 @@ void testSafetyOnlyNonAutomaticAndUncertainChannelIsolation() {
 int main() {
   testSafetyOnlyNonAutomaticAndUncertainChannelIsolation();
   testReadOnlyReservationDefersWithoutWrite();
+  testQualifiedUnavailableOnDefersWithoutBlockingPeerOff();
   testFirstMiddleLastFailureRemainExplicitAndDoNotStopPlan();
   testFailedPolicyCommandDoesNotAdvanceAndCanRetry();
   testSuccessfulCommandsDeduplicateOnNextResolution();

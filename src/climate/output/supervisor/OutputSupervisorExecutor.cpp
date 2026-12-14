@@ -280,6 +280,7 @@ OutputSupervisorExecutor::advanceAsync(const OutputSupervisorResolution& resolut
   // Safety first, then ordinary requests. Do not retry an uncertain endpoint.
   // Non-safety requests remain denied in the explicit safety-only context.
   bool blocked_safety = false;
+  AsyncSupervisorEvent deferred{};
   for (unsigned priority = 0U; priority < 2U; ++priority) {
     for (std::size_t i = 0U; i < resolution.plan.size; ++i) {
       const auto& command = resolution.plan.steps[i];
@@ -324,6 +325,40 @@ OutputSupervisorExecutor::advanceAsync(const OutputSupervisorResolution& resolut
         }
       }
       read_wait_endpoint_ = kInvalidOutputEndpoint;
+      // Only a new manual ON with no competing energization may wait
+      // beyond the transient probe reservation. Climate can carry safety
+      // demands even when its source is not Safety. Keep those unchanged.
+      // Completed OFF is command history, not present physical truth.
+      bool sole_energization = true;
+      for (std::size_t n = 0U; n < resolution.plan.size; ++n)
+        if (n != i && resolution.plan.steps[n].state == BinaryOutputState::On)
+          sole_energization = false;
+      if (!admitted && !live.safety_only && priority == 1U && sole_energization &&
+          command.source == OutputSource::Manual && command.state == BinaryOutputState::On &&
+          asynchronous_->admitsSupervisor(command.endpoint) && modeAllows(live, command) &&
+          live.configuration_generation && live.lifecycle_generation && command.due_ms == now_ms) {
+        const AsyncSupervisorAdmission* waiting = nullptr;
+        for (const auto& entry : live.endpoints) {
+          if (entry.endpoint != command.endpoint)
+            continue;
+          if (waiting) {
+            waiting = nullptr;
+            break;
+          }
+          waiting = &entry;
+        }
+        const auto* state = state_store_.find(command.endpoint);
+        if (waiting && waiting->read_only_wait && state && state->has_attempt &&
+            state->has_successful_command && !state->last_successful_restored &&
+            state->last_successful_command.state == BinaryOutputState::Off &&
+            state->last_attempt.state == BinaryOutputState::Off &&
+            state->last_transport.status == TransportStatus::Completed &&
+            state->last_transport.error == TransportError::None &&
+            state->last_attempt_ms == state->last_successful_ms) {
+          deferred = {AsyncSupervisorStatus::DeferredReadOnly, command};
+          continue;
+        }
+      }
       const auto budget = asynchronous_->transactionBudgetMs();
       if (!admitted || !asynchronous_->admitsSupervisor(command.endpoint) ||
           !modeAllows(live, command) || !live.configuration_generation ||
@@ -349,7 +384,7 @@ OutputSupervisorExecutor::advanceAsync(const OutputSupervisorResolution& resolut
   read_wait_endpoint_ = kInvalidOutputEndpoint;
   if (blocked_safety || async_faulted_)
     return {AsyncSupervisorStatus::FaultLocked};
-  return {};
+  return deferred;
 }
 
 bool OutputSupervisorExecutor::executeMixed(const OutputSupervisorResolution& resolution,
