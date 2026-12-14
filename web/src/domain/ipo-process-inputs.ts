@@ -1,6 +1,7 @@
 import { describeInputChannels } from "./ipo-input-settings"
 import { PROCESS_CATALOG } from "./ipo-catalog"
 import type { SignalRole } from "./ipo-catalog"
+import { MAX_IPO_SIGNALS, MAX_IPO_SOURCES } from "./ipo-profile-model"
 import type { IpoProfileV2, Process } from "./ipo-profile"
 
 type Source = IpoProfileV2["signals"][number]["sources"][number]
@@ -55,7 +56,7 @@ export function editProcessInput(
     !Number.isInteger(priority) ||
     priority < 0 ||
     priority > sources.length ||
-    priority >= 4
+    priority >= MAX_IPO_SOURCES
   )
     return null
   if (selected === "none") {
@@ -71,7 +72,7 @@ export function editProcessInput(
     const [device_id, channel] = selected.split("|")
     sources[priority] = { device_id, channel }
   }
-  if (!binding && profile.signals.length >= 16) return null
+  if (!binding && profile.signals.length >= MAX_IPO_SIGNALS) return null
   return {
     ...profile,
     signals: binding

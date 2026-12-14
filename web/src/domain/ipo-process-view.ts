@@ -5,6 +5,7 @@ import {
   PROCESS_CATALOG,
   SIGNAL_ROLES,
 } from "./ipo-catalog"
+import { MAX_IPO_LINKS } from "./ipo-profile-model"
 import type { IpoProfileV2, Process, Actuator } from "./ipo-profile"
 
 export function outputLabel(profile: IpoProfileV2, actuator: Actuator) {
@@ -63,7 +64,7 @@ export function addDraftProcessLink(
 ): IpoProfileV2 | null {
   const process = profile.processes.find((p) => p.id === processId)
   const actuator = profile.actuators.find((a) => a.id === outputId)
-  if (!process || !actuator || profile.links.length >= 48) return null
+  if (!process || !actuator || profile.links.length >= MAX_IPO_LINKS) return null
   const effect = processEffect(process, actuator)
   if (
     !effect ||

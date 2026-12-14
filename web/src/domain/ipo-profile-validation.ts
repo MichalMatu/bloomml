@@ -20,6 +20,7 @@ import type {
 import {
   MAX_IPO_DEVICES,
   MAX_IPO_SIGNALS,
+  MAX_IPO_SOURCES,
   MAX_IPO_ACTUATORS,
   MAX_IPO_PROCESSES,
   MAX_IPO_LINKS,
@@ -136,7 +137,7 @@ export function validateIpoProfile(
       continue
     }
     unique(s.role, signalSeen, p + ".role", errors)
-    const sources = list(s.sources, p + ".sources", 4, errors)
+    const sources = list(s.sources, p + ".sources", MAX_IPO_SOURCES, errors)
     assignedSignals.set(s.role, sources.length)
     const sourceSeen = new Set<string>()
     for (const [j, itemSource] of sources.entries()) {

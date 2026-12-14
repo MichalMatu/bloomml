@@ -7,16 +7,18 @@ import {
   removeDraftActuator,
   removeDraftProcessLinks,
   removeDraftLink,
+  nextProfileId,
 } from "@/domain/ipo-draft-graph"
 import {
   saveDraftOutput,
   saveNativeDraftOutput,
+  draftOutputDevices,
 } from "@/domain/ipo-output-settings"
 import type { OutputSettings } from "@/domain/ipo-output-settings"
 import { addDraftProcessLink } from "@/domain/ipo-process-view"
 import { editProcessInput } from "@/domain/ipo-process-inputs"
 import { patchDraftTarget } from "@/domain/ipo-control-draft"
-import { applyInputSettings } from "@/domain/ipo-input-settings"
+import { applyInputSettings, draftInputDevices } from "@/domain/ipo-input-settings"
 import type { InputSettings } from "@/domain/ipo-input-settings"
 import { addBoardInput, assignBoardInput } from "@/domain/native-ble-sensors"
 import type { BoardInput } from "@/domain/native-ble-sensors"
@@ -28,7 +30,6 @@ import {
 } from "@/domain/native-ble-sensors"
 import type { BleSensor, SensorRole } from "@/domain/native-ble-sensors"
 import {
-  DRIVER_CATALOG,
   EFFECT_ROLE,
   PROCESS_CATALOG,
 } from "@/domain/ipo-catalog"
@@ -39,6 +40,10 @@ import type {
   SignalRole,
 } from "@/domain/ipo-catalog"
 import {
+  MAX_IPO_DEVICES,
+  MAX_IPO_ACTUATORS,
+  MAX_IPO_PROCESSES,
+  MAX_IPO_LINKS,
   assessIpoProfile,
   createIpoDevice,
   outputChannels,
@@ -53,12 +58,6 @@ import type {
   Targets,
 } from "@/domain/ipo-profile"
 import { assessCrowPanelProfile } from "@/domain/ipo-board-readiness"
-
-const idFromCount = (prefix: string, ids: readonly string[]): string => {
-  let n = 1
-  while (ids.includes(prefix + n)) n += 1
-  return prefix + n
-}
 
 export function useIpoEditor(showResearchLinks: boolean) {
   const {
@@ -91,16 +90,12 @@ export function useIpoEditor(showResearchLinks: boolean) {
     [profile, showResearchLinks]
   )
 
-  const inputDevices = profile.devices.filter((d) =>
-    DRIVER_CATALOG[d.driver].channels.some((c) => c.direction === "input")
-  )
-  const outputDevices = profile.devices.filter((d) =>
-    DRIVER_CATALOG[d.driver].channels.some((c) => c.direction === "output")
-  )
-  const canAddDevice = profile.devices.length < 24
-  const canAddActuator = profile.actuators.length < 24
-  const canAddProcess = profile.processes.length < 16
-  const canAddLink = profile.links.length < 48
+  const inputDevices = draftInputDevices(profile)
+  const outputDevices = draftOutputDevices(profile)
+  const canAddDevice = profile.devices.length < MAX_IPO_DEVICES
+  const canAddActuator = profile.actuators.length < MAX_IPO_ACTUATORS
+  const canAddProcess = profile.processes.length < MAX_IPO_PROCESSES
+  const canAddLink = profile.links.length < MAX_IPO_LINKS
 
   function changeDevice(id: string, patch: Partial<Device>) {
     setProfile((previous) => ({
@@ -131,7 +126,7 @@ export function useIpoEditor(showResearchLinks: boolean) {
   }
   function addDevice(driver: DriverId = newDriver) {
     if (!canAddDevice) return
-    const id = idFromCount(
+    const id = nextProfileId(
       "device_",
       profile.devices.map((d) => d.id)
     )
@@ -183,7 +178,7 @@ export function useIpoEditor(showResearchLinks: boolean) {
     )
     if (!channel) return
     const item: Actuator = {
-      id: idFromCount(
+      id: nextProfileId(
         "output_",
         profile.actuators.map((a) => a.id)
       ),
@@ -244,7 +239,7 @@ export function useIpoEditor(showResearchLinks: boolean) {
     )
       return false
     const created: Process = {
-      id: idFromCount(
+      id: nextProfileId(
         "process_",
         profile.processes.map((p) => p.id)
       ),
@@ -378,13 +373,13 @@ export function useIpoEditor(showResearchLinks: boolean) {
     const locator = sensorLocator(sensor)
     setProfile((previous) => {
       if (
-        previous.devices.length >= 24 ||
+        previous.devices.length >= MAX_IPO_DEVICES ||
         previous.devices.some(
           (d) => d.locator.toLowerCase() === locator.toLowerCase()
         )
       )
         return previous
-      const id = idFromCount(
+      const id = nextProfileId(
         "device_",
         previous.devices.map((d) => d.id)
       )

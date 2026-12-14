@@ -6,9 +6,17 @@ import {
   removeDraftActuator,
   removeDraftProcessLinks,
   removeDraftLink,
+  nextProfileId,
 } from "./ipo-draft-graph"
 
 describe("offline IPO draft graph mutations", () => {
+  it("allocates the first unused ID without changing existing IDs", () => {
+    const ids = ["device_1", "device_3", "output_2"]
+    expect(nextProfileId("device_", ids)).toBe("device_2")
+    expect(nextProfileId("output_", ids)).toBe("output_1")
+    expect(nextProfileId("process_", [])).toBe("process_1")
+    expect(ids).toEqual(["device_1", "device_3", "output_2"])
+  })
   it("removes a device and exactly its dependent actuators and links", () => {
     const source = createDefaultIpoProfile()
     const before = structuredClone(source)

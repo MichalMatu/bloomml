@@ -19,7 +19,7 @@ import {
   outputChannels,
 } from "./ipo-profile"
 import type { Actuator, Device, IpoProfileV2 } from "./ipo-profile"
-import { disableOrphanLightSchedule } from "./ipo-draft-graph"
+import { disableOrphanLightSchedule, nextProfileId } from "./ipo-draft-graph"
 
 export type OutputSettings = {
   driver: DriverId
@@ -52,11 +52,6 @@ export function draftOutputDevices(profile: IpoProfileV2) {
 }
 export function outputMinSeconds(role: OutputRole) {
   return role === "exhaust_fan" ? 120 : role === "humidifier" ? 180 : 0
-}
-function freeId(prefix: string, ids: readonly string[]) {
-  let n = 1
-  while (ids.includes(prefix + n)) n++
-  return prefix + n
 }
 // One physical device and its mapping are changed together. Neither operation
 // contacts hardware or grants output authority. Preserve all unrelated graph edges.
@@ -120,7 +115,7 @@ export function saveDraftOutput(
   const device: Device = {
     id:
       existing?.id ??
-      freeId(
+      nextProfileId(
         "device_",
         profile.devices.map((d) => d.id)
       ),
@@ -132,7 +127,7 @@ export function saveDraftOutput(
   const actuator: Actuator = {
     id:
       current?.id ??
-      freeId(
+      nextProfileId(
         "output_",
         profile.actuators.map((a) => a.id)
       ),

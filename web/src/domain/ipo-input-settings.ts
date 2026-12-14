@@ -1,5 +1,6 @@
 import { DRIVER_CATALOG, SIGNAL_ROLES, SIGNAL_ROLE_IDS } from "./ipo-catalog"
 import type { SignalRole } from "./ipo-catalog"
+import { MAX_IPO_SIGNALS, MAX_IPO_SOURCES } from "./ipo-profile-model"
 import type { IpoProfileV2 } from "./ipo-profile"
 
 export type InputChannelAssignment = {
@@ -98,7 +99,7 @@ export function applyInputSettings(
     if (
       !Number.isInteger(assignment.priority) ||
       assignment.priority < 0 ||
-      assignment.priority > 3
+      assignment.priority >= MAX_IPO_SOURCES
     )
       return { ok: false, reason: "invalid_priority" }
   }
@@ -112,11 +113,11 @@ export function applyInputSettings(
     if (assignment.role === null) continue
     let binding = signals.find((s) => s.role === assignment.role)
     if (!binding) {
-      if (signals.length >= 16) return { ok: false, reason: "capacity" }
+      if (signals.length >= MAX_IPO_SIGNALS) return { ok: false, reason: "capacity" }
       binding = { role: assignment.role, sources: [] }
       signals.push(binding)
     }
-    if (binding.sources.length >= 4) return { ok: false, reason: "capacity" }
+    if (binding.sources.length >= MAX_IPO_SOURCES) return { ok: false, reason: "capacity" }
     binding.sources.splice(
       Math.min(assignment.priority, binding.sources.length),
       0,

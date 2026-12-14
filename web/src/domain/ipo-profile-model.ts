@@ -59,6 +59,7 @@ export interface IpoProfileV2 {
 }
 export const MAX_IPO_DEVICES = 24
 export const MAX_IPO_SIGNALS = 16
+export const MAX_IPO_SOURCES = 4
 export const MAX_IPO_ACTUATORS = 24
 export const MAX_IPO_PROCESSES = 16
 export const MAX_IPO_LINKS = 48

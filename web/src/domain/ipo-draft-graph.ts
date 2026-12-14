@@ -1,6 +1,12 @@
 import type { SignalRole } from "./ipo-catalog"
 import type { IpoProfileV2 } from "./ipo-profile"
 
+export function nextProfileId(prefix: string, ids: readonly string[]): string {
+  let n = 1
+  while (ids.includes(prefix + n)) n++
+  return prefix + n
+}
+
 // Native draft only: no orphan enabled light schedule when the last light
 // mapping is removed. Never enable a goal or alter imported process links.
 export function disableOrphanLightSchedule(

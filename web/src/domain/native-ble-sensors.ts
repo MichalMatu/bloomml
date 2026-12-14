@@ -1,3 +1,8 @@
+import {
+  MAX_IPO_DEVICES,
+  MAX_IPO_SIGNALS,
+  MAX_IPO_SOURCES,
+} from "./ipo-profile-model"
 import type { Device, IpoProfileV2 } from "./ipo-profile"
 import type { SignalRole } from "./ipo-catalog"
 import { withNativeRequestTimeout } from "./native-request-timeout"
@@ -166,7 +171,7 @@ export function assignSensor(
   const sources = target.map(
     (r) => next.find((s) => s.role === r)?.sources ?? []
   )
-  if (sources.some((s) => s.length >= 4)) return null
+  if (sources.some((s) => s.length >= MAX_IPO_SOURCES)) return null
   const position = Math.min(
     Math.max(0, priority),
     ...sources.map((s) => s.length)
@@ -181,7 +186,7 @@ export function assignSensor(
     if (existing < 0) next.push({ role: r, sources: list })
     else next[existing] = { role: r, sources: list }
   }
-  if (next.length > 16) return null
+  if (next.length > MAX_IPO_SIGNALS) return null
   return { ...profile, signals: next }
 }
 
@@ -223,7 +228,7 @@ export function addBoardInput(
   input: BoardInput
 ): IpoProfileV2 {
   if (
-    profile.devices.length >= 24 ||
+    profile.devices.length >= MAX_IPO_DEVICES ||
     profile.devices.some(
       (d) => d.locator.toLowerCase() === input.locator.toLowerCase()
     )
@@ -293,9 +298,9 @@ export function assignBoardInput(
   const channel = d.driver === "i2c.scd41" ? "co2_ppm" : "unix_time"
   const binding = profile.signals.find((s) => s.role === role)
   const sources = (binding?.sources ?? []).filter((s) => s.device_id !== id)
-  if (enabled && sources.length >= 4) return profile
+  if (enabled && sources.length >= MAX_IPO_SOURCES) return profile
   if (enabled) sources.unshift({ device_id: id, channel })
-  if (!binding && profile.signals.length >= 16) return profile
+  if (!binding && profile.signals.length >= MAX_IPO_SIGNALS) return profile
   return {
     ...profile,
     signals: binding
