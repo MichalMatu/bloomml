@@ -160,11 +160,12 @@ bool SdStorageBackend::beginSession(const char* session_header, std::uint32_t se
   }
   closeFile();
 
-  std::snprintf(session_path_, sizeof(session_path_), "%s/%08" PRIx32 ".JL", kDataDirectory,
+  char session_path[64]{};
+  std::snprintf(session_path, sizeof(session_path), "%s/%08" PRIx32 ".JL", kDataDirectory,
                 session_id);
-  file_ = std::fopen(session_path_, "a");
+  file_ = std::fopen(session_path, "a");
   if (file_ == nullptr) {
-    ESP_LOGW(kTag, "Failed to open %s: errno=%d", session_path_, errno);
+    ESP_LOGW(kTag, "Failed to open %s: errno=%d", session_path, errno);
     return false;
   }
 
@@ -174,7 +175,7 @@ bool SdStorageBackend::beginSession(const char* session_header, std::uint32_t se
     return false;
   }
 
-  ESP_LOGI(kTag, "SD session opened: %s", session_path_);
+  ESP_LOGI(kTag, "SD session opened: %s", session_path);
   return true;
 }
 
@@ -186,14 +187,74 @@ bool SdStorageBackend::appendLine(const char* data, std::size_t length) noexcept
 }
 
 LogPageResult SdStorageBackend::readSessionPage(char* buffer, std::size_t capacity,
-                                                long end) noexcept {
-  if (!card_ || !file_ || session_path_[0] == '\0')
+                                                long end, std::uint32_t session) noexcept {
+  closeCatalog();
+  if (!card_ || !file_)
     return {};
-  auto* reader = std::fopen(session_path_, "rb");
+  char path[64]{};
+  std::snprintf(path, sizeof(path), "%s/%08" PRIx32 ".JL", kDataDirectory, session);
+  auto* reader = std::fopen(path, "rb");
   if (!reader)
     return {};
-  const auto result = readCompleteLogPage(reader, buffer, capacity, end);
+  // Admit only the logger's own v3 files with matching session headers.
+  char header[512]{}, identity[32]{};
+  std::snprintf(identity, sizeof(identity), "\"sid\":\"%08" PRIx32 "\"", session);
+  const bool valid = std::fgets(header, sizeof(header), reader) &&
+                     std::strchr(header, '\n') &&
+                     std::string_view(header).find("{\"t\":\"session\",\"schema\":\"growbox-log-v3\",") == 0U &&
+                     std::strstr(header, identity) &&
+                     std::strstr(header, "\"backend\":\"sd\"");
+  const auto result = valid ? readCompleteLogPage(reader, buffer, capacity, end) : LogPageResult{};
   return std::fclose(reader) == 0 ? result : LogPageResult{};
+}
+
+HistoryReadResult SdStorageBackend::readSessionCatalog(char* buffer, std::size_t capacity,
+                                                       const HistoryCursor& cursor) noexcept {
+  if (!card_ || !file_ || !buffer || cursor.selection != HistorySelection::Catalog)
+    return {};
+  if (!catalog_dir_ || !(catalog_cursor_ == cursor)) {
+    closeCatalog();
+    catalog_cursor_ = cursor;
+    catalog_ = {};
+    catalog_dir_ = opendir(kDataDirectory);
+    if (!catalog_dir_)
+      return {};
+  }
+  // At most 64 directory entries per existing idle logger service. Keep the
+  // directory handle only while scanning, and close on request/backend changes.
+  for (unsigned n = 0U; n < 64U; ++n) {
+    errno = 0;
+    const auto* entry = readdir(catalog_dir_);
+    if (!entry) {
+      const bool complete = errno == 0;
+      closeCatalog();
+      if (!complete)
+        return {};
+      std::size_t used = 0U;
+      for (std::size_t i = 0U; i < catalog_.count; ++i) {
+        const int length = std::snprintf(buffer + used, capacity - used,
+                                        "{\"id\":\"%08" PRIx32 "\"}\n", catalog_.ids[i]);
+        if (length <= 0 || static_cast<std::size_t>(length) >= capacity - used)
+          return {};
+        used += static_cast<std::size_t>(length);
+      }
+      const auto last = catalog_.count ? catalog_.ids[catalog_.count - 1U] : 0U;
+      return {true, used, 0L, last, false, catalog_.more};
+    }
+    std::uint32_t id = 0U;
+    if (entry->d_type != DT_DIR && decodeHistorySessionFile(entry->d_name, id))
+      catalog_.add(id, cursor);
+  }
+  HistoryReadResult pending{};
+  pending.pending = true;
+  return pending;
+}
+
+void SdStorageBackend::closeCatalog() noexcept {
+  if (catalog_dir_) {
+    closedir(catalog_dir_);
+    catalog_dir_ = nullptr;
+  }
 }
 
 void SdStorageBackend::close() noexcept {
@@ -245,6 +306,7 @@ void SdStorageBackend::releaseSpiBus() noexcept {
 }
 
 void SdStorageBackend::closeFile() noexcept {
+  closeCatalog();
   if (file_ != nullptr) {
     std::fclose(file_);
     file_ = nullptr;

@@ -36,7 +36,9 @@ export function NativeDataloggerPage({
     : undefined
   const [revision, setRevision] = useState(0)
   const [cursor, setCursor] = useState<string>()
-  const [result, setResult] = useState<HistoryPage | null>(null)
+  const [loaded, setResult] = useState<HistoryPage | null>(null)
+  const result = loaded?.requestedCursor === (cursor ?? null) ? loaded : null
+  const catalog = cursor?.startsWith("catalog:") ?? false
   const [state, setState] = useState<"loading" | "ready" | "unavailable">(
     "loading"
   )
@@ -75,6 +77,10 @@ export function NativeDataloggerPage({
     }
   }, [revision, cursor])
   function selectPage(next?: string) {
+    if (next === cursor) {
+      refresh()
+      return
+    }
     setResult(null)
     setUpdating(true)
     setState("loading")
@@ -92,7 +98,9 @@ export function NativeDataloggerPage({
     )
     const link = document.createElement("a")
     link.href = url
-    link.download = cursor ? "bloomml-sd-page.ndjson" : "bloomml-recent-sd.ndjson"
+    link.download = cursor
+      ? "bloomml-" + cursor.replace(":", "-") + ".ndjson"
+      : "bloomml-recent-sd.ndjson"
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
@@ -117,12 +125,15 @@ export function NativeDataloggerPage({
                 Latest
               </Button>
             )}
+            <Button variant="outline" onClick={() => selectPage("catalog:start")}>
+              Sessions
+            </Button>
             <Button
               variant="outline"
               onClick={() => selectPage(result?.olderCursor ?? undefined)}
               disabled={updating || state !== "ready" || !result?.olderCursor}
             >
-              Older
+              {catalog ? "More sessions" : "Older"}
             </Button>
             <Button variant="outline" onClick={refresh} disabled={updating}>
               Refresh
@@ -130,7 +141,7 @@ export function NativeDataloggerPage({
             <Button
               variant="outline"
               onClick={exportPage}
-              disabled={!result?.raw}
+              disabled={catalog || !result?.raw}
             >
               Export NDJSON
             </Button>
@@ -140,7 +151,14 @@ export function NativeDataloggerPage({
       <AppStack>
         {logger && <AppMutedText>{logger}</AppMutedText>}
         <AppStyled layout="flexItemsCenterJustifyBetweenGap3">
-          <AppMutedText>{cursor ? "Older SD records · current session" : "Recent SD records · current session"}</AppMutedText>
+          <AppMutedText>
+            {catalog
+              ? "Retained SD sessions · identifier order"
+              : cursor
+                ? "SD records · session " + cursor.slice(0, 8)
+                : "Recent SD records · current session"}
+          </AppMutedText>
+          {!catalog && (
           <Select value={range} onValueChange={setRange}>
             <SelectTrigger aria-label="History range">
               <SelectValue />
@@ -151,22 +169,37 @@ export function NativeDataloggerPage({
               <SelectItem value="all">Loaded records</SelectItem>
             </SelectContent>
           </Select>
+          )}
         </AppStyled>
+        {catalog && result?.sessions && (
+          result.sessions.length ? (
+            <Select value="" onValueChange={(id) => selectPage(id + ":latest")}>
+              <SelectTrigger aria-label="Retained SD session">
+                <SelectValue placeholder="Select session" />
+              </SelectTrigger>
+              <SelectContent>
+                {result.sessions.map((id) => (
+                  <SelectItem key={id} value={id}>{id}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : <AppMutedText>No retained sessions in this page.</AppMutedText>
+        )}
         {result?.olderUnavailable && (
           <AppMutedText>Older records unavailable.</AppMutedText>
         )}
-        {updating && !result?.raw && (
+        {updating && !result && (
           <AppPageLoading inline>Reading SD history…</AppPageLoading>
         )}
-        {state === "unavailable" && !result?.raw && !updating && (
+        {state === "unavailable" && !result && !updating && (
           <AppMutedText>
             History unavailable. Retrying automatically.
           </AppMutedText>
         )}
-        {result?.raw && state === "unavailable" && (
+        {result && state === "unavailable" && (
           <AppMutedText>Showing last loaded history · retrying</AppMutedText>
         )}
-        {state === "ready" && !updating && charts.length === 0 && (
+        {!catalog && state === "ready" && !updating && charts.length === 0 && (
           <Card size="sm">
             <CardContent>
               <p role="status">No valid sensor samples in this range.</p>

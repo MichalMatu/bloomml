@@ -1,12 +1,13 @@
 #pragma once
 
-#include "climate/storage/CompleteLogTail.h"
+#include "climate/storage/HistorySessionCatalog.h"
 #include "climate/storage/Stage27LogStorageBackend.h"
 
 #include <sdmmc_cmd.h>
 
 #include <cstdint>
 #include <cstdio>
+#include <dirent.h>
 
 namespace growbox::app::climate_io::storage {
 
@@ -33,13 +34,17 @@ public:
   bool appendLine(const char* data, std::size_t length) noexcept override;
   void close() noexcept override;
   // Called exclusively by the existing storage worker.
-  LogPageResult readSessionPage(char* buffer, std::size_t capacity, long end) noexcept;
+  LogPageResult readSessionPage(char* buffer, std::size_t capacity, long end,
+                                std::uint32_t session) noexcept;
+  HistoryReadResult readSessionCatalog(char* buffer, std::size_t capacity,
+                                       const HistoryCursor& cursor) noexcept;
 
 private:
   bool enablePower() noexcept;
   void disablePower() noexcept;
   void releaseSpiBus() noexcept;
   void closeFile() noexcept;
+  void closeCatalog() noexcept;
 
   Pins pins_{};
   bool use_cmd0_precondition_ = false;
@@ -47,7 +52,9 @@ private:
   bool spi_initialized_ = false;
   sdmmc_card_t* card_ = nullptr;
   std::FILE* file_ = nullptr;
-  char session_path_[64]{};
+  DIR* catalog_dir_ = nullptr;
+  HistoryCursor catalog_cursor_{};
+  HistorySessionCatalog catalog_{};
 };
 
 } // namespace growbox::app::climate_io::storage

@@ -1,4 +1,4 @@
-#include "climate/storage/CompleteLogTail.h"
+#include "climate/storage/HistorySessionCatalog.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -62,8 +62,41 @@ static void checkCursor() {
   }
 }
 
+static void checkCatalog() {
+  HistoryCursor cursor{};
+  assert(decodeHistoryCursor("00000000:latest", cursor));
+  assert(cursor.selection == HistorySelection::Session && cursor.session == 0U && cursor.end == -1L);
+  assert(decodeHistoryCursor("catalog:start", cursor));
+  assert(cursor.selection == HistorySelection::Catalog && cursor.end == -1L);
+  assert(!decodeHistoryCursor("catalog:../file", cursor));
+  assert(!decodeHistoryCursor("catalog:FFFFFFFF", cursor));
+  HistorySessionCatalog page{};
+  for (std::uint32_t i = 100U; i > 0U; --i) {
+    page.add(i - 1U, cursor);
+    page.add(i - 1U, cursor);
+  }
+  assert(page.count == 32U && page.more && page.ids.front() == 0U && page.ids.back() == 31U);
+  assert(decodeHistoryCursor("catalog:0000001f", cursor));
+  page = {};
+  for (std::uint32_t i = 100U; i > 0U; --i)
+    page.add(i - 1U, cursor);
+  assert(page.count == 32U && page.more && page.ids.front() == 32U && page.ids.back() == 63U);
+  assert(decodeHistoryCursor("catalog:0000005f", cursor));
+  page = {};
+  for (std::uint32_t i = 100U; i > 0U; --i)
+    page.add(i - 1U, cursor);
+  assert(page.count == 4U && !page.more && page.ids.front() == 96U && page.ids[3] == 99U);
+  std::uint32_t id = 0U;
+  assert(decodeHistorySessionFile("ABCDEF12.JL", id) && id == 0xabcdef12U);
+  assert(decodeHistorySessionFile("abcdef12.jl", id));
+  assert(!decodeHistorySessionFile("../abcde.JL", id));
+  assert(!decodeHistorySessionFile("abcdef12.txt", id));
+  assert(!decodeHistorySessionFile("abcdef12.JL.bak", id));
+}
+
 int main() {
   checkPages();
+  checkCatalog();
   checkCursor();
   check("", 12, "");
   check("a\nbb\nccc\n", 12, "a\nbb\nccc\n");

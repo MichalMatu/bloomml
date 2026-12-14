@@ -76,7 +76,10 @@ public:
     last_attempt_ms_ = now;
     valid_ = false;
     const auto result = reader(buffer_, kPageBytes, requested_);
-    if (result.ok && result.size <= kPageBytes) {
+    if (result.pending) {
+      // Incremental catalog scan resumes on the next idle storage cycle.
+      attempted_ = false;
+    } else if (result.ok && result.size <= kPageBytes) {
       page_ = result;
       captured_ms_ = now;
       page_generation_ = generation;

@@ -21,12 +21,15 @@ struct LogPageResult {
   long older_end = -1L;
 };
 
-// Latest is represented by end=-1; older requests are bound to a session.
+// Current session is the default. Explicit sessions and catalog requests use
+// fixed identifiers, never filesystem paths.
+enum class HistorySelection : std::uint8_t { Current, Session, Catalog };
 struct HistoryCursor {
   std::uint32_t session = 0U;
   long end = -1L;
+  HistorySelection selection = HistorySelection::Current;
   bool operator==(const HistoryCursor& other) const noexcept {
-    return session == other.session && end == other.end;
+    return session == other.session && end == other.end && selection == other.selection;
   }
 };
 
@@ -35,20 +38,47 @@ struct HistoryReadResult {
   std::size_t size = 0U;
   long older_end = -1L;
   std::uint32_t session = 0U;
+  bool pending = false;
+  bool catalog_more = false;
 };
 
-// Fixed wire form: 8 lowercase hex session digits, colon, positive byte offset.
-// No filesystem path, sign, whitespace or numeric overflow.
-inline bool decodeHistoryCursor(std::string_view text, HistoryCursor& out) noexcept {
-  if (text.size() < 10U || text.size() > 19U || text[8] != ':')
+inline bool decodeHistorySessionId(std::string_view text, std::uint32_t& out,
+                                   bool fat_name = false) noexcept {
+  if (text.size() != 8U)
     return false;
-  HistoryCursor cursor{};
-  for (std::size_t i = 0; i < 8U; ++i) {
-    const char c = text[i];
+  std::uint32_t id = 0U;
+  for (char c : text) {
+    if (fat_name && c >= 'A' && c <= 'F')
+      c = static_cast<char>(c - 'A' + 'a');
     if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
       return false;
-    cursor.session = (cursor.session << 4U) | static_cast<std::uint32_t>(
-        c <= '9' ? c - '0' : c - 'a' + 10);
+    id = (id << 4U) | static_cast<std::uint32_t>(c <= '9' ? c - '0' : c - 'a' + 10);
+  }
+  out = id;
+  return true;
+}
+
+// Only session:offset, session:latest, catalog:start and catalog:session.
+inline bool decodeHistoryCursor(std::string_view text, HistoryCursor& out) noexcept {
+  HistoryCursor cursor{};
+  if (text.substr(0U, 8U) == "catalog:") {
+    cursor.selection = HistorySelection::Catalog;
+    const auto suffix = text.substr(8U);
+    if (suffix != "start") {
+      if (!decodeHistorySessionId(suffix, cursor.session))
+        return false;
+      cursor.end = 0L; // exclusive catalog lower bound, including ID zero
+    }
+    out = cursor;
+    return true;
+  }
+  if (text.size() < 10U || text.size() > 19U || text[8] != ':' ||
+      !decodeHistorySessionId(text.substr(0U, 8U), cursor.session))
+    return false;
+  cursor.selection = HistorySelection::Session;
+  if (text.substr(9U) == "latest") {
+    out = cursor;
+    return true;
   }
   long end = 0L;
   for (std::size_t i = 9U; i < text.size(); ++i) {

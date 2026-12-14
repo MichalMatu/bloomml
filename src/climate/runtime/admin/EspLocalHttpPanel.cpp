@@ -639,7 +639,13 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
         (void)httpd_resp_sendstr(request, "SD history not ready");
     } else {
       char older[32]{};
-      if (page.older_end > 0L)
+      if (cursor.selection == storage::HistorySelection::Catalog) {
+        if (page.catalog_more)
+          (void)std::snprintf(older, sizeof(older), "catalog:%08" PRIx32, page.session);
+        else
+          (void)std::snprintf(older, sizeof(older), "end");
+      }
+      else if (page.older_end > 0L)
         (void)std::snprintf(older, sizeof(older), "%08" PRIx32 ":%ld", page.session, page.older_end);
       else
         (void)std::snprintf(older, sizeof(older), "%s", page.older_end == 0L ? "end" : "unavailable");

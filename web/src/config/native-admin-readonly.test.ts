@@ -201,6 +201,39 @@ describe("native-admin local read-only bridge", () => {
     })
     expect(large.res.statusCode).toBe(502)
   })
+  it("forwards only bounded history cursor headers on the existing read route", async () => {
+    const path = "/api/v1/history/recent"
+    const header = "x-bloomml-history-cursor"
+    const cursor = "catalog:start"
+    const ok = await run(path, {
+      headers: { [header]: cursor, authorization: "not-forwarded" },
+      response: new Response('{"id":"00000000"}\n', { headers: {
+        "content-type": "application/x-ndjson",
+        "X-BloomML-History-Page": cursor,
+        "X-BloomML-History-Older": "end",
+      }}),
+    })
+    expect(ok.res.statusCode).toBe(200)
+    expect(ok.upstream).toHaveBeenCalledWith(
+      "http://192.168.1.10" + path,
+      expect.objectContaining({ method: "GET", credentials: "omit", headers: {
+        Accept: "application/x-ndjson",
+        "X-BloomML-History-Cursor": cursor,
+      }})
+    )
+    expect(ok.res.setHeader).toHaveBeenCalledWith("X-BloomML-History-Page", cursor)
+    expect(ok.res.setHeader).toHaveBeenCalledWith("X-BloomML-History-Older", "end")
+    for (const [url, value] of [[path, "../file"], ["/api/v1/status", cursor]]) {
+      const bad = await run(url, { headers: { [header]: value } })
+      expect(bad.res.statusCode).toBe(403)
+      expect(bad.upstream).not.toHaveBeenCalled()
+    }
+    const unconfirmed = await run(path, {
+      headers: { [header]: cursor },
+      response: new Response("", { headers: { "content-type": "application/x-ndjson" } }),
+    })
+    expect(unconfirmed.res.statusCode).toBe(502)
+  })
   it("keeps owner routes disabled unless explicitly enabled", async () => {
     const r = await run("/api/v1/owner/profile", { method: "POST" })
     expect(r.res.statusCode).toBe(403)

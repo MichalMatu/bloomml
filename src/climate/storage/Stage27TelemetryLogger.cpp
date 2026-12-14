@@ -165,10 +165,12 @@ void Stage27TelemetryLogger::taskLoop() noexcept {
         uxQueueMessagesWaiting(queue_) == 0U) {
       history_.service(now, [&](char* buffer, std::size_t capacity,
                                 HistoryCursor requested) noexcept -> HistoryReadResult {
-        if (requested.end != -1L && requested.session != session_id_)
-          return {};
-        const auto page = sd_backend_.readSessionPage(buffer, capacity, requested.end);
-        return {page.ok, page.size, page.older_end, session_id_};
+        if (requested.selection == HistorySelection::Catalog)
+          return sd_backend_.readSessionCatalog(buffer, capacity, requested);
+        const auto session = requested.selection == HistorySelection::Session
+                                 ? requested.session : session_id_;
+        const auto page = sd_backend_.readSessionPage(buffer, capacity, requested.end, session);
+        return {page.ok, page.size, page.older_end, session};
       });
     }
   }

@@ -2,6 +2,7 @@ import {
   parseShellyAddress,
   SHELLY_CHANNEL_CAPACITY,
 } from "../src/domain/native-output-address"
+import { validHistoryCursor } from "../src/domain/native-history-client"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { isIP } from "node:net"
 import type { Plugin } from "vite"
@@ -170,14 +171,20 @@ export function readonlyControllerMiddleware(
     ) {
       return jsonResponse(res, 403, { error: "Invalid meter lookup" })
     }
+    const history = path === "/api/v1/history/recent"
+    const cursor = req.headers["x-bloomml-history-cursor"]
+    if (cursor !== undefined &&
+        (!history || typeof cursor !== "string" || !validHistoryCursor(cursor))) {
+      return jsonResponse(res, 403, { error: "Invalid history cursor" })
+    }
     try {
-      const history = path === "/api/v1/history/recent"
       const contentType = history ? "application/x-ndjson" : "application/json"
       const response = await upstream(origin + path, {
         method: "GET",
         headers: {
           Accept: contentType,
           ...(requested ? { "X-BloomML-Shelly-Locators": requested } : {}),
+          ...(cursor ? { "X-BloomML-History-Cursor": cursor } : {}),
         },
         credentials: "omit",
         redirect: "error",
@@ -209,7 +216,15 @@ export function readonlyControllerMiddleware(
         reader.releaseLock()
       }
       if (history) {
+        const page = response.headers.get("X-BloomML-History-Page")
+        const older = response.headers.get("X-BloomML-History-Older")
+        if ((cursor && (page !== cursor || !older)) ||
+            (older !== null && older !== "end" && older !== "unavailable" &&
+             !validHistoryCursor(older)))
+          throw new Error("Invalid upstream history cursor")
         res.statusCode = 200
+        if (cursor) res.setHeader("X-BloomML-History-Page", cursor)
+        if (older !== null) res.setHeader("X-BloomML-History-Older", older)
         res.setHeader("Content-Type", contentType)
         res.setHeader("Cache-Control", "no-store")
         res.end(Buffer.concat(chunks))

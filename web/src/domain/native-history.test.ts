@@ -194,3 +194,43 @@ describe("bounded history cursor protocol", () => {
     await expect(readNativeHistory(signal, "12345678:200")).rejects.toThrow("Unconfirmed history page")
   })
 })
+
+describe("retained SD session catalog", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+  it("accepts only canonical catalog and latest-session requests", () => {
+    expect(validHistoryCursor("catalog:start")).toBe(true)
+    expect(validHistoryCursor("catalog:00000000")).toBe(true)
+    expect(validHistoryCursor("00000000:latest")).toBe(true)
+    for (const invalid of ["catalog:../file", "catalog:FFFFFFFF", "catalog:start\n",
+      "00000000:latest\n", "00000000:1\n", "00000000:latest/"])
+      expect(validHistoryCursor(invalid)).toBe(false)
+  })
+  it("reads strictly increasing bounded catalog pages and opens a selected session", async () => {
+    const ids = Array.from({ length: 32 }, (_, i) => i.toString(16).padStart(8, "0"))
+    const signal = new AbortController().signal
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      const cursor = new Headers(init?.headers).get("X-BloomML-History-Cursor") ?? ""
+      const raw = cursor.startsWith("catalog:")
+        ? ids.map((id) => JSON.stringify({ id }) + "\n").join("")
+        : JSON.stringify(record) + "\n"
+      return new Response(raw, { headers: {
+        "Content-Type": "application/x-ndjson",
+        "X-BloomML-History-Page": cursor,
+        "X-BloomML-History-Older": cursor.startsWith("catalog:") ? "catalog:0000001f" : "00000000:100",
+      }})
+    })
+    vi.stubGlobal("fetch", fetchMock)
+    const page = await readNativeHistory(signal, "catalog:start")
+    expect(page?.sessions).toEqual(ids)
+    expect(page?.olderCursor).toBe("catalog:0000001f")
+    expect(page?.raw).toBe("")
+    expect(page?.records).toEqual([])
+    await expect(readNativeHistory(signal, "catalog:0000001f")).rejects.toThrow("Invalid session catalog")
+    const selected = await readNativeHistory(signal, "00000000:latest")
+    expect(selected?.olderCursor).toBe("00000000:100")
+    expect(selected?.records[0].kind).toBe("sample")
+    expect(selected?.sessions).toBeNull()
+  })
+})
