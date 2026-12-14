@@ -17,7 +17,39 @@ static void check(const char* data, std::size_t capacity, const char* expected) 
   assert(std::memcmp(buffer, expected, result.size) == 0);
   assert(std::fclose(file) == 0);
 }
+static void checkPages() {
+  auto* file = std::tmpfile();
+  assert(file);
+  const char* data = "a\nbb\nccc\ndddd\npartial";
+  assert(std::fwrite(data, 1, std::strlen(data), file) == std::strlen(data));
+  assert(std::fflush(file) == 0);
+  char buffer[128]{};
+  const auto latest = readCompleteLogPage(file, buffer, 12);
+  assert(latest.ok && std::string(buffer, latest.size) == "dddd\n");
+  assert(latest.older_end == 9);
+  // Appending new data cannot shift an already established older cursor.
+  assert(std::fseek(file, 0, SEEK_END) == 0);
+  assert(std::fputs("\nnew\n", file) >= 0);
+  assert(std::fflush(file) == 0);
+  const auto middle = readCompleteLogPage(file, buffer, 5, latest.older_end);
+  assert(middle.ok && std::string(buffer, middle.size) == "ccc\n");
+  assert(middle.older_end == 5);
+  const auto first = readCompleteLogPage(file, buffer, 5, middle.older_end);
+  assert(first.ok && std::string(buffer, first.size) == "a\nbb\n");
+  assert(first.older_end == 0);
+  const auto empty = readCompleteLogPage(file, buffer, 5, 0);
+  assert(empty.ok && empty.size == 0 && empty.older_end == 0);
+  assert(!readCompleteLogPage(file, buffer, 5, 3).ok);
+  assert(!readCompleteLogPage(file, buffer, 5, 1000).ok);
+  assert(!readCompleteLogPage(file, buffer, 5, -2).ok);
+  // A record that cannot fit must not be reported as a complete archive.
+  const auto too_small = readCompleteLogPage(file, buffer, 2, 9);
+  assert(too_small.ok && too_small.size == 0 && too_small.older_end == -1);
+  assert(std::fclose(file) == 0);
+}
+
 int main() {
+  checkPages();
   check("", 12, "");
   check("a\nbb\nccc\n", 12, "a\nbb\nccc\n");
   check("a\nbb\nccc\n", 7, "bb\nccc\n");

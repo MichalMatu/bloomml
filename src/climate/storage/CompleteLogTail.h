@@ -11,14 +11,27 @@ struct LogTailResult {
   std::size_t size = 0U;
 };
 
-// One bounded read of the end of an already-open binary stream. Never
-// return a partial first or last NDJSON record. Caller owns file lifetime.
-inline LogTailResult readCompleteLogTail(std::FILE* file, char* buffer,
-                                         std::size_t capacity) noexcept {
+struct LogPageResult {
+  bool ok = false;
+  std::size_t size = 0U;
+  // Zero: oldest page reached. Negative: no complete record fits the window.
+  // Positive: exclusive end offset for the next (older) page.
+  long older_end = -1L;
+};
+
+// Bounded backward page over an already-open binary stream. -1 selects
+// the current end; subsequent cursors must be complete-record boundaries.
+// The caller owns file lifetime and session identity.
+inline LogPageResult readCompleteLogPage(std::FILE* file, char* buffer,
+                                         std::size_t capacity, long end_offset = -1L) noexcept {
   if (!file || !buffer || capacity == 0U || capacity > 16384U || std::fseek(file, 0, SEEK_END) != 0)
     return {};
-  const long end = std::ftell(file);
-  if (end < 0)
+  const long file_end = std::ftell(file);
+  if (file_end < 0 || end_offset < -1L || end_offset > file_end)
+    return {};
+  const long end = end_offset == -1L ? file_end : end_offset;
+  if (end_offset > 0L &&
+      (std::fseek(file, end - 1L, SEEK_SET) != 0 || std::fgetc(file) != '\n'))
     return {};
   const long start = end > static_cast<long>(capacity) ? end - static_cast<long>(capacity) : 0L;
   bool starts_at_record = start == 0L;
@@ -49,7 +62,15 @@ inline LogTailResult readCompleteLogTail(std::FILE* file, char* buffer,
   const auto size = last - first;
   if (size && first)
     std::memmove(buffer, buffer + first, size);
-  return {true, size};
+  const long older_end = size ? start + static_cast<long>(first) : (start == 0L ? 0L : -1L);
+  return {true, size, older_end};
+}
+
+// Existing recent-history contract remains unchanged.
+inline LogTailResult readCompleteLogTail(std::FILE* file, char* buffer,
+                                         std::size_t capacity) noexcept {
+  const auto page = readCompleteLogPage(file, buffer, capacity);
+  return {page.ok, page.size};
 }
 
 } // namespace growbox::app::climate_io::storage
