@@ -40,12 +40,16 @@ inline bool decodeOwnerProfileProof(std::string_view wire, OwnerProfileProof& pr
   r.candidate_crc32 = static_cast<std::uint32_t>(integer(4U));
   const auto op = integer(1U);
   if (!r.service || !r.epoch || !proof.counter || !r.deadline_ms ||
-      op > static_cast<unsigned>(IpoAdminOperation::PreviewStored))
+      op > static_cast<unsigned>(IpoAdminOperation::EnrollShelly))
     return false;
   r.operation = static_cast<IpoAdminOperation>(op);
   r.body = wire.substr(pos, wire.size() - pos - proof.tag.size());
   if (r.operation == IpoAdminOperation::Preview) {
     if (r.body.empty() || r.base_generation || r.candidate_crc32)
+      return false;
+  } else if (r.operation == IpoAdminOperation::ObserveShelly ||
+             r.operation == IpoAdminOperation::EnrollShelly) {
+    if (r.body.size() != 24U || r.base_generation || r.candidate_crc32)
       return false;
   } else if (!r.body.empty() || (r.operation != IpoAdminOperation::Activate &&
                                  (r.base_generation || r.candidate_crc32)))

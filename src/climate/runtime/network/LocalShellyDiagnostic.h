@@ -63,6 +63,7 @@ public:
     if (!drained() || (candidate.targets.count && !candidate.valid()) || !owner_.rebind(candidate))
       return false;
     (void)meters_.replaceBindings(candidate.targets);
+    next_probe_ = 0U;
     last_attempt_ = 0U;
     return true;
   }
@@ -83,6 +84,7 @@ public:
       (void)meters_.replaceBindings(pending_.targets);
       pending_ = {};
       rebind_pending_ = false;
+      next_probe_ = 0U;
       last_attempt_ = 0U;
       ESP_LOGI("shelly_diag", "runtime_observation_bindings=%u read_only=1",
                static_cast<unsigned>(owner_.config().targets.count));
@@ -100,30 +102,12 @@ public:
     if (allow_probe && !probe_was_active && config.targets.count && owner_.drained() &&
         wifi.ready &&
         (!last_attempt_ || (now >= last_attempt_ && now - last_attempt_ >= kPeriodMs))) {
-      bool actuators = false;
-      for (std::size_t i = 0U; i < config.targets.count; ++i)
-        actuators |= config.targets.locations[i].channel.actuator;
-      if (!actuators) {
-        if (owner_.startProbePass(now, wifi, true))
-          last_attempt_ = now;
-      } else {
-        std::size_t selected = 0U;
-        std::uint64_t oldest = UINT64_MAX;
-        for (std::size_t i = 0U; i < config.targets.count; ++i) {
-          output::ShellySwitchReadback status{};
-          std::uint64_t observed{};
-          if (!owner_.readObservation(config.endpoints[i], now, wifi, status, observed)) {
-            selected = i;
-            oldest = 0U;
-            break;
-          }
-          if (observed < oldest) {
-            oldest = observed;
-            selected = i;
-          }
-        }
-        if (owner_.startProbe(config.endpoints[selected], now, wifi, true))
-          last_attempt_ = now;
+      // Advance after each reservation, including one that later times out.
+      // An unavailable meter-only channel must not starve healthy actuators.
+      const auto selected = next_probe_ % config.targets.count;
+      if (owner_.startProbe(config.endpoints[selected], now, wifi, true)) {
+        next_probe_ = (selected + 1U) % config.targets.count;
+        last_attempt_ = now;
       }
     }
   }
@@ -148,6 +132,7 @@ private:
   admin::ShellyMeterSnapshot meters_;
   static constexpr std::uint64_t kPeriodMs = 2000U;
   std::uint64_t last_attempt_{};
+  std::size_t next_probe_{};
   bool started_{};
   bool rebind_pending_{};
   ShellyCommissioningConfig pending_{};

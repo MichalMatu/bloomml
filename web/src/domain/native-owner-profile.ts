@@ -1,5 +1,6 @@
 import { hmac } from "@noble/hashes/hmac.js"
 import { sha256 } from "@noble/hashes/sha2.js"
+import { parseShellyAddress } from "./native-output-address"
 
 export const profileOps = {
   status: 0,
@@ -10,6 +11,8 @@ export const profileOps = {
   resume: 5,
   save: 6,
   restore: 7,
+  observeShelly: 8,
+  enrollShelly: 9,
 } as const
 export type ProfileOperation = keyof typeof profileOps
 export type PreviewToken = { base_generation: number; candidate_crc32: number }
@@ -78,6 +81,30 @@ export function localOwnerOrigin(
 export function ownerTag(key: Uint8Array, transcript: Uint8Array) {
   return hmac(sha256, key, transcript)
 }
+export function shellyIdentityRecord(
+  locator: string,
+  rawMac: string,
+  generation: string
+) {
+  const address = parseShellyAddress(locator)
+  const mac = rawMac.replace(/[:-]/g, "").toLowerCase()
+  if (
+    !address ||
+    !/^[0-9a-f]{12}$/.test(mac) ||
+    /^0{12}$|^f{12}$/.test(mac) ||
+    parseInt(mac.slice(0, 2), 16) & 1 ||
+    !["3", "4"].includes(generation) ||
+    (generation === "3" && address.channel !== "0")
+  )
+    throw new Error("Invalid Shelly identity")
+  const byte = (value: string) => Number(value).toString(16).padStart(2, "0")
+  return (
+    address.ip.split(".").map(byte).join("") +
+    mac +
+    byte(generation) +
+    byte(address.channel)
+  )
+}
 export function parseOwnerGrant(line: string) {
   const match =
     /^owner_proof service=(\d+) epoch=(\d+) now_ms=(\d+) expires_ms=(\d+) key=([a-fA-F0-9]{64})$/.exec(
@@ -105,7 +132,10 @@ export function profileTranscript(
   if (
     [service, epoch, counter, deadline].some((v) => v <= 0n || v > u64max) ||
     body.length > 32768 ||
-    (operation === "preview") !== Boolean(body.length) ||
+    ["preview", "observeShelly", "enrollShelly"].includes(operation) !==
+      Boolean(body.length) ||
+    ((operation === "observeShelly" || operation === "enrollShelly") &&
+      !/^[0-9a-f]{24}$/i.test(json)) ||
     (operation === "apply") !== Boolean(token)
   )
     throw new Error("Invalid profile request")
@@ -222,8 +252,7 @@ export function outputTranscript(
 ) {
   const c = decodeOwnerContext(context)
   const e = c.endpoints.find((row) => row.endpoint === endpoint.endpoint)
-  if (!e || !e.admitted || e !== endpoint)
-    throw new Error("Endpoint is not admitted")
+  if (!e || e !== endpoint) throw new Error("Endpoint binding changed")
   const values = [
     service,
     epoch,

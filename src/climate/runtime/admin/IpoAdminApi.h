@@ -15,7 +15,9 @@ enum class IpoAdminOperation : std::uint8_t {
   Quiesce,
   Resume,
   SaveActive,
-  PreviewStored
+  PreviewStored,
+  ObserveShelly,
+  EnrollShelly
 };
 enum class IpoAdminStatus : std::uint8_t { Denied, InvalidRequest, PreviewRequired, Handled };
 
@@ -103,6 +105,11 @@ public:
         preview_service_ = request.service;
       }
       break;
+    case IpoAdminOperation::ObserveShelly:
+    case IpoAdminOperation::EnrollShelly:
+      response.operation_accepted = transaction_.configureShellyIdentity(
+          request.body, request.operation == IpoAdminOperation::EnrollShelly);
+      break;
     case IpoAdminOperation::Quiesce:
     case IpoAdminOperation::Resume:
       response.operation_accepted =
@@ -142,6 +149,9 @@ private:
     if (request.operation == IpoAdminOperation::Preview)
       return !request.body.empty() && request.body.size() <= profile::kMaximumIpoProfileJsonBytes &&
              request.base_generation == 0U && request.candidate_crc32 == 0U;
+    if (request.operation == IpoAdminOperation::ObserveShelly ||
+        request.operation == IpoAdminOperation::EnrollShelly)
+      return request.body.size() == 24U && !request.base_generation && !request.candidate_crc32;
     if (!request.body.empty())
       return false;
     return request.operation == IpoAdminOperation::Activate ||

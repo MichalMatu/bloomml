@@ -6,6 +6,7 @@ import {
   localOwnerOrigin,
   decodeProfileReply,
   ownerTag,
+  shellyIdentityRecord,
 } from "./native-owner-profile"
 describe("trusted owner profile wire", () => {
   it("uses the exact firmware domain and big-endian metadata", () => {
@@ -32,6 +33,22 @@ describe("trusted owner profile wire", () => {
     expect(new TextDecoder().decode(wire.slice(-13))).toBe('{"name":"ą"}')
     expect(() => profileTranscript(1n, 2n, 3n, 4n, "save", "{}")).toThrow()
     expect(() => profileTranscript(1n, 2n, 3n, 4n, "apply")).toThrow()
+  })
+  it("signs a single exact expected Shelly identity, not an arbitrary RPC", () => {
+    const pin = shellyIdentityRecord(
+      "shelly:192.168.1.20:0",
+      "02:11:22:33:44:55",
+      "4"
+    )
+    expect(pin).toBe("c0a801140211223344550400")
+    for (const op of ["observeShelly", "enrollShelly"] as const) {
+      const wire = profileTranscript(1n, 2n, 3n, 4000n, op, pin)
+      expect(new TextDecoder().decode(wire.slice(-24))).toBe(pin)
+      expect(() => profileTranscript(1n, 2n, 3n, 4000n, op, "clear")).toThrow()
+    }
+    expect(() =>
+      shellyIdentityRecord("shelly:192.168.1.20:1", "02:11:22:33:44:55", "3")
+    ).toThrow()
   })
   it("scopes owner UI to local HTTP without treating the address as authentication", () => {
     expect(localOwnerOrigin({ protocol: "http:", hostname: "127.0.0.1" })).toBe(
@@ -96,8 +113,11 @@ describe("owner output context", () => {
     expect(view.getUint8(67)).toBe(1)
     endpoint.admitted = false
     expect(() =>
-      outputTranscript(1n, 2n, 4n, 4000n, context, endpoint, "on")
-    ).toThrow()
+      outputTranscript(1n, 2n, 4n, 4000n, context, endpoint, "off")
+    ).not.toThrow()
+    expect(() =>
+      outputTranscript(1n, 2n, 5n, 4000n, context, endpoint, "on")
+    ).not.toThrow() // The authenticated controller decides admission.
   })
 })
 

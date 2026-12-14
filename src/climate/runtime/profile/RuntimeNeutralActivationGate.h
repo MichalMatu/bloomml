@@ -4,6 +4,7 @@
 #include "climate/runtime/core/RealInputRuntimeComposition.h"
 #include "climate/runtime/core/RuntimeOutputAdmission.h"
 #include "climate/runtime/network/LocalShellyDiagnostic.h"
+#include "climate/runtime/network/LocalShellyObservationRequest.h"
 #include "climate/runtime/network/RuntimeWifiProvisioningTask.h"
 #include "climate/runtime/profile/IpoProfileActivationTransaction.h"
 #include "climate/runtime/profile/RfPhysicalEnrollment.h"
@@ -49,6 +50,43 @@ public:
     // This restores only read-only observations. No Apply, no transport
     // authority, no session and no physical state is reconstructed.
   }
+  bool configureShellyIdentity(std::string_view body, bool enroll) noexcept override {
+    ShellyReadOnlyTargets request{};
+    if (!enabled_ || !quiesced() || !decodeLocalShellyObservationRequest(body, request, "") ||
+        request.count != 1U)
+      return false;
+    const auto& target = request.locations[0];
+    if (enroll) {
+      if (ShellyIdentityStore::contains(enrolled_shelly_, target))
+        return true;
+      auto pins = enrolled_shelly_;
+      if (pins.count >= pins.locations.size())
+        return false;
+      pins.locations[pins.count++] = target;
+      // Existing pin validation rejects conflicting MAC/IP or channel.
+      return pins.valid() && enrollShelly(pins, nowMs());
+    }
+    auto catalog = shelly_.configuration();
+    if (ShellyIdentityStore::contains(catalog.targets, target))
+      return true;
+    if (catalog.targets.count >= catalog.targets.locations.size())
+      return false;
+    // Preserve all actual actuator bindings; append only a meter-only
+    // target through the existing drained worker and normal read-only probe.
+    const auto index = catalog.targets.count++;
+    catalog.targets.locations[index] = target;
+    for (std::size_t n = 0U; n < catalog.targets.locations.size(); ++n) {
+      const auto endpoint = static_cast<output::OutputEndpointId>(0x8000U + n);
+      bool used = false;
+      for (std::size_t j = 0U; j < index; ++j)
+        used |= catalog.endpoints[j] == endpoint;
+      if (!used) {
+        catalog.endpoints[index] = endpoint;
+        break;
+      }
+    }
+    return catalog.valid() && shelly_.replaceConfiguration(catalog);
+  }
   bool enrollShelly(const ShellyReadOnlyTargets& requested, std::uint64_t now) noexcept {
     if (!enabled_ || !quiesced() || !shelly_.drained() || (requested.count && !requested.valid()))
       return false;
@@ -61,7 +99,11 @@ public:
         return false;
     for (std::size_t i = 0; i < requested.count; ++i) {
       const auto& target = requested.locations[i];
-      if (target.channel.actuator || !wifi.ready || !wifi.generation)
+      if (target.channel.actuator)
+        return false;
+      if (ShellyIdentityStore::contains(enrolled_shelly_, target))
+        continue; // An unchanged durable pin does not need re-enrollment.
+      if (!wifi.ready || !wifi.generation)
         return false;
       bool found = false;
       for (std::size_t j = 0; j < catalog.targets.count; ++j) {

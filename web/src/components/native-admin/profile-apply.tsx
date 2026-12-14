@@ -5,9 +5,11 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import type { IpoProfileV2 } from "@/domain/ipo-profile"
+import { readShellyMeters } from "@/domain/native-shelly-meters"
 import {
   NativeOwnerProfile,
   localOwnerOrigin,
+  shellyIdentityRecord,
 } from "@/domain/native-owner-profile"
 import type {
   ProfileOperation,
@@ -69,7 +71,10 @@ export function ProfileApply({
       setBusy(false)
     }
   }
-  async function run(op: ProfileOperation) {
+  async function run(
+    op: ProfileOperation,
+    pins: { locator: string; mac: string; generation: string }[] = []
+  ) {
     if (active.current || !client.current) return
     const owner = client.current
     active.current = true
@@ -105,6 +110,49 @@ export function ProfileApply({
           }
           if (!status.runtime_quiesced) {
             setMessage("Outputs not confirmed safe for Apply.")
+            return
+          }
+        }
+        for (const pin of pins) {
+          const record = shellyIdentityRecord(
+            pin.locator,
+            pin.mac,
+            pin.generation
+          )
+          setMessage("Verifying new Shelly identity…")
+          const observed = await owner.request("observeShelly", record)
+          if (!observed.operation_accepted) {
+            setMessage("Shelly identity or binding rejected.")
+            return
+          }
+          const deadline = performance.now() + 30000
+          let ready = false
+          while (performance.now() < deadline) {
+            const status = await owner.request("status")
+            setReply(status)
+            const meters = await readShellyMeters(
+              AbortSignal.timeout(4000),
+              pin.locator
+            )
+            ready =
+              status.runtime_quiesced &&
+              meters.some(
+                (section) =>
+                  section.shellyLocator === pin.locator &&
+                  section.rows.some(
+                    (row) => row.label === "Relay" && row.value === "OFF"
+                  )
+              )
+            if (ready) break
+            await new Promise((resolve) => setTimeout(resolve, 750))
+          }
+          if (!ready) {
+            setMessage("New Shelly identity or OFF readback not confirmed.")
+            return
+          }
+          const enrolled = await owner.request("enrollShelly", record)
+          if (!enrolled.operation_accepted) {
+            setMessage("Shelly identity not registered.")
             return
           }
         }
@@ -228,13 +276,70 @@ export function ProfileApply({
             </form>
           ) : (
             <>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  const fields = new FormData(event.currentTarget)
+                  const pins = profile.devices
+                    .filter(
+                      (d) => d.enabled && d.driver === "shelly.switch_meter"
+                    )
+                    .map((d) => ({
+                      locator: d.locator,
+                      mac: String(fields.get(d.id + "-mac") ?? "").trim(),
+                      generation: String(fields.get(d.id + "-gen") ?? "4"),
+                    }))
+                    .filter((d) => d.mac)
+                  try {
+                    pins.forEach((p) =>
+                      shellyIdentityRecord(p.locator, p.mac, p.generation)
+                    )
+                    void run("apply", pins)
+                  } catch {
+                    setMessage("Invalid new Shelly identity.")
+                  }
+                }}
+              >
+                <AppStack>
+                  {profile.devices.some(
+                    (d) => d.enabled && d.driver === "shelly.switch_meter"
+                  ) && (
+                    <details>
+                      <summary>New Shelly identity (first Apply only)</summary>
+                      {profile.devices
+                        .filter(
+                          (d) => d.enabled && d.driver === "shelly.switch_meter"
+                        )
+                        .map((d) => (
+                          <AppStack key={d.id} gap="sm">
+                            <p>
+                              {d.label} · {d.locator}
+                            </p>
+                            <Input
+                              name={d.id + "-mac"}
+                              aria-label={d.label + " MAC address"}
+                              placeholder="MAC address (new device only)"
+                              disabled={busy}
+                            />
+                            <Input
+                              name={d.id + "-gen"}
+                              aria-label={d.label + " generation"}
+                              defaultValue="4"
+                              type="number"
+                              min={3}
+                              max={4}
+                              disabled={busy}
+                            />
+                          </AppStack>
+                        ))}
+                    </details>
+                  )}
+                  <Button type="submit" disabled={busy || !valid}>
+                    Apply
+                  </Button>
+                </AppStack>
+              </form>
               <AppActionRow>
-                <Button
-                  disabled={busy || !valid}
-                  onClick={() => void run("apply")}
-                >
-                  Apply
-                </Button>
                 <Button
                   variant="outline"
                   disabled={busy}

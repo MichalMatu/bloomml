@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace growbox::app::climate_io::runtime::profile {
 
@@ -19,6 +20,9 @@ public:
   virtual bool stillSafe() noexcept = 0;
   virtual void emergencyLock() noexcept = 0;
   virtual void end() noexcept = 0;
+  virtual bool configureShellyIdentity(std::string_view, bool) noexcept {
+    return false;
+  }
   virtual bool requestQuiesce(bool) noexcept {
     return false;
   }
@@ -255,6 +259,10 @@ public:
     // A storage fault is not an actuator fault, but must be visible and
     // cannot authorize restoring uncertain bytes. Keep current RAM separate.
     return finish(restored ? IpoActivationResult::RolledBack : IpoActivationResult::StorageFailed);
+  }
+
+  bool configureShellyIdentity(std::string_view body, bool enroll) noexcept {
+    return gate_.configureShellyIdentity(body, enroll);
   }
 
   bool requestQuiesce(bool pause) noexcept {
