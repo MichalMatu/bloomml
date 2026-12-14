@@ -32,7 +32,10 @@ import { IpoSetupContent } from "@/pages/ipo-setup-page"
 import { useIpoEditor } from "@/hooks/use-ipo-editor"
 import { projectNativeStatus } from "@/domain/native-status-view"
 import { readLocalObservation } from "@/domain/native-local-status"
-import { unavailableShellyMeters } from "@/domain/native-shelly-meters"
+import {
+  expireShellyMeters,
+  unavailableShellyMeters,
+} from "@/domain/native-shelly-meters"
 import type { StatusSection } from "@/domain/native-status-view"
 import { Input } from "@/components/ui/input"
 import { nativeSession, validNativePassword } from "@/domain/native-session"
@@ -111,7 +114,22 @@ function NativeAdminPanel({
       setMeters(unavailableShellyMeters)
     }
   }, [observe, requestedMeters])
-  const currentMeters = connected ? meters : unavailableShellyMeters(meters)
+  // One timer for the next expiry, independent of HTTP polling. Keep valid
+  // readings visible until their real freshness window ends.
+  useEffect(() => {
+    const next = Math.min(
+      ...meters.map((meter) => meter.meterValidUntil ?? Infinity)
+    )
+    if (!Number.isFinite(next)) return
+    const timer = setTimeout(
+      () => setMeters((previous) => expireShellyMeters(previous)),
+      Math.max(1, Math.ceil(next - performance.now()))
+    )
+    return () => clearTimeout(timer)
+  }, [meters])
+  const currentMeters = connected
+    ? expireShellyMeters(meters)
+    : unavailableShellyMeters(meters)
   const group = isIpoGroup(page) ? page : undefined
   return (
     <AppDashboardShell

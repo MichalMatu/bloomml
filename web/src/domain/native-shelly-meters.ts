@@ -6,6 +6,7 @@ import { withNativeRequestTimeout } from "./native-request-timeout"
 import type { StatusSection } from "./native-status-view"
 
 const unavailable = "Unavailable"
+const METER_MAX_AGE_MS = 10000
 const fields = [
   ["power_w", "Power", "W"],
   ["voltage_v", "Voltage", "V"],
@@ -20,7 +21,10 @@ function record(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>
 }
 
-export function projectShellyMeters(value: unknown): StatusSection[] {
+export function projectShellyMeters(
+  value: unknown,
+  observedAt = performance.now()
+): StatusSection[] {
   const root = record(value)
   if (
     root.kind !== "bloomml.shelly-meters" ||
@@ -41,7 +45,7 @@ export function projectShellyMeters(value: unknown): StatusSection[] {
         typeof channel.age_ms !== "number" ||
         !Number.isSafeInteger(channel.age_ms) ||
         channel.age_ms < 0 ||
-        channel.age_ms >= 10000)
+        channel.age_ms >= METER_MAX_AGE_MS)
     )
       throw new Error("Invalid observation")
     let locator: string | undefined
@@ -58,6 +62,9 @@ export function projectShellyMeters(value: unknown): StatusSection[] {
     }
     return {
       ...(locator ? { shellyLocator: locator } : {}),
+      ...(fresh
+        ? { meterValidUntil: observedAt + METER_MAX_AGE_MS - Number(channel.age_ms) }
+        : {}),
       title: "Shelly " + (index + 1),
       rows: [
         { label: "Read status", value: fresh ? "Available" : unavailable },
@@ -102,10 +109,25 @@ export function unavailableShellyMeters(
   }))
 }
 
+// Read-only presentation expiry. A stale snapshot loses both its values and
+// its binding; never turn an old relay observation into a current state.
+export function expireShellyMeters(
+  sections: StatusSection[],
+  now = performance.now()
+): StatusSection[] {
+  return sections.map((section) =>
+    section.meterValidUntil !== undefined && section.meterValidUntil <= now
+      ? unavailableShellyMeters([section])[0]
+      : section
+  )
+}
+
 export async function readShellyMeters(
   signal: AbortSignal,
   requested = ""
 ): Promise<StatusSection[]> {
+  // Conservatively include time spent fetching and decoding the response.
+  const observedAt = performance.now()
   return withNativeRequestTimeout(
     4000,
     async (requestSignal) => {
@@ -125,7 +147,7 @@ export async function readShellyMeters(
         !response.headers.get("content-type")?.includes("application/json")
       )
         throw new Error("Meters unavailable")
-      const rows = projectShellyMeters(await response.json())
+      const rows = projectShellyMeters(await response.json(), observedAt)
       const wanted = requested.split(",")
       if (
         rows.some((r) => r.shellyLocator && !wanted.includes(r.shellyLocator))

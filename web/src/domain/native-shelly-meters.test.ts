@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   projectShellyMeters,
+  expireShellyMeters,
   unavailableShellyMeters,
 } from "./native-shelly-meters"
 
@@ -77,6 +78,24 @@ describe("local Shelly dashboard", () => {
         frame({ ...sample, locator: "shelly:8.8.8.8:0" } as typeof sample)
       )
     ).toThrow()
+  })
+  it("expires each physical observation independently at its remaining freshness deadline", () => {
+    const first = { ...sample, locator: "shelly:192.168.1.20:0", age_ms: 9000 }
+    const second = { ...sample, channel: 1, locator: "shelly:192.168.1.21:0" }
+    const rows = projectShellyMeters(
+      { ...frame(), channels: [first, second] },
+      100
+    )
+    expect(expireShellyMeters(rows, 1099)).toEqual(rows)
+    const expired = expireShellyMeters(rows, 1100)
+    expect(expired[0].shellyLocator).toBeUndefined()
+    expect(expired[0].meterValidUntil).toBeUndefined()
+    expect(expired[0].rows.every((row) => row.value === "Unavailable")).toBe(true)
+    expect(expired[1]).toBe(rows[1])
+    expect(rows[0].rows.find((row) => row.label === "Relay")?.value).toBe("OFF")
+    expect(expireShellyMeters(expired, 8100).every(
+      (section) => section.rows.every((row) => row.value === "Unavailable")
+    )).toBe(true)
   })
   it("supports a controller with no configured meters", () => {
     expect(projectShellyMeters({ ...frame(), channels: [] })).toEqual([])
