@@ -63,8 +63,7 @@ export function IpoValidationTab({
           </CardTitle>
           {!navbar && (
             <CardDescription>
-              Export v2 or import and migrate v1. This editor is offline;
-              hardware activation is unavailable.
+              Export v2 or import and migrate v1. This editor prepares a draft.
             </CardDescription>
           )}
         </CardHeader>
@@ -107,39 +106,44 @@ export function IpoValidationTab({
           ) : (
             <AppErrorList errors={errors} />
           )}
-          <AppStack gap="sm">
-            <AppStyled as="p" layout="textSmFontSemibold">
-              Current CrowPanel firmware compatibility
-            </AppStyled>
+          {navbar ? (
             <AppStyled as="p" layout="textSmTextMutedForeground">
-              {firmwareReadiness.matchesCurrentFirmware
-                ? "Profile matches the current Mint reference mapping."
-                : firmwareReadiness.structurallyValid
-                  ? "Valid draft, incompatible with current firmware."
-                  : "Draft contains structural errors."}{" "}
-              {!navbar && (
-                <>
-                  JSON size: {firmwareReadiness.jsonBytes} bytes. Hardware
-                  activation is unavailable.
-                </>
-              )}
+              Controller validation is performed by Preview before Apply.
             </AppStyled>
-            {!firmwareReadiness.matchesCurrentFirmware ? (
-              <details>
-                <AppStyled as="summary" layout="cursorPointerTextSmFontMedium">
-                  Compatibility issues ({firmwareReadiness.reasons.length})
-                </AppStyled>
-                <AppStyled
-                  as="ul"
-                  layout="mt2ListDiscSpaceY1Pl5TextSmTextMutedForeground"
-                >
-                  {firmwareReadiness.reasons.map((reason) => (
-                    <li key={reason}>{reason}</li>
-                  ))}
-                </AppStyled>
-              </details>
-            ) : null}
-          </AppStack>
+          ) : (
+            <AppStack gap="sm">
+              <AppStyled as="p" layout="textSmFontSemibold">
+                Legacy Mint reference compatibility
+              </AppStyled>
+              <AppStyled as="p" layout="textSmTextMutedForeground">
+                {firmwareReadiness.matchesCurrentFirmware
+                  ? "Profile matches the fixed Mint reference mapping."
+                  : firmwareReadiness.structurallyValid
+                    ? "Valid draft, differs from the fixed Mint reference mapping."
+                    : "Draft contains structural errors."}{" "}
+                JSON size: {firmwareReadiness.jsonBytes} bytes. Use controller
+                Preview for runtime admission.
+              </AppStyled>
+              {!firmwareReadiness.matchesCurrentFirmware ? (
+                <details>
+                  <AppStyled
+                    as="summary"
+                    layout="cursorPointerTextSmFontMedium"
+                  >
+                    Compatibility issues ({firmwareReadiness.reasons.length})
+                  </AppStyled>
+                  <AppStyled
+                    as="ul"
+                    layout="mt2ListDiscSpaceY1Pl5TextSmTextMutedForeground"
+                  >
+                    {firmwareReadiness.reasons.map((reason) => (
+                      <li key={reason}>{reason}</li>
+                    ))}
+                  </AppStyled>
+                </details>
+              ) : null}
+            </AppStack>
+          )}
           {(!navbar || warnings.length > 0) && (
             <AppStyled as="details" layout="spaceY2">
               <AppStyled as="summary" layout="cursorPointerTextSmFontMedium">

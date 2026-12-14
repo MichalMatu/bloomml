@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest"
-import { createDefaultIpoProfile, validateIpoProfile } from "./ipo-profile"
+import {
+  assessIpoProfile,
+  createDefaultIpoProfile,
+  validateIpoProfile,
+} from "./ipo-profile"
 import {
   saveDraftOutput,
   saveNativeDraftOutput,
@@ -7,6 +11,12 @@ import {
 } from "./ipo-output-settings"
 import { emptyNativeInputDraft } from "./native-ble-sensors"
 import type { OutputSettings } from "./ipo-output-settings"
+import { DRIVER_CATALOG } from "./ipo-catalog"
+import {
+  disableOrphanLightSchedule,
+  removeDraftDevice,
+  removeDraftActuator,
+} from "./ipo-draft-graph"
 
 const settings: OutputSettings = {
   driver: "rf433.binary_socket",
@@ -230,5 +240,114 @@ describe("native Shelly endpoint capacity", () => {
     expect(saveNativeDraftOutput(disabled.profile, device.id, seventh)).toEqual(
       { ok: false, reason: "capacity" }
     )
+  })
+})
+
+describe("native single Shelly draft for neutral Preview", () => {
+  it("uses the implemented driver and preserves canonical disabled goal links", () => {
+    const p = emptyNativeInputDraft(createDefaultIpoProfile())
+    p.processes = p.processes.map((process) =>
+      process.kind === "temperature" || process.kind === "humidity"
+        ? { ...process, enabled: false }
+        : process
+    )
+    expect(p.processes.find((x) => x.kind === "light_schedule")?.enabled).toBe(
+      false
+    )
+    const result = saveNativeDraftOutput(p, null, {
+      ...settings,
+      driver: "shelly.switch_meter",
+      locator: "shelly:192.168.1.20:0",
+    })
+    if (!result.ok) throw Error(result.reason)
+    expect(DRIVER_CATALOG["shelly.switch_meter"].status).toBe(
+      "present_in_firmware"
+    )
+    expect(DRIVER_CATALOG["gpio.relay"].status).toBe("proposed")
+    expect(result.profile.links.map((link) => link.process_id).sort()).toEqual(
+      p.processes
+        .filter((x) =>
+          ["temperature", "humidity", "co2_safety"].includes(x.kind)
+        )
+        .map((x) => x.id)
+        .sort()
+    )
+    expect(result.profile.processes).toEqual(p.processes)
+    expect(
+      validateIpoProfile(result.profile, { allowEmptyDevices: true })
+    ).toEqual([])
+    expect(assessIpoProfile(result.profile).join(" ")).not.toContain(
+      "planned driver"
+    )
+    expect(result.profile.deployment_status).toBe("draft_not_applied")
+    const light = saveNativeDraftOutput(result.profile, null, {
+      ...settings,
+      driver: "shelly.switch_meter",
+      locator: "shelly:192.168.1.20:1",
+      role: "light",
+    })
+    if (!light.ok) throw Error(light.reason)
+    expect(
+      light.profile.processes.find((x) => x.kind === "light_schedule")?.enabled
+    ).toBe(true)
+  })
+})
+
+describe("native light role availability", () => {
+  it("clears orphan schedule after removing the last light and preserves other goals", () => {
+    const p = createDefaultIpoProfile()
+    const before = structuredClone(p)
+    const withoutDevice = disableOrphanLightSchedule(
+      removeDraftDevice(p, "lamp_socket")
+    )
+    const withoutActuator = disableOrphanLightSchedule(
+      removeDraftActuator(p, "lamp")
+    )
+    for (const next of [withoutDevice, withoutActuator]) {
+      expect(next.processes).toEqual(
+        p.processes.map((process) =>
+          process.kind === "light_schedule"
+            ? { ...process, enabled: false }
+            : process
+        )
+      )
+      expect(next.links.some((link) => link.actuator_id === "lamp")).toBe(false)
+      expect(validateIpoProfile(next)).toEqual([])
+    }
+    expect(disableOrphanLightSchedule(p)).toBe(p)
+    expect(p).toEqual(before)
+  })
+  it("repairs an older native draft with an orphan light schedule on an output edit", () => {
+    const p = emptyNativeInputDraft(createDefaultIpoProfile())
+    p.processes = p.processes.map((process) =>
+      process.kind === "light_schedule"
+        ? { ...process, enabled: true }
+        : process
+    )
+    const old = structuredClone(p)
+    const result = saveNativeDraftOutput(p, null, {
+      ...settings,
+      driver: "shelly.switch_meter",
+      locator: "shelly:192.168.1.20:0",
+    })
+    if (!result.ok) throw Error(result.reason)
+    expect(
+      result.profile.processes.find((x) => x.kind === "light_schedule")?.enabled
+    ).toBe(false)
+    expect(result.profile.links).toHaveLength(3)
+    expect(p).toEqual(old)
+    const changed = saveNativeDraftOutput(
+      result.profile,
+      result.profile.devices[0].id,
+      {
+        ...settings,
+        driver: "shelly.switch_meter",
+        locator: "shelly:192.168.1.20:0",
+        label: "Renamed",
+      }
+    )
+    if (!changed.ok) throw Error(changed.reason)
+    expect(changed.profile.links).toEqual(result.profile.links)
+    expect(changed.profile.processes).toEqual(result.profile.processes)
   })
 })

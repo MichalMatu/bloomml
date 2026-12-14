@@ -466,7 +466,13 @@ def run_owner_outputs(browser, assets):
             expect(sheet).to_have_count(0)
             sheet = add()
             sheet.get_by_role("combobox", name="Device type").click()
-            page.get_by_role("option", name=re.compile("Shelly.*relay and metering")).click()
+            expect(
+                page.get_by_role("option", name="Shelly — relay and metering", exact=True)
+            ).to_be_visible()
+            expect(
+                page.get_by_role("option", name=re.compile("GPIO relay.*planned"))
+            ).to_be_visible()
+            page.get_by_role("option", name="Shelly — relay and metering", exact=True).click()
             sheet.get_by_role("textbox", name="Name", exact=True).fill("Bound meter")
             sheet.get_by_label("IP address", exact=True).fill("8.8.8.8")
             expect(sheet.get_by_role("button", name="Add output", exact=True)).to_be_disabled()

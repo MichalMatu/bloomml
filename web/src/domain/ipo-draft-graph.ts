@@ -1,6 +1,24 @@
 import type { SignalRole } from "./ipo-catalog"
 import type { IpoProfileV2 } from "./ipo-profile"
 
+// Native draft only: no orphan enabled light schedule when the last light
+// mapping is removed. Never enable a goal or alter imported process links.
+export function disableOrphanLightSchedule(
+  profile: IpoProfileV2
+): IpoProfileV2 {
+  if (
+    profile.actuators.some((a) => a.role === "light") ||
+    !profile.processes.some((p) => p.kind === "light_schedule" && p.enabled)
+  )
+    return profile
+  return {
+    ...profile,
+    processes: profile.processes.map((p) =>
+      p.kind === "light_schedule" ? { ...p, enabled: false } : p
+    ),
+  }
+}
+
 function parseSource(
   value: string
 ): { device_id: string; channel: string } | null {

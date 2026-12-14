@@ -13,8 +13,8 @@ import {
 describe("DeviceProfile v2 / physical CrowPanel admission preview", () => {
   it("reports implemented NVS/readback without promising profile activation", () => {
     const warnings = assessIpoProfile(createDefaultIpoProfile()).join(" ")
-    expect(warnings).toContain("NVS and v2 readback")
-    expect(warnings).toContain("profile activation is locked")
+    expect(warnings).toContain("authenticated controller Preview and Apply")
+    expect(warnings).toContain("Safety remain enforced")
     expect(warnings).not.toContain("no NVS/apply/readback")
   })
 

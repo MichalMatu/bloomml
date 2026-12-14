@@ -99,7 +99,11 @@ describe("native Input inventory", () => {
     expect(empty.signals.every((s) => s.sources.length === 0)).toBe(true)
     expect(empty.links).toEqual([])
     expect(empty.control).toEqual(original.control)
-    expect(empty.processes).toEqual(original.processes)
+    expect(empty.processes).toEqual(
+      original.processes.map((p) =>
+        p.kind === "light_schedule" ? { ...p, enabled: false } : p
+      )
+    )
     expect(validateIpoProfile(empty)).toContain(
       "devices: at least one device required"
     )

@@ -147,7 +147,7 @@ export const DRIVER_CATALOG: Record<DriverId, DriverDefinition> = {
   "shelly.switch_meter": {
     label: "Shelly — relay and metering",
     transport: "shelly",
-    status: "proposed",
+    status: "present_in_firmware",
     channels: [
       output("switch", "binary"),
       input("active_power_w", "W"),

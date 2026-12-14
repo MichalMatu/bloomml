@@ -141,7 +141,20 @@ export function ProfileApply({
       setBusy(false)
     }
   }
-  if (!available) return null
+  if (!available)
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Controller configuration</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p>
+            Apply changes from the trusted local admin. This session edits
+            drafts only.
+          </p>
+        </CardContent>
+      </Card>
+    )
   return (
     <Card>
       <CardHeader>

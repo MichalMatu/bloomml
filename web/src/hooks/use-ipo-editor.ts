@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react"
 import { useIpoDraft } from "@/hooks/use-ipo-draft"
 import {
   removeDraftDevice,
+  disableOrphanLightSchedule,
   updateDraftSignalSource,
   removeDraftActuator,
   removeDraftProcessLinks,
@@ -151,7 +152,10 @@ export function useIpoEditor(showResearchLinks: boolean) {
     )
   }
   function removeDevice(id: string) {
-    setProfile((previous) => removeDraftDevice(previous, id))
+    setProfile((previous) => {
+      const next = removeDraftDevice(previous, id)
+      return showResearchLinks ? next : disableOrphanLightSchedule(next)
+    })
     setMessage("Device and related links removed from the draft.")
   }
   function updateSource(role: SignalRole, priority: number, selected: string) {
@@ -226,7 +230,10 @@ export function useIpoEditor(showResearchLinks: boolean) {
     return null
   }
   function removeActuator(id: string) {
-    setProfile((previous) => removeDraftActuator(previous, id))
+    setProfile((previous) => {
+      const next = removeDraftActuator(previous, id)
+      return showResearchLinks ? next : disableOrphanLightSchedule(next)
+    })
     setMessage("Output and its links removed.")
   }
   function addProcess(kind: ProcessKind = newProcessKind): boolean {

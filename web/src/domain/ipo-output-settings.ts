@@ -19,6 +19,7 @@ import {
   outputChannels,
 } from "./ipo-profile"
 import type { Actuator, Device, IpoProfileV2 } from "./ipo-profile"
+import { disableOrphanLightSchedule } from "./ipo-draft-graph"
 
 export type OutputSettings = {
   driver: DriverId
@@ -181,7 +182,8 @@ export function saveNativeDraftOutput(
   // transport. Preserve imported oversized drafts and allow reducing them.
   if (after > SHELLY_CHANNEL_CAPACITY && after > before)
     return { ok: false, reason: "capacity" }
-  if (prior?.role === settings.role) return result
+  if (prior?.role === settings.role)
+    return { ok: true, profile: disableOrphanLightSchedule(result.profile) }
   const next = result.profile
   const device =
     id === null ? next.devices.at(-1) : next.devices.find((d) => d.id === id)
@@ -189,7 +191,7 @@ export function saveNativeDraftOutput(
   if (!actuator) return { ok: false, reason: "missing_device" }
   const added = next.processes.flatMap((process) => {
     const def = PROCESS_CATALOG[process.kind]
-    if (!process.enabled || def.status === "proposed") return []
+    if (def.status === "proposed") return []
     return def.effects
       .filter((effect) => EFFECT_ROLE[effect] === actuator.role)
       .filter(
@@ -209,5 +211,18 @@ export function saveNativeDraftOutput(
   })
   if (next.links.length + added.length > MAX_IPO_LINKS)
     return { ok: false, reason: "capacity" }
-  return { ok: true, profile: { ...next, links: [...next.links, ...added] } }
+  return {
+    ok: true,
+    profile: disableOrphanLightSchedule({
+      ...next,
+      links: [...next.links, ...added],
+      processes: next.processes.map((p) =>
+        p.kind === "light_schedule" &&
+        settings.role === "light" &&
+        settings.enabled
+          ? { ...p, enabled: true }
+          : p
+      ),
+    }),
+  }
 }

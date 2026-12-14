@@ -1,5 +1,4 @@
 import { DRIVER_CATALOG, PROCESS_CATALOG, SIGNAL_ROLES } from "./ipo-catalog"
-import type { OutputRole } from "./ipo-catalog"
 import type { IpoProfileV2 } from "./ipo-profile-model"
 
 export function assessIpoProfile(profile: IpoProfileV2): string[] {
@@ -50,23 +49,14 @@ export function assessIpoProfile(profile: IpoProfileV2): string[] {
       }
     }
   }
-  const currentFirmwareRoles: Partial<Record<OutputRole, string>> = {
-    exhaust_fan: "socket:1",
-    light: "socket:2",
-    humidifier: "socket:3",
-  }
   for (const output of profile.actuators) {
     const device = devices.get(output.device_id)
-    const requiredLocator = currentFirmwareRoles[output.role]
     if (
-      !requiredLocator ||
-      device?.driver !== "rf433.binary_socket" ||
-      device.locator !== requiredLocator ||
-      output.channel !== "switch"
+      device?.driver !== "rf433.binary_socket" &&
+      device?.driver !== "shelly.switch_meter"
     ) {
       warnings.push(
-        output.id +
-          ": valid v2 definition but not mapped in current Mint firmware."
+        output.id + ": driver not available for current binary control."
       )
     }
     if (
@@ -85,7 +75,7 @@ export function assessIpoProfile(profile: IpoProfileV2): string[] {
   }
   if (profile.links.length === 0) warnings.push("No process-to-output links.")
   warnings.push(
-    "V2 is a draft: firmware retains Mint and fixed RF433 roles. NVS and v2 readback are diagnostic; profile activation is locked."
+    "Draft changes require authenticated controller Preview and Apply. Physical admission and Safety remain enforced by firmware."
   )
   return [...new Set(warnings)]
 }

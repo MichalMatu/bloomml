@@ -213,6 +213,9 @@ export function emptyNativeInputDraft(profile: IpoProfileV2): IpoProfileV2 {
     signals: profile.signals.map((s) => ({ ...s, sources: [] })),
     actuators: [],
     links: [],
+    processes: profile.processes.map((p) =>
+      p.kind === "light_schedule" ? { ...p, enabled: false } : p
+    ),
   }
 }
 export function addBoardInput(
