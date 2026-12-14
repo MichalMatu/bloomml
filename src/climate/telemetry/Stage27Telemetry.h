@@ -74,6 +74,15 @@ struct Stage27TelemetrySnapshot {
   bool climate_temperature_target_enabled = false;
   float climate_temperature_c = 0.0F;
   float climate_temperature_target_c = 0.0F;
+  // cg validity bits: RH, CO2, outside T/RH, RH/VPD target, CO2 target.
+  std::uint8_t climate_joint_valid_mask = 0U;
+  float climate_rh_pct = 0.0F;
+  float climate_co2_ppm = 0.0F;
+  float climate_outside_temperature_c = 0.0F;
+  float climate_outside_rh_pct = 0.0F;
+  float climate_rh_target_pct = 0.0F;
+  float climate_vpd_target_kpa = 0.0F;
+  float climate_co2_target_ppm = 0.0F;
   float rule_safe_heater = 0.0F;
   float ml_safe_heater = 0.0F;
   bool ml_evaluated = false;

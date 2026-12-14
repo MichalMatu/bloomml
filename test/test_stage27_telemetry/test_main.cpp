@@ -65,6 +65,13 @@ int main() {
   snapshot.climate_temperature_target_enabled = true;
   snapshot.climate_temperature_c = 23.25F;
   snapshot.climate_temperature_target_c = 24.5F;
+  snapshot.climate_joint_valid_mask = 95U;
+  snapshot.climate_rh_pct = 57.5F;
+  snapshot.climate_co2_ppm = 721.0F;
+  snapshot.climate_outside_temperature_c = 20.25F;
+  snapshot.climate_outside_rh_pct = 49.0F;
+  snapshot.climate_rh_target_pct = 60.0F;
+  snapshot.climate_co2_target_ppm = 700.0F;
   snapshot.rule_safe_heater = 0.5F;
   snapshot.ml_safe_heater = 0.25F;
   snapshot.ml_evaluated = true;
@@ -136,6 +143,8 @@ int main() {
   assert(std::strstr(sample_buffer, "\"ml\":[1,16,32,0.290,0.140,0.410,0.220]") != nullptr);
   assert(std::strstr(sample_buffer, "\"ek\":4") != nullptr);
   assert(std::strstr(sample_buffer, "\"cl\":[1,23.25,1,24.50,0.500,0.250]") != nullptr);
+  assert(std::strstr(sample_buffer, "\"cg\":[95,57.50,721,20.25,49.00,60.00,0.000,700]") !=
+         nullptr);
   assert(std::strstr(sample_buffer, "\"physical_light\"") == nullptr);
 
   auto legacy_sample = snapshot;
@@ -143,6 +152,7 @@ int main() {
   char legacy_buffer[1024]{};
   assert(formatStage27SampleNdjson(legacy_buffer, sizeof(legacy_buffer), legacy_sample) > 0U);
   assert(std::strstr(legacy_buffer, "\"cl\":") == nullptr);
+  assert(std::strstr(legacy_buffer, "\"cg\":") == nullptr);
 
   Stage27StorageStatus storage{};
   storage.active_backend = Stage27StorageBackendKind::Flash;

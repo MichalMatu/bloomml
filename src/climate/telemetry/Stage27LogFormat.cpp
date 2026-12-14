@@ -164,6 +164,16 @@ std::size_t formatStage27SampleNdjson(char* buffer, std::size_t buffer_size,
                      static_cast<double>(snapshot.climate_temperature_target_c),
                      static_cast<double>(snapshot.rule_safe_heater),
                      static_cast<double>(snapshot.ml_safe_heater))) ||
+      (snapshot.climate_step_observed &&
+       !appendFormat(cursor, remaining, ",\"cg\":[%u,%.2f,%.0f,%.2f,%.2f,%.2f,%.3f,%.0f]",
+                     static_cast<unsigned>(snapshot.climate_joint_valid_mask),
+                     static_cast<double>(snapshot.climate_rh_pct),
+                     static_cast<double>(snapshot.climate_co2_ppm),
+                     static_cast<double>(snapshot.climate_outside_temperature_c),
+                     static_cast<double>(snapshot.climate_outside_rh_pct),
+                     static_cast<double>(snapshot.climate_rh_target_pct),
+                     static_cast<double>(snapshot.climate_vpd_target_kpa),
+                     static_cast<double>(snapshot.climate_co2_target_ppm))) ||
       !appendFormat(cursor, remaining, "}")) {
     buffer[0] = '\0';
     return 0U;

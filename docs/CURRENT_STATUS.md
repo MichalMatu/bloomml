@@ -4,13 +4,14 @@
 
 | Item | Verified state |
 | --- | --- |
-| Latest published product-code checkpoint | `e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7`, exact full Quality Gate PASS ([receipt](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-shelly-readback-expiry-gate-20261214-v1.json)) |
+| Latest previously verified product-code checkpoint | `9075656ee5c6a508965c282288160b73faa4688f`, exact full Quality Gate PASS ([receipt](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-history-existing-climate-output-projections-20261214-v2.json)) |
 | Last known installed source | `57db3abaea6167fb95ca2a23735fd9d072f65c8b`, owner installation evidence; not freshly verified on hardware |
 | Independent cleanup | Published `cd6ffbf`, full gate PASS, frontend 322/322 on that candidate |
 | Shelly observation expiry fix | Published; no new installation or physical acceptance |
-| Configuration / SD | Browser draft and recent SD display verified; durable ESP-owned configuration and full retained archive/export not accepted |
+| Configuration / SD | Browser draft and recent SD display verified; retained sessions and bounded archive/export software published at `b8b7c5c5`; physical SD acceptance and durable ESP-owned configuration remain open |
 | Shelly | Scoped single-channel and same-unit second-channel evidence; ordinary product control not accepted |
 | RF433 | Software support; independent physical operation not qualified |
+| ML DEV research | Joint-action diagnosis and paired training completed; six interaction features yielded mixed, modest improvement; no candidate promoted. Stop this synthetic tuning direction. [Receipt](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-ml-ventilation-interaction-pilot-20261215-v1.json). Real calibration and qualified control remain open. |
 | C4 | E2E V2 aborted during HTTP setup; V3 dispatch rejected, no execution |
 | Primary blockers | Prior access-removal task rejected before execution; exact refusal unavailable. Runtime changes not implemented. |
 

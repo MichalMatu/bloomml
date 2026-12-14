@@ -14,6 +14,13 @@ export type HistorySample = {
   xiaomiTemperature: number | null
   xiaomiHumidity: number | null
   consumedTemperature: number | null
+  consumedHumidity: number | null
+  consumedCo2: number | null
+  consumedOutsideTemperature: number | null
+  consumedOutsideHumidity: number | null
+  activeHumidityTarget: number | null
+  activeVpdTarget: number | null
+  activeCo2Target: number | null
   activeTemperatureTarget: number | null
   ruleHeating: number | null
   ruleExhaust: number | null
@@ -70,6 +77,10 @@ export function projectHistorySample(record: unknown): HistorySample | null {
   const ml = Array.isArray(r.ml) && r.ml.length === 7 ? r.ml : null
   const execution = Array.isArray(r.c) && r.c.length === 10 ? r.c : null
   const mask = integer(r.ek) && r.ek <= 63 ? r.ek : 0
+  const cg = cl && Array.isArray(r.cg) && r.cg.length === 8 ? r.cg : null
+  const cgMask = cg && integer(cg[0]) && cg[0] <= 127 ? cg[0] : 0
+  const joint = (index: number, min: number, max: number) =>
+    cg && (cgMask & (1 << (index - 1))) ? range(cg[index], min, max) : null
   const percent = (value: unknown) => {
     const level = range(value, 0, 1)
     return level === null ? null : level * 100
@@ -86,6 +97,13 @@ export function projectHistorySample(record: unknown): HistorySample | null {
     xiaomiTemperature: xm.temperature,
     xiaomiHumidity: xm.humidity,
     consumedTemperature: cl?.[0] === 1 ? range(cl[1], -20, 70) : null,
+    consumedHumidity: joint(1, 0, 100),
+    consumedCo2: joint(2, 250, 5000),
+    consumedOutsideTemperature: joint(3, -20, 70),
+    consumedOutsideHumidity: joint(4, 0, 100),
+    activeHumidityTarget: (cgMask & 48) === 48 ? null : joint(5, 0, 100),
+    activeVpdTarget: (cgMask & 48) === 48 ? null : joint(6, 0, 10),
+    activeCo2Target: joint(7, 250, 5000),
     activeTemperatureTarget: cl?.[2] === 1 ? range(cl[3], 10, 40) : null,
     ruleHeating: cl ? percent(cl[4]) : null,
     ruleExhaust: cl && ml ? percent(ml[3]) : null,
@@ -141,6 +159,13 @@ export function parseHistoryPage(page: string): HistoryRecord[] {
 
 export const historyMetrics = [
   { key: "consumedTemperature", label: "Controller · Temperature", unit: "°C" },
+  { key: "consumedHumidity", label: "Controller · Humidity", unit: "% RH" },
+  { key: "consumedCo2", label: "Controller · CO₂", unit: "ppm" },
+  { key: "consumedOutsideTemperature", label: "Controller · Outside temperature", unit: "°C" },
+  { key: "consumedOutsideHumidity", label: "Controller · Outside humidity", unit: "% RH" },
+  { key: "activeHumidityTarget", label: "Controller · RH target", unit: "% RH" },
+  { key: "activeVpdTarget", label: "Controller · VPD target", unit: "kPa" },
+  { key: "activeCo2Target", label: "Controller · CO₂ target", unit: "ppm" },
   {
     key: "activeTemperatureTarget",
     label: "Controller · Active target",

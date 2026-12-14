@@ -30,6 +30,13 @@ describe("existing SD history projection", () => {
       xiaomiTemperature: 25.1,
       xiaomiHumidity: 55,
       consumedTemperature: null,
+      consumedHumidity: null,
+      consumedCo2: null,
+      consumedOutsideTemperature: null,
+      consumedOutsideHumidity: null,
+      activeHumidityTarget: null,
+      activeVpdTarget: null,
+      activeCo2Target: null,
       activeTemperatureTarget: null,
       ruleHeating: null,
       ruleExhaust: null,
@@ -131,6 +138,28 @@ describe("existing SD history projection", () => {
       commandDehumidifier: null,
       commandCo2Doser: null,
     })
+  })
+  it("reads valid same-cycle joint inputs and exclusive humidity targets", () => {
+    const current = {
+      ...record,
+      cl: [1, 23, 1, 24, 0, 0],
+      cg: [95, 57.5, 721, 20.25, 49, 60, 0, 700],
+    }
+    expect(projectHistorySample(current)).toMatchObject({
+      consumedHumidity: 57.5, consumedCo2: 721,
+      consumedOutsideTemperature: 20.25, consumedOutsideHumidity: 49,
+      activeHumidityTarget: 60, activeVpdTarget: null, activeCo2Target: 700,
+    })
+    expect(projectHistorySample({ ...current, cg: [32, 57.5, 721, 20.25, 49, 60, 1.2, 700] })).toMatchObject({
+      consumedHumidity: null, consumedCo2: null, activeHumidityTarget: null,
+      activeVpdTarget: 1.2, activeCo2Target: null,
+    })
+    expect(projectHistorySample({ ...current, cg: [48, 57.5, 721, 20.25, 49, 60, 1.2, 700] })).toMatchObject({
+      activeHumidityTarget: null, activeVpdTarget: null,
+    })
+    for (const invalid of [{ ...current, cl: undefined }, { ...current, cg: [128, 57.5, 721, 20.25, 49, 60, 1.2, 700] }]) {
+      expect(projectHistorySample(invalid)).toMatchObject({ consumedHumidity: null, activeVpdTarget: null })
+    }
   })
   it("rejects unknown schemas and invalid uptime", () => {
     expect(projectHistorySample({ ...record, v: 2 })).toBeNull()

@@ -157,6 +157,34 @@ void TelemetryReporter::record(
         input.targets.temperature_enabled && std::isfinite(input.targets.air_temperature_c);
     if (snapshot.climate_temperature_target_enabled)
       snapshot.climate_temperature_target_c = input.targets.air_temperature_c;
+    const auto capture = [&](const auto& value, std::uint8_t bit, float& target) {
+      if (::growbox::climate::measurementStatus(value, input.sensor_timeout_ms) ==
+              ::growbox::climate::MeasurementStatus::Fresh &&
+          std::isfinite(value.value)) {
+        snapshot.climate_joint_valid_mask |= bit;
+        target = value.value;
+      }
+    };
+    capture(input.state.measurements.relative_humidity_pct, 1U, snapshot.climate_rh_pct);
+    capture(input.state.measurements.co2_ppm, 2U, snapshot.climate_co2_ppm);
+    capture(input.state.measurements.outside_temperature_c, 4U,
+            snapshot.climate_outside_temperature_c);
+    capture(input.state.measurements.outside_humidity_pct, 8U, snapshot.climate_outside_rh_pct);
+    if (input.targets.humidity_enabled) {
+      if (input.humidity_control_mode == ::growbox::climate::HumidityControlMode::Rh &&
+          std::isfinite(input.targets.relative_humidity_pct)) {
+        snapshot.climate_joint_valid_mask |= 16U;
+        snapshot.climate_rh_target_pct = input.targets.relative_humidity_pct;
+      } else if (input.humidity_control_mode == ::growbox::climate::HumidityControlMode::Vpd &&
+                 std::isfinite(input.targets.air_vpd_kpa)) {
+        snapshot.climate_joint_valid_mask |= 32U;
+        snapshot.climate_vpd_target_kpa = input.targets.air_vpd_kpa;
+      }
+    }
+    if (input.targets.co2_enabled && std::isfinite(input.targets.co2_ppm)) {
+      snapshot.climate_joint_valid_mask |= 64U;
+      snapshot.climate_co2_target_ppm = input.targets.co2_ppm;
+    }
     snapshot.rule_safe_heater = decision.rule.safe.heater;
     snapshot.ml_safe_heater = decision.ml.safe.heater;
   }
