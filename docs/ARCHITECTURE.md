@@ -1,17 +1,12 @@
 # Architecture
 
-**Target (2026-12-11):** [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md). Backend convergence precedes UX; current deployed Rule/Shadow and hardware gates unchanged until qualified.
+**Target (2026-12-14):** [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) and [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md). Actual state: [CURRENT_STATUS.md](CURRENT_STATUS.md). Product order: [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md). Display: [DISPLAY_UI_PORT.md](DISPLAY_UI_PORT.md).
 
+## Configuration and product ingress
 
-Current state: [CURRENT_STATUS.md](CURRENT_STATUS.md).
-Product order: [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md).
-Display port contract: [DISPLAY_UI_PORT.md](DISPLAY_UI_PORT.md).
+The local ESP HTTP panel is a view/editor of device-owned configuration, without an application admin authentication ceremony. Reuse the typed profile decoder, neutral inventory/capability compiler, single configuration transaction, durable NVS journal and actual runtime readback. Preserve true atomic transition, real independent Safety, identity, stale-generation handling and rollback; remove lab-only/global restrictions that do not serve those responsibilities. A genuine fault remains a fault. OutputSupervisor exclusively owns execution; both RF433 and Shelly use existing adapters. RF transmission is not independent physical readback.
 
-## IPO v2 bridge — compiled, host-qualified, hardware-locked
-
-`schemas/device-profile.v2.schema.json` and `web/src/domain/ipo-*.ts` define the offline draft. Portable C++17 `lib/ipo_profile/` is now linked into CrowPanel real-input through a **fixed-board** selector; boot inspects the separate `gb_ipoprof` NVS journal without applying it. The single `IpoProfileActivationTransaction` checks preview, generation, qualified NVS commit, shared Rule/lamp RAM apply and readback/rollback. Production injects `ClosedIpoActivationGate`; there is **no reachable apply path**. Stored profile never implies active.
-
-Real-input ESP-IDF CrowPanel compilation passed at source `1a1b3de8`. The production NVS journal passed fault tests compiled against a mocked NVS API; native NVS and power-loss qualification remain open. H0 passed and H1 is partial as of 2026-11-27; see [hardware progress](checkpoints/2026-11-27-bloomml-hardware-progress.md). OutputSupervisor still exclusively owns physical outputs, TP357 thermal safety is independent and Rule is authoritative. Supervisor-owned quiesce, authenticated operator endpoint and physical qualification remain prerequisites to any activation. See [hardware checkpoint](checkpoints/2026-11-07-bloomml-ipo-v2-hardware-qualification-gate.md).
+Historical fixed Mint/ClosedIpoActivationGate and signed-owner stages are provenance, not the current target. Baseline still needs the CORE SIMPLIFICATION change; see current status. Rule authoritative, ML Shadow.
 
 ## Development-domain boundaries
 
@@ -49,8 +44,7 @@ exercised by passing host tests. It is not wired to Rule and does not
 constitute physical acknowledgement.
 No new sensor/actuator driver, wire format or model is admitted here.
 
-Mint remains the compiled reference composition; fixed-board admission, actual
-roles and IPO closed gate remain unchanged. No H2/H3 or hardware activation.
+This M02 port description is historical reference. Current neutral profile composition and actual device support follow CONFIGURATION_FLOW and CURRENT_STATUS; fixed Mint is not a mandatory product inventory.
 
 ## Production real-input path
 
@@ -178,7 +172,7 @@ Production display changes must be verified with `make build-crowpanel`, which c
 
 ## Configuration source of truth
 
-Resolved runtime/build configuration is owned by CMake profiles under `config/` and exposed through generated `runtime/RuntimeBuildConfig.h`.
+Committed operator configuration is owned by ESP through the existing configuration transaction and journal. Resolved runtime/build configuration is separately owned by CMake profiles under `config/` and exposed through generated `runtime/RuntimeBuildConfig.h`.
 
 Production C++ must not reintroduce fallback `GROWBOX_*` default tables. Preprocessor definitions are retained only where compile-time preprocessing is actually required.
 
@@ -192,9 +186,9 @@ M05: deterministyczne cele wieloparametrowe, kierunkowa ocena wentylacji, obserw
 
 Within that core, `ClimatePolicy.*` owns stateless Rule request generation, capability arbitration, safety evaluation and request normalization. `ClimateRuntimeController.*` owns stateful trend/effective-action estimation, ML mode orchestration and reconciliation from execution truth. Keep these responsibilities separate; new Rule/safety policy should not be appended back into the runtime controller for convenience.
 
-Current real-input composition retains Rule authority, lab-only actual Shadow and unqualified ML active disabled.
+Current real-input composition retains Rule authority and ML Shadow; unqualified ML active remains disabled.
 
-C2 offline implementation: bounded Inventory, NeutralClimateProfile and NeutralClimateProjection reuse the existing role selector, output plan, equipment mapping and schedule projection to supply enabled goals, selected measurements and capability/constraint masks to existing ClimateRuntimeController in host qualification. [C2 checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md). Legacy board admission and active native runtime remain unchanged. Target: Legacy per-goal links are not target flow. Preserve one owner and inference boundary; add bounded installation-state estimation and validated persistence consumed by that owner. Learn only from trustworthy execution evidence and fresh observations. Host replay and Kaggle offline training first. No new runtime owner or physical admission from this specification.
+C2 offline implementation: bounded Inventory, NeutralClimateProfile and NeutralClimateProjection reuse the existing role selector, output plan, equipment mapping and schedule projection to supply enabled goals, selected measurements and capability/constraint masks to existing ClimateRuntimeController in host qualification. [C2 checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md). C2 was offline evidence; subsequent neutral runtime integration is recorded in CURRENT_STATUS. Legacy per-goal links are compatibility data, not target flow. Preserve one owner and inference boundary; add bounded installation-state estimation and validated persistence consumed by that owner. Learn only from trustworthy execution evidence and fresh observations. Host replay and Kaggle offline training first. No new runtime owner or physical admission from this specification.
 
 The broader v4 `schemas/environment-controller.json` / 128-feature / 15-output contract belongs to older simulator/tooling workflows and is not the production runtime contract. See `DATA_CONTRACT.md` for the distinction.
 

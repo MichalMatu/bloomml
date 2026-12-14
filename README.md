@@ -1,28 +1,14 @@
 # BloomML
 
-Autonomous ML-first environment controller for ESP32-S3: configure sensors, goals and equipment functions; jointly optimize feasible goals and learn installation response. [Target contract](docs/ML_FIRST_CONTRACT.md). Current deployed Rule/Shadow remains locked.
+Autonomous ML-first environment controller for ESP32-S3: configure sensors, goals and equipment functions; jointly optimize feasible goals and learn installation response. [Product direction](docs/PRODUCT_DIRECTION.md) · [ML contract](docs/ML_FIRST_CONTRACT.md).
 
 ## Current state
 
-Current 2026-12-10: local HTTP read-only MVP, live sensor/status panel, Wi-Fi setup and Shelly metering are implemented. The installed locked firmware is 1359eea23b5cdde5771f837d5aa490ce40cc0b9b (nominal BLE scan duty 90%); later UX energy-formatting changes are source-only. M01–M06, UX3 technical cleanup, TL08 and stabilization are CLOSED_SCOPED; H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED, IPO activation CLOSED. Backend convergence and adaptive ML qualification are the priority; UX paused. Historical HTTPS commissioning and physical output authority remain separate and unadmitted. See [current status](docs/CURRENT_STATUS.md) and [handoff](docs/NEXT_CHAT.md).
+CORE SIMPLIFICATION + RUNTIME UNLOCK OPEN (2026-12-14); C4 paused. Firmware 57db3aba installed by owner. Prior limited Shelly switching evidence is credited; ordinary panel control of Shelly and RF433 and durable configuration are not yet accepted. Target: local HTTP, Wi-Fi access boundary, no application admin login/proof/session, no public exposure, ESP-owned configuration. Rule authoritative, ML Shadow. [Current status](docs/CURRENT_STATUS.md) · [Next chat](docs/NEXT_CHAT.md) · [Roadmap](docs/PROJECT_ROADMAP.md).
 
-Clay display Phases 1-6 are integrated, including dirty-region partial transfer, native button input and a read-only four-page chooser; outstanding physical qualification is not a software integration failure. The C++20 Clay 0.14 renderer writes into the single SSD1680 backend-owned framebuffer behind the existing asynchronous display transaction.
+One shared panel for Input, Targets, Output and existing SD history. Real independent Safety and OutputSupervisor remain. Local developer/serial and research v4/v5 surfaces are separate from the production climate-v6 controller; schemas are not interchangeable. See [configuration flow](docs/CONFIGURATION_FLOW.md), [architecture](docs/ARCHITECTURE.md), [native panel](docs/NATIVE_ADMIN.md) and [documentation map](docs/README.md).
 
-**Operator IPO v2 draft:** [single flow and capability matrix](docs/CONFIGURATION_FLOW.md) · [v2 schema](schemas/device-profile.v2.schema.json). Browser `/` now supports variable device/driver instances, prioritized signals, processes, outputs and links. v1 preserved `/lab/profile-v1`, research v5 `/lab/v5`, 3D geometry `/chamber-3d`. **No physical v2 apply is authorized.** NVS stored/active readback is diagnostic-only; production activation remains closed.
-
-Canonical source branch: `main` for product code and offline research. The former `research/simulator-fidelity-kaggle-20261103` history was merged in full without enabling experimental MPC on hardware. Keep `agent-control` for Local Agent and `gh-pages` for publication.
-
-**Product direction:** Input (Inside/Outside), selectable Targets, Output functions, autonomous joint ML optimization and installation learning; no manual climate links in the target flow. Today `tools/panel/` is a local **v4 demo/serial** panel, `web/` offers an **IPO v2 operator draft** on `/`, separate v1/v5 research routes and a geometric 3D preview, while production firmware uses **climate-v6**. These schemas are not interchangeable. See [product direction](docs/PRODUCT_DIRECTION.md), [audit ledger](docs/AUDIT_STATUS.md) and [next-chat handoff](docs/NEXT_CHAT.md).
-
-Read first:
-
-- `docs/README.md` — documentation map;
-- `docs/CURRENT_STATUS.md` — active baseline and next work;
-- `docs/ARCHITECTURE.md` — runtime ownership/safety boundaries;
-- `docs/PROJECT_ROADMAP.md` — ordered product work;
-- `docs/NATIVE_ADMIN.md` — current native admin and isolated commissioning contract.
-- `docs/TEST_LAB.md` — software, replay and hardware evidence boundaries.
-- `docs/DISPLAY_UI_PORT.md` — display/Clay port contract.
+Canonical branch: main; agent-control for Local Agent; gh-pages for publication. Historical evidence in Git; do not treat it as current product constraints.
 
 ## Core architecture
 
@@ -33,7 +19,7 @@ Target uses one joint adaptive ML decision owner, Rule fallback and independent 
 - `OutputSupervisor` is the only normal configured physical-output owner;
 - requested, resolved, transport-executed and physically observed output state are distinct;
 - unavailable transport must never be presented as successful execution;
-- the display/UI is observer-only.
+- the display is observer-only; the web UI edits configuration and requests actions through existing owners.
 
 Portable climate logic lives under `lib/environment_control/`. Native ESP-IDF runtime/application code lives under `src/`. Browser UX lives under `web/`; simulation/ML tooling lives under `tools/ml/`.
 
@@ -62,7 +48,7 @@ That target builds the actual CrowPanel N8R8 + Stage27 NimBLE + Stage27C + `clim
 
 Target: ESP32-S3 CrowPanel 2.9-inch e-paper, N8R8 profile.
 
-Authorized growbox serial device in current `AGENTS.md`: `/dev/cu.usbserial-130` (verify fresh Local Agent host state before any operation).
+Authorized growbox serial device in current `AGENTS.md`: `/dev/cu.usbserial-110` (verify fresh Local Agent host state before any operation).
 Never use `/dev/cu.usbserial-10`; do not use `/dev/cu.usbserial-1120` without explicit authorization.
 
 Hardware references:

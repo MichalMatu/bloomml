@@ -1,4 +1,6 @@
-# P1 product backend integration / C4 boundary
+# P1 product backend integration — historical evidence
+
+**Historical P1 record, not active product instructions.** Current scope: [CURRENT_STATUS.md](CURRENT_STATUS.md) and [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md). Earlier signed/closed/locked admission assumptions are superseded; preserve actual test evidence and genuine physical Safety.
 
 2026-12-12. Input + Targets + Output -> neutral profile -> validation and C2 compilation -> existing plan, preview and activation transaction. Q1 accepted in scope, no Q2. C3d CLOSED_SCOPED / QUALIFICATION HOLD. P1 is software-only, CLOSED_SCOPED and coordinator accepted. [Exact-source terminal verification](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-p1-final-verification-20261212-v1.json).
 

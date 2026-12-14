@@ -13,9 +13,9 @@
 
 Do not infer or substitute another repository. A different repository requires an explicit Chat Bridge rebind.
 
-## Product direction — 2026-12-11
+## Product direction — current owner decision (2026-12-14)
 
-[docs/ML_FIRST_CONTRACT.md](docs/ML_FIRST_CONTRACT.md) is normative. One adaptive ML-primary controller: available Inside/Outside measurements, selected targets, equipment functions. Joint optimization of feasible goals, no manually wired climate processes, no mandatory full inventory. Automatic installation-specific learning and validated persistent state on ESP32. Rule fallback; independent Safety and OutputSupervisor. Offline Kaggle training. Current Rule/Shadow authority and hardware gates unchanged until qualified. Backend first; owner-authorized native MVP U1–U5 sprint is the current limited UX exception (see CURRENT_STATUS). Reuse existing code; no second controller. Review every climate/profile/ML/UI change against target and actual evidence. Preserve tool restrictions.
+[docs/PRODUCT_DIRECTION.md](docs/PRODUCT_DIRECTION.md) defines the product and [docs/ML_FIRST_CONTRACT.md](docs/ML_FIRST_CONTRACT.md) defines the controller. One local ESP32 HTTP climate controller, AP/STA/AP+STA; Wi-Fi/network access is the intended trust boundary, no public exposure. No application admin account, login, owner proof, cryptographic session or physical console requirement in normal use. ESP owns the committed configuration; the browser edits it. Normal Add/Edit/Delete/Save and actual OFF/AUTO/ON for Shelly and RF433 are mandatory. Remove obsolete access and lab-only product restrictions at source; do not create an alternate open mode. Preserve independent physical Safety, valid configuration, endpoint identity, stale-command/uncertain-write handling, truthful evidence and one OutputSupervisor. Rule authoritative, ML Shadow until qualified. One adaptive joint ML-primary target, Rule fallback, available measurements and enabled goals, partial inventory, local learning, existing SD Datalogger. No second controller, no repeated accepted campaigns. Tool restrictions remain applicable.
 
 ## Bootstrap
 
@@ -24,7 +24,7 @@ For a fresh task read, in order:
 1. `AGENTS.md`
 2. `docs/README.md`
 3. `docs/ML_FIRST_CONTRACT.md` and `docs/CURRENT_STATUS.md`
-4. `docs/CONFIGURATION_FLOW.md` (canonical IPO v2 graph, actual vs planned driver/output and draft-vs-runtime truth)
+4. `docs/CONFIGURATION_FLOW.md` (ESP-owned configuration, actual vs planned capabilities and validated runtime changes)
 5. `docs/PRODUCT_DIRECTION.md` (operator product, schema boundaries)
 6. `docs/ARCHITECTURE.md`
 7. `docs/PROJECT_ROADMAP.md`
@@ -34,7 +34,7 @@ Then fetch fresh `main` and `agent-control:.agent/status/daemon.json` before any
 
 Historical Stage27/Stage28 handoffs, temporary prompts and superseded audits are not live documentation. Use `docs/HISTORY.md`, `docs/CHANGELOG.md` and Git history when historical evidence is needed.
 
-**Current Production Unlock (2026-12-14):** follow the [current owner directive](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/handoffs/BLOOMML_2026-12-13_PRODUCTION_UNLOCK.md) and [CURRENT_STATUS](docs/CURRENT_STATUS.md). Direct device-served HTTP Add/Apply/automatic startup, single Shelly ON/OFF/AUTO and same-unit dual-channel owner modes are accepted in their recorded scope. Latest firmware source 22d4f862 is published and built offline, not installed; last installed source 66caca92. Do not reopen passed campaigns. Distinct second-device identity/outage, persistent restore and other hardware scope remain unqualified. Remove only concrete redundant barriers at source, preserve independent Safety, authentication, physical identity, truthful readback and single OutputSupervisor. Rule authoritative, ML Shadow. See [current handoff](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/handoffs/BLOOMML_2026-12-13_SUPERVISOR_RESUME.md).
+**Current CORE SIMPLIFICATION + RUNTIME UNLOCK (2026-12-14):** [owner decision](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/handoffs/BLOOMML_2026-12-13_PRODUCTION_UNLOCK.md), [current status](docs/CURRENT_STATUS.md), [resume](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/handoffs/BLOOMML_2026-12-13_SUPERVISOR_RESUME.md). C4 paused. Prior Shelly restricted physical evidence is credited; open-panel Shelly and RF433 are not yet accepted. Remove artificial blockers and dead code, not actual Safety. The single executor integrates one coherent candidate and mandatory exact-source gate; do not compete on the main worktree.
 
 Research documents such as `DATA_CONTRACT.md`, `CONFIG_MATRIX.*` and `docs/simulator/*` may describe the older v4 128-feature/15-output toolchain. Do not treat them as the production climate-v6 runtime contract unless the task explicitly targets that research toolchain.
 
@@ -205,7 +205,7 @@ Designated unloaded test sockets are authorized for bounded normal switching and
 
 The [current owner directive](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/handoffs/BLOOMML_2026-12-13_PRODUCTION_UNLOCK.md) confirms the designated BloomML test sockets are empty/unloaded and grants standing authorization for Add/Apply, normal manual ON/OFF/AUTO, qualified firmware installation and bounded live verification on these devices. Continue autonomously, including the registered \`/dev/cu.usbserial-110\` board. Do not ask again for permission or whether a load is connected at every task, flash, chat or poll. Carry this owner fact until changed or contradicted by concrete new evidence; elapsed time, new candidates or historical test-only isolation text do not invalidate it.
 
-Verify actual registered target and exclusive access, candidate/rollback, endpoint identity, real Safety and truthful physical readback. No unapproved target, loaded experiment, raw transport bypass or change to ML authority. HTTP-only is the owner choice: authenticated local control on a trusted network, no claim of active MITM protection. Delete artificial/global/lab-only blockers, their dead code and obsolete tests. Use targeted changed-path regressions and mandatory publication gates; no repeated passed campaigns, redundant mock APIs or isolated locked-only milestones. A status poll means continue if safe. Stop only for an actual new material blocker or changed conditions.
+Verify actual registered target and exclusive access, candidate/rollback, endpoint identity, real Safety and truthful physical readback. No unapproved target, loaded experiment, raw transport bypass or change to ML authority. HTTP-only is the owner choice: no application administrator authentication; keep the panel on a trusted local network, without public exposure. Other LAN clients have access. Preserve real physical Safety. Delete artificial/global/lab-only blockers, their dead code and obsolete tests. Use targeted changed-path regressions and mandatory publication gates; no repeated passed campaigns, redundant mock APIs or isolated locked-only milestones. A status poll means continue if safe. Stop only for an actual new material blocker or changed conditions.
 
 ## Frozen ownership/safety rules
 

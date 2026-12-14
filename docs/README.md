@@ -1,8 +1,6 @@
 # BloomML — documentation map
 
-**Current resume:** see [CURRENT_STATUS.md](CURRENT_STATUS.md) and [NEXT_CHAT.md](NEXT_CHAT.md); historical checkpoints do not reopen passed work. Direct Shelly Gen4 RAM MVP is accepted in the recorded single-channel and same-unit dual-channel scope. Latest firmware candidate is published/built offline, not installed. Distinct-device outage and persistence remain unqualified; Rule authoritative, ML Shadow. [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) is normative.
-
-Current product docs are authoritative; dated checkpoints preserve implementation evidence. The latest [repository repair checkpoint](checkpoints/2026-11-07-bloomml-general-repository-repair.md) records exact-source web/panel gates and the physical gate still blocked. Historical plans do not reopen closed work.
+**Current resume:** [CURRENT_STATUS.md](CURRENT_STATUS.md), [NEXT_CHAT.md](NEXT_CHAT.md), [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md). CORE SIMPLIFICATION + RUNTIME UNLOCK is OPEN; C4 paused. Baseline firmware 57db3aba installed by owner. Local HTTP without application admin access, ESP-owned configuration and normal Shelly/RF433 control are the target; not yet accepted. Historical checkpoints do not reopen passed work. [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) is normative for control and learning.
 
 ## Read first
 
@@ -10,7 +8,7 @@ For normal product work read, in order:
 
 1. `../AGENTS.md` — repository/work-mode and safety rules.
 2. `ML_FIRST_CONTRACT.md` (target) and `CURRENT_STATUS.md` (actual state) — what is finished, what is active, and what must not be reopened without new evidence.
-3. `CONFIGURATION_FLOW.md` — one canonical sensor/parameter/control/output matrix and DeviceProfile v2 draft/driver graph state.
+3. `CONFIGURATION_FLOW.md` — ESP-owned configuration, typed compatibility and runtime owners.
 4. `PRODUCT_DIRECTION.md` — what the operator product is and which panels are only research/developer tools.
 5. `ARCHITECTURE.md` — ownership and runtime boundaries.
 6. `PROJECT_ROADMAP.md` — current order of work.
@@ -24,7 +22,7 @@ For normal product work read, in order:
 | --- | --- |
 | `ML_FIRST_CONTRACT.md` | canonical target, installation adaptation, subset coverage, Kaggle and acceptance gates |
 | `CURRENT_STATUS.md` | current implemented/tested/blocked truth and next hardware action |
-| `CONFIGURATION_FLOW.md` | canonical current IPO contract, runtime owners and activation gate (not phase history) |
+| `CONFIGURATION_FLOW.md` | device configuration, typed compatibility and runtime owners |
 | `PRODUCT_DIRECTION.md` | canonical product UX/contract direction and ML qualification gates |
 | `AUDIT_STATUS.md` | scoped audit results, evidence limits and open full-audit gates |
 | `checkpoints/2026-11-07-bloomml-general-repository-repair.md` | new source audit, repairs, test evidence and next-chat boundary |
@@ -35,7 +33,7 @@ For normal product work read, in order:
 | `checkpoints/2026-11-07-bloomml-ipo-quality-gate-b5.md` | prior B5 change record, now host-qualified at the later transaction checkpoint |
 | `ARCHITECTURE.md` | stable ownership/safety architecture |
 | `PROJECT_ROADMAP.md` | ordered product priorities |
-| `NATIVE_ADMIN.md` | current local HTTP panel and admission boundaries; historical HTTPS engineering evidence |
+| `NATIVE_ADMIN.md` | normal local HTTP panel, configuration, output and evidence boundaries |
 | `TEST_LAB.md` | scoped lab entrypoints, replay, ML and hardware evidence |
 | `DISPLAY_UI_PORT.md` | Clay/menu/button/simulator contract |
 | `PROJECT_LAYOUT.md` | repository structure and where new code belongs |

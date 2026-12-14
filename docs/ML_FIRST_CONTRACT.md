@@ -189,21 +189,9 @@ granted by this document.
   and estimator reconciliation. Preserve one owner; do not enable the test-only
   allow_unqualified_ml_active gate. Stage13 is a research/Shadow candidate, not an
   admitted production model. Reuse existing model/parity/replay fixtures.
-- IpoGraph has typed device/signal/output roles, legacy process links and protected
-  CO2 safety. The v2 import/export migration must be lossless or reject ambiguous
-  mappings. Derive normal climate routes from capabilities in the future neutral
-  profile compiler; retain existing v2 semantics until a tested migration is agreed.
-  Do not simply remove links, safety routes or relax the current board admission.
-- IpoBoardAdmission is explicitly exact Mint-reference-only, requires 3 actuators,
-  specific inputs and links. Separate portable subset validation/neutral compilation
-  from physical per-board admission. A portable valid profile is not permission
-  to activate. Do not modify the closed gate in the initial software work.
-- Independent Safety and OutputSupervisor remain the sole physical execution path.
-  Preserve actual endpoint truth and minimum dwell. No new transport authority.
-- Browser profile/UX remains draft-only and unpublished. When backend contract and
-  telemetry stabilize, replace manual climate-process wiring with Input / Targets /
-  Output / Diagnostics. Use the existing UI and shared components. Avoid UI
-  migrations before the runtime contract is ready.
+- IpoGraph has typed device/signal/output roles, legacy compatibility links and protected CO2 safety. Reuse the C2 neutral compiler and existing configuration transaction. Preserve explicit intentions and real safety routes; reject ambiguous inputs. Legacy fixed Mint admission is historical, not a required product inventory.
+- Independent Safety and OutputSupervisor remain the sole physical execution path. Preserve actual endpoint truth, minimum dwell, stale/uncertain transport handling and validation. Both existing transport adapters are product targets.
+- Use the existing native Input / Targets / Output UI and shared components. ESP owns the committed configuration; browser forms are temporary. Remove obsolete application access and lab-only product restrictions in the current increment. See actual status; do not claim new capabilities before physical verification.
 
 ## Training and deployment
 
@@ -266,43 +254,14 @@ and failures to the operator. No physical experiments from documentation.
 
 ## Ordered implementation gates
 
-Status 2026-12-11: C0/C1 CLOSED_SCOPED (coordinator accepted); C2 CLOSED_SCOPED offline execution (coordinator review/publication pending). [C2 checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md) records neutral compiler, explicit migration rejection and 8192-case host evidence; exact board admission and active runtime unchanged. [C1 checkpoint](checkpoints/2026-12-11-bloomml-c1-subset-qualification.md) records offline scope and unresolved quality/admission. C1 does not qualify ML for partial goals or permit physical control without existing required-sensor Safety.
+C0–C2 closed in recorded offline scopes; retain [C1 evidence](checkpoints/2026-12-11-bloomml-c1-subset-qualification.md) and [C2 evidence](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md). C3 model quality remains HOLD after failed DEV gates; see [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md).
 
-C0 (this contract): freeze product target and identify differences against code;
-preserve all previously tested work. No UX expansion.
-C1: offline, hardware-free subset qualification of existing climate types, encoder,
-policy and diagnostics, including minimal T and T/RH configurations, single output
-each, coupled conflicts, missing/disabled/stale inputs and capabilities, multiple
-actuator roles, no outputs, full set. Reuse existing tests, add only missing cases.
-Report separate pass/fail for encoder, feasibility diagnostics and decision quality.
-C2: neutral role/capability compiler and deterministic migration from existing
-profile graph, with host fixtures; exact Mint and current board admission unchanged.
-C3: adaptive dynamics prototype, model quality and existing evidence inventory; validate real data provenance, time alignment,
-execution evidence, known coverage and independent holdout. Compare joint objective
-against Rule, including tracking, energy or labeled proxy, switching and fault
-behavior; define acceptance thresholds before evaluating untouched data.
-Use actual/calibrated trajectories for a new hypothesis, not another broad synthetic
-sweep. Model quality, inference parity, resource budget and runtime admission are
-independent results. Negative evidence stays negative.
-C4: qualify each supported hardware configuration and profile activation using the
-existing H1/H2/H3 gates. H1 partial, native NVS operator-owned local follow-up,
-H2/H3 not admitted at present; no claim that software qualification closes them.
-Evolve the existing implementation (80/20), not a parallel architecture. Inputs,
-Targets and Output remain independent; missing equipment never erases saved goals.
-Assess the existing RH safety dependency for T-only by actual function-specific
-risk and evidence; retain all current interlocks until separately qualified.
-Use existing telemetry to correlate consumed measurements, configuration, cycle,
-blocking reason and attempted/observed execution, without blocking the control loop.
-No physical commands, gate relaxation or firmware change in C0-C3.
-C5: qualify ML primary with deterministic fallback and independent Safety in a
-separate approved progression; no activation until both model quality and hardware
-prerequisites are demonstrated. H4 real-data work and supervised acceptance as
-applicable. Correlate model identity, predictions, later observed effects and
-validated learning progress using existing telemetry and replay. If failed, record
-failure; maintain safe current runtime.
-C6: align UI to proven runtime capabilities and real targets/decisions; reuse
-existing recorded data for history, charts and simple diagnostic export. End-to-end
-regression and standard publication gate.
+Before resuming C4, current owner-directed CORE SIMPLIFICATION removes obsolete application admin access and artificial product locks. ESP owns persistent configuration; actual local panel Add/Edit/Delete/Save and both supported output transports are the normal product. See [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md). This does not grant ML authority or remove real Safety.
+
+C3: adaptive dynamics/model evidence, provenance, time alignment, actual/calibrated trajectories, independent holdout; compare tracking, energy or labeled proxy, switching and fault behavior against Rule. No FINAL or broad speculative sweep after failed DEV gates. Separate model quality, inference parity, resource and actual hardware evidence.
+C4: qualify actual active configuration, fresh consumed input, contrasting targets, Rule/ML Shadow, existing Safety and OutputSupervisor, actual unloaded readback and SD; then separately authorized mapped loads and measured response. Missing optional equipment limits feasible goals. Evaluate required-sensor dependencies by actual function-specific risk/evidence; preserve real interlocks.
+C5: qualify ML primary only after quality, physical and resource prerequisites, with deterministic fallback and independent Safety, validated learning persistence and real trajectories. Preserve negative results.
+C6: align shared UI with actual runtime and existing history/diagnostics in each functional increment; no duplicate logger or control path. Mandatory publication gate and actual user-facing acceptance.
 
 ## Drift prevention
 

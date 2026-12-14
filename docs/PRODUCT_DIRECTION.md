@@ -1,168 +1,28 @@
-# BloomML — product direction and architecture boundary
+# BloomML — product direction
 
-Decision date: 2026-12-11. [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) governs the target; no physical authority granted.
+Current owner decision, 2026-12-14. See [owner scope](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/handoffs/BLOOMML_2026-12-13_PRODUCTION_UNLOCK.md) and [CURRENT_STATUS.md](CURRENT_STATUS.md) for what is actually implemented. This is the target, not a claim that the current installed image already meets it.
 
-## Native operator administration (2026-12-05)
+## Product
 
-The first usable panel is an ordinary local HTTP observer with DHCP, using
-existing UI and firmware status data. No certificate, fixed IP or login is
-required for this read-only trusted-LAN profile. No Internet exposure or
-physical writes; future write authority remains a separate decision.
+BloomML is a standalone local ESP32 climate controller. Local HTTP; AP/STA/AP+STA; Wi-Fi password/network access as the intended trust boundary. No cloud dependency, public Internet exposure, application login, owner proof, operator session or USB/desktop tool requirement in normal use. All clients on the trusted LAN can operate the panel; Wi-Fi is not isolation from other LAN clients.
 
-The operator approved an ESP32-hosted admin application and same-origin
-versioned API in place of the temporary Web Serial Sockets panel.
-[NATIVE_ADMIN.md](NATIVE_ADMIN.md) owns the migration order. Reuse the IPO
-draft and existing runtime owners; no parallel product, arbitrary RPC proxy,
-or physical authority is introduced. Previous browser USB commissioning
-instructions are superseded.
+Input + enabled Targets + available Output capabilities feed one adaptive joint climate controller, with Rule fallback, independent Safety, one OutputSupervisor, real observations and local learning. See [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md). Rule is authoritative today; ML remains Shadow pending qualification.
 
-## Extended local network MVP (2026-12-05)
+## Operator experience
 
-Operator approved AP, STA and AP+STA, Wi-Fi scanning and manual SSID entry,
-persistent configuration, automatic reconnect and AP recovery, with one
-responsive native panel (Dashboard, IPO, Network, System). Use the existing
-shadcn/Radix Nova design system; AGENTS.md is the strict frontend contract.
-Keep one native Wi-Fi owner and one HTTP listener. Do not build a parallel
-web app, Wi-Fi manager or custom theme. Do not require a terminal for
-normal provisioning. First boot uses an open device AP; STA recovery uses the saved AP
-security setting. The operator may optionally set a WPA2 password. Network writes are admitted
-only on the device AP (open or password-protected), with Host and Origin checks,
-without MAC/DHCP membership lookup or mandatory WPA2,
-bounded request bodies and no secret readback. The STA-facing panel remains
-read-only for hardware; network configuration does not imply IPO activation.
-Keep the AP reachable until a new STA connection is verified, persist only
-validated configuration, distinguish configured and effective modes, and
-recover on a failed association. No HTTPS, captive portal, cloud, MQTT or
-physical outputs in this milestone. Flash only the qualified locked profile.
-The driver implementation shares the station owner. The physical e-ink
-System view displays the AP SSID and password state, not the secret.
-Do not put that secret in logs, SD telemetry, HTTP responses or agent receipts.
-The ordinary NVS store is not encrypted at rest; do not claim otherwise. No default shared AP password.
+- Dashboard: current measurements, day/night climate targets, actual decisions and output state.
+- Input: Add/Edit/Delete configured sensors, Inside/Outside roles and real measurements.
+- Output: Add/Edit/Delete Shelly and RF433, semantic roles, OFF/AUTO/ON, actual state and available meters. RF transmit is not proof of relay state.
+- Datalogger: existing SD history, targets, decisions and command/observation evidence.
+- Network: AP/STA/AP+STA, SSID/password and necessary network/time settings.
+- ESP owns configuration; save through the existing validated transaction; reload, another client and restart reflect committed state. Temporary form editing only; no separate persistent browser profile as product truth.
 
+One shared React UI/design system. No redesign, duplicated registry or alternate control path. Device failures and unsupported goals are reported truthfully; absent optional equipment is not a blanket veto. Keep actual thermal protection, sensor freshness where relevant, dwell, fault/uncertainty handling, validated persistence and single execution ownership.
 
-## IPO v2 evolution (2026-11-07)
+## Separate development surfaces
 
-The operator homepage now edits a bounded, draft-only **DeviceProfile v2**, with device/driver instances, prioritized signals, typable processing, output roles and many-to-one links. Fixed v1 is preserved at `/lab/profile-v1`; v5 research at `/lab/v5`. Actual hardware still uses fixed Mint and three RF433 outputs. The typed transaction exists in firmware source and diagnostics show stored vs active, but production `ClosedIpoActivationGate` prevents apply. The offline draft is not active ML or hardware configuration. Details and capability truth are in `CONFIGURATION_FLOW.md`.
+Serial, local developer preview, research v4/v5, physics/ML/MPC, simulation and Test Lab are developer tools, not prerequisites for product operation. Preserve research/production schema separation: v4 128/15, v5 228/25, production climate-v6 44/6. Do not silently import research profiles into the production contract. See [CONFIGURATION_FLOW.md](CONFIGURATION_FLOW.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [PROJECT_LAYOUT.md](PROJECT_LAYOUT.md).
 
-## Product promise
+## Current order
 
-One adaptive ML-primary controller: available Inside/Outside measurements, selected targets, equipment functions. Joint optimization of feasible goals, no manually wired climate processes, no mandatory full inventory. Automatic installation-specific learning and validated persistent state on ESP32. Rule fallback; independent Safety and OutputSupervisor. Offline Kaggle training. Current Rule/Shadow authority and hardware gates unchanged until qualified.
-
-The operator configures only Input / Targets / Output. RH or VPD is one objective; missing measurements or unavailable equipment limit feasible goals. One sensor and one actuator are valid partial inventory. Explain uncertainty and impossible targets; never invent measurement or execution.
-
-## One product, three deliberately separate surfaces
-
-| Surface | Intended audience | Current implementation | Direction |
-| --- | --- | --- | --- |
-| Production setup + status | Growbox operator | **One offline IPO v2 setup draft** on browser `/`; firmware still fixed Mint and e-ink observer-only | Input / Targets / Output and one adaptive ML engine; qualified profile activation via existing owners |
-| Local hardware/demo service | Developer/technician | `tools/panel/`, serial protocol with **research v4** scenario controls | Developer diagnostics only; never represent as the production configuration backend |
-| Research v5 + 3D | Research/design | `web/` now keeps v5 on `/lab/v5`; `/chamber-3d` is optional independent geometry | Keep as clearly marked research/design surfaces, not a physical simulation or device backend |
-| Physics / ML / MPC lab | Research/development | `tools/ml/`, simulator, replay, Kaggle and runtime-isolated MPC | Offline qualification, training, failure analysis; no runtime dependency |
-| E-ink | Device operator | `src/climate/display/` | Status/diagnostics observer; not a control-authority owner |
-
-**Never silently convert a v4/v5 research JSON export into the v6 production runtime.** The present schema families are different, with distinct feature/output counts and meanings:
-
-- Research v4: `schemas/environment-controller.json`, 128 features / 15 outputs.
-- Browser research v5: `web/schema/environment-controller.v5.json`, 228 features / 25 outputs.
-- Production climate-v6: `schemas/environment-controller.v6.json`, 44 ML features / 6 climate outputs. This is an inference contract, **not yet a complete operator device-profile API**.
-
-The v2 **draft** of the operator setup is a bounded, versioned **device/signal/process/output graph** (real sensor identity/role, output role/transport, targets, schedules, physical limits). It must be mapped through existing application/runtime/output owners, not implemented by sharing experimental schemas or exposing raw RF. The offline v2 draft UI, a strict firmware parser, read-only IPO NVS boot inspection, and a fixed-board signal selector exist in source; safe active apply and physical device qualification remain open; the real-input CrowPanel ESP-IDF build passed at source `1a1b3de8`. See [CONFIGURATION_FLOW.md](CONFIGURATION_FLOW.md) before any additional implementation.
-
-## Runtime authority and safety
-
-Target: Input + enabled Targets + available Output capabilities -> joint adaptive
-ML decision -> deterministic constraints and Rule fallback -> independent Safety
--> OutputSupervisor -> transport -> actual execution evidence and observations
--> local learning. Current Rule authority, actual ML Shadow and closed IPO apply
-remain unchanged. Existing v2 links are compatibility data, not target flow.
-Preserve imported intentions, safety routes, freshness, dwell, single output owner
-and truthful execution provenance. No cloud dependency.
-
-Optional Quick Learning can be user-started and cancelled to accelerate
-installation identification after separate qualification. Normal Continuous
-Learning remains automatic; the same controller works without calibration.
-See ML_FIRST_CONTRACT.md. No experiment or output authority is implied.
-
-## Product sequencing
-
-Only active order: [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md). M01-M06,
-local HTTP MVP, TL08 and stabilization CLOSED_SCOPED; local UX unpublished,
-preserved and paused. H0 PASS, H1 PARTIAL, H2/H3 NOT ADMITTED. Separate
-portable configuration, model quality, adaptation and hardware admission.
-Native NVS tool-blocked work remains operator-owned.
-
-## Immediate non-goals
-
-No duplicate controller, research schema conflation, broad retraining without
-a hypothesis, premature UX, unqualified physical authority or cloud runtime
-dependency. Preserve historical failures and measurements. Standard publication
-gate remains required.
-
-## Operator sockets module — implementation boundary
-One application, an explicit USB-local socket service surface, no second automation
-controller. The compiled Mint registry supplies three known role/endpoint bindings;
-future discovery/renaming and persistent role changes belong to the existing IPO
-draft/profile owner, not a second registry. The firmware socket commands are
-socket status, socket set <role> on|off, socket identify <role>. Identification
-executes eight bounded steps via OutputMaintenanceControl, using a monotonic
-interval of at least two seconds between steps. No browser timer owns output
-execution. It is an unloaded-receiver diagnostic, denied outside MaintenanceLocked
-and on conflicting hard safety; any failure stops the sequence and physical state
-remains unknown. Check the receiver independently; RF TX is not physical ACK.
-The isolated Lab startup keeps automatic transport disabled and cannot rearm;
-normal firmware lifecycle remains unchanged. This work does not admit H1/H2/H3,
-change active profile authority or make a browser draft live. The browser module
-must distinguish queued commands, TX evidence, and unknown physical state.
-
-### Language and Shelly extension
-Source, comments, documentation and operator-facing UI strings are English.
-Existing non-English text is migration debt, not a precedent for new modules.
-The operator chat language does not set the product language.
-
-The Output page is the target single operator surface for RF433 and future Shelly
-Gen3/Gen4 channels. Distinguish an independent read-only power meter from a
-controllable actuator. A meter must never be treated as an actuator or master
-cutoff by discovery. Bind each switch channel by verified device identity and
-component ID, not IP alone. Use explicit Switch.Set with the desired Boolean
-state, followed by Switch.GetStatus readback. Device-reported relay state,
-power measurement, transport success and independent physical evidence are
-distinct. Do not expose a generic RPC proxy, browser direct actuator writes, or
-a second output owner. Preserve the existing supervisor and safety boundary;
-first qualify the transport with fake RPC responses, then supervised unloaded
-hardware acceptance. No discovery or registration implicitly switches power.
-Reference: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Switch/
-
-The initial Shelly channel contract is host-only. It verifies Gen3/Gen4
-device MAC plus component identity, explicit actuator admission, requested
-state and readback. It neither performs network I/O nor claims physical
-qualification. A real network integration needs a bounded asynchronous
-transport design: the existing synchronous OutputTransport::send contract
-must not block the one-second control loop or report a queued RPC as
-completed. Keep the hardware enable gate closed until that contract and
-the real channel inventory have been qualified.
-
-The Shelly RPC transaction slice now models one nonblocking, correlated sequence:
-Shelly.GetDeviceInfo, Switch.GetStatus, Switch.Set, Switch.GetStatus. A bounded
-deadline and a distinct dispatched-write flag preserve uncertainty on lost
-replies. Meter-only bindings, changed device/channel identities, concurrent
-requests and stale replies cannot cause an additional write. This slice is
-tested using typed fake responses; it is not a wire client, a network worker,
-an active adapter, or an independent physical confirmation. A real network
-client must verify component availability, identity and authentication and
-must not bypass the existing safety owner.
-
-The real local inventory verified two single-channel Gen3 plugs and a
-four-channel Gen4 strip, all six reporting relay state and power. Addresses
-and identities remain operator-local, not compiled into the product.
-The offline JSON-RPC codec uses the existing cJSON implementation and
-correlates a bounded numeric RPC ID, source MAC suffix, component ID and typed
-response. This is not authenticated transport and is not connected to a
-physical output path. HTTP worker, trusted binding, asynchronous completion
-integration, and unloaded-device acceptance remain open.
-
-Live read-only POST RPC qualification: all three devices and all six switch
-channels returned matching numeric IDs, source MAC suffixes and typed result
-objects. The previous string-ID probe failed on all three devices. The codec
-now uses positive signed-32-bit IDs without wraparound; exhausted transaction
-IDs fail closed. No relay write was performed. Live Switch.Set and the actual
-firmware network worker remain unqualified.
+[PROJECT_ROADMAP.md](PROJECT_ROADMAP.md): remove redundant product access and artificial execution restrictions, make normal configuration and both socket transports work, then resume C4 and qualify ML. Do not turn laboratory evidence into product constraints. No loaded experiments or ML authority change without applicable qualification. Historical product decisions and receipts remain in [Git history](https://github.com/MichalMatu/bloomml/blob/57db3abaea6167fb95ca2a23735fd9d072f65c8b/docs/PRODUCT_DIRECTION.md).

@@ -1,4 +1,6 @@
-# BloomML — repository audit and repair ledger
+# BloomML — historical repository audit and repair ledger
+
+Dated evidence only; not active work orders. [CURRENT_STATUS.md](CURRENT_STATUS.md) and [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) define current scope. Historical gate/authentication statements do not require preserving obsolete mechanisms.
 
 ## 2026-12-11 — C2 execution closeout
 

@@ -12,9 +12,9 @@ Compact production-oriented summary. **Canonical product configuration and actua
 
 The older `schemas/environment-controller.json` v4 contract and `docs/simulator/*` describe broad simulator/training tooling and are not the production climate-v6 runtime contract.
 
-## Current real-input composition
+## Reference real-input composition (historical Mint defaults)
 
-The production real-input adapter currently composes inside/nearby state as follows:
+The historical Mint reference uses these mappings. Actual configured neutral profile and live status determine the current selection; no fixed sensor inventory is required.
 
 | Semantic role | Current source | Production use |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ The production real-input adapter currently composes inside/nearby state as foll
 | nearby/outside relative humidity | Xiaomi BLE | nearby/outside RH |
 | wall clock | DS3231/runtime clock path | schedule/time context |
 
-The SCD41 driver may expose temperature/RH internally, but current `RuntimeInsideSource` intentionally takes T/RH from TP357 and only copies valid SCD41 CO₂ into the production inside snapshot.
+The legacy RuntimeInsideSource takes T/RH from TP357 and CO2 from SCD41. SCD41 T/RH are available measurements; actual selected/consumed values depend on active configuration. Do not assume the reference is the live binding.
 
 Missing or stale hardware remains unavailable/invalid; it is never represented as a fake successful zero measurement.
 
@@ -50,14 +50,14 @@ measurements + schedule/config
  RuntimeOutputTransport
             |
             v
-        RF433
+        RF433 / Shelly
 ```
 
 Requested, resolved, transport-attempted/executed and independently observed physical state remain distinct.
 
 The e-ink/UI path is observer-only and cannot become an output owner.
 
-## Current configured growbox loads
+## Historical reference growbox loads
 
 The operational RF reference covers:
 

@@ -105,7 +105,7 @@ Do not move climate policy into transport, direct configured-output writes into 
   never the telemetry log or LAN API. The web Network page composes the
   existing shadcn controls and app-chrome; no page-local styling.
 
-- EspNativeAdmin composes server, session, API, mailbox and bridge; construction
+- Historical EspNativeAdmin composes server, session, API, mailbox and bridge; legacy access/session code is removal scope. Construction
   does not start work or grant physical authority.
 - SocketHttpMailbox transfers bounded requests to the existing maintenance
   owner; SocketMaintenanceBridge calls before/after its single existing tick.
@@ -115,14 +115,13 @@ Do not move climate policy into transport, direct configured-output writes into 
   request and dispatch. No second owner, task, queue or allocation.
 - Network/Shelly code supplies identity/relay evidence and transport results,
   never climate policy. Readback is not independent physical feedback.
-- Native panel assets are immutable firmware resources; browser IPO remains
-  draft-only. Normal boot has no native commissioning authority.
+- Native panel assets are immutable firmware resources. The current target is ESP-owned persistent configuration through existing typed owners; browser forms are temporary. Baseline draft-only and signed-owner remnants are removal scope, not target architecture.
 
 ## Frontend module ownership
 
 - `web/src/pages/ipo-setup-page.tsx` owns the single draft profile, selectors, import/export orchestration and section composition; `components/ipo-editor/` owns six draft section views and small shared selection primitives. Native navigation uses standalone sections with canonical labels in `config/ipo-sections.ts`; the research root retains tabs. `domain/ipo-draft-graph.ts` owns pure offline graph transformations, tested independently; no activation or control authority.
 - `web/src/pages/native-network-page.tsx` owns polling, request lifecycle and form state; `components/native-network/` owns status, internet-time, Wi-Fi and AP-password presentation.
-- `web/src/pages/native-admin-preview.tsx` owns session, navigation and observation lifecycle; `components/native-admin/` owns Dashboard, read-only Diagnostics, local inventory presentation and shared status cards. The shared app-chrome dashboard shell owns grouped navigation and mobile focus restoration.
+- `web/src/pages/native-admin-preview.tsx` owns navigation and observation lifecycle; obsolete application session ownership is removal scope; `components/native-admin/` owns Dashboard, read-only Diagnostics, local inventory presentation and shared status cards. The shared app-chrome dashboard shell owns grouped navigation and mobile focus restoration.
 - Shared design primitives and layout tokens remain in `components/ui/`, `components/app-chrome/` and the existing global theme. No feature-level styling. Domain must not depend on pages/components; components must not depend on pages. `config/module-boundaries.test.ts` enforces these directions and local TS dependency cycles in the existing web gate; `config/ui-consistency.test.ts` enforces the design surface.
 
 ## Test placement
