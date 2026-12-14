@@ -1,6 +1,6 @@
 # Research Lab — active tooling and model evidence
 
-Normative contracts: [ML-first](../ML_FIRST_CONTRACT.md), [C3 methodology](C3A_METHODOLOGY.md), [current status](../CURRENT_STATUS.md). [C3d closeout](C3D_OFFLINE_QUALIFICATION.md) is retained HOLD evidence, not a work order. [Historical research](RESEARCH_STATUS.md) remains historical.
+Normative contracts: [ML-first](../ML_FIRST_CONTRACT.md), [C3 methodology](C3A_METHODOLOGY.md), [current status](../CURRENT_STATUS.md). [C3d closeout](C3D_OFFLINE_QUALIFICATION.md) is retained HOLD evidence, not a work order. [Historical research](RESEARCH_STATUS.md) remains historical. Owner decision 2026-12-14: research/simulator/Kaggle only for a specific ML/product problem, not an independent roadmap or speculative campaign. [Product roadmap](../PROJECT_ROADMAP.md) owns order; no automatic return to MPC or C3d.
 
 ## Experiment intake (metadata only)
 

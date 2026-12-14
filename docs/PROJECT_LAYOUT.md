@@ -65,7 +65,7 @@ Directory-level ownership does not change existing artifact admission, generated
 ## UI and research ownership
 
 - `tools/panel/`: local **demo/serial** panel using v4 research scenario commands; not production device-profile UI or a safe remote server. Keep default loopback binding and do not expose it to untrusted networks.
-- `web/`: `/` is draft IPO v2 editor with dynamic device/signal/process/output graph; `/lab/profile-v1` preserves fixed v1, `/lab/v5` research v5, `/chamber-3d` geometry. None applies configuration to actual firmware yet.
+- `web/`: `/` is draft IPO v2 editor with dynamic device/signal/process/output graph; `/lab/profile-v1` preserves fixed v1, `/lab/v5` research v5, `/chamber-3d` geometry. These research/developer paths are separate from the actual ESP-served native panel; its current configuration acceptance is in [CURRENT_STATUS.md](CURRENT_STATUS.md).
 - `src/climate/display/`: physical e-ink observer/navigation, never control or output authority.
 - `tools/ml/` on `main`: research physics/MPC/Kaggle; no production runtime dependency or output authority.
 - `docs/ML_FIRST_CONTRACT.md`: canonical product target; reuse existing portable climate/profile owners for neutral compilation and bounded local adaptation, no second engine. `docs/PRODUCT_DIRECTION.md` explains the operator flow.

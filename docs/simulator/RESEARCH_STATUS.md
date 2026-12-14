@@ -5,7 +5,7 @@ Active tooling and registry: [Research Lab](RESEARCH_LAB.md).
 Current work follows [ML_FIRST_CONTRACT.md](../ML_FIRST_CONTRACT.md) and [PROJECT_ROADMAP.md](../PROJECT_ROADMAP.md). Retain original failures and limitations; no automatic rerun.
 
 
-**Badania 2026-11-04, konsolidacja 2026-11-07** · kod i historia eksperymentów na `main`. **Historical MPC checkpoint (not current resume order):** [MPC complete resume](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-04-bloomml-mpc-resume-complete.md). **Plan:** [MPC_ROADMAP.md](MPC_ROADMAP.md). Nie mieszać starszego v4 research z climate-v6 produkcji.
+**Badania 2026-11-04, konsolidacja 2026-11-07** · kod i historia eksperymentów na `main`. **Historical MPC checkpoint (not current resume order):** [MPC complete resume](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-04-bloomml-mpc-resume-complete.md). **Historical plan:** [MPC_ROADMAP.md](MPC_ROADMAP.md). Nie mieszać starszego v4 research z climate-v6 produkcji.
 
 | Obszar | Zweryfikowane | Obecny gate |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Current work follows [ML_FIRST_CONTRACT.md](../ML_FIRST_CONTRACT.md) and [PROJEC
 | MPC D — Kaggle | R4 physics już wykonane na 2×T4 | **Duża macierz MPC NOT RUN; gate lokalny otwarty** |
 | MPC E — shadow | Pasywne DTO/testy z odrzuceniem i brakiem potwierdzenia | Bez firmware i fizycznego ACK |
 
-**Decyzja:** badawczy software gotowy do dalszej pracy; MPC nie jest zakwalifikowany dla wszystkich scenariuszy, rzeczywista wierność modelu UNKNOWN, sterowanie sprzętem BLOCKED. Najpierw [analiza 19/22 porażek — P0.2](MPC_ROADMAP.md), potem multi-hour/day E2E, **Kaggle 2×T4** i dopiero fizyczna walidacja na rzeczywistych danych.
+**Historyczny wynik:** MPC 19/22 FAIL, rzeczywista wierność UNKNOWN, brak kwalifikacji sprzętowej. [Dawna kolejność badań](MPC_ROADMAP.md) nie jest aktywnym planem. Wrócić do istniejących narzędzi tylko dla konkretnego problemu bieżącego ML; nie uruchamiać starych kampanii automatycznie.
 
 Dokumenty szczegółowe, bez przepisywania danych:
 [Fizyka i granice](THERMODYNAMIC_CORE.md) · [MPC kontrakt](MPC_RESEARCH.md) · [Quality i evidence R4](QUALITY_AND_OBSERVABILITY.md) · [Kaggle flow](KAGGLE_EXECUTION.md) · [WUR](WUR_DATASET_EVALUATION.md) · [dataset ranking](PUBLIC_DATASETS.md).

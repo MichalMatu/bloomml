@@ -10,19 +10,20 @@ Input + enabled Targets + available Output capabilities feed one adaptive joint 
 
 ## Operator experience
 
-- Dashboard: current measurements, day/night climate targets, actual decisions and output state.
+- Dashboard / Targets: current measurements and enabled day/night goals, actual decisions and output state. The first ML MVP includes temperature, humidity (RH or VPD), CO2 measurement and active regulation, and lighting as part of the joint ML objective. Goals remain optional per installation.
 - Input: Add/Edit/Delete configured sensors, Inside/Outside roles and real measurements.
 - Output: Add/Edit/Delete Shelly and RF433, semantic roles, OFF/AUTO/ON, actual state and available meters. RF transmit is not proof of relay state.
+- Processing: observer only — ML decisions, Rule comparison/fallback, actual state and learning progress. Configure sensors in Input, functions in Output and goals in Targets; no manual process-to-device links.
 - Datalogger: existing SD history, targets, decisions and command/observation evidence.
 - Network: AP/STA/AP+STA, SSID/password and necessary network/time settings.
 - ESP owns configuration; save through the existing validated transaction; reload, another client and restart reflect committed state. Temporary form editing only; no separate persistent browser profile as product truth.
 
-One shared React UI/design system. No redesign, duplicated registry or alternate control path. Device failures and unsupported goals are reported truthfully; absent optional equipment is not a blanket veto. Keep actual thermal protection, sensor freshness where relevant, dwell, fault/uncertainty handling, validated persistence and single execution ownership.
+Automatic Continuous Learning is required. Optional Quick Learning follows working basic ML and is not required for the first MVP. One shared React UI/design system. No redesign, duplicated registry or alternate control path. Device failures and unsupported goals are reported truthfully; absent optional equipment is not a blanket veto. Keep actual thermal protection, sensor freshness where relevant, dwell, fault/uncertainty handling, validated persistence and single execution ownership.
 
 ## Separate development surfaces
 
-Serial, local developer preview, research v4/v5, physics/ML/MPC, simulation and Test Lab are developer tools, not prerequisites for product operation. Preserve research/production schema separation: v4 128/15, v5 228/25, production climate-v6 44/6. Do not silently import research profiles into the production contract. See [CONFIGURATION_FLOW.md](CONFIGURATION_FLOW.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [PROJECT_LAYOUT.md](PROJECT_LAYOUT.md).
+Serial, local developer preview, research v4/v5, physics/ML/MPC, simulation and Test Lab are developer tools, not prerequisites for product operation. Preserve research/production schema separation: v4 128/15, v5 228/25, current production climate-v6 44/6 (baseline; lighting optimization requires a compatible qualified contract extension). Research runs only for concrete ML/product needs; no separate MPC work order. Do not silently import research profiles into the production contract. See [CONFIGURATION_FLOW.md](CONFIGURATION_FLOW.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [PROJECT_LAYOUT.md](PROJECT_LAYOUT.md).
 
 ## Current order
 
-[PROJECT_ROADMAP.md](PROJECT_ROADMAP.md): remove redundant product access and artificial execution restrictions, make normal configuration and both socket transports work, then resume C4 and qualify ML. Do not turn laboratory evidence into product constraints. No loaded experiments or ML authority change without applicable qualification. Historical product decisions and receipts remain in [Git history](https://github.com/MichalMatu/bloomml/blob/57db3abaea6167fb95ca2a23735fd9d072f65c8b/docs/PRODUCT_DIRECTION.md).
+[PROJECT_ROADMAP.md](PROJECT_ROADMAP.md): remove redundant product access and artificial execution restrictions, make normal configuration and both socket transports work, then resume C4 in increments and qualify ML across the full MVP scope. Exact lighting objective/measurement contract and supported actuation mode remain to be established; do not assume dimming or additional hardware. Do not turn laboratory evidence into product constraints. No loaded experiments or ML authority change without applicable qualification. Historical product decisions and receipts remain in [Git history](https://github.com/MichalMatu/bloomml/blob/57db3abaea6167fb95ca2a23735fd9d072f65c8b/docs/PRODUCT_DIRECTION.md).
