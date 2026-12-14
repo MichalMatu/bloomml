@@ -21,6 +21,7 @@ describe("native read-only overview", () => {
         rows: [
           { label: "Mode", value: "ml_shadow" },
           { label: "Decision", value: "Rule · ok" },
+          { label: "Active temperature goal", value: "25 °C" },
           { label: "Safety status", value: "locked" },
         ],
       },
@@ -30,6 +31,7 @@ describe("native read-only overview", () => {
       humidity: "41 % · stale",
       co2: "Unavailable",
       decision: "Rule · ok",
+      activeTemperature: "25 °C",
       safety: "locked",
     })
     expect(

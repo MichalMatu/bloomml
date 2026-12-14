@@ -39,7 +39,8 @@ TelemetryReporter::TelemetryReporter(native::BleClimateScanner& ble,
 void TelemetryReporter::record(
     std::uint64_t now_ms, const ::growbox::climate::ClimateLoopResult& loop_result,
     const ::growbox::climate::ClimateRuntimeDecision& decision,
-    const ::growbox::app::output::OutputExecutionTelemetrySnapshot& output_execution) noexcept {
+    const ::growbox::app::output::OutputExecutionTelemetrySnapshot& output_execution,
+    const ::growbox::climate::ClimateStepObservation& step) noexcept {
   native::BleClimateDiagnosticSnapshot ble_diagnostics{};
   (void)ble_.readDiagnostics(now_ms, ble_diagnostics);
   const auto& tp357 = ble_diagnostics.tp357.reading;
@@ -143,6 +144,22 @@ void TelemetryReporter::record(
   snapshot.rule_safety_interventions = decision.rule.safety_interventions;
   snapshot.requested_exhaust_fan = decision.rule.safe.exhaust_fan;
   snapshot.requested_humidifier = decision.rule.safe.humidifier;
+  snapshot.climate_step_observed = step.process_ran;
+  if (step.process_ran) {
+    const auto& input = step.input;
+    const auto& temperature = input.state.measurements.air_temperature_c;
+    snapshot.climate_temperature_fresh =
+        ::growbox::climate::measurementStatus(temperature, input.sensor_timeout_ms) ==
+        ::growbox::climate::MeasurementStatus::Fresh;
+    if (snapshot.climate_temperature_fresh)
+      snapshot.climate_temperature_c = temperature.value;
+    snapshot.climate_temperature_target_enabled =
+        input.targets.temperature_enabled && std::isfinite(input.targets.air_temperature_c);
+    if (snapshot.climate_temperature_target_enabled)
+      snapshot.climate_temperature_target_c = input.targets.air_temperature_c;
+    snapshot.rule_safe_heater = decision.rule.safe.heater;
+    snapshot.ml_safe_heater = decision.ml.safe.heater;
+  }
   snapshot.ml_evaluated = decision.ml_evaluated;
 #ifdef BLOOMML_LAB_STAGE13
   if (shadow_provider_) {

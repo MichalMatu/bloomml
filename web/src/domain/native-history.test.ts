@@ -28,6 +28,14 @@ describe("existing SD history projection", () => {
       tpHumidity: 71,
       xiaomiTemperature: 25.1,
       xiaomiHumidity: 55,
+      consumedTemperature: null,
+      activeTemperatureTarget: null,
+      ruleHeating: null,
+      ruleExhaust: null,
+      shadowExhaust: null,
+      shadowHeating: null,
+      commandHeating: null,
+      commandExhaust: null,
     })
   })
   it("keeps unavailable, stale and invalid channels as gaps", () => {
@@ -48,6 +56,39 @@ describe("existing SD history projection", () => {
       tpHumidity: null,
       xiaomiTemperature: 24,
       xiaomiHumidity: null,
+    })
+  })
+  it("distinguishes consumed temperature, target, decisions and command projection", () => {
+    const current = {
+      ...record,
+      cl: [1, 23.2, 1, 24.5, 0.5, 0.25],
+      ml: [1, 0, 0, 0.4, 0, 0.2, 0],
+      c: [0, 1, 0, 0, 1, 0, 0, 0, 0, 0],
+      ek: 1,
+    }
+    expect(projectHistorySample(current)).toMatchObject({
+      consumedTemperature: 23.2,
+      activeTemperatureTarget: 24.5,
+      ruleHeating: 50,
+      ruleExhaust: 40,
+      shadowExhaust: 20,
+      shadowHeating: 25,
+      commandHeating: 100,
+      commandExhaust: null,
+    })
+    expect(
+      projectHistorySample({
+        ...current,
+        cl: [0, 0, 0, 0, 0, 0],
+        ml: [0, 0, 0, 0, 0, 0, 0],
+        ek: 0,
+      })
+    ).toMatchObject({
+      consumedTemperature: null,
+      activeTemperatureTarget: null,
+      shadowHeating: null,
+      shadowExhaust: null,
+      commandHeating: null,
     })
   })
   it("rejects unknown schemas and invalid uptime", () => {

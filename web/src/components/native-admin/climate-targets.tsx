@@ -1,4 +1,5 @@
 import { Pencil } from "lucide-react"
+import { navigateNativeAdmin } from "@/lib/routing"
 import { AppStack, AppStyled } from "@/components/app-chrome"
 import { Button } from "@/components/ui/button"
 import {
@@ -69,6 +70,7 @@ function ClimateTargetCard({
   label,
   scope,
   reading,
+  active,
   day,
   night,
   ...editor
@@ -76,6 +78,7 @@ function ClimateTargetCard({
   label: string
   scope: Scope
   reading?: string
+  active?: string
   day: string
   night: string
 }) {
@@ -92,6 +95,11 @@ function ClimateTargetCard({
           {reading && (
             <AppStyled as="p" layout="text2xlFontSemibold">
               {reading}
+            </AppStyled>
+          )}
+          {active && (
+            <AppStyled as="p" layout="textSmFontSemibold">
+              Active · {active}
             </AppStyled>
           )}
           <AppStyled layout="flexItemsCenterJustifyBetween">
@@ -117,8 +125,17 @@ export function NativeClimateTargets({
     control.targets.night.co2_enabled
   return (
     <AppStack>
-      <AppStyled as="p" layout="textXsTextMutedForeground">
-        Targets · browser draft, not applied
+      <AppStyled layout="flexItemsCenterJustifyBetweenGap3">
+        <AppStyled as="p" layout="textXsTextMutedForeground">
+          Targets · browser draft
+        </AppStyled>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => navigateNativeAdmin("output")}
+        >
+          Review &amp; apply
+        </Button>
       </AppStyled>
       <AppStyled layout="gridGap3MdGridCols2">
         <ClimateTargetCard
@@ -126,6 +143,7 @@ export function NativeClimateTargets({
           label="Temperature"
           scope="temperature"
           reading={values.temperature}
+          active={values.activeTemperature}
           day={day.temperature}
           night={night.temperature}
         />

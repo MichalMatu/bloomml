@@ -68,6 +68,14 @@ struct Stage27TelemetrySnapshot {
   std::uint32_t rule_safety_interventions = 0U;
   float requested_exhaust_fan = 0.0F;
   float requested_humidifier = 0.0F;
+  // Optional actual consumed climate step, not a resampled diagnostic or browser draft.
+  bool climate_step_observed = false;
+  bool climate_temperature_fresh = false;
+  bool climate_temperature_target_enabled = false;
+  float climate_temperature_c = 0.0F;
+  float climate_temperature_target_c = 0.0F;
+  float rule_safe_heater = 0.0F;
+  float ml_safe_heater = 0.0F;
   bool ml_evaluated = false;
   std::uint32_t ml_arbitration_interventions = 0U;
   std::uint32_t ml_safety_interventions = 0U;

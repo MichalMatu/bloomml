@@ -15,6 +15,7 @@ import {
   dashboardSummary,
   engineComparisonRows,
   engineOutputStatus,
+  liveOutputSections,
 } from "@/domain/native-overview"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
@@ -87,6 +88,16 @@ function DashboardOverview({
               <AppStyled as="p" layout="textXsTextMutedForeground">
                 ML Shadow · {values.shadow}
               </AppStyled>
+              {values.temperatureReason !== "Unavailable" && (
+                <AppStyled as="p" layout="textXsTextMutedForeground">
+                  {values.temperatureReason}
+                </AppStyled>
+              )}
+              {values.activeProfile !== "Unavailable" && (
+                <AppStyled as="p" layout="textXsTextMutedForeground">
+                  Profile · {values.activeProfile}
+                </AppStyled>
+              )}
             </AppStack>
           </CardContent>
         </Card>
@@ -106,6 +117,15 @@ function DashboardOverview({
           </CardContent>
         </Card>
       </AppStyled>
+      {connected && (
+        <AppStyled layout="gridGap3MdGridCols2">
+          <NativeStatusCards
+            sections={liveOutputSections(sections, meters, true).filter(
+              (s) => s.title !== "Outputs"
+            )}
+          />
+        </AppStyled>
+      )}
     </>
   )
 }

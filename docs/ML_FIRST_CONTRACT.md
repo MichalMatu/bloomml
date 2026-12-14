@@ -2,7 +2,7 @@
 
 Date: 2026-12-11. Operator-approved product direction. This document fixes the target
 architecture; it does not change deployed authority, hardware admission or claim that
-the existing model is qualified. UX work is paused pending backend convergence.
+the existing model is qualified. Current owner-authorized C4 includes only functional native Targets, live decision/output evidence and existing SD history integration; broader UX and ML qualification remain separate.
 Current status and historical receipts remain authoritative for evidence, not for
 redefining the product goal.
 

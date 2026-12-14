@@ -31,8 +31,8 @@ public:
 
   void record(std::uint64_t now_ms, const ::growbox::climate::ClimateLoopResult& loop_result,
               const ::growbox::climate::ClimateRuntimeDecision& decision,
-              const ::growbox::app::output::OutputExecutionTelemetrySnapshot& output_execution =
-                  {}) noexcept;
+              const ::growbox::app::output::OutputExecutionTelemetrySnapshot& output_execution = {},
+              const ::growbox::climate::ClimateStepObservation& step = {}) noexcept;
 
 #ifdef BLOOMML_LAB_STAGE13
   void setShadowDiagnostics(const Stage13ShadowProvider& provider) noexcept {

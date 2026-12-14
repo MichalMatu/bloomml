@@ -13,6 +13,14 @@ export type HistorySample = {
   tpHumidity: number | null
   xiaomiTemperature: number | null
   xiaomiHumidity: number | null
+  consumedTemperature: number | null
+  activeTemperatureTarget: number | null
+  ruleHeating: number | null
+  ruleExhaust: number | null
+  shadowExhaust: number | null
+  shadowHeating: number | null
+  commandHeating: number | null
+  commandExhaust: number | null
 }
 
 type NumericFields = Record<string, unknown>
@@ -52,6 +60,14 @@ export function projectHistorySample(record: unknown): HistorySample | null {
   const scd = sensor(r.scd, true)
   const tp = sensor(r.tp)
   const xm = sensor(r.xm)
+  const cl = Array.isArray(r.cl) && r.cl.length === 6 ? r.cl : null
+  const ml = Array.isArray(r.ml) && r.ml.length === 7 ? r.ml : null
+  const execution = Array.isArray(r.c) && r.c.length === 10 ? r.c : null
+  const mask = integer(r.ek) && r.ek <= 63 ? r.ek : 0
+  const percent = (value: unknown) => {
+    const level = range(value, 0, 1)
+    return level === null ? null : level * 100
+  }
   return {
     uptimeMs: r.u,
     unixSeconds:
@@ -63,6 +79,14 @@ export function projectHistorySample(record: unknown): HistorySample | null {
     tpHumidity: tp.humidity,
     xiaomiTemperature: xm.temperature,
     xiaomiHumidity: xm.humidity,
+    consumedTemperature: cl?.[0] === 1 ? range(cl[1], -20, 70) : null,
+    activeTemperatureTarget: cl?.[2] === 1 ? range(cl[3], 10, 40) : null,
+    ruleHeating: cl ? percent(cl[4]) : null,
+    ruleExhaust: cl && ml ? percent(ml[3]) : null,
+    shadowExhaust: cl && ml?.[0] === 1 ? percent(ml[5]) : null,
+    shadowHeating: cl && ml?.[0] === 1 ? percent(cl[5]) : null,
+    commandHeating: execution && mask & 1 ? percent(execution[4]) : null,
+    commandExhaust: execution && mask & 4 ? percent(execution[6]) : null,
   }
 }
 
@@ -104,6 +128,18 @@ export function parseHistoryPage(page: string): HistoryRecord[] {
 }
 
 export const historyMetrics = [
+  { key: "consumedTemperature", label: "Controller · Temperature", unit: "°C" },
+  {
+    key: "activeTemperatureTarget",
+    label: "Controller · Active target",
+    unit: "°C",
+  },
+  { key: "ruleHeating", label: "Rule · Heating decision", unit: "%" },
+  { key: "ruleExhaust", label: "Rule · Exhaust decision", unit: "%" },
+  { key: "shadowExhaust", label: "ML Shadow · Exhaust decision", unit: "%" },
+  { key: "shadowHeating", label: "ML Shadow · Heating decision", unit: "%" },
+  { key: "commandHeating", label: "Heating · Command projection", unit: "%" },
+  { key: "commandExhaust", label: "Exhaust · Command projection", unit: "%" },
   { key: "scdTemperature", label: "SCD41 · Temperature", unit: "°C" },
   { key: "scdHumidity", label: "SCD41 · Humidity", unit: "%" },
   { key: "co2", label: "SCD41 · CO₂", unit: "ppm" },

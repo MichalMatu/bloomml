@@ -60,6 +60,13 @@ int main() {
   snapshot.runtime_mode = 2U;
   snapshot.requested_exhaust_fan = 0.29F;
   snapshot.requested_humidifier = 0.14F;
+  snapshot.climate_step_observed = true;
+  snapshot.climate_temperature_fresh = true;
+  snapshot.climate_temperature_target_enabled = true;
+  snapshot.climate_temperature_c = 23.25F;
+  snapshot.climate_temperature_target_c = 24.5F;
+  snapshot.rule_safe_heater = 0.5F;
+  snapshot.ml_safe_heater = 0.25F;
   snapshot.ml_evaluated = true;
   snapshot.ml_arbitration_interventions = 16U;
   snapshot.ml_safety_interventions = 32U;
@@ -128,7 +135,14 @@ int main() {
   assert(std::strstr(sample_buffer, "\"ep\":[[2,0,0.000,1,1.000") != nullptr);
   assert(std::strstr(sample_buffer, "\"ml\":[1,16,32,0.290,0.140,0.410,0.220]") != nullptr);
   assert(std::strstr(sample_buffer, "\"ek\":4") != nullptr);
+  assert(std::strstr(sample_buffer, "\"cl\":[1,23.25,1,24.50,0.500,0.250]") != nullptr);
   assert(std::strstr(sample_buffer, "\"physical_light\"") == nullptr);
+
+  auto legacy_sample = snapshot;
+  legacy_sample.climate_step_observed = false;
+  char legacy_buffer[1024]{};
+  assert(formatStage27SampleNdjson(legacy_buffer, sizeof(legacy_buffer), legacy_sample) > 0U);
+  assert(std::strstr(legacy_buffer, "\"cl\":") == nullptr);
 
   Stage27StorageStatus storage{};
   storage.active_backend = Stage27StorageBackendKind::Flash;

@@ -295,7 +295,7 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
 
   ::growbox::climate::ClimateStepObservation step_observation{};
   auto* const observer = services_.support.cycle_observer;
-  auto* const captured_step = observer != nullptr ? &step_observation : nullptr;
+  auto* const captured_step = &step_observation;
 #if defined(BLOOMML_LOCAL_HTTP)
   static_assert(!runtime_config::kRealOutputsEnabled);
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
@@ -446,7 +446,8 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       ESP_LOGE(kTag, "Output execution telemetry snapshot build failed");
     }
 
-    services_.support.telemetry_reporter.record(now_ms, loop_result, decision, output_telemetry);
+    services_.support.telemetry_reporter.record(now_ms, loop_result, decision, output_telemetry,
+                                                step_observation);
     logOutputExecutionTelemetry(output_telemetry, services_.outputs.transport.transmitCount(),
                                 services_.outputs.transport.transmitErrorCount());
 

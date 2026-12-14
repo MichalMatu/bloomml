@@ -137,7 +137,7 @@ std::size_t formatStage27SampleNdjson(char* buffer, std::size_t buffer_size,
       !appendFormat(
           cursor, remaining,
           ",\"ek\":%u,\"ml\":[%d,%" PRIu32 ",%" PRIu32 ",%.3f,%.3f,%.3f,%.3f],"
-          "\"c\":[%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%.3f,%.3f,%.3f,%.3f,%.3f,%.3f]}",
+          "\"c\":[%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%" PRIu32 ",%.3f,%.3f,%.3f,%.3f,%.3f,%.3f]",
           static_cast<unsigned>(snapshot.execution_known_mask), flag(snapshot.ml_evaluated),
           snapshot.ml_arbitration_interventions, snapshot.ml_safety_interventions,
           static_cast<double>(snapshot.requested_exhaust_fan),
@@ -151,6 +151,20 @@ std::size_t formatStage27SampleNdjson(char* buffer, std::size_t buffer_size,
           static_cast<double>(snapshot.applied_humidifier),
           static_cast<double>(snapshot.applied_dehumidifier),
           static_cast<double>(snapshot.applied_co2_doser))) {
+    buffer[0] = '\0';
+    return 0U;
+  }
+  // Backward-compatible optional sample extension. Flags distinguish missing measurements
+  // and disabled targets from numeric zero. Existing output evidence remains unchanged.
+  if ((snapshot.climate_step_observed &&
+       !appendFormat(cursor, remaining, ",\"cl\":[%d,%.2f,%d,%.2f,%.3f,%.3f]",
+                     flag(snapshot.climate_temperature_fresh),
+                     static_cast<double>(snapshot.climate_temperature_c),
+                     flag(snapshot.climate_temperature_target_enabled),
+                     static_cast<double>(snapshot.climate_temperature_target_c),
+                     static_cast<double>(snapshot.rule_safe_heater),
+                     static_cast<double>(snapshot.ml_safe_heater))) ||
+      !appendFormat(cursor, remaining, "}")) {
     buffer[0] = '\0';
     return 0U;
   }

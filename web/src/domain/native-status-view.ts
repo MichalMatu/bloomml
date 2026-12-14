@@ -9,7 +9,14 @@ type Measurement = {
 type SwitchState = "off" | "on"
 type RfBinding = {
   slot: 1 | 2 | 3
-  role: "exhaust_fan" | "light" | "humidifier" | "heater" | "cooler" | "dehumidifier" | "co2_doser"
+  role:
+    | "exhaust_fan"
+    | "light"
+    | "humidifier"
+    | "heater"
+    | "cooler"
+    | "dehumidifier"
+    | "co2_doser"
   min_on_ms: number
   min_off_ms: number
 }
@@ -150,15 +157,23 @@ export function matchRfOutputSection(
   device: { driver: string; locator: string; enabled: boolean },
   mappings: readonly { role: string; min_on_ms: number; min_off_ms: number }[]
 ): StatusSection | undefined {
-  if (!device.enabled || device.driver !== "rf433.binary_socket" || mappings.length !== 1)
+  if (
+    !device.enabled ||
+    device.driver !== "rf433.binary_socket" ||
+    mappings.length !== 1
+  )
     return undefined
   const mapping = mappings[0]
   const matches = sections.filter((section) => {
     const b = section.rfBinding
-    return section.kind === "output" && b &&
+    return (
+      section.kind === "output" &&
+      b &&
       device.locator === "socket:" + b.slot &&
-      mapping.role === b.role && mapping.min_on_ms === b.min_on_ms &&
+      mapping.role === b.role &&
+      mapping.min_on_ms === b.min_on_ms &&
       mapping.min_off_ms === b.min_off_ms
+    )
   })
   return matches.length === 1 ? matches[0] : undefined
 }
@@ -248,8 +263,12 @@ export function activeControlRows(
   const rows: StatusSection["rows"] = []
   if (input?.targets && input.humidity_mode) {
     const t = input.targets
-    if (t.temperature_enabled !== false)
-      rows.push(row("Active temperature goal", t.air_temperature_c + " °C"))
+    rows.push(
+      row(
+        "Active temperature goal",
+        t.temperature_enabled === false ? "Off" : t.air_temperature_c + " °C"
+      )
+    )
     if (t.humidity_enabled !== false)
       rows.push(
         row(
@@ -382,7 +401,12 @@ function endpointSection(endpoint: Endpoint): StatusSection {
         ? [
             row("Control mode", endpoint.owner_mode.mode.toUpperCase()),
             ...(endpoint.owner_mode.mode === "manual"
-              ? [row("Manual intent", stateLabel(endpoint.owner_mode.manual_requested))]
+              ? [
+                  row(
+                    "Manual intent",
+                    stateLabel(endpoint.owner_mode.manual_requested)
+                  ),
+                ]
               : []),
           ]
         : []),
