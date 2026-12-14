@@ -18,7 +18,7 @@ The portable climate controller is independent from concrete sensor libraries an
 
 Normal configured physical output execution has one owner: `OutputSupervisor`.
 
-Current deployed Rule remains authoritative; actual ML Shadow-only until qualified. Target is one joint ML-primary decision owner with local adaptation, Rule comparison/fallback and independent safety.
+Current deployed Rule remains authoritative; actual ML Shadow-only until qualified. Target: one joint ML-primary owner, automatic compromise/learning, Rule comparison/fallback and independent physical Safety. See [ML_FIRST_CONTRACT.md](ML_FIRST_CONTRACT.md) for complete coupled scope; no separate temperature-only engine or manual optimization weights.
 
 ## IPO implementation ports (M02)
 
@@ -73,7 +73,7 @@ native sensors / RTC / schedule sources
                RuntimeOutputTransport
                           |
                           v
-                 RF433OutputTransport
+                 RF433 / Shelly adapters
 ```
 
 One-way RF transport completion is command/transport evidence only; it is never physical acknowledgement.
@@ -115,7 +115,7 @@ Raw RF remains an explicit maintenance capability behind the maintenance boundar
 
 ## Policy and safety ownership
 
-- climate Rule logic owns environmental control decisions;
+- current Rule owns decisions; target is one qualified joint ML decision owner with Rule comparison/fallback;
 - `BinaryActuatorPolicy` owns binary hysteresis/deadband/dwell behavior;
 - output bindings own endpoint/policy mapping;
 - lamp thermal safety owns the frozen `>=28 C` trip and `<=26 C` for 10 minutes recovery contract;

@@ -1,6 +1,6 @@
 # I/O map
 
-Compact production-oriented summary. **Canonical product configuration and actual signal→actuator matrix:** [CONFIGURATION_FLOW.md](CONFIGURATION_FLOW.md). Full ML-inference details live in schemas; research simulator inventory is separate.
+Compact production-oriented summary. **Canonical configuration:** [CONFIGURATION_FLOW.md](CONFIGURATION_FLOW.md); [coupled ML contract](ML_FIRST_CONTRACT.md) defines joint interaction semantics, not manual signal→actuator links. Full ML-inference details live in schemas; research simulator inventory is separate.
 
 ## Production sources of truth
 
@@ -38,7 +38,7 @@ measurements + schedule/config
     ClimateApplication
             |
             v
- deterministic Rule intent
+ Rule now / qualified joint ML target
             |
             v
  safety / binary policy

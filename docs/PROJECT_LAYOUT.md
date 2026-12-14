@@ -88,8 +88,7 @@ Do not move climate policy into transport, direct configured-output writes into 
 ## Native administration boundary
 
 - EspLocalHttpPanel serves immutable assets, fresh status and network
-  evidence. The setup AP alone admits bounded Wi-Fi configuration and scan
-  requests; no output writes or second control owner. ServerOwner handles
+  evidence. In the baseline, setup AP admits bounded Wi-Fi configuration and scan requests; this describes provisioning, not a permanent restriction on normal local product control. No second control owner. ServerOwner handles
   listener lifecycle. The 4096-byte owner stack, 8192-byte HTTP task stack
   and 16 KiB status response buffer remain; runtime margins require measurement.
 - RuntimeWifiStation is the sole driver/event owner; RuntimeWifiProvisioningTask

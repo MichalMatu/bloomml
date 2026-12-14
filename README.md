@@ -1,12 +1,12 @@
 # BloomML
 
-Standalone ML-first ESP32-S3 climate controller: configure sensors, targets and equipment, jointly optimize feasible goals and learn installation response.
+Standalone ML-first ESP32-S3 climate controller: configure sensors, targets and equipment; one coupled controller learns installation response, chooses feasible compromises automatically and optimizes operation.
 
 - [Product direction](docs/PRODUCT_DIRECTION.md) — intended operator experience.
 - [Current status](docs/CURRENT_STATUS.md) — verified source, installed image, accepted scope and blockers.
 - [Documentation map](docs/README.md) — architecture, configuration, research and tests.
 
-One shared local HTTP panel for Input, Targets, Output and SD Datalogger. The target uses ML-primary decisions with Rule fallback and independent Safety; deployed Rule remains authoritative and ML Shadow until qualified. One OutputSupervisor owns configured output execution; commands, transport results and physical observations remain distinct.
+One shared local HTTP panel for Input, Targets, Output, observer-only Processing and full retained SD Datalogger access/export (target). The target uses ML-primary decisions with Rule fallback and independent Safety; deployed Rule remains authoritative and ML Shadow until qualified. One OutputSupervisor owns configured output execution; commands, transport results and physical observations remain distinct.
 
 ## Repository
 

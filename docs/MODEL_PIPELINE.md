@@ -35,9 +35,9 @@ Do not restart broad training from the same synthetic assumptions without a new 
 
 Safety remains authoritative regardless of policy mode.
 
-## Active ML-first pipeline
+## ML implementation reference (not a separate plan)
 
-Reuse encoder, masks, inference, physics, replay, calibration and baselines.
+Follow the single [product roadmap](PROJECT_ROADMAP.md); reuse encoder, masks, inference, physics, replay, calibration and baselines only for concrete joint controller needs.
 Audit optional goals/subsets. Develop compact installation dynamics learner and
 joint decision candidate. Fixed lag and trend estimators are not learned
 equipment response. Validate time, identity and actual execution evidence.
