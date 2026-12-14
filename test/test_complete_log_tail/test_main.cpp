@@ -48,8 +48,23 @@ static void checkPages() {
   assert(std::fclose(file) == 0);
 }
 
+static void checkCursor() {
+  HistoryCursor cursor{};
+  assert(decodeHistoryCursor("ffffffff:2147483647", cursor));
+  assert(cursor.session == 0xffffffffU && cursor.end == 2147483647L);
+  assert(decodeHistoryCursor("00000000:1", cursor));
+  assert(cursor.session == 0U && cursor.end == 1L);
+  for (auto invalid : {"", "ffffffff:0", "ffffffff:01", "ffffffff:-1",
+                       "ffffffff:2147483648", "FFFFFFFF:5", "../file:5",
+                       "ffffffff:1x", "ffffffff:1:2"}) {
+    assert(!decodeHistoryCursor(invalid, cursor));
+    assert(cursor.session == 0U && cursor.end == 1L);
+  }
+}
+
 int main() {
   checkPages();
+  checkCursor();
   check("", 12, "");
   check("a\nbb\nccc\n", 12, "a\nbb\nccc\n");
   check("a\nbb\nccc\n", 7, "bb\nccc\n");

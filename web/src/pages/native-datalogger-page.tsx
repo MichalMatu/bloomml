@@ -35,6 +35,7 @@ export function NativeDataloggerPage({
         ?.rows.find((r) => r.label === "Logger")?.value
     : undefined
   const [revision, setRevision] = useState(0)
+  const [cursor, setCursor] = useState<string>()
   const [result, setResult] = useState<HistoryPage | null>(null)
   const [state, setState] = useState<"loading" | "ready" | "unavailable">(
     "loading"
@@ -47,13 +48,13 @@ export function NativeDataloggerPage({
     async function read(attempt = 0) {
       setUpdating(true)
       try {
-        const page = await readNativeHistory(controller.signal)
+        const page = await readNativeHistory(controller.signal, cursor)
         if (controller.signal.aborted) return
         if (page) {
           setResult(page)
           setState("ready")
           setUpdating(false)
-          timer = setTimeout(() => void read(), 10000)
+          if (!cursor) timer = setTimeout(() => void read(), 10000)
           return
         }
         if (attempt < 19) {
@@ -72,7 +73,13 @@ export function NativeDataloggerPage({
       controller.abort()
       clearTimeout(timer)
     }
-  }, [revision])
+  }, [revision, cursor])
+  function selectPage(next?: string) {
+    setResult(null)
+    setUpdating(true)
+    setState("loading")
+    setCursor(next)
+  }
   function refresh() {
     setUpdating(true)
     if (!result) setState("loading")
@@ -85,7 +92,7 @@ export function NativeDataloggerPage({
     )
     const link = document.createElement("a")
     link.href = url
-    link.download = "bloomml-recent-sd.ndjson"
+    link.download = cursor ? "bloomml-sd-page.ndjson" : "bloomml-recent-sd.ndjson"
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
@@ -105,6 +112,18 @@ export function NativeDataloggerPage({
         title="Datalogger"
         actions={
           <>
+            {cursor && (
+              <Button variant="outline" onClick={() => selectPage()}>
+                Latest
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              onClick={() => selectPage(result?.olderCursor ?? undefined)}
+              disabled={updating || state !== "ready" || !result?.olderCursor}
+            >
+              Older
+            </Button>
             <Button variant="outline" onClick={refresh} disabled={updating}>
               Refresh
             </Button>
@@ -121,7 +140,7 @@ export function NativeDataloggerPage({
       <AppStack>
         {logger && <AppMutedText>{logger}</AppMutedText>}
         <AppStyled layout="flexItemsCenterJustifyBetweenGap3">
-          <AppMutedText>Recent SD records · current session</AppMutedText>
+          <AppMutedText>{cursor ? "Older SD records · current session" : "Recent SD records · current session"}</AppMutedText>
           <Select value={range} onValueChange={setRange}>
             <SelectTrigger aria-label="History range">
               <SelectValue />
@@ -133,6 +152,9 @@ export function NativeDataloggerPage({
             </SelectContent>
           </Select>
         </AppStyled>
+        {result?.olderUnavailable && (
+          <AppMutedText>Older records unavailable.</AppMutedText>
+        )}
         {updating && !result?.raw && (
           <AppPageLoading inline>Reading SD history…</AppPageLoading>
         )}

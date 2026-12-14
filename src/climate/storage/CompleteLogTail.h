@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <cstdint>
+#include <string_view>
 
 namespace growbox::app::climate_io::storage {
 
@@ -18,6 +20,49 @@ struct LogPageResult {
   // Positive: exclusive end offset for the next (older) page.
   long older_end = -1L;
 };
+
+// Latest is represented by end=-1; older requests are bound to a session.
+struct HistoryCursor {
+  std::uint32_t session = 0U;
+  long end = -1L;
+  bool operator==(const HistoryCursor& other) const noexcept {
+    return session == other.session && end == other.end;
+  }
+};
+
+struct HistoryReadResult {
+  bool ok = false;
+  std::size_t size = 0U;
+  long older_end = -1L;
+  std::uint32_t session = 0U;
+};
+
+// Fixed wire form: 8 lowercase hex session digits, colon, positive byte offset.
+// No filesystem path, sign, whitespace or numeric overflow.
+inline bool decodeHistoryCursor(std::string_view text, HistoryCursor& out) noexcept {
+  if (text.size() < 10U || text.size() > 19U || text[8] != ':')
+    return false;
+  HistoryCursor cursor{};
+  for (std::size_t i = 0; i < 8U; ++i) {
+    const char c = text[i];
+    if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
+      return false;
+    cursor.session = (cursor.session << 4U) | static_cast<std::uint32_t>(
+        c <= '9' ? c - '0' : c - 'a' + 10);
+  }
+  long end = 0L;
+  for (std::size_t i = 9U; i < text.size(); ++i) {
+    const char c = text[i];
+    if (c < '0' || c > '9' || end > (2147483647L - (c - '0')) / 10L)
+      return false;
+    end = end * 10L + (c - '0');
+  }
+  if (end == 0L || text[9] == '0')
+    return false;
+  cursor.end = end;
+  out = cursor;
+  return true;
+}
 
 // Bounded backward page over an already-open binary stream. -1 selects
 // the current end; subsequent cursors must be complete-record boundaries.

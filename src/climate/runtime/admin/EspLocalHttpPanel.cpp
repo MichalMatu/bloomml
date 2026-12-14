@@ -4,6 +4,7 @@
 
 #include "climate/runtime/network/LocalWifiConfigRequest.h"
 #include <algorithm>
+#include <cinttypes>
 #include <cstdio>
 #include <cstring>
 #include <esp_heap_caps.h>
@@ -617,17 +618,35 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
     } else if (httpd_resp_set_type(request, "application/json") == ESP_OK)
       (void)httpd_resp_send(request, self.response_, size);
   } else if (target == "/api/v1/history/recent") {
+    storage::HistoryCursor cursor{};
+    char requested[20]{};
+    const auto length = httpd_req_get_hdr_value_len(request, "X-BloomML-History-Cursor");
+    if (length && (length >= sizeof(requested) ||
+                   httpd_req_get_hdr_value_str(request, "X-BloomML-History-Cursor", requested,
+                                               sizeof(requested)) != ESP_OK ||
+                   !storage::decodeHistoryCursor(requested, cursor))) {
+      (void)httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Invalid history cursor");
+      return ESP_FAIL;
+    }
     const auto page = self.history_
-                          ? self.history_->readHistory(self.response_, kResponseBytes, nowMs())
-                          : storage::LogTailResult{};
+                          ? self.history_->readHistory(self.response_, kResponseBytes, nowMs(), cursor)
+                          : storage::HistoryReadResult{};
     if (admitted() != service)
       return ESP_FAIL;
     if (!page.ok) {
       if (httpd_resp_set_status(request, "503 Service Unavailable") == ESP_OK &&
           httpd_resp_set_hdr(request, "Retry-After", "1") == ESP_OK)
         (void)httpd_resp_sendstr(request, "SD history not ready");
-    } else if (httpd_resp_set_type(request, "application/x-ndjson") == ESP_OK) {
-      (void)httpd_resp_send(request, self.response_, page.size);
+    } else {
+      char older[32]{};
+      if (page.older_end > 0L)
+        (void)std::snprintf(older, sizeof(older), "%08" PRIx32 ":%ld", page.session, page.older_end);
+      else
+        (void)std::snprintf(older, sizeof(older), "%s", page.older_end == 0L ? "end" : "unavailable");
+      if (httpd_resp_set_hdr(request, "X-BloomML-History-Older", older) == ESP_OK &&
+          (!length || httpd_resp_set_hdr(request, "X-BloomML-History-Page", requested) == ESP_OK) &&
+          httpd_resp_set_type(request, "application/x-ndjson") == ESP_OK)
+        (void)httpd_resp_send(request, self.response_, page.size);
     }
   } else if (target == "/api/v1/release") {
     const auto* firmware = runtime_config::kFirmwareGitSha;

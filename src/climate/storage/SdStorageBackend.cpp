@@ -185,14 +185,15 @@ bool SdStorageBackend::appendLine(const char* data, std::size_t length) noexcept
   return writeLineDurably(file_, data, length, "telemetry_record");
 }
 
-LogTailResult SdStorageBackend::readSessionTail(char* buffer, std::size_t capacity) noexcept {
+LogPageResult SdStorageBackend::readSessionPage(char* buffer, std::size_t capacity,
+                                                long end) noexcept {
   if (!card_ || !file_ || session_path_[0] == '\0')
     return {};
   auto* reader = std::fopen(session_path_, "rb");
   if (!reader)
     return {};
-  const auto result = readCompleteLogTail(reader, buffer, capacity);
-  return std::fclose(reader) == 0 ? result : LogTailResult{};
+  const auto result = readCompleteLogPage(reader, buffer, capacity, end);
+  return std::fclose(reader) == 0 ? result : LogPageResult{};
 }
 
 void SdStorageBackend::close() noexcept {

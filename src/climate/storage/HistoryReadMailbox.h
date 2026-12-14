@@ -36,40 +36,48 @@ public:
     generation_.fetch_add(1U, std::memory_order_acq_rel);
   }
 
-  LogTailResult read(char* destination, std::size_t capacity, std::uint64_t now) noexcept {
+  HistoryReadResult read(char* destination, std::size_t capacity, std::uint64_t now,
+                         HistoryCursor requested = {}) noexcept {
     if (!mutex_ || !destination || capacity < kPageBytes)
       return {};
     if (xSemaphoreTake(mutex_, 0U) != pdTRUE)
       return {};
+    if (!(requested_ == requested)) {
+      requested_ = requested;
+      attempted_ = false;
+      valid_ = false;
+    }
     const auto generation = generation_.load(std::memory_order_acquire);
     const bool ready = valid_ && page_generation_ == generation && now >= captured_ms_ &&
                        now - captured_ms_ < kMaxAgeMs;
-    LogTailResult result{};
+    HistoryReadResult result{};
     if (ready) {
-      std::memcpy(destination, buffer_, size_);
-      result = {true, size_};
+      std::memcpy(destination, buffer_, page_.size);
+      result = page_;
     }
     xSemaphoreGive(mutex_);
-    return generation == generation_.load(std::memory_order_acquire) ? result : LogTailResult{};
+    return generation == generation_.load(std::memory_order_acquire) ? result : HistoryReadResult{};
   }
 
   template <typename Reader> void service(std::uint64_t now, Reader reader) noexcept {
     if (!mutex_)
       return;
+    if (xSemaphoreTake(mutex_, 0U) != pdTRUE)
+      return;
     const auto generation = generation_.load(std::memory_order_acquire);
     const bool due = !attempted_ || attempt_generation_ != generation || now < last_attempt_ms_ ||
                      now - last_attempt_ms_ >= kRefreshMs;
-    if (!due)
+    if (!due) {
+      xSemaphoreGive(mutex_);
       return;
-    if (xSemaphoreTake(mutex_, 0U) != pdTRUE)
-      return;
+    }
     attempted_ = true;
     attempt_generation_ = generation;
     last_attempt_ms_ = now;
     valid_ = false;
-    const auto result = reader(buffer_, kPageBytes);
+    const auto result = reader(buffer_, kPageBytes, requested_);
     if (result.ok && result.size <= kPageBytes) {
-      size_ = result.size;
+      page_ = result;
       captured_ms_ = now;
       page_generation_ = generation;
       valid_ = true;
@@ -84,7 +92,8 @@ private:
   std::atomic<std::uint32_t> generation_{0U};
   std::uint32_t page_generation_ = 0U;
   std::uint64_t captured_ms_ = 0U;
-  std::size_t size_ = 0U;
+  HistoryCursor requested_{};
+  HistoryReadResult page_{};
   bool valid_ = false;
   static constexpr std::uint64_t kRefreshMs = 10000U;
   bool attempted_ = false;

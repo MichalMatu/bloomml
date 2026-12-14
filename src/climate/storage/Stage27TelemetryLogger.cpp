@@ -112,18 +112,18 @@ Stage27StorageStatus Stage27TelemetryLogger::status() const noexcept {
   return result;
 }
 
-LogTailResult Stage27TelemetryLogger::readHistory(char* buffer, std::size_t capacity,
-                                                  std::uint64_t now) noexcept {
+HistoryReadResult Stage27TelemetryLogger::readHistory(char* buffer, std::size_t capacity,
+                                                       std::uint64_t now, HistoryCursor requested) noexcept {
   if (!sd_mounted_.load(std::memory_order_acquire) ||
       active_backend_kind_.load(std::memory_order_acquire) !=
           static_cast<std::uint8_t>(Stage27StorageBackendKind::Sd))
     return {};
-  const auto result = history_.read(buffer, capacity, now);
+  const auto result = history_.read(buffer, capacity, now, requested);
   return sd_mounted_.load(std::memory_order_acquire) &&
                  active_backend_kind_.load(std::memory_order_acquire) ==
                      static_cast<std::uint8_t>(Stage27StorageBackendKind::Sd)
              ? result
-             : LogTailResult{};
+             : HistoryReadResult{};
 }
 
 void Stage27TelemetryLogger::taskEntry(void* context) noexcept {
@@ -163,8 +163,12 @@ void Stage27TelemetryLogger::taskLoop() noexcept {
     const auto now = static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U;
     if (active_backend_ == &sd_backend_ && session_open_ && persisted &&
         uxQueueMessagesWaiting(queue_) == 0U) {
-      history_.service(now, [&](char* buffer, std::size_t capacity) noexcept {
-        return sd_backend_.readSessionTail(buffer, capacity);
+      history_.service(now, [&](char* buffer, std::size_t capacity,
+                                HistoryCursor requested) noexcept -> HistoryReadResult {
+        if (requested.end != -1L && requested.session != session_id_)
+          return {};
+        const auto page = sd_backend_.readSessionPage(buffer, capacity, requested.end);
+        return {page.ok, page.size, page.older_end, session_id_};
       });
     }
   }

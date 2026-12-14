@@ -31,7 +31,8 @@ public:
   bool begin(const char* firmware_sha) noexcept;
   bool enqueue(const telemetry::Stage27TelemetrySnapshot& snapshot) noexcept;
   Stage27StorageStatus status() const noexcept;
-  LogTailResult readHistory(char* buffer, std::size_t capacity, std::uint64_t now) noexcept;
+  HistoryReadResult readHistory(char* buffer, std::size_t capacity, std::uint64_t now,
+                                HistoryCursor requested = {}) noexcept;
 
   static constexpr std::uint32_t taskStackBytes() noexcept {
     return 6144U;

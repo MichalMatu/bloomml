@@ -33,7 +33,7 @@ public:
   bool appendLine(const char* data, std::size_t length) noexcept override;
   void close() noexcept override;
   // Called exclusively by the existing storage worker.
-  LogTailResult readSessionTail(char* buffer, std::size_t capacity) noexcept;
+  LogPageResult readSessionPage(char* buffer, std::size_t capacity, long end) noexcept;
 
 private:
   bool enablePower() noexcept;

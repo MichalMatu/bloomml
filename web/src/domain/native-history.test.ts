@@ -1,5 +1,6 @@
 import { historySeries } from "./native-history"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { readNativeHistory, validHistoryCursor } from "./native-history-client"
 import {
   HISTORY_MAX_PAGE_BYTES,
   parseHistoryPage,
@@ -149,5 +150,47 @@ describe("history range and discontinuity", () => {
         (p) => p.y
       )
     ).toEqual([721, null, 721])
+  })
+})
+
+describe("bounded history cursor protocol", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+  it("accepts only canonical session and offset cursors", () => {
+    expect(validHistoryCursor("ffffffff:2147483647")).toBe(true)
+    for (const invalid of ["../file:5", "ffffffff:0", "ffffffff:01", "ffffffff:-1",
+      "ffffffff:2147483648", "FFFFFFFF:5", "ffffffff:1x"])
+      expect(validHistoryCursor(invalid)).toBe(false)
+  })
+  it("preserves recent reads and sends an older page cursor on the same read route", async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      const cursor = new Headers(init?.headers).get("X-BloomML-History-Cursor")
+      return new Response(JSON.stringify(record) + "\n", {
+        headers: {
+          "Content-Type": "application/x-ndjson",
+          "X-BloomML-History-Older": "12345678:100",
+          ...(cursor ? { "X-BloomML-History-Page": cursor } : {}),
+        },
+      })
+    })
+    vi.stubGlobal("fetch", fetchMock)
+    const signal = new AbortController().signal
+    expect((await readNativeHistory(signal))?.olderCursor).toBe("12345678:100")
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/history/recent")
+    expect(fetchMock.mock.calls[0][1]?.headers).toEqual({ Accept: "application/x-ndjson" })
+    expect((await readNativeHistory(signal, "12345678:200"))?.olderCursor).toBe("12345678:100")
+    expect(fetchMock.mock.calls[1][1]?.headers).toMatchObject({
+      "X-BloomML-History-Cursor": "12345678:200",
+    })
+    await expect(readNativeHistory(signal, "87654321:200")).rejects.toThrow("Non-progressing")
+    await expect(readNativeHistory(signal, "12345678:100")).rejects.toThrow("Non-progressing")
+    await expect(readNativeHistory(signal, "../file:5")).rejects.toThrow("Invalid history cursor")
+    fetchMock.mockImplementationOnce(async () =>
+      new Response(JSON.stringify(record) + "\n", {
+        headers: { "Content-Type": "application/x-ndjson" },
+      })
+    )
+    await expect(readNativeHistory(signal, "12345678:200")).rejects.toThrow("Unconfirmed history page")
   })
 })
