@@ -6,6 +6,7 @@ export type HistoryPage = {
   records: ReturnType<typeof parseHistoryPage>
   olderCursor: string | null
   olderUnavailable: boolean
+  reachedStart: boolean
   requestedCursor: string | null
   sessions: string[] | null
 }
@@ -108,6 +109,7 @@ export async function readNativeHistory(
           records: [],
           olderCursor: older === "end" ? null : older,
           olderUnavailable: false,
+          reachedStart: older === "end",
           requestedCursor: cursor,
           sessions,
         }
@@ -123,10 +125,121 @@ export async function readNativeHistory(
         records: parseHistoryPage(raw),
         olderCursor: older && recordCursor(older) ? older : null,
         olderUnavailable: older === "unavailable",
+        reachedStart: older === "end",
         requestedCursor: cursor ?? null,
         sessions: null,
       }
     },
     signal
   )
+}
+
+export const HISTORY_EXPORT_MAX_BYTES = 32 * 1024 * 1024
+export type HistoryExportProgress = { bytes: number; sessions: number }
+
+function checkCancelled(signal: AbortSignal) {
+  if (signal.aborted) throw new DOMException("Export cancelled", "AbortError")
+}
+
+function retryDelay(signal: AbortSignal) {
+  checkCancelled(signal)
+  return new Promise<void>((resolve, reject) => {
+    const abort = () => {
+      clearTimeout(timer)
+      reject(new DOMException("Export cancelled", "AbortError"))
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", abort)
+      resolve()
+    }, 1000)
+    signal.addEventListener("abort", abort, { once: true })
+  })
+}
+
+async function exportPage(signal: AbortSignal, cursor?: string) {
+  for (let attempt = 0; attempt < 60; ++attempt) {
+    checkCancelled(signal)
+    const page = await readNativeHistory(signal, cursor)
+    checkCancelled(signal)
+    if (page) return page
+    if (attempt < 59) await retryDelay(signal)
+  }
+  throw new Error("SD history page unavailable")
+}
+
+// Export complete records in their original order within each session. The
+// session catalog is traversed by ID, not time; a live archive is not an
+// atomic snapshot across sessions. Only return a Blob after all requested
+// pages have reached a confirmed beginning. Bound browser memory separately
+// from the existing 16 KiB device page.
+export async function collectNativeHistory(
+  signal: AbortSignal,
+  selection: { archive: true } | { session?: string },
+  progress: (value: HistoryExportProgress) => void = () => {},
+  maxBytes = HISTORY_EXPORT_MAX_BYTES
+): Promise<Blob> {
+  const parts: Blob[] = []
+  let bytes = 0
+  let sessions = 0
+  let reads = 0
+  const limit = Math.min(maxBytes, HISTORY_EXPORT_MAX_BYTES)
+  async function read(cursor?: string) {
+    if (++reads > 8192) throw new Error("Archive page limit reached")
+    return exportPage(signal, cursor)
+  }
+  async function appendSession(session?: string) {
+    if (session !== undefined && !sessionId(session))
+      throw new Error("Invalid SD session")
+    const pages: Blob[] = []
+    let cursor = session === undefined ? undefined : session + ":latest"
+    let expectedSession = session
+    for (;;) {
+      const page = await read(cursor)
+      if (page.sessions !== null || !page.raw || page.olderUnavailable ||
+          (!page.olderCursor && !page.reachedStart))
+        throw new Error("Incomplete SD session")
+      const part = new Blob([page.raw])
+      if (cursor && recordCursor(cursor)) {
+        const end = Number(cursor.slice(9))
+        const olderEnd = page.olderCursor ? Number(page.olderCursor.slice(9)) : 0
+        if (end - olderEnd !== part.size)
+          throw new Error("SD page byte range mismatch")
+      }
+      if (page.olderCursor) expectedSession ??= page.olderCursor.slice(0, 8)
+      bytes += part.size
+      if (bytes > limit)
+        throw new Error("Export exceeds the 32 MiB browser limit. Export smaller sessions or pages.")
+      pages.push(part)
+      progress({ bytes, sessions })
+      if (page.reachedStart) {
+        const header: unknown = JSON.parse(page.raw.slice(0, page.raw.indexOf("\n")))
+        if (!header || typeof header !== "object" ||
+            !("t" in header) || header.t !== "session" ||
+            !("schema" in header) || header.schema !== "growbox-log-v3" ||
+            !("backend" in header) || header.backend !== "sd" ||
+            !("sid" in header) || !sessionId(header.sid) ||
+            (expectedSession !== undefined && header.sid !== expectedSession))
+          throw new Error("SD session header mismatch")
+        break
+      }
+      cursor = page.olderCursor ?? undefined
+    }
+    parts.push(...pages.reverse())
+    ++sessions
+    progress({ bytes, sessions })
+  }
+  if ("archive" in selection) {
+    let cursor: string | null = "catalog:start"
+    while (cursor !== null) {
+      const catalog = await read(cursor)
+      if (catalog.sessions === null || (!catalog.olderCursor && !catalog.reachedStart))
+        throw new Error("Incomplete SD catalog")
+      for (const id of catalog.sessions) await appendSession(id)
+      cursor = catalog.olderCursor
+    }
+  } else {
+    await appendSession(selection.session)
+  }
+  checkCancelled(signal)
+  return new Blob(parts, { type: "application/x-ndjson" })
 }

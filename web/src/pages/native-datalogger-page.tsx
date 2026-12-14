@@ -1,5 +1,5 @@
 import type { StatusSection } from "@/domain/native-status-view"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   AppPage,
   AppPageHeader,
@@ -18,8 +18,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { readNativeHistory } from "@/domain/native-history-client"
-import type { HistoryPage } from "@/domain/native-history-client"
+import {
+  collectNativeHistory,
+  readNativeHistory,
+} from "@/domain/native-history-client"
+import type {
+  HistoryExportProgress,
+  HistoryPage,
+} from "@/domain/native-history-client"
 import { historyMetrics, historySeries } from "@/domain/native-history"
 
 export function NativeDataloggerPage({
@@ -44,8 +50,20 @@ export function NativeDataloggerPage({
   )
   const [range, setRange] = useState("all")
   const [updating, setUpdating] = useState(true)
+  const [exporting, setExporting] = useState(false)
+  const [exportProgress, setExportProgress] = useState<HistoryExportProgress>({ bytes: 0, sessions: 0 })
+  const [exportMessage, setExportMessage] = useState("")
+  const exportAbort = useRef<AbortController | null>(null)
+  const readAbort = useRef<AbortController | null>(null)
+  useEffect(() => () => {
+    const current = exportAbort.current
+    exportAbort.current = null
+    current?.abort()
+  }, [])
   useEffect(() => {
+    if (exporting) return
     const controller = new AbortController()
+    readAbort.current = controller
     let timer: ReturnType<typeof setTimeout>
     async function read(attempt = 0) {
       setUpdating(true)
@@ -73,9 +91,10 @@ export function NativeDataloggerPage({
     void read()
     return () => {
       controller.abort()
+      if (readAbort.current === controller) readAbort.current = null
       clearTimeout(timer)
     }
-  }, [revision, cursor])
+  }, [revision, cursor, exporting])
   function selectPage(next?: string) {
     if (next === cursor) {
       refresh()
@@ -91,18 +110,49 @@ export function NativeDataloggerPage({
     if (!result) setState("loading")
     setRevision((n) => n + 1)
   }
-  function exportPage() {
-    if (!result?.raw) return
-    const url = URL.createObjectURL(
-      new Blob([result.raw], { type: "application/x-ndjson" })
-    )
+  function download(blob: Blob, name: string) {
+    const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
     link.href = url
-    link.download = cursor
-      ? "bloomml-" + cursor.replace(":", "-") + ".ndjson"
-      : "bloomml-recent-sd.ndjson"
+    link.download = name
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  function exportPage() {
+    if (!result?.raw) return
+    download(new Blob([result.raw], { type: "application/x-ndjson" }),
+      cursor ? "bloomml-" + cursor.replace(":", "-") + ".ndjson" : "bloomml-recent-sd.ndjson")
+  }
+  async function exportHistory() {
+    if (exportAbort.current) return
+    const controller = new AbortController()
+    exportAbort.current = controller
+    readAbort.current?.abort()
+    setExportProgress({ bytes: 0, sessions: 0 })
+    setExportMessage("")
+    setExporting(true)
+    try {
+      const session = cursor?.slice(0, 8)
+      const blob = await collectNativeHistory(
+        controller.signal,
+        catalog ? { archive: true } : { session },
+        setExportProgress
+      )
+      if (!controller.signal.aborted && exportAbort.current === controller) {
+        download(blob, catalog ? "bloomml-sd-archive.ndjson" :
+          "bloomml-session-" + (session ?? "current") + ".ndjson")
+        setExportMessage("Export prepared.")
+      }
+    } catch (error) {
+      if (exportAbort.current === controller)
+        setExportMessage(controller.signal.aborted ? "Export cancelled." :
+          error instanceof Error ? error.message : "Export failed.")
+    } finally {
+      if (exportAbort.current === controller) {
+        exportAbort.current = null
+        setExporting(false)
+      }
+    }
   }
   const charts = historyMetrics
     .map((metric) => ({
@@ -121,35 +171,48 @@ export function NativeDataloggerPage({
         actions={
           <>
             {cursor && (
-              <Button variant="outline" onClick={() => selectPage()}>
+              <Button variant="outline" onClick={() => selectPage()} disabled={exporting}>
                 Latest
               </Button>
             )}
-            <Button variant="outline" onClick={() => selectPage("catalog:start")}>
+            <Button variant="outline" onClick={() => selectPage("catalog:start")} disabled={exporting}>
               Sessions
             </Button>
             <Button
               variant="outline"
               onClick={() => selectPage(result?.olderCursor ?? undefined)}
-              disabled={updating || state !== "ready" || !result?.olderCursor}
+              disabled={exporting || updating || state !== "ready" || !result?.olderCursor}
             >
               {catalog ? "More sessions" : "Older"}
             </Button>
-            <Button variant="outline" onClick={refresh} disabled={updating}>
+            <Button variant="outline" onClick={refresh} disabled={exporting || updating}>
               Refresh
             </Button>
             <Button
               variant="outline"
               onClick={exportPage}
-              disabled={catalog || !result?.raw}
+              disabled={exporting || catalog || !result?.raw}
             >
-              Export NDJSON
+              Export page
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => exporting ? exportAbort.current?.abort() : void exportHistory()}
+              disabled={!exporting && (updating || state !== "ready" || !result)}
+            >
+              {exporting ? "Cancel export" : catalog ? "Export archive" : "Export session"}
             </Button>
           </>
         }
       />
       <AppStack>
         {logger && <AppMutedText>{logger}</AppMutedText>}
+        {exporting && (
+          <AppPageLoading inline>
+            Exporting · {(exportProgress.bytes / 1048576).toFixed(2)} MiB · {exportProgress.sessions} sessions · 32 MiB limit
+          </AppPageLoading>
+        )}
+        {exportMessage && <p role="status">{exportMessage}</p>}}
         <AppStyled layout="flexItemsCenterJustifyBetweenGap3">
           <AppMutedText>
             {catalog
@@ -173,7 +236,7 @@ export function NativeDataloggerPage({
         </AppStyled>
         {catalog && result?.sessions && (
           result.sessions.length ? (
-            <Select value="" onValueChange={(id) => selectPage(id + ":latest")}>
+            <Select value="" disabled={exporting} onValueChange={(id) => selectPage(id + ":latest")}>
               <SelectTrigger aria-label="Retained SD session">
                 <SelectValue placeholder="Select session" />
               </SelectTrigger>
@@ -188,7 +251,7 @@ export function NativeDataloggerPage({
         {result?.olderUnavailable && (
           <AppMutedText>Older records unavailable.</AppMutedText>
         )}
-        {updating && !result && (
+        {!exporting && updating && !result && (
           <AppPageLoading inline>Reading SD history…</AppPageLoading>
         )}
         {state === "unavailable" && !result && !updating && (

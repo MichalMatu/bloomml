@@ -1,6 +1,6 @@
 import { historySeries } from "./native-history"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { readNativeHistory, validHistoryCursor } from "./native-history-client"
+import { collectNativeHistory, readNativeHistory, validHistoryCursor } from "./native-history-client"
 import {
   HISTORY_MAX_PAGE_BYTES,
   parseHistoryPage,
@@ -232,5 +232,72 @@ describe("retained SD session catalog", () => {
     expect(selected?.olderCursor).toBe("00000000:100")
     expect(selected?.records[0].kind).toBe("sample")
     expect(selected?.sessions).toBeNull()
+  })
+})
+
+describe("complete bounded SD export", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+  const id = "12345678"
+  const header = JSON.stringify({ t: "session", schema: "growbox-log-v3", backend: "sd", sid: id }) + "\n"
+  const older = header + JSON.stringify({ ...record, u: 1 }) + "\n"
+  const latest = JSON.stringify({ ...record, u: 2 }) + "\n"
+  const offset = new Blob([older]).size
+  function mockHistory() {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      const cursor = new Headers(init?.headers).get("X-BloomML-History-Cursor")
+      const raw = cursor === "catalog:start" ? JSON.stringify({ id }) + "\n"
+        : cursor === id + ":" + offset ? older : latest
+      return new Response(raw, { headers: {
+        "Content-Type": "application/x-ndjson",
+        ...(cursor ? { "X-BloomML-History-Page": cursor } : {}),
+        "X-BloomML-History-Older": cursor === "catalog:start" || cursor === id + ":" + offset
+          ? "end" : id + ":" + offset,
+      }})
+    })
+    vi.stubGlobal("fetch", fetchMock)
+    return fetchMock
+  }
+  it("exports all pages in original record order, including the session header", async () => {
+    const fetchMock = mockHistory()
+    const progress = vi.fn()
+    const signal = new AbortController().signal
+    const blob = await collectNativeHistory(signal, { archive: true }, progress)
+    expect(await blob.text()).toBe(older + latest)
+    expect(progress).toHaveBeenLastCalledWith({ bytes: blob.size, sessions: 1 })
+    expect(fetchMock.mock.calls.map((call) =>
+      new Headers(call[1]?.headers).get("X-BloomML-History-Cursor")
+    )).toEqual(["catalog:start", id + ":latest", id + ":" + offset])
+    expect(await (await collectNativeHistory(signal, { session: id })).text()).toBe(older + latest)
+    expect(await (await collectNativeHistory(signal, {})).text()).toBe(older + latest)
+  })
+  it("fails closed on a byte budget, cancellation or unconfirmed page", async () => {
+    const fetchMock = mockHistory()
+    const signal = new AbortController().signal
+    await expect(collectNativeHistory(signal, { session: id }, undefined, 1)).rejects.toThrow("browser limit")
+    const cancelled = new AbortController()
+    cancelled.abort()
+    await expect(collectNativeHistory(cancelled.signal, { archive: true })).rejects.toThrow("cancelled")
+    fetchMock.mockImplementationOnce(async () =>
+      new Response(latest, { headers: { "Content-Type": "application/x-ndjson" } }))
+    await expect(collectNativeHistory(signal, {})).rejects.toThrow("Incomplete SD session")
+  })
+  it("does not export an incomplete or mismatched older byte range", async () => {
+    const fetchMock = mockHistory()
+    fetchMock.mockImplementationOnce(async () =>
+      new Response(latest, { headers: {
+        "Content-Type": "application/x-ndjson",
+        "X-BloomML-History-Page": id + ":latest",
+        "X-BloomML-History-Older": id + ":" + (offset + 1),
+      }}))
+    fetchMock.mockImplementationOnce(async () =>
+      new Response(older, { headers: {
+        "Content-Type": "application/x-ndjson",
+        "X-BloomML-History-Page": id + ":" + (offset + 1),
+        "X-BloomML-History-Older": "end",
+      }}))
+    await expect(collectNativeHistory(new AbortController().signal, { session: id })).rejects.toThrow("byte range")
   })
 })
