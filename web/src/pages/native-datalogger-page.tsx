@@ -212,7 +212,7 @@ export function NativeDataloggerPage({
             Exporting · {(exportProgress.bytes / 1048576).toFixed(2)} MiB · {exportProgress.sessions} sessions · 32 MiB limit
           </AppPageLoading>
         )}
-        {exportMessage && <p role="status">{exportMessage}</p>}}
+        {exportMessage && <p role="status">{exportMessage}</p>}
         <AppStyled layout="flexItemsCenterJustifyBetweenGap3">
           <AppMutedText>
             {catalog
