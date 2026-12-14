@@ -1,6 +1,6 @@
 # BloomML — current status
 
-2026-12-14 closeout: CORE SIMPLIFICATION OPEN / execution HOLD; C4 paused. [Current owner scope](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/handoffs/BLOOMML_2026-12-13_PRODUCTION_UNLOCK.md). Rule authoritative, ML Shadow. Owner scope confirmed 19:56 CET: full CO2 regulation and joint ML lighting in MVP, Continuous Learning required, Quick Learning later, Processing observer, research only for concrete ML questions. None of these new scope clarifications is a claim of implementation. [Product direction](PRODUCT_DIRECTION.md) describes the target, not deployed behavior.
+2026-12-14 closeout: CORE SIMPLIFICATION OPEN / execution HOLD; C4 paused. [Current owner scope](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/handoffs/BLOOMML_2026-12-13_PRODUCTION_UNLOCK.md). Rule authoritative, ML Shadow. Owner scope confirmed 19:56 CET: full CO2 regulation and optional scheduler-led lighting with ML climate coupling and independent thermal protection, Continuous Learning required, Quick Learning later, Processing observer, research only for concrete ML questions. None of these new scope clarifications is a claim of implementation. [Product direction](PRODUCT_DIRECTION.md) describes the target, not deployed behavior.
 
 | Item | Verified state |
 | --- | --- |
