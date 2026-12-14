@@ -142,7 +142,7 @@ control. Neither Kaggle nor a GPU is needed for the reference checks.
 
 ## Mixed-convection checkpoint (2026-11-03)
 
-See [the thermodynamics, circulation and edge-case checkpoint](../checkpoints/2026-11-03-thermodynamics-convection-fidelity.md).
+See [the thermodynamics, circulation and edge-case checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-03-thermodynamics-convection-fidelity.md).
 
 The research model now distinguishes internal circulation (`circulation_fan`) from
 outside exchange (`exhaust_fan`). A measured air speed overrides a labeled
@@ -160,7 +160,7 @@ uncalibrated and not connected to the v6 teacher.
 
 ## R4: model fazowy i obciążenie dual-T4 (2026-11-04)
 
-Udokumentowany [checkpoint R4](../checkpoints/2026-11-04-r4-dual-t4-stress.md): wprowadzono sprzężony bilans pary wodnej, mgły i utajonego ciepła parowania, ograniczono parowanie mgły stałą czasową zamiast liczbą podkroków. Wprowadzono opcjonalny oszacowany przepływ wentylatora Q(ΔP) tylko przy podanej charakterystyce i pierwszeństwo pomiaru przepływu. Wymianę *sensible heat* wentylacji rozdzielono na cp suchego powietrza i pary.
+Udokumentowany [checkpoint R4](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-04-r4-dual-t4-stress.md): wprowadzono sprzężony bilans pary wodnej, mgły i utajonego ciepła parowania, ograniczono parowanie mgły stałą czasową zamiast liczbą podkroków. Wprowadzono opcjonalny oszacowany przepływ wentylatora Q(ΔP) tylko przy podanej charakterystyce i pierwszeństwo pomiaru przepływu. Wymianę *sensible heat* wentylacji rozdzielono na cp suchego powietrza i pary.
 
 Pierwszy ciężki przebieg Kaggle (8192 niezależnych przypadków, 24 424 020 wewnętrznych podkroków łącznie na **2× Tesla T4**) ujawnił skrajne 0.0133% RH spowodowane stałym usuwaniem pary przez osuszacz niezależnie od punktu rosy. Poprawiono osuszanie kondensacyjne, ograniczając wydajność do różnicy stężenia pary między powietrzem a nasyceniem na chłodnicy (założona depresja chłodnicy 12°C **nie jest pomiarem**). Ponowne uruchomienie identycznego obciążenia na obu T4: RH min 6.65%, zero przypadków RH<5%, zachowanie bilansu wody <3.8e-14 kg, zgodność CPU↔CUDA w próbkach <5.7e-14; pozostało 25 przypadków CO₂>2000 ppm.
 

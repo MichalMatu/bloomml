@@ -1,6 +1,6 @@
 # BloomML — kontrakt MPC (research only)
 
-**Aktywny status/metryki:** [kompletny checkpoint](../checkpoints/2026-11-04-bloomml-mpc-resume-complete.md). **Kolejne zadania:** [MPC_ROADMAP](MPC_ROADMAP.md). Ten dokument opisuje stabilne granice modułów, nie historię kolejnych commitów.
+**Historyczny status/metryki:** [kompletny checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-04-bloomml-mpc-resume-complete.md). **Historyczny plan badań:** [MPC_ROADMAP](MPC_ROADMAP.md). Ten dokument opisuje stabilne granice modułów, nie historię kolejnych commitów.
 
 ## Granice odpowiedzialności
 

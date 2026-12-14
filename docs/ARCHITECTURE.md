@@ -180,7 +180,7 @@ The canonical CrowPanel production build composes `config/idf/sdkconfig.defaults
 
 ## Climate-v6 controller core
 
-M05: deterministyczne cele wieloparametrowe, kierunkowa ocena wentylacji, obserwowany trend temperatury i diagnostyka celów w istniejącym Process; bez modelu fizycznego, zmiany właścicieli wyjść lub aktywacji sprzętowej. [Checkpoint M05](checkpoints/2026-11-28-bloomml-m05-multiparameter-rule.md).
+M05: deterministyczne cele wieloparametrowe, kierunkowa ocena wentylacji, obserwowany trend temperatury i diagnostyka celów w istniejącym Process; bez modelu fizycznego, zmiany właścicieli wyjść lub aktywacji sprzętowej. [Checkpoint M05](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-28-bloomml-m05-multiparameter-rule.md).
 
 `schemas/environment-controller.v6.json` and generated `ClimateContract.h` define the production climate-v6 controller contract. The portable core lives under `lib/environment_control/src/climate/`.
 
@@ -188,7 +188,7 @@ Within that core, `ClimatePolicy.*` owns stateless Rule request generation, capa
 
 Current real-input composition retains Rule authority and ML Shadow; unqualified ML active remains disabled.
 
-C2 offline implementation: bounded Inventory, NeutralClimateProfile and NeutralClimateProjection reuse the existing role selector, output plan, equipment mapping and schedule projection to supply enabled goals, selected measurements and capability/constraint masks to existing ClimateRuntimeController in host qualification. [C2 checkpoint](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md). C2 was offline evidence; subsequent neutral runtime integration is recorded in CURRENT_STATUS. Legacy per-goal links are compatibility data, not target flow. Preserve one owner and inference boundary; add bounded installation-state estimation and validated persistence consumed by that owner. Learn only from trustworthy execution evidence and fresh observations. Host replay and Kaggle offline training first. No new runtime owner or physical admission from this specification.
+C2 offline implementation: bounded Inventory, NeutralClimateProfile and NeutralClimateProjection reuse the existing role selector, output plan, equipment mapping and schedule projection to supply enabled goals, selected measurements and capability/constraint masks to existing ClimateRuntimeController in host qualification. [C2 checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md). C2 was offline evidence; subsequent neutral runtime integration is recorded in CURRENT_STATUS. Legacy per-goal links are compatibility data, not target flow. Preserve one owner and inference boundary; add bounded installation-state estimation and validated persistence consumed by that owner. Learn only from trustworthy execution evidence and fresh observations. Host replay and Kaggle offline training first. No new runtime owner or physical admission from this specification.
 
 The broader v4 `schemas/environment-controller.json` / 128-feature / 15-output contract belongs to older simulator/tooling workflows and is not the production runtime contract. See `DATA_CONTRACT.md` for the distinction.
 
@@ -212,4 +212,4 @@ Legacy controller/demo code remains available only through explicit `legacy` app
 
 Simulator/host/build PASS is software evidence, not physical acknowledgement.
 
-Detailed source milestones are retained in [HISTORY.md](HISTORY.md) and the [final checkpoint](checkpoints/2026-11-07-bloomml-documentation-freeze-handoff.md). This is a current owner/boundary specification, not a chronological work log.
+Detailed source milestones are retained in [HISTORY.md](HISTORY.md) and the [final checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-07-bloomml-documentation-freeze-handoff.md). This is a current owner/boundary specification, not a chronological work log.

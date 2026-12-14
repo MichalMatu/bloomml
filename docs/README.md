@@ -27,7 +27,7 @@ Hardware: [RF433 codes](RF433_DEVICE_CODES.md), [Shelly feedback](SHELLY_POWER_F
 
 Research is separate: [simulator](simulator/README.md), [research lab](simulator/RESEARCH_LAB.md), [data contract](DATA_CONTRACT.md), [config matrix](CONFIG_MATRIX.md), [model pipeline](MODEL_PIPELINE.md), [ML decision report](ML_DECISION_REPORT.md). Do not mix v4/v5 tooling schemas with production climate-v6 (44 features / 6 outputs).
 
-History: [HISTORY](HISTORY.md), [CHANGELOG](CHANGELOG.md), [audit archive](AUDIT_STATUS.md), dated `checkpoints/`. Retain exact source and evidence links, not copied reports.
+History: [HISTORY](HISTORY.md), [CHANGELOG](CHANGELOG.md), [audit archive](AUDIT_STATUS.md), [archived checkpoints](https://github.com/MichalMatu/bloomml/tree/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints). Retain exact source and evidence links, not copied reports. The current tree keeps only the checkpoint referenced by research tooling. Retired [stabilization](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/STABILIZATION_HANDOFF.md), [performance](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/PERFORMANCE_HANDOFF.md) and [P1](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/P1_BACKEND_INTEGRATION.md) handoffs remain historical evidence.
 
 ## Verification
 

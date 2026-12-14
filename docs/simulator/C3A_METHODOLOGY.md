@@ -1,7 +1,7 @@
 # C3a — ML methodology and experiment admission
 Date: 2026-12-11. Status: methodology proposed for coordinator review; C3b NOT STARTED.
 Exact published C2 base: `769c7c772cf52dc13039783bc8d48a6b8d6d2764`. C2 published 25 paths after full unskipped pre-push and web gate (207 tests); 78 unrelated UX paths preserved byte-for-byte. See [C2 receipt](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/la-bloomml-c2-publish-format-recovery-20261211-v2.json). Historical C2 checkpoint wording describes pre-publication state.
-Normative: [ML-first contract](../ML_FIRST_CONTRACT.md), [roadmap](../PROJECT_ROADMAP.md), [C2](../checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md). This is an offline methodology, not an experiment result, model selection, hardware approval or permission to start C3b.
+Normative: [ML-first contract](../ML_FIRST_CONTRACT.md), [roadmap](../PROJECT_ROADMAP.md), [C2](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md). This is an offline methodology, not an experiment result, model selection, hardware approval or permission to start C3b.
 
 ## 1. Reuse and gaps (source audit)
 - `tools/ml/climate_simulator.py`: climate-v6 six outputs, Van Henten backbone, explicit equipment capacity/lag, masks, noise and scheduled light; no pots. Reuse as compatibility oracle. `physics/growbox_dynamics.py` is separate richer 0D plant/heat/moisture/CO2 research physics; `growbox_tensor.py` is its accelerated path. Reuse as a second offline plant with a typed six-role adapter; neither is calibrated proof. Never leak simulator hidden states into a controller.

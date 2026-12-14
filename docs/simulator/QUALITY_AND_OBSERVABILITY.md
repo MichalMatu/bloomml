@@ -2,7 +2,7 @@
 
 **Scope:** `tools/ml/physics/`, `tools/ml/kaggle*_runner.py`, `tools/ml/research_evidence.py`, `tests/test_growbox*.py`, `tests/test_kaggle*.py`, `tests/test_research_evidence.py`. Nie dotyczy urządzeń, firmware, UI ani Growclip. Stan 2026-11-04; [jedyny bieżący status](RESEARCH_STATUS.md).
 
-**Uwaga aktualizacyjna:** poniższe bramy i liczniki 63/63 dotyczą **rdzenia fizyki R4 i oznaczonych SHA**, nie walidacji nowego MPC. Dla aktualnej jakości sterowania, wyników 19/22 FAIL, bieżących testów i dalszego flow Kaggle użyj [MPC checkpoint](../checkpoints/2026-11-04-bloomml-mpc-resume-complete.md) i [MPC roadmap](MPC_ROADMAP.md). Statusy matematyki, sterowania, kalibracji i sprzętu są odrębne.
+**Uwaga aktualizacyjna:** poniższe bramy i liczniki 63/63 dotyczą **rdzenia fizyki R4 i oznaczonych SHA**, nie walidacji nowego MPC. Dla aktualnej jakości sterowania, wyników 19/22 FAIL, bieżących testów i dalszego flow Kaggle użyj [MPC checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-04-bloomml-mpc-resume-complete.md) i [MPC roadmap](MPC_ROADMAP.md). Statusy matematyki, sterowania, kalibracji i sprzętu są odrębne.
 
 ## Granice i odpowiedzialności
 
@@ -46,7 +46,7 @@ Pobierz tylko prywatny `r4_stress_manifest.json` przez [instrukcję Kaggle](KAGG
 PYTHONPATH=. python -m tools.ml.research_evidence /path/to/r4_stress_manifest.json --root .
 ```
 
-Wynik `NUMERICAL_EVIDENCE_PASS` oznacza spójny **zapis** obliczeń. Błędne GPU, brak provenance, niespójne sumy, NaN/Inf, przekroczony bilans, sfałszowana deklaracja kalibracji → `REJECTED` i exit code 2. Ostrzeżenia agronomiczne nie są ukrywane. Tę samą wersję SHA i manifest można sprawdzić w `agent-control` (patrz [checkpoint](../checkpoints/2026-11-04-r4-dual-t4-stress.md)).
+Wynik `NUMERICAL_EVIDENCE_PASS` oznacza spójny **zapis** obliczeń. Błędne GPU, brak provenance, niespójne sumy, NaN/Inf, przekroczony bilans, sfałszowana deklaracja kalibracji → `REJECTED` i exit code 2. Ostrzeżenia agronomiczne nie są ukrywane. Tę samą wersję SHA i manifest można sprawdzić w `agent-control` (patrz [checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-04-r4-dual-t4-stress.md)).
 
 ## Weryfikacja opublikowanego kodu (Mac, 2026-11-04)
 
@@ -56,7 +56,7 @@ Mac `pytest` był **niedostępny** — 63/63 testów uruchomiono w Linux Sandbox
 
 ## Publiczne pomiary jako oddzielna domena (2026-11-04)
 
-**Źródło prawdy:** [PUBLIC_DATASETS.md](PUBLIC_DATASETS.md), [checkpoint dataset sprintu](../checkpoints/2026-11-04-public-datasets-sprint.md). Importer `tools/ml/external_greenhouse_benchmark.py` jest oddzielny od `tools/ml/physics` i od produkcji; tylko Python stdlib, CSV -> pomiar z provenance -> odłożone dni -> baseline persistence -> raport. Nie ma zapisu parametrów solvera, automatyzacji i sieci.
+**Źródło prawdy:** [PUBLIC_DATASETS.md](PUBLIC_DATASETS.md), [checkpoint dataset sprintu](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-04-public-datasets-sprint.md). Importer `tools/ml/external_greenhouse_benchmark.py` jest oddzielny od `tools/ml/physics` i od produkcji; tylko Python stdlib, CSV -> pomiar z provenance -> odłożone dni -> baseline persistence -> raport. Nie ma zapisu parametrów solvera, automatyzacji i sieci.
 
 - **7/7 PASS na Mac Local Agent** (stdlib unittest) + **3 rzeczywiste pliki CC BY 4.0, 319 008 wierszy** z walidacją SHA256. Prawdziwy benchmark T/RH na chronologicznie odłożonych dniach 15/60min. Ten nowy wynik nie jest kolejnym testem GPU ani fizycznym dowodem BloomML.
 - **Wymuszenia truth boundary:** `provenance=measured_external_processed_not_own_growbox`, `physical_model_calibrated=false`, `training_approval=NOT_APPROVED_EXTERNAL_DOMAIN`. Brak `timezone` w źródle to `source_naive_timezone_unverified`, nigdy domyślne UTC. Przy braku pomiaru brak wartości, nie imputacja.
@@ -66,7 +66,7 @@ Mac `pytest` był **niedostępny** — 63/63 testów uruchomiono w Linux Sandbox
 
 ### WUR 2019 — niezależny przykład transferu między domenami
 
-[Raport WUR](WUR_DATASET_EVALUATION.md), [checkpoint](../checkpoints/2026-11-04-wur-2019-dataset-benchmark.md). **16/16 tests PASS na Mac Local Agent**, 6 szklarni i 286 854 rzeczywistych rekordów w publicznej kopii Kaggle (archive SHA-256 przypięty). CSV nie mają zaufanej strefy czasu, `Tot_PAR` wymaga potwierdzenia znaczenia, `sp/vip` nie są dowodem fizycznego wykonania. Wszystkie cele `measured_external_via_unverified_third_party_mirror`; oficjalny 4TU 7z nadal **nieporównany**, `training_approval` nie dopuszcza produkcji. Parser ignoruje brak NaN bez imputacji, flaguje anomalie zamiast je maskować.
+[Raport WUR](WUR_DATASET_EVALUATION.md), [checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-04-wur-2019-dataset-benchmark.md). **16/16 tests PASS na Mac Local Agent**, 6 szklarni i 286 854 rzeczywistych rekordów w publicznej kopii Kaggle (archive SHA-256 przypięty). CSV nie mają zaufanej strefy czasu, `Tot_PAR` wymaga potwierdzenia znaczenia, `sp/vip` nie są dowodem fizycznego wykonania. Wszystkie cele `measured_external_via_unverified_third_party_mirror`; oficjalny 4TU 7z nadal **nieporównany**, `training_approval` nie dopuszcza produkcji. Parser ignoruje brak NaN bez imputacji, flaguje anomalie zamiast je maskować.
 
 **Transfer test:** stały wzór uczony wyłącznie na pierwszych 80% dni innych pięciu szklarni, oceniany na szóstej i ostatnich 20% dni; ten sam zestaw pomiarów co persistence. Dla T60 **6/6 porażek** (MAE +0,8–6,4%), CO₂60 wynik mieszany. **Nie kwalifikować modelu** na podstawie małych dodatnich wyników wybranych foldów. Odrębny od testów fizyki GPU.
 
@@ -78,4 +78,4 @@ Mac `pytest` był **niedostępny** — 63/63 testów uruchomiono w Linux Sandbox
 - **P2:** policzyć skuteczność GPU z benchmarkiem CPU na *tym samym* hostcie i horyzoncie, percentyle i perf/VRAM tracking.
 - **Następny projekt:** ocenić publiczne szeregi klimatu szklarni, ale **external_domain ≠ growbox real logs**; wymagane licencje, metadane, pomiary i uczciwa ocena generalizacji.
 
-Historia runów i dokładne metryki: [R2](../checkpoints/2026-11-03-r2-torch-parity-sprint.md), [R4](../checkpoints/2026-11-04-r4-dual-t4-stress.md). Stare dokumenty v4, firmware/UI i archiwalne handoffy nie są częścią obecnego audytu.
+Historia runów i dokładne metryki: [R2](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-03-r2-torch-parity-sprint.md), [R4](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-04-r4-dual-t4-stress.md). Stare dokumenty v4, firmware/UI i archiwalne handoffy nie są częścią obecnego audytu.

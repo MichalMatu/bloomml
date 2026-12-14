@@ -5,27 +5,27 @@
 - Repaired four IPO button-size type errors and moved 96 feature-page styling violations into 40 typed `app-chrome` presets without weakening ESLint.
 - Protected diagnostics refresh through same-origin POST, prevented stale cached UART diagnostics being reported as fresh and added explicit 504 timeout.
 - Web exact `196c305`: 114/114 Vitest + typecheck/lint/build PASS; panel exact `4aadf5f`: 135/135 pytest PASS; portable host/display C++ PASS at `cf1c434`; baseline IPO 3/3 CTest PASS at `54c486d`.
-- Documentation/checkpoint updated without enabling firmware IPO activation, flashing or changing Rule/OutputSupervisor. [Repair checkpoint](checkpoints/2026-11-07-bloomml-general-repository-repair.md).
+- Documentation/checkpoint updated without enabling firmware IPO activation, flashing or changing Rule/OutputSupervisor. [Repair checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-07-bloomml-general-repository-repair.md).
 
 ## 2026-11-07 — Documentation freeze and hardware handoff
 
 - Consolidated current status, IPO contract and roadmap into one unambiguous source of truth; removed duplicated historical Bridge 1–4/B5 status paragraphs and stale “UNVERIFIED” assertions from active docs, keeping prior checkpoints and source history.
 - **Only next action:** connect authorized CrowPanel and prove physical output isolation; then hardware safety qualification; then supervisor-owned lock and authenticated activation API.
-- No runtime code, hardware flash, activation gate or physical outputs changed. [Final checkpoint](checkpoints/2026-11-07-bloomml-documentation-freeze-handoff.md).
+- No runtime code, hardware flash, activation gate or physical outputs changed. [Final checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-07-bloomml-documentation-freeze-handoff.md).
 
 ## 2026-11-07 — IPO v2 CrowPanel build + NVS adapter fault matrix
 
 - Real-input CrowPanel/e-ink ESP-IDF build passed at source `1a1b3de8`; bin `0xd1e00`, 80% of app partition free, no flash.
 - Added `ipo_nvs_journal_tests`: unchanged production journal with simulated NVS commit faults, reboot, CRC backup and namespace-isolated rollback.
 - Mac Local Agent: NVS test 1/1 PASS; LampSafety/freshness/output lifecycle 3/3 PASS; `make test-ipo` 3/3 PASS on `45f3527`. Fixed Makefile CTest regex escaping.
-- `/dev/cu.usbserial-120` absent, physical NVS and supervised activation unqualified; `ClosedIpoActivationGate` remains installed. [Checkpoint](checkpoints/2026-11-07-bloomml-ipo-v2-hardware-qualification-gate.md).
+- `/dev/cu.usbserial-120` absent, physical NVS and supervised activation unqualified; `ClosedIpoActivationGate` remains installed. [Checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-07-bloomml-ipo-v2-hardware-qualification-gate.md).
 
 ## 2026-11-07 — IPO v2 activation transaction, host qualification
 
 - One explicit `IpoProfileActivationTransaction`, closed hardware qualification gate, generation/CRC-bound preview, NVS commit, schedule RAM apply, independent readback and two-sided rollback/quarantine.
 - Runtime console now derives active vs stored truth from verified transaction evidence; still no active v2 or physical-output activation.
 - Narrow Mac Local Agent tests on `977c48d221cd310be70f39653a33d8eb4abd5ebd`: C++ IPO targets 2/2 and frontend board readiness 9/9 PASS. ESP-IDF/hardware qualification and real NVS power-loss acceptance remain open.
-- Fixed the IPO Makefile CTest regex escaping. See `checkpoints/2026-11-07-bloomml-ipo-v2-activation-transaction.md`.
+- Fixed the IPO Makefile CTest regex escaping. See [activation checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-07-bloomml-ipo-v2-activation-transaction.md).
 
 Only milestones that still help understand the current codebase are kept here. Detailed phase-by-phase notes remain in Git history.
 

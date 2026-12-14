@@ -8,7 +8,7 @@
 
 Sprawdzony notebook **physics R4**, private: https://www.kaggle.com/code/meeehooow/bloomml-r4-physics-stress . Źródło: `notebooks/BloomML_Kaggle_R4_Stress.ipynb`, runner `tools/ml/kaggle_r4_stress_runner.py`. Wymaga dwóch **oddzielnych** `cuda:0` i `cuda:1` (Tesla T4), bez automatycznej podmiany CPU. Kaggle ma ograniczenia quota/runtime i może nie udostępnić obu GPU.
 
-**Dowody R4, nie uruchamiaj ponownie bez powodu:** R2 pilot `84ee2245550b095422a9e5dd6c74834bd1ecc8f4`; R4 V1 `c9e5d2e37e02aa345d25606120416b357175d296`; R4 V2 `05953e0139cfc31c7ba1fde6ba181d6a90bb9fb3`, 8192 komór i 24 424 020 substeps, dwa GPU COMPLETE, min RH 6.65%, max |water residual| ~3.8e-14 kg, 25 CO₂>2000 ppm. [Szczegółowy raport](../checkpoints/2026-11-04-r4-dual-t4-stress.md). To **nie** test MPC, nie empiryczna kalibracja ani benchmark speedup na tym samym CPU.
+**Dowody R4, nie uruchamiaj ponownie bez powodu:** R2 pilot `84ee2245550b095422a9e5dd6c74834bd1ecc8f4`; R4 V1 `c9e5d2e37e02aa345d25606120416b357175d296`; R4 V2 `05953e0139cfc31c7ba1fde6ba181d6a90bb9fb3`, 8192 komór i 24 424 020 substeps, dwa GPU COMPLETE, min RH 6.65%, max |water residual| ~3.8e-14 kg, 25 CO₂>2000 ppm. [Szczegółowy raport](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-04-r4-dual-t4-stress.md). To **nie** test MPC, nie empiryczna kalibracja ani benchmark speedup na tym samym CPU.
 
 Przykład diagnostyki istniejącego uruchomienia na Macu (bez sekretów):
 

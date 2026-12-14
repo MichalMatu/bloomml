@@ -7,8 +7,8 @@ Compact record of milestones that still matter operationally. Detailed retired p
 | Period | Milestone | Evidence / identity |
 | --- | --- | --- |
 | 2026-12-10 | Stabilization CLOSED_SCOPED; 90% BLE retained; cumulative Shelly energy presentation fixed in source; UX handoff | [exact checkpoint](https://github.com/MichalMatu/bloomml/blob/a8c9a168fbe123d434074b99e449663a45268bdf/docs/NEXT_CHAT.md) |
-| 2026-11-07 | Scoped general repair: browser quality gate, serial-diagnostics security/freshness and new handoff; no runtime output changes | [repair checkpoint](checkpoints/2026-11-07-bloomml-general-repository-repair.md) |
-| 2026-11-07 | IPO v2 host-qualified transaction, CrowPanel ESP-IDF build, production NVS adapter with mock fault injection; physical device absent | [final checkpoint](checkpoints/2026-11-07-bloomml-documentation-freeze-handoff.md), [NVS/build checkpoint](checkpoints/2026-11-07-bloomml-ipo-v2-hardware-qualification-gate.md) |
+| 2026-11-07 | Scoped general repair: browser quality gate, serial-diagnostics security/freshness and new handoff; no runtime output changes | [repair checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-07-bloomml-general-repository-repair.md) |
+| 2026-11-07 | IPO v2 host-qualified transaction, CrowPanel ESP-IDF build, production NVS adapter with mock fault injection; physical device absent | [final checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-07-bloomml-documentation-freeze-handoff.md), [NVS/build checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-07-bloomml-ipo-v2-hardware-qualification-gate.md) |
 | 2026-07 | Initial environment-controller / TinyML repository | `0.1.0` line in `CHANGELOG.md` |
 | 2026-08 | Climate-v6 ML research Stages 12-16; Rule retained as authority | `ML_DECISION_REPORT.md` |
 | 2026-09 | Climate-v6 native ESP-IDF runtime, Rule authority, ML shadow path | current architecture/runtime code |

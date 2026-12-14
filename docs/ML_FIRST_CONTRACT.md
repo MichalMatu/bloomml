@@ -214,16 +214,16 @@ never replaces, on-device learning. See [Kaggle](simulator/KAGGLE_EXECUTION.md).
 
 ### Reuse the already qualified subset foundations
 
-- [M03 configurable inputs](checkpoints/2026-11-28-bloomml-m03-configurable-inputs.md):
+- [M03 configurable inputs](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-28-bloomml-m03-configurable-inputs.md):
   exact source 4fc585d3155bddb115d3c5e6a52123f791edaf8c; host coverage for
   SCD41-only, BLE-only without CO2, mixed sources, priority fallback,
   missing/invalid/stale data, ID substitution and shared clock. No physical
   alternate-profile apply.
-- [M04 configurable outputs](checkpoints/2026-11-28-bloomml-m04-configurable-outputs.md):
+- [M04 configurable outputs](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-28-bloomml-m04-configurable-outputs.md):
   all 128 subsets of seven MVP output roles; host 53/53 + 9/9 PASS,
   adapter/endpoint/lifecycle/dwell and execution truth; no physical
   admission of alternative equipment. Keep the existing equipment projection.
-- [M05 multiparameter Rule](checkpoints/2026-11-28-bloomml-m05-multiparameter-rule.md):
+- [M05 multiparameter Rule](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-28-bloomml-m05-multiparameter-rule.md):
   2560 deterministic decision cases = 64 climate equipment subsets x
   10 scenarios x 2 humidity modes x 2 light states; host 62/62 PASS,
   Python parity/runtime 13 PASS, CrowPanel build PASS. This is Rule software
@@ -254,7 +254,7 @@ and failures to the operator. No physical experiments from documentation.
 
 ## Ordered implementation gates
 
-C0–C2 closed in recorded offline scopes; retain [C1 evidence](checkpoints/2026-12-11-bloomml-c1-subset-qualification.md) and [C2 evidence](checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md). C3 model quality remains HOLD after failed DEV gates; see [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md).
+C0–C2 closed in recorded offline scopes; retain [C1 evidence](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-12-11-bloomml-c1-subset-qualification.md) and [C2 evidence](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-12-11-bloomml-c2-neutral-compiler.md). C3 model quality remains HOLD after failed DEV gates; see [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md).
 
 Before resuming C4, current owner-directed CORE SIMPLIFICATION removes obsolete application admin access and artificial product locks. ESP owns persistent configuration; actual local panel Add/Edit/Delete/Save and both supported output transports are the normal product. See [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md). This does not grant ML authority or remove real Safety.
 

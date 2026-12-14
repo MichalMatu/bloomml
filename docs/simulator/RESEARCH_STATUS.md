@@ -5,7 +5,7 @@ Active tooling and registry: [Research Lab](RESEARCH_LAB.md).
 Current work follows [ML_FIRST_CONTRACT.md](../ML_FIRST_CONTRACT.md) and [PROJECT_ROADMAP.md](../PROJECT_ROADMAP.md). Retain original failures and limitations; no automatic rerun.
 
 
-**Badania 2026-11-04, konsolidacja 2026-11-07** · kod i historia eksperymentów na `main`. **Historical MPC checkpoint (not current resume order):** [MPC complete resume](../checkpoints/2026-11-04-bloomml-mpc-resume-complete.md). **Plan:** [MPC_ROADMAP.md](MPC_ROADMAP.md). Nie mieszać starszego v4 research z climate-v6 produkcji.
+**Badania 2026-11-04, konsolidacja 2026-11-07** · kod i historia eksperymentów na `main`. **Historical MPC checkpoint (not current resume order):** [MPC complete resume](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-04-bloomml-mpc-resume-complete.md). **Plan:** [MPC_ROADMAP.md](MPC_ROADMAP.md). Nie mieszać starszego v4 research z climate-v6 produkcji.
 
 | Obszar | Zweryfikowane | Obecny gate |
 | --- | --- | --- |

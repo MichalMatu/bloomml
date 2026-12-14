@@ -1,6 +1,6 @@
 # BloomML MPC — historical research plan
 
-**Historical 2026-11-04 MPC plan; superseded as product order by [ML_FIRST_CONTRACT.md](../ML_FIRST_CONTRACT.md) and [PROJECT_ROADMAP.md](../PROJECT_ROADMAP.md).** Retain failed cases; no automatic resumption. Przed rozpoczęciem: [pełny checkpoint](../checkpoints/2026-11-04-bloomml-mpc-resume-complete.md). Położenie kodu: `tools/ml/mpc/`. Kod badań jest na `main`, ale izolowany pod `tools/ml/`; nie dotykać firmware, Growclip, Rule ani OutputSupervisor.
+**Historical 2026-11-04 MPC plan; superseded as product order by [ML_FIRST_CONTRACT.md](../ML_FIRST_CONTRACT.md) and [PROJECT_ROADMAP.md](../PROJECT_ROADMAP.md).** Retain failed cases; no automatic resumption. Przed rozpoczęciem: [pełny checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-04-bloomml-mpc-resume-complete.md). Położenie kodu: `tools/ml/mpc/`. Kod badań jest na `main`, ale izolowany pod `tools/ml/`; nie dotykać firmware, Growclip, Rule ani OutputSupervisor.
 
 | Kolejność | Zadanie | Gate / dowód ukończenia |
 | --- | --- | --- |
