@@ -60,8 +60,8 @@ python3 -m tools.ml.wur_forecast_probe --zip /tmp/wur/autonomous-greenhouse-chal
 
 Domyślnie kod **wymaga dokładnego SHA256 ZIP**. Do niezależnego archiwum musi powstać **nowy odrębnie zweryfikowany kontrakt**; nie wyłączać pinu bez udokumentowania nowej wersji.
 
-## Stan i następne bramy
+## Historyczny stan i warunki ewentualnego ponownego użycia
 
 **Dla badań metod prognostycznych zewnętrznych szklarni:** TAK, w zakresie obserwowanych sygnałów, z warnings i warunkową licencją. **Dla właściwej fizycznej walidacji naszego growboxa:** NIE. **Dla sterowania i treningu produkcyjnego:** NIE. Oryginalny WUR archive i semantyka czujników/aktuatorów pozostają do potwierdzenia.
 
-Następny krok: odzyskać oficjalne 7z (4TU API/strona) i porównać *wewnętrzne* pliki, nie MD5 kontenera ZIP z 7z; zweryfikować PDF dokumentacji i jednostki. Następnie czyste cechy wymuszeń znane w momencie prognozy, test CO₂/T/RH 5/15/60 min na niewidzianej szklarni, benchmark persistence i RMSE/MAE/bias; porównać również fizyczny solver pod tymi samymi wymuszeniami, kiedy dane umożliwią zmapowanie parametrów. Nie trenować przy pomocy przyszłych stanów realizacji.
+Jeśli bieżące pytanie ML uzasadni użycie tych danych: odzyskać oficjalne 7z (4TU API/strona) i porównać *wewnętrzne* pliki, nie MD5 kontenera ZIP z 7z; zweryfikować PDF dokumentacji i jednostki. Następnie czyste cechy wymuszeń znane w momencie prognozy, test CO₂/T/RH 5/15/60 min na niewidzianej szklarni, benchmark persistence i RMSE/MAE/bias; porównać również fizyczny solver pod tymi samymi wymuszeniami, kiedy dane umożliwią zmapowanie parametrów. Nie trenować przy pomocy przyszłych stanów realizacji.

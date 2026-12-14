@@ -1,8 +1,8 @@
 # BloomML — jakość kodu, modułowość i obserwowalność
 
-**Scope:** `tools/ml/physics/`, `tools/ml/kaggle*_runner.py`, `tools/ml/research_evidence.py`, `tests/test_growbox*.py`, `tests/test_kaggle*.py`, `tests/test_research_evidence.py`. Nie dotyczy urządzeń, firmware, UI ani Growclip. Stan 2026-11-04; [jedyny bieżący status](RESEARCH_STATUS.md).
+**Scope:** `tools/ml/physics/`, `tools/ml/kaggle*_runner.py`, `tools/ml/research_evidence.py`, `tests/test_growbox*.py`, `tests/test_kaggle*.py`, `tests/test_research_evidence.py`. Nie dotyczy urządzeń, firmware, UI ani Growclip. Stan 2026-11-04; [historyczne wyniki](RESEARCH_STATUS.md).
 
-**Uwaga aktualizacyjna:** poniższe bramy i liczniki 63/63 dotyczą **rdzenia fizyki R4 i oznaczonych SHA**, nie walidacji nowego MPC. Dla aktualnej jakości sterowania, wyników 19/22 FAIL, bieżących testów i dalszego flow Kaggle użyj [MPC checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-04-bloomml-mpc-resume-complete.md) i [MPC roadmap](MPC_ROADMAP.md). Statusy matematyki, sterowania, kalibracji i sprzętu są odrębne.
+**Uwaga aktualizacyjna:** poniższe bramy i liczniki 63/63 dotyczą **rdzenia fizyki R4 i oznaczonych SHA**, nie walidacji nowego MPC. Dla historycznych wyników 19/22 FAIL oraz dawnego flow Kaggle zobacz [MPC checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-04-bloomml-mpc-resume-complete.md) i [MPC roadmap](MPC_ROADMAP.md). Statusy matematyki, sterowania, kalibracji i sprzętu są odrębne.
 
 ## Granice i odpowiedzialności
 
@@ -76,6 +76,6 @@ Mac `pytest` był **niedostępny** — 63/63 testów uruchomiono w Linux Sandbox
 - **P1:** porównać 24 skalarne scenariusze na GPU z większą reprezentatywną próbą skrajnych kategorii; test FP32/FP64, testy dłuższych cykli i analiza stresowa rozkładów.
 - **P1:** przy refaktoryzacji `growbox_dynamics` uniknąć podwójnej fizyki; nie ruszać bez wersjonowanych golden trajectories i testów parity.
 - **P2:** policzyć skuteczność GPU z benchmarkiem CPU na *tym samym* hostcie i horyzoncie, percentyle i perf/VRAM tracking.
-- **Następny projekt:** ocenić publiczne szeregi klimatu szklarni, ale **external_domain ≠ growbox real logs**; wymagane licencje, metadane, pomiary i uczciwa ocena generalizacji.
+- **Historyczna hipoteza (tylko na uzasadnione żądanie):** ocenić publiczne szeregi klimatu szklarni, ale **external_domain ≠ growbox real logs**; wymagane licencje, metadane, pomiary i uczciwa ocena generalizacji.
 
 Historia runów i dokładne metryki: [R2](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-03-r2-torch-parity-sprint.md), [R4](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-04-r4-dual-t4-stress.md). Stare dokumenty v4, firmware/UI i archiwalne handoffy nie są częścią obecnego audytu.

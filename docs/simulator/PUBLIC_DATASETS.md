@@ -57,7 +57,7 @@ Mac Local Agent raw schema/audit: `agent-control:.agent/results/la-bloomml-publi
 
 **Wstrzymane:** trenowanie końcowego modelu sterującego na ESP32, bez realnych logów własnego urządzenia, testu niezależnych dni, sprawdzania bezpieczeństwa i referencyjnego Rule. Brak fizycznego autorytetu ML.
 
-## Najbliższe zadania
+## Historyczne propozycje badań (nie aktywny backlog)
 
 1. **P1:** pobrać i rozpakować **oryginalny Wageningen CC0 v2**, sprawdzić faktyczne CO₂/PAR/urządzenia, strefy czasowe, braki i dni, zabezpieczyć split po komorze; nie używać pochodnych CSV bez niezależnej kontroli.
 2. **P1:** zbadać, czy okna, grzanie, wyciąg mają *zmierzoną aktywność* czy tylko setpoint w czasie; nie łączyć kontrolera z fizycznym efektem bez identyfikacji.
