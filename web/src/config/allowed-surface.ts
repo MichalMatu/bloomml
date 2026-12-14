@@ -15,7 +15,7 @@
  *
  * Style / token owners:
  * - `src/index.css` — CSS variables SSOT (including --chamber-*, layout)
- * - `src/components/app-chrome.tsx` — layout primitives (no arbitrary values)
+ * - `src/components/app-chrome/` — layout primitives (no arbitrary values)
  * - `src/components/ui/**` — shadcn (vendor; prefer tokens)
  * - `src/chamber-3d/scene-tokens.ts` — R3F CSS-var bridge + hex fallbacks only
  *
@@ -64,7 +64,6 @@ export type AllowedAppChromeExport = (typeof ALLOWED_APP_CHROME_EXPORTS)[number]
  */
 export const STYLE_OWNER_PATH_PREFIXES = [
   "components/app-chrome/",
-  "components/app-chrome.tsx",
   "components/ui/",
   "index.css",
   "chamber-3d/core/scene-tokens.ts",

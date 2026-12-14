@@ -6,7 +6,7 @@ import tseslint from "typescript-eslint"
 import { defineConfig, globalIgnores } from "eslint/config"
 
 const noFreehandStylesMessage =
-  "Feature UI may not invent or override styles. Compose @/components/app-chrome + shadcn ui/* without className/style. Edit app-chrome.tsx or components/ui to change look."
+  "Feature UI may not invent or override styles. Compose @/components/app-chrome + shadcn ui/* without className/style. Edit components/app-chrome or components/ui to change look."
 
 /** Shared AST bans for feature surfaces (no freehand styling). */
 const featureSurfaceRestrictedSyntax = [
@@ -54,7 +54,6 @@ export default defineConfig([
   {
     files: [
       "src/lib/routing.ts",
-      "src/components/app-chrome.tsx",
       "src/components/app-chrome/**/*.{ts,tsx}",
       "src/config/allowed-surface.ts",
       "src/chamber-3d/core/scene-tokens.ts",
@@ -70,7 +69,6 @@ export default defineConfig([
     files: ["src/**/*.{ts,tsx}"],
     ignores: [
       "src/components/ui/**",
-      "src/components/app-chrome.tsx",
       "src/components/app-chrome/**/*.{ts,tsx}",
       "src/**/*.test.ts",
       "src/config/**",
@@ -97,7 +95,7 @@ export default defineConfig([
       "src/pages/**/*.{ts,tsx}",
       "src/components/**/*.{ts,tsx}",
     ],
-    ignores: ["src/components/ui/**", "src/components/app-chrome.tsx", "src/components/app-chrome/**/*.{ts,tsx}", "src/config/**"],
+    ignores: ["src/components/ui/**", "src/components/app-chrome/**/*.{ts,tsx}", "src/config/**"],
     rules: {
       "no-restricted-syntax": ["error", ...featureSurfaceRestrictedSyntax],
     },
@@ -105,7 +103,7 @@ export default defineConfig([
   // Feature modules must not import their own stylesheets.
   {
     files: ["src/pages/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}"],
-    ignores: ["src/components/ui/**", "src/components/app-chrome.tsx", "src/components/app-chrome/**/*.{ts,tsx}"],
+    ignores: ["src/components/ui/**", "src/components/app-chrome/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -149,7 +147,7 @@ export default defineConfig([
   },
   // app-chrome: no hex; lengths via CSS tokens / named classes only
   {
-    files: ["src/components/app-chrome.tsx", "src/components/app-chrome/**/*.{ts,tsx}"],
+    files: ["src/components/app-chrome/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": [
         "error",
