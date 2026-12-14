@@ -77,13 +77,18 @@ public:
       std::memcpy(buffer_, request.body.data(), request.body.size());
     request_ = request;
     request_.body = std::string_view(buffer_, request.body.size());
-    state_.store(State::Queued, std::memory_order_release);
+    state_.store(request.operation == IpoAdminOperation::Quiesce ? State::QueuedPause
+                                                                 : State::Queued,
+                 std::memory_order_release);
     return true;
   }
   template <typename Read, typename Handle>
-  bool service(const SessionAdmissionMailbox& sessions, const Read& read,
-               const Handle& handle) noexcept {
-    auto expected = State::Queued;
+  bool service(const SessionAdmissionMailbox& sessions, const Read& read, const Handle& handle,
+               bool transport_drained = true, bool pause_only_drain = false) noexcept {
+    auto expected = state_.load(std::memory_order_acquire);
+    if ((expected != State::Queued && expected != State::QueuedPause) ||
+        (!transport_drained && (!pause_only_drain || expected == State::QueuedPause)))
+      return false;
     if (!state_.compare_exchange_strong(expected, State::Running, std::memory_order_acq_rel))
       return false;
     const auto live = read();
@@ -111,18 +116,26 @@ public:
     (void)state_.compare_exchange_strong(expected, State::Idle, std::memory_order_acq_rel);
   }
   void abandon() noexcept {
-    auto expected = State::Queued;
-    if (state_.compare_exchange_strong(expected, State::Idle, std::memory_order_acq_rel))
+    auto expected = state_.load(std::memory_order_acquire);
+    if ((expected == State::Queued || expected == State::QueuedPause) &&
+        state_.compare_exchange_strong(expected, State::Idle, std::memory_order_acq_rel))
       return;
     expected = State::Done;
     (void)state_.compare_exchange_strong(expected, State::Idle, std::memory_order_acq_rel);
+  }
+  bool queued() const noexcept {
+    const auto state = state_.load(std::memory_order_acquire);
+    return state == State::Queued || state == State::QueuedPause;
+  }
+  bool pauseQueued() const noexcept {
+    return state_.load(std::memory_order_acquire) == State::QueuedPause;
   }
   bool idle() const noexcept {
     return state_.load(std::memory_order_acquire) == State::Idle;
   }
 
 private:
-  enum class State : std::uint8_t { Idle, Queued, Running, Done };
+  enum class State : std::uint8_t { Idle, Queued, QueuedPause, Running, Done };
   std::atomic<State> state_{State::Idle};
   char* buffer_{};
   std::size_t capacity_{};

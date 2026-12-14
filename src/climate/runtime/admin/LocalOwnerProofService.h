@@ -101,14 +101,19 @@ public:
     return profile_mailbox_.submit(r, sessions_, live);
   }
   bool profileWorkPending() const noexcept {
-    return !profile_mailbox_.idle();
+    return profile_mailbox_.queued();
+  }
+  bool profilePausePending() const noexcept {
+    return profile_mailbox_.pauseQueued();
   }
   template <typename Handle>
-  bool serviceProfile(const Handle& handle, bool transport_drained = true) noexcept {
-    // Defer before claiming the queued body. Existing cancellation, session
-    // and deadline checks still govern the eventual single service attempt.
-    return transport_drained && read_ &&
-           profile_mailbox_.service(sessions_, [&] { return read_(context_); }, handle);
+  bool serviceProfile(const Handle& handle, bool transport_drained = true,
+                      bool pause_only_drain = false) noexcept {
+    // The mailbox's atomic queued state couples the operation class to
+    // the claim, even when a producer abandons or replaces queued work.
+    return read_ && profile_mailbox_.service(
+                        sessions_, [&] { return read_(context_); }, handle, transport_drained,
+                        pause_only_drain);
   }
   OwnerOutputCollect collectProfile(std::uint64_t listener_service,
                                     IpoAdminResponse& response) noexcept {

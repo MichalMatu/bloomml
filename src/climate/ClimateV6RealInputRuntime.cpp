@@ -693,13 +693,18 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
 #ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
     bool allow_shelly_probe = true;
 #if defined(BLOOMML_LOCAL_HTTP) && defined(BLOOMML_WIFI_PROVISIONING)
-    // Only reserve a drain window when normal automation is not running.
+    // Locked/disabled work may drain; in Automatic only authenticated Pause reserves a window.
     // The coordinator above still evaluates Safety and services its owner.
     const bool profile_drain_window =
         production_neutral_apply &&
         (!execution_status.transport_available ||
          output_owner.lifecycle().mode() == output::SupervisorMode::Disabled);
-    allow_shelly_probe = !profile_drain_window || !local_panel.profileWorkPending();
+    allow_shelly_probe =
+        !(production_neutral_apply &&
+          (profile_drain_window
+               ? local_panel.profileWorkPending()
+               : (output_owner.lifecycle().mode() == output::SupervisorMode::Automatic &&
+                  local_panel.profilePausePending())));
 #endif
     if (wifi_provisioning_ready)
       local_shelly.tick(loop_started_us / 1000U, wifi_provisioning.readiness(), allow_shelly_probe);
@@ -709,7 +714,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
     // queued profile request. Never bypass the transaction's fresh OFF,
     // station, lifecycle, identity or safety checks.
     if (production_neutral_apply)
-      local_panel.serviceProfileOwner(!profile_drain_window || local_shelly.drained());
+      local_panel.serviceProfileOwner(local_shelly.drained(), !profile_drain_window);
 #endif
     if (production_neutral_apply)
       (void)ipo_activation.serviceStoredBootRestore(

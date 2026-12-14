@@ -69,10 +69,14 @@ public:
   bool profileWorkPending() const noexcept {
     return owner_proof_.profileWorkPending();
   }
-  void serviceProfileOwner(bool transport_drained = true) noexcept {
+  bool profilePausePending() const noexcept {
+    return owner_proof_.profilePausePending();
+  }
+  void serviceProfileOwner(bool transport_drained = true, bool pause_only_drain = false) noexcept {
     if (profile_api_)
       (void)owner_proof_.serviceProfile(
-          [&](const IpoAdminRequest& r) { return profile_api_->handle(r); }, transport_drained);
+          [&](const IpoAdminRequest& r) { return profile_api_->handle(r); }, transport_drained,
+          pause_only_drain);
   }
   bool begin() noexcept;
   ServerStartResult start() noexcept;
