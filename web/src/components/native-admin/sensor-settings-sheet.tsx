@@ -85,12 +85,6 @@ function SensorSettingsForm({
               onCheckedChange={setEnabled}
             />
           </AppStyled>
-          {device.driver === "i2c.scd41" && (
-            <AppStyled as="p" layout="textXsTextMutedForeground">
-              Temperature and humidity assignments are draft only. Current API
-              does not expose these onboard readings.
-            </AppStyled>
-          )}
           {channels.map((channel) => {
             const edit = edits[channel.channel]
             const old =

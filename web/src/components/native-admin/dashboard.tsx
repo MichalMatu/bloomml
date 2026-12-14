@@ -1,6 +1,7 @@
 import { Activity, Clock, ShieldCheck } from "lucide-react"
 import { NativeClimateTargets } from "./climate-targets"
 import type { DraftControl } from "@/domain/ipo-control-draft"
+import type { Process } from "@/domain/ipo-profile"
 import { useEffect, useState } from "react"
 import type { ReactNode } from "react"
 import { readNativeRelease, releaseSection } from "@/domain/native-release"
@@ -30,9 +31,13 @@ function DashboardOverview({
   connected,
   control,
   updateControl,
+  processes,
+  changeProcess,
 }: {
   control: DraftControl
   updateControl: (patch: Partial<DraftControl>) => void
+  processes: readonly Process[]
+  changeProcess: (id: string, patch: Partial<Process>) => void
   sections: StatusSection[]
   meters: StatusSection[]
   localHttp: boolean
@@ -54,6 +59,8 @@ function DashboardOverview({
         values={values}
         control={control}
         updateControl={updateControl}
+        processes={processes}
+        changeProcess={changeProcess}
       />
       <AppStyled layout="gridGap3MdGridCols2">
         <Card size="sm">
@@ -208,9 +215,13 @@ export function NativeDashboard({
   localHttp,
   control,
   updateControl,
+  processes,
+  changeProcess,
 }: {
   control: DraftControl
   updateControl: (patch: Partial<DraftControl>) => void
+  processes: readonly Process[]
+  changeProcess: (id: string, patch: Partial<Process>) => void
   sections: StatusSection[]
   currentMeters: StatusSection[]
   connected: boolean
@@ -231,6 +242,8 @@ export function NativeDashboard({
         connected={connected}
         control={control}
         updateControl={updateControl}
+        processes={processes}
+        changeProcess={changeProcess}
       />
     </AppPage>
   )

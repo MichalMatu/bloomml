@@ -2,6 +2,8 @@ import { Pencil } from "lucide-react"
 import { navigateNativeAdmin } from "@/lib/routing"
 import { AppStack, AppStyled } from "@/components/app-chrome"
 import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
+import type { Process } from "@/domain/ipo-profile"
 import {
   Card,
   CardAction,
@@ -71,6 +73,7 @@ function ClimateTargetCard({
   scope,
   reading,
   active,
+  goal,
   day,
   night,
   ...editor
@@ -79,6 +82,7 @@ function ClimateTargetCard({
   scope: Scope
   reading?: string
   active?: string
+  goal?: { enabled: boolean; change: (enabled: boolean) => void }
   day: string
   night: string
 }) {
@@ -102,6 +106,16 @@ function ClimateTargetCard({
               Active · {active}
             </AppStyled>
           )}
+          {goal && (
+            <AppStyled layout="flexItemsCenterJustifyBetween">
+              <span>Enable target · draft</span>
+              <Switch
+                aria-label={"Enable " + label + " target"}
+                checked={goal.enabled}
+                onCheckedChange={goal.change}
+              />
+            </AppStyled>
+          )}
           <AppStyled layout="flexItemsCenterJustifyBetween">
             <span>Day · {day}</span>
             <span>Night · {night}</span>
@@ -114,8 +128,23 @@ function ClimateTargetCard({
 
 export function NativeClimateTargets({
   values,
+  processes,
+  changeProcess,
   ...editor
-}: Props & { values: ReturnType<typeof dashboardSummary> }) {
+}: Props & {
+  values: ReturnType<typeof dashboardSummary>
+  processes: readonly Process[]
+  changeProcess: (id: string, patch: Partial<Process>) => void
+}) {
+  const goal = (kind: "temperature" | "humidity") => {
+    const matches = processes.filter((p) => p.kind === kind)
+    if (matches.length !== 1) return undefined
+    const process = matches[0]
+    return {
+      enabled: process.enabled,
+      change: (enabled: boolean) => changeProcess(process.id, { enabled }),
+    }
+  }
   const { control } = editor
   const day = targetSummary(control, "day")
   const night = targetSummary(control, "night")
@@ -144,6 +173,7 @@ export function NativeClimateTargets({
           scope="temperature"
           reading={values.temperature}
           active={values.activeTemperature}
+          goal={goal("temperature")}
           day={day.temperature}
           night={night.temperature}
         />
@@ -151,6 +181,7 @@ export function NativeClimateTargets({
           {...editor}
           label={control.humidity_mode === "RH" ? "Humidity" : "VPD"}
           scope="humidity"
+          goal={goal("humidity")}
           reading={
             control.humidity_mode === "RH" ? values.humidity : values.vpd
           }

@@ -134,6 +134,8 @@ function NativeAdminPanel({
           localHttp={localHttp}
           control={editor.profile.control}
           updateControl={editor.updateControl}
+          processes={editor.profile.processes}
+          changeProcess={editor.changeProcess}
         />
       </div>
       {!localHttp && (
