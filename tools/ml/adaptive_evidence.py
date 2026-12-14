@@ -125,6 +125,103 @@ def triage_inventory(root: Path, inventory: dict):
     }
 
 
+def triage_sd_export(path: Path) -> dict:
+    """Inspect an exported SD NDJSON stream, never admit command projections as labels."""
+    counts = Counter()
+    sessions = set()
+    active = False
+    last_uptime = -1
+
+    def uint(value, maximum):
+        return type(value) is int and 0 <= value <= maximum
+
+    def numeric(value, low, high):
+        return type(value) in (int, float) and math.isfinite(value) and low <= value <= high
+
+    with path.open("rb") as stream:
+        while line := stream.readline(4097):
+            if len(line) > 4096 or not line.endswith(b"\n"):
+                raise ValueError("Oversized or incomplete SD record")
+            try:
+                row = json.loads(line)
+            except ValueError:
+                counts["parse_failure"] += 1
+                continue
+            if not isinstance(row, dict):
+                counts["parse_failure"] += 1
+                continue
+            if row.get("t") == "session":
+                sid, fw = row.get("sid"), row.get("fw")
+                active = (
+                    row.get("schema") == "growbox-log-v3"
+                    and row.get("backend") == "sd"
+                    and row.get("out_v") == 2
+                    and isinstance(sid, str)
+                    and len(sid) == 8
+                    and all(c in "0123456789abcdef" for c in sid.lower())
+                    and isinstance(fw, str)
+                    and len(fw) == 40
+                    and all(c in "0123456789abcdef" for c in fw.lower())
+                    and sid.lower() not in sessions
+                )
+                if active:
+                    sessions.add(sid.lower())
+                else:
+                    counts["invalid_or_duplicate_header"] += 1
+                last_uptime = -1
+                continue
+            if row.get("t") != "s":
+                continue
+            counts["samples"] += 1
+            u = row.get("u")
+            if not active or row.get("v") != 3 or not uint(u, 2**64 - 1) or u <= last_uptime:
+                counts["unbound_or_nonmonotonic_sample"] += 1
+                continue
+            last_uptime = u
+            counts["bound_samples"] += 1
+            cl, cg = row.get("cl"), row.get("cg")
+            if not isinstance(cl, list) or len(cl) != 6:
+                counts["missing_cycle"] += 1
+                continue
+            if cl[0] == 1 and numeric(cl[1], -20, 70):
+                counts["fresh:temperature"] += 1
+            if not isinstance(cg, list) or len(cg) != 8 or not uint(cg[0], 127):
+                counts["missing_or_invalid_joint_input"] += 1
+                continue
+            counts["joint_input_samples"] += 1
+            for index, name, low, high in (
+                (1, "humidity", 0, 100),
+                (2, "co2", 250, 5000),
+                (3, "outside_temperature", -20, 70),
+                (4, "outside_humidity", 0, 100),
+            ):
+                if cg[0] & (1 << (index - 1)) and numeric(cg[index], low, high):
+                    counts["fresh:" + name] += 1
+            if cg[0] & 48 == 48:
+                counts["conflicting_humidity_targets"] += 1
+            mask, commands = row.get("ek"), row.get("c")
+            if uint(mask, 63) and isinstance(commands, list) and len(commands) == 10:
+                for index, value in enumerate(commands[4:]):
+                    if mask & (1 << index) and numeric(value, 0, 1):
+                        counts["known_command_projections"] += 1
+            out = row.get("out")
+            if isinstance(out, dict) and out.get("v") == 2:
+                endpoints = out.get("ep")
+                if isinstance(endpoints, list) and len(endpoints) <= 7:
+                    counts["independent_observation_flags"] += sum(
+                        isinstance(ep, list) and len(ep) == 32 and ep[31] == 1 for ep in endpoints
+                    )
+    return {
+        "sessions": len(sessions),
+        "counts": dict(counts),
+        "admitted_calibration_bundles": 0,
+        "reason": (
+            "SD evidence alone lacks verified sensor and endpoint provenance, "
+            "synchronized effective-action or power labels and calibration context."
+        ),
+    }
+
+
 def full_scenario():
     base = ClimateScenario()
     caps = ClimateActuatorCapabilities()
