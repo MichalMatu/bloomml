@@ -65,7 +65,7 @@ For normal observation, connecting the monitor must not intentionally reset the 
 
 - `make monitor` sets `ESP_IDF_MONITOR_NO_RESET=1`;
 - the recommended VS Code ESP-IDF extension setting is `idf.monitorNoReset: true`;
-- `make flash-monitor` flashes as requested but does not request an additional monitor-start reset;
+- `make flash-monitor` is disabled; use the qualified-image installation workflow and a separate no-reset monitor;
 - `make monitor-reset` is the explicit connect-and-reset mode;
 - inside an already open ESP-IDF Monitor, `Ctrl+R` is the explicit target reset action.
 

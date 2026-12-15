@@ -89,16 +89,8 @@ run_stage clang_tidy bash "$ROOT/scripts/run_clang_tidy_host.sh"
     GROWBOX_STAGE28_THERMAL_TEST_SEQUENCE_ENABLED=0 \
     run_stage idf_crowpanel bash "$ROOT/scripts/stage27c_crowpanel.sh" build
 
-  # Qualify the actual standalone product, not only the historical lab images.
-  run_stage native_admin_build pnpm --dir web build:native-admin
-  ASSET_ROOT="$(mktemp -d "$ROOT/build/native-admin-gate.XXXXXX")"
-  run_stage native_admin_package "$PY" -m tools.native_admin_assets web/dist-native-admin \
-    "$ASSET_ROOT/assets" --cpp "$ASSET_ROOT/NativeAdminAssets.cpp" --verify-source
-  BLOOMML_LOCAL_HTTP=1 BLOOMML_NATIVE_ADMIN_ASSET_CPP="$ASSET_ROOT/NativeAdminAssets.cpp" \
-    STAGE27C_BUILD_DIR="build/idf-gate-production-http" \
-    GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED=0 \
-    run_stage idf_production_http bash "$ROOT/scripts/stage27c_crowpanel.sh" build
-  run_stage production_console_boundary "$PY" -c 'import json; from pathlib import Path; b=Path("build/idf-gate-production-http"); files=[x["file"] for x in json.loads((b/"compile_commands.json").read_text())]; assert any(p.endswith("/EspLocalHttpPanel.cpp") for p in files); assert any(p.endswith("/ClimateV6RealInputRuntime.cpp") for p in files); assert not any("/src/climate/runtime/console/" in p for p in files); assert (b/"growbox_ml_controller.bin").is_file(); print("PRODUCTION_HTTP_NO_CONSOLE_COMPILE_PASS", len(files), "translation units")'
+  # Same fail-closed product build as make build.
+  run_stage idf_production_http bash "$ROOT/scripts/build_product.sh"
 trap - EXIT
 "$PY" "$ROOT/scripts/quality_report.py" finish "$REPORT_DIR" 0
 echo "quality gate (pre-push): OK"

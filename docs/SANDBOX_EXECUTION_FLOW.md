@@ -200,9 +200,8 @@ Use Local Agent only when the task needs actual Mac/USB/serial/hardware state.
 
 The following require Local Agent or another real hardware worker:
 
-- `make flash`
+- qualified-image firmware installation (generic flash targets are disabled)
 - `make monitor`
-- `make flash-monitor`
 - `make test-board`
 - exhaustive board validity/audit jobs
 - any test requiring `GROWBOX_BOARD_PORT`

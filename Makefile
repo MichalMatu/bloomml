@@ -45,13 +45,13 @@ endif
 help: ## Lista komend make (domyślny cel)
 	@printf '\nBloomML — make targets\n\n'
 	@printf '  Firmware (wymaga ESP-IDF — scripts/source_idf.sh):\n'
-	@printf '    make build          — kompilacja domyślnego profilu N16R8\n'
-	@printf '    make flash          — build + wgranie na płytkę\n'
-	@printf '    make flash-monitor  — build + flash + monitor bez dodatkowego resetu\n'
+	@printf '    make build          — produkcja CrowPanel HTTP + panel, bez konsoli\n'
+	@printf '    make flash          — wyłączone; wymagany zweryfikowany obraz i procedura instalacji\n'
+	@printf '    make flash-monitor  — wyłączone; instalacja i monitor osobno\n'
 	@printf '    make monitor        — monitor serial bez resetu przy podłączeniu\n'
 	@printf '    make monitor-reset  — monitor serial z jawnym resetem przy podłączeniu\n'
 	@printf '                         W otwartym monitorze Ctrl+R = jawny restart płytki\n'
-	@printf '    PORT=/dev/cu.X make flash   — wybór portu USB\n\n'
+	@printf '    make build-legacy — wyłącznie historyczny build bez instalacji\n\n'
 	@printf '  Panel i serial:\n'
 	@printf '    make panel          — serwer panelu http://127.0.0.1:8765\n'
 	@printf '    make ports          — lista portów USB (do Połącz w panelu)\n\n'
@@ -78,7 +78,7 @@ help: ## Lista komend make (domyślny cel)
 	@printf '  Inne profile firmware:\n'
 	@printf '    make build-n8       — build bez PSRAM (DevKitC N8)\n'
 	@printf '    make build-n32r16v  — moduł N32R16V (32 MB flash + PSRAM)\n'
-	@printf '    make build-crowpanel — CrowPanel N8R8 real-input + e-ink production build\n'
+	@printf '    make build-crowpanel — alias produkcyjnego make build\n'
 	@printf '    make idf-gate-build — szybki build gate CI (N8)\n\n'
 	@printf '  Sprzątanie:\n'
 	@printf '    make clean-idf      — usuń tylko build/idf\n'
@@ -250,7 +250,11 @@ ports: ensure-venv
 	$(PY) -m serial.tools.list_ports
 
 build: ensure-idf
-	$(RUN_IDF) -B $(IDF_BUILD_DIR) $(IDF_BUILD_ARGS) build
+	bash scripts/build_product.sh
+
+.PHONY: build-legacy
+build-legacy: ensure-idf
+	$(RUN_IDF) -B $(IDF_BUILD_DIR) $(IDF_BUILD_ARGS) -D GROWBOX_APP_MODE=legacy build
 
 build-n8: ensure-idf
 	$(RUN_IDF) -B $(N8_BUILD_DIR) \
@@ -262,17 +266,16 @@ build-n32r16v: ensure-idf
 		-D "SDKCONFIG_DEFAULTS=config/idf/sdkconfig.defaults.n32r16v" \
 		-D GROWBOX_BOARD_PROFILE=esp32s3-devkitc1-n32r16v build
 
-build-crowpanel: ensure-idf
-	GROWBOX_EINK_DISPLAY_ENABLED=1 STAGE27C_BUILD_DIR=$(CROWPANEL_BUILD_DIR) \
-		bash scripts/stage27c_crowpanel.sh build
+build-crowpanel: build
 
-rebuild: clean-idf build
+rebuild: build
 
 clean-idf:
 	rm -rf $(IDF_BUILD_DIR)
 
-flash: build
-	$(RUN_IDF) -B $(IDF_BUILD_DIR) $(IDF_PORT_ARGS) flash
+flash:
+	@echo 'Use the existing explicit qualified-image installation workflow; generic flash is disabled.' >&2
+	@exit 2
 
 monitor: ensure-idf
 	ESP_IDF_MONITOR_NO_RESET=1 $(RUN_IDF) -B $(IDF_BUILD_DIR) $(IDF_PORT_ARGS) monitor
@@ -280,8 +283,7 @@ monitor: ensure-idf
 monitor-reset: ensure-idf
 	$(RUN_IDF) -B $(IDF_BUILD_DIR) $(IDF_PORT_ARGS) monitor
 
-flash-monitor: build
-	ESP_IDF_MONITOR_NO_RESET=1 $(RUN_IDF) -B $(IDF_BUILD_DIR) $(IDF_PORT_ARGS) flash monitor
+flash-monitor: flash
 
 menuconfig: ensure-idf
 	$(RUN_IDF) -B $(IDF_BUILD_DIR) menuconfig

@@ -195,7 +195,7 @@ Verification:
 - Local Agent `20260920-clay-phase3-polarity-goldens-v1`: production-polarity hashes and unchanged black-pixel counts captured;
 - Local Agent `20260920-clay-phase3-crowpanel-build-v4` on exact source `76447b963bb1e3f4d9290bfb26380ac30a0a41ab`: canonical `stage27c_crowpanel.sh` real-input/N8R8/e-ink build PASS, including `CrowPanelDisplayService.cpp` and `ClimateV6RealInputRuntime.cpp`; image binary `0xcc970`, smallest app partition `0x400000`, 80% free; `idf.py size` total image size 837885 bytes; clean tree and `git diff --check` PASS.
 
-`make build-crowpanel` is the canonical production display build gate. Generic `make build` is not sufficient for Clay/display integration because its default app mode does not compile the CrowPanel real-input path.
+`make build` and its alias `make build-crowpanel` are the canonical production HTTP/display build gate.
 
 This remains software/build evidence only. No new physical CrowPanel qualification is claimed by Phase 3.
 

@@ -153,7 +153,7 @@ second poll at the same timestamp. No new measurement buffer or task.
 
 Board/runtime defaults live under `config/` and are resolved by CMake. Production C++ consumes generated typed `RuntimeBuildConfig.h`; do not add duplicate fallback tables in source files.
 
-The canonical production CrowPanel display build is `make build-crowpanel`, which delegates to `scripts/stage27c_crowpanel.sh` and composes the N8R8, Stage27 NimBLE and Stage27C overlays. Generic `make build` is not the production display compile gate.
+The canonical production build is `make build` (alias `make build-crowpanel`). The shared `scripts/build_product.sh` generates verified native admin assets, invokes the existing CrowPanel HTTP launcher and checks that no service-console sources are compiled. Publication uses the same entrypoint. Historical firmware is build-only pending retirement; generic flash is disabled.
 
 ## Clay/display-port placement
 

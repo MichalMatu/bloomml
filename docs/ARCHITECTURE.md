@@ -168,7 +168,7 @@ Phase 4 narrowed partial refreshes to the mapped dirty SSD1680 RAM window while 
 
 Native button input remains a semantic observer-side input path. Phase 6 adds only a read-only four-page chooser: temporary menu selection is owned by `DisplayMenuState`, while committed page ownership remains `DisplayNavigation` / `DisplayRuntimeController`. No menu path owns control policy, outputs, persistence, RF transport or safety state.
 
-Production display changes must be verified with `make build-crowpanel`, which composes the CrowPanel N8R8, Stage27 NimBLE, Stage27C, `climate-v6-real-inputs` and e-ink configuration. Generic `make build` is not evidence that the production CrowPanel display path compiles.
+Production display changes must be verified with `make build` (alias `make build-crowpanel`), which composes the CrowPanel N8R8 real-input HTTP profile, e-ink and verified native admin assets without the service console. The publication gate uses the same build-only entrypoint.
 
 ## Configuration source of truth
 
