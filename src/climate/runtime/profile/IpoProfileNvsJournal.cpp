@@ -113,15 +113,6 @@ IpoJournalReadResult IpoProfileNvsJournal::load() noexcept {
   return result;
 }
 
-IpoJournalStatus IpoProfileNvsJournal::commit(const DurableIpoProfile& candidate,
-                                              std::uint32_t expected_generation) noexcept {
-  if (validateDurableIpoProfile(candidate) != IpoProfileCodecStatus::Ok) {
-    return IpoJournalStatus::InvalidCandidate;
-  }
-
-  return commitRecord(candidate, expected_generation);
-}
-
 IpoJournalStatus
 IpoProfileNvsJournal::commitNeutralDraft(const NeutralClimateProfile& draft,
                                          std::uint32_t expected_generation) noexcept {

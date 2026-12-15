@@ -319,18 +319,32 @@ int main(int argc, char** argv) {
   testResourceBudget(fixture);
   testNeutralCompilation(fixture);
   testShellyProfileBindings(fixture);
-  const auto decoded = decode(fixture);
-  assert(decoded.admitted && decoded.status == profile::IpoJsonStatus::Ok);
+  profile::NeutralCompilation compiled{};
+  const auto decoded =
+      profile::decodeIpoDeviceProfileJson(fixture.data(), fixture.size(), 1U, &compiled);
+  assert(decoded.admitted && decoded.status == profile::IpoJsonStatus::Ok && compiled.valid());
   assert(decoded.profile.graph.actuator_count == 3U);
   assert(decoded.profile.graph.signal_count == 6U);
   assert(!decoded.profile.schedule.day.co2_enabled);
   assert(!decoded.profile.schedule.night.co2_enabled);
   assert(!ipo::assessCrowPanelReference(decoded.profile.graph).apply_authorized);
   profile::EncodedIpoProfile wire{};
-  assert(profile::encodeIpoProfile(decoded.profile, wire) == profile::IpoProfileCodecStatus::Ok);
-  profile::DurableIpoProfile roundtrip{};
+  assert(profile::encodeIpoProfile(decoded.profile, wire) ==
+         profile::IpoProfileCodecStatus::InvalidGraph);
+  profile::DurableIpoProfile record{}, roundtrip{};
+  assert(profile::makeNeutralDraftRecord(compiled.profile, 1U, record));
+  assert(profile::encodeIpoProfile(record, wire) == profile::IpoProfileCodecStatus::Ok);
+  assert(wire.bytes[4] == 3U);
   assert(profile::decodeIpoProfile(wire.bytes.data(), wire.size, roundtrip) ==
          profile::IpoProfileCodecStatus::Ok);
+  profile::NeutralClimateProfile restored{};
+  assert(profile::restoreNeutralDraft(roundtrip, restored));
+  assert(profile::sameNeutralInventory(restored.inventory, compiled.profile.inventory));
+  assert(restored.temperature_enabled == compiled.profile.temperature_enabled &&
+         restored.humidity_enabled == compiled.profile.humidity_enabled);
+  profile::EncodedIpoProfile again{};
+  assert(profile::encodeIpoProfile(roundtrip, again) == profile::IpoProfileCodecStatus::Ok);
+  assert(wire.size == again.size && wire.bytes == again.bytes);
 
   auto root = parse(fixture);
   auto* targets = member(member(root.get(), "control"), "targets");

@@ -153,18 +153,34 @@ esp_err_t nvs_commit(nvs_handle_t handle) {
 namespace {
 namespace profile = growbox::app::climate_io::runtime::profile;
 namespace runtime = growbox::app::climate_io::runtime;
+profile::NeutralClimateProfile draftForGeneration(std::uint32_t generation) {
+  profile::NeutralClimateProfile draft{};
+  draft.source_generation = generation - 1U;
+  draft.temperature_enabled = true;
+  draft.schedule.day.temperature_c += static_cast<float>(generation);
+  return draft;
+}
 profile::DurableIpoProfile candidate(std::uint32_t generation) {
-  profile::DurableIpoProfile c{};
-  c.graph = growbox::ipo::makeCrowPanelMintReferenceGraph();
-  c.schedule = runtime::makeMintRuntimeScheduleProfile();
-  c.schedule.day.temperature_c += static_cast<float>(generation);
-  c.generation = generation;
-  assert(profile::validateDurableIpoProfile(c) == profile::IpoProfileCodecStatus::Ok);
-  return c;
+  profile::DurableIpoProfile record{};
+  assert(profile::makeNeutralDraftRecord(draftForGeneration(generation), generation, record));
+  return record;
 }
 void seededGeneration1(profile::IpoProfileNvsJournal& journal) {
-  assert(journal.commit(candidate(1), 0U) == profile::IpoJournalStatus::Ok);
+  assert(journal.commitNeutralDraft(draftForGeneration(1), 0U) == profile::IpoJournalStatus::Ok);
   assert(journal.load().profile.generation == 1U);
+}
+
+// Valid checksum but unsupported historical version; no codec for old layout.
+void seedUnsupportedVersion() {
+  profile::EncodedIpoProfile encoded{};
+  assert(profile::encodeIpoProfile(candidate(1), encoded) == profile::IpoProfileCodecStatus::Ok);
+  encoded.bytes[4] = 2U;
+  const auto crc = profile::profileCrc32(encoded.bytes.data(), encoded.size - 4U);
+  for (unsigned i = 0; i < 4U; ++i)
+    encoded.bytes[encoded.size - 4U + i] = static_cast<std::uint8_t>(crc >> (8U * i));
+  persistent["gb_ipoprof"]["slot_a"] =
+      Bytes(encoded.bytes.begin(), encoded.bytes.begin() + encoded.size);
+  persistent["gb_ipoprof"]["active"] = Bytes{0U};
 }
 
 void testStoreRebootAndIsolatedRollback() {
@@ -194,7 +210,8 @@ void testTwoPhaseBeforeFlipKeepsPrevious() {
   profile::IpoProfileNvsJournal journal;
   seededGeneration1(journal);
   failCommit(2U, false); // second nvs_commit: selector not persisted
-  assert(journal.commit(candidate(2), 1U) == profile::IpoJournalStatus::WriteFailed);
+  assert(journal.commitNeutralDraft(draftForGeneration(2), 1U) ==
+         profile::IpoJournalStatus::WriteFailed);
   reboot();
   const auto truth = journal.load();
   assert(truth.status == profile::IpoJournalStatus::Ok);
@@ -206,7 +223,8 @@ void testAfterFlipRequiresRollback() {
   profile::IpoProfileNvsJournal journal;
   seededGeneration1(journal);
   failCommit(2U, true); // selector persisted; writer sees failure
-  assert(journal.commit(candidate(2), 1U) == profile::IpoJournalStatus::WriteFailed);
+  assert(journal.commitNeutralDraft(draftForGeneration(2), 1U) ==
+         profile::IpoJournalStatus::WriteFailed);
   reboot();
   assert(journal.load().profile.generation == 2U);
   assert(journal.rollbackTo(2U, 1U) == profile::IpoJournalStatus::Ok);
@@ -219,13 +237,15 @@ void testInterruptedFirstEverWrite() {
   reset();
   profile::IpoProfileNvsJournal journal;
   failCommit(1U, false);
-  assert(journal.commit(candidate(1), 0U) == profile::IpoJournalStatus::WriteFailed);
+  assert(journal.commitNeutralDraft(draftForGeneration(1), 0U) ==
+         profile::IpoJournalStatus::WriteFailed);
   reboot();
   assert(journal.load().status == profile::IpoJournalStatus::NotFound);
 
   reset();
   failCommit(1U, true); // orphaned data with no selector: fail-closed
-  assert(journal.commit(candidate(1), 0U) == profile::IpoJournalStatus::WriteFailed);
+  assert(journal.commitNeutralDraft(draftForGeneration(1), 0U) ==
+         profile::IpoJournalStatus::WriteFailed);
   reboot();
   assert(journal.load().status == profile::IpoJournalStatus::Corrupt);
 }
@@ -233,13 +253,14 @@ void testCorruptSelectionBackupAndBothSlots() {
   reset();
   profile::IpoProfileNvsJournal journal;
   seededGeneration1(journal);
-  assert(journal.commit(candidate(2), 1U) == profile::IpoJournalStatus::Ok);
+  assert(journal.commitNeutralDraft(draftForGeneration(2), 1U) == profile::IpoJournalStatus::Ok);
   corrupt("gb_ipoprof", "slot_b");
   reboot();
   const auto backup = journal.load();
   assert(backup.status == profile::IpoJournalStatus::RecoveredFromBackup);
   assert(backup.selected_backup && backup.stored && backup.profile.generation == 1U);
-  assert(journal.commit(candidate(3), 2U) == profile::IpoJournalStatus::Corrupt);
+  assert(journal.commitNeutralDraft(draftForGeneration(3), 2U) ==
+         profile::IpoJournalStatus::Corrupt);
   corrupt("gb_ipoprof", "slot_a");
   assert(journal.load().status == profile::IpoJournalStatus::Corrupt);
 }
@@ -250,7 +271,7 @@ void testNeutralDraftUsesExistingJournal() {
   persistent["gb_outstate"]["keep"] = Bytes{42U, 77U};
   profile::IpoProfileNvsJournal journal;
   seededGeneration1(journal);
-  const auto legacy = journal.load();
+  const auto previous = journal.load();
   profile::NeutralClimateProfile draft{};
   draft.source_generation = 1U;
   draft.temperature_enabled = true;
@@ -258,8 +279,6 @@ void testNeutralDraftUsesExistingJournal() {
   profile::DurableIpoProfile record{};
   assert(profile::makeNeutralDraftRecord(draft, 2U, record));
   const auto count = commit_counter;
-  // The execution-candidate API must never accept a stored-only draft.
-  assert(journal.commit(record, 1U) == Status::InvalidCandidate);
   assert(journal.commitNeutralDraft(draft, 0U) == Status::GenerationConflict);
   assert(commit_counter == count);
   assert(journal.commitNeutralDraft(draft, 1U) == Status::Ok);
@@ -284,7 +303,7 @@ void testNeutralDraftUsesExistingJournal() {
   assert(journal.load().stored_record_fingerprint == stored.stored_record_fingerprint);
   failCommit(0U, false);
   // Previous slot can be overwritten by the unsuccessful new successor.
-  // Test rollback across versions in a fresh fixture with exactly one successor.
+  // Test current-format compensation with exactly one successor.
   reset();
   persistent["gb_outstate"]["keep"] = Bytes{42U, 77U};
   seededGeneration1(journal);
@@ -292,8 +311,8 @@ void testNeutralDraftUsesExistingJournal() {
   assert(journal.rollbackTo(2U, 1U) == Status::Ok);
   reboot();
   stored = journal.load();
-  assert(stored.status == Status::Ok && stored.profile.kind == Kind::LegacyExecution);
-  assert(stored.stored_record_fingerprint == legacy.stored_record_fingerprint);
+  assert(stored.status == Status::Ok && stored.profile.kind == Kind::NeutralDraft);
+  assert(stored.stored_record_fingerprint == previous.stored_record_fingerprint);
   assert(persistent.at("gb_outstate").at("keep") == (Bytes{42U, 77U}));
   reset();
   draft.source_generation = 0U;
@@ -302,11 +321,23 @@ void testNeutralDraftUsesExistingJournal() {
   assert(journal.load().status == Status::NotFound);
 }
 
+void testRejectUnsupportedVersion() {
+  reset();
+  seedUnsupportedVersion();
+  profile::IpoProfileNvsJournal journal;
+  const auto original = persistent;
+  assert(journal.load().status == profile::IpoJournalStatus::Corrupt);
+  assert(journal.commitNeutralDraft(draftForGeneration(1), 0U) ==
+         profile::IpoJournalStatus::Corrupt);
+  assert(persistent == original && commit_counter == 0U);
+}
+
 void testConflictAndRollbackGuards() {
   reset();
   profile::IpoProfileNvsJournal journal;
   seededGeneration1(journal);
-  assert(journal.commit(candidate(2), 0U) == profile::IpoJournalStatus::GenerationConflict);
+  assert(journal.commitNeutralDraft(draftForGeneration(2), 0U) ==
+         profile::IpoJournalStatus::GenerationConflict);
   assert(journal.rollbackTo(1U, 1U) == profile::IpoJournalStatus::GenerationConflict);
   assert(journal.rollbackTo(7U, 0U) == profile::IpoJournalStatus::GenerationConflict);
   assert(journal.load().profile.generation == 1U);
@@ -633,5 +664,6 @@ int main(int argc, char** argv) {
   testCorruptSelectionBackupAndBothSlots();
   testNeutralDraftUsesExistingJournal();
   testConflictAndRollbackGuards();
+  testRejectUnsupportedVersion();
   return 0;
 }

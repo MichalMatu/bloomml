@@ -57,25 +57,18 @@ inline void run() {
   assert(selected.age_ms == 10U && selected.stale_sources == 1U);
   assert(readings.select(ipo::SignalRole::InsideHumidity, 30000U).status ==
          ipo::SignalSelectionStatus::MissingRole);
-  // Legacy exact Mint wire remains unchanged, including diagnostic-only CO2.
+  // Current graph compilation retains diagnostic-only CO2.
   profile::DurableIpoProfile legacy{};
   legacy.graph = ipo::makeCrowPanelMintReferenceGraph();
   legacy.schedule.day.co2_enabled = true;
   legacy.schedule.day.co2_ppm = 900.0F;
   legacy.generation = 17U;
-  profile::EncodedIpoProfile wire{}, reencoded{};
-  assert(profile::encodeIpoProfile(legacy, wire) == profile::IpoProfileCodecStatus::Ok);
-  profile::DurableIpoProfile decoded{};
-  assert(profile::decodeIpoProfile(wire.bytes.data(), wire.size, decoded) ==
-         profile::IpoProfileCodecStatus::Ok);
-  const auto migrated = profile::compileLegacyClimateProfile(decoded);
+  const auto migrated = profile::compileLegacyClimateProfile(legacy);
   assert(migrated.valid() && migrated.profile.source_generation == 17U);
   assert(migrated.profile.temperature_enabled && migrated.profile.humidity_enabled);
   assert(migrated.profile.schedule.day.co2_enabled && !migrated.profile.schedule.night.co2_enabled);
-  assert(profile::encodeIpoProfile(decoded, reencoded) == profile::IpoProfileCodecStatus::Ok);
-  assert(reencoded.size == wire.size && reencoded.bytes == wire.bytes);
-  assert(ipo::assessCrowPanelReference(decoded.graph).matches_compiled_board);
-  assert(!ipo::assessCrowPanelReference(decoded.graph).apply_authorized);
+  assert(ipo::assessCrowPanelReference(legacy.graph).matches_compiled_board);
+  assert(!ipo::assessCrowPanelReference(legacy.graph).apply_authorized);
   auto bad = legacy;
   --bad.graph.link_count; // missing scheduled light edge
   assert(profile::compileLegacyClimateProfile(bad).status == Status::AmbiguousRoute);

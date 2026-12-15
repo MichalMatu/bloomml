@@ -39,6 +39,10 @@ IpoJournalReadResult IpoProfileNvsJournal::load() noexcept {
     result.status = IpoJournalStatus::NotFound;
     return result;
   }
+  if (fake.record.kind != IpoStoredProfileKind::NeutralDraft) {
+    result.status = IpoJournalStatus::Corrupt;
+    return result;
+  }
   result.status = IpoJournalStatus::Ok;
   result.stored = true;
   result.profile = fake.record;
@@ -49,21 +53,6 @@ IpoJournalReadResult IpoProfileNvsJournal::load() noexcept {
     result.stored_record_fingerprint ^= 1U;
   result.stored_fingerprint_valid = true;
   return result;
-}
-
-IpoJournalStatus IpoProfileNvsJournal::commit(const DurableIpoProfile& candidate,
-                                              std::uint32_t expected_generation) noexcept {
-  ++fake.commits;
-  if (validateDurableIpoProfile(candidate) != IpoProfileCodecStatus::Ok)
-    return IpoJournalStatus::InvalidCandidate;
-  const std::uint32_t current = fake.has_record ? fake.record.generation : 0U;
-  if (current != expected_generation || candidate.generation != current + 1U)
-    return IpoJournalStatus::GenerationConflict;
-  fake.backup = fake.record;
-  fake.has_backup = fake.has_record;
-  fake.record = candidate;
-  fake.has_record = true;
-  return fake.fail_after_switch ? IpoJournalStatus::WriteFailed : IpoJournalStatus::Ok;
 }
 
 IpoJournalStatus

@@ -34,15 +34,8 @@ class IpoProfileNvsJournal final {
 public:
   IpoJournalReadResult load() noexcept;
 
-  // Never a physical apply: stores an admitted, explicitly validated
-  // candidate in the other slot, verifies it and only then flips selector.
-  // Expected generation prevents stale overwrites. No output state mutation.
-  IpoJournalStatus commit(const DurableIpoProfile& candidate,
-                          std::uint32_t expected_generation) noexcept;
-
-  // Stored-only typed draft, using the SAME journal, generation and slots.
-  // No production transport calls this method; native writes and downgrade
-  // compatibility require H3 qualification before use on hardware.
+  // Current typed configuration only. Verify inactive slot before selector flip.
+  // Expected generation prevents stale writes. No physical apply.
   IpoJournalStatus commitNeutralDraft(const NeutralClimateProfile& draft,
                                       std::uint32_t expected_generation) noexcept;
 

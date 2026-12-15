@@ -88,7 +88,7 @@ void testDisabledDeviceAdmissionMatchesJsonBoundary() {
          profile::IpoProfileCodecStatus::UnsupportedBoard);
   profile::EncodedIpoProfile encoded{};
   assert(profile::encodeIpoProfile(snapshot, encoded) ==
-         profile::IpoProfileCodecStatus::UnsupportedBoard);
+         profile::IpoProfileCodecStatus::InvalidGraph);
   assert(encoded.size == 0U);
 
   graph.devices[graph.device_count - 1U] = {99U, ipo::Driver::Xiaomi, 99U, false};
@@ -399,7 +399,7 @@ void testScheduleBoundariesAndOwner() {
   assert(owner.generation() == 0U);
 }
 
-void testCo2ScheduleAndRejectV1Wire() {
+void testCo2ScheduleAndRejectOldWire() {
   auto schedule = runtime::makeMintRuntimeScheduleProfile();
   const auto original_hash = runtime::runtimeScheduleFingerprint(schedule);
   schedule.day.co2_enabled = true;
@@ -414,9 +414,11 @@ void testCo2ScheduleAndRejectV1Wire() {
   assert(!selected.capabilities.co2_doser);
   assert(runtime::projectRuntimeSchedule(22U, schedule, selected));
   assert(selected.targets.co2_enabled && selected.targets.co2_ppm == 600.0F);
+  profile::NeutralClimateProfile draft{};
+  draft.inventory = ipo::makeCrowPanelMintReferenceGraph();
+  draft.schedule = schedule;
   profile::DurableIpoProfile source{};
-  source.graph = ipo::makeCrowPanelMintReferenceGraph();
-  source.schedule = schedule;
+  assert(profile::makeNeutralDraftRecord(draft, 1U, source));
   profile::EncodedIpoProfile blob{};
   assert(profile::encodeIpoProfile(source, blob) == profile::IpoProfileCodecStatus::Ok);
   profile::DurableIpoProfile decoded{};
@@ -424,20 +426,16 @@ void testCo2ScheduleAndRejectV1Wire() {
          profile::IpoProfileCodecStatus::Ok);
   assert(decoded.schedule.day.co2_enabled && decoded.schedule.day.co2_ppm == 900.0F);
   assert(decoded.schedule.night.co2_enabled && decoded.schedule.night.co2_ppm == 600.0F);
-  // Construct the previous layout by removing exactly the added 10 bytes
-  // and restoring the original version and CRC, independently of the decoder.
-  constexpr std::size_t co2_offset = 4 + 2 + 4 + 5 + 2 + 1 + 1 + 1 + 8 + 24;
-  assert(blob.bytes[co2_offset] == 1U);
-  auto legacy = blob;
-  for (std::size_t i = co2_offset; i + 10 < blob.size; ++i)
-    legacy.bytes[i] = blob.bytes[i + 10];
-  legacy.size -= 10;
-  legacy.bytes[4] = 1U;
-  const auto crc = profile::profileCrc32(legacy.bytes.data(), legacy.size - 4U);
-  for (unsigned i = 0; i < 4; ++i)
-    legacy.bytes[legacy.size - 4U + i] = static_cast<std::uint8_t>(crc >> (8U * i));
-  assert(profile::decodeIpoProfile(legacy.bytes.data(), legacy.size, decoded) ==
-         profile::IpoProfileCodecStatus::UnsupportedVersion);
+  // Any unsupported version is rejected even with a valid CRC.
+  for (const auto version : {1U, 2U}) {
+    auto legacy = blob;
+    legacy.bytes[4] = static_cast<std::uint8_t>(version);
+    const auto crc = profile::profileCrc32(legacy.bytes.data(), legacy.size - 4U);
+    for (unsigned i = 0; i < 4; ++i)
+      legacy.bytes[legacy.size - 4U + i] = static_cast<std::uint8_t>(crc >> (8U * i));
+    assert(profile::decodeIpoProfile(legacy.bytes.data(), legacy.size, decoded) ==
+           profile::IpoProfileCodecStatus::UnsupportedVersion);
+  }
   source.schedule.day.co2_ppm = 1800.0F;
   assert(profile::encodeIpoProfile(source, blob) ==
          profile::IpoProfileCodecStatus::InvalidSchedule);
@@ -447,11 +445,12 @@ void testCo2ScheduleAndRejectV1Wire() {
 }
 
 void testFullTypedWireRoundtripAndCorruption() {
+  profile::NeutralClimateProfile draft{};
+  draft.inventory = ipo::makeCrowPanelMintReferenceGraph();
+  draft.schedule = runtime::makeMintRuntimeScheduleProfile();
   profile::DurableIpoProfile p{};
-  p.graph = ipo::makeCrowPanelMintReferenceGraph();
-  p.schedule = runtime::makeMintRuntimeScheduleProfile();
-  p.generation = 7U;
-  assert(profile::validateDurableIpoProfile(p) == profile::IpoProfileCodecStatus::Ok);
+  assert(profile::makeNeutralDraftRecord(draft, 7U, p));
+  assert(profile::validateIpoStoredRecord(p) == profile::IpoProfileCodecStatus::Ok);
 
   profile::EncodedIpoProfile blob{};
   assert(profile::encodeIpoProfile(p, blob) == profile::IpoProfileCodecStatus::Ok);
@@ -461,7 +460,7 @@ void testFullTypedWireRoundtripAndCorruption() {
          profile::IpoProfileCodecStatus::Ok);
   assert(decoded.generation == 7U);
   assert(decoded.graph.device_count == 7U);
-  assert(decoded.graph.link_count == 5U);
+  assert(decoded.graph.link_count == 0U && decoded.graph.process_count == 0U);
   assert(decoded.schedule.day.temperature_c == 24.5F);
   assert(decoded.schedule.night.relative_humidity_pct == 65.0F);
 
@@ -585,7 +584,7 @@ void testStoredProfileIsNotActiveProfileEvidence() {
 int main() {
   bloomml::neutral_tests::run();
   testMvpOutputPlans();
-  testCo2ScheduleAndRejectV1Wire();
+  testCo2ScheduleAndRejectOldWire();
   testReferenceHardwareAdmission();
   testDisabledDeviceAdmissionMatchesJsonBoundary();
   testCo2BindingCannotBeDeleted();

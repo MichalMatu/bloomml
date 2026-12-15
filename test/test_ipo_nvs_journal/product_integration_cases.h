@@ -193,7 +193,7 @@ void testLocalConfigurationApi(const std::string& full) {
   using Result = profile::IpoActivationResult;
   reset();
   profile::IpoProfileNvsJournal journal;
-  seededGeneration1(journal);
+  seedUnsupportedVersion();
   runtime::RuntimeScheduleProfileOwner ram;
   auto stored = journal.load();
   admin::LocalRequestWindow live{100U, 17U};

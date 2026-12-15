@@ -17,7 +17,6 @@ namespace growbox::app::climate_io::runtime::profile {
 // This codec is for the fully validated graph + day/night schedule, not v4/v5/v6
 // inference tensors. Firmware admission is required before any persisted apply.
 constexpr std::uint32_t kProfileMagic = 0x324F5049U; // IPO2 little endian
-constexpr std::uint16_t kProfileWireVersion = 2U;    // unchanged legacy execution record
 constexpr std::uint16_t kNeutralDraftWireVersion = 3U;
 constexpr std::size_t kMaximumProfileWireBytes = 1536U;
 static_assert(sizeof(float) == 4U, "IpoProfileWire requires IEEE-754 32-bit float");
@@ -178,10 +177,8 @@ inline IpoProfileCodecStatus validateDurableIpoProfile(const DurableIpoProfile& 
 
 // Storage validity is distinct from execution admission. V3 stores only
 // the existing neutral inventory and independent targets, never process links
-// or activation authority. V2 execution records remain temporarily for host fixtures.
+// or activation authority. Older storage formats are not supported.
 inline IpoProfileCodecStatus validateIpoStoredRecord(const DurableIpoProfile& snapshot) noexcept {
-  if (snapshot.kind == IpoStoredProfileKind::LegacyExecution)
-    return validateDurableIpoProfile(snapshot);
   if (snapshot.kind != IpoStoredProfileKind::NeutralDraft || snapshot.generation == 0U ||
       snapshot.graph.process_count != 0U || snapshot.graph.link_count != 0U)
     return IpoProfileCodecStatus::InvalidGraph;
@@ -241,8 +238,7 @@ inline IpoProfileCodecStatus encodeIpoProfile(const DurableIpoProfile& snapshot,
   const auto& p = snapshot.schedule;
   ProfileWriter w(encoded);
   w.u32(kProfileMagic);
-  const bool neutral = snapshot.kind == IpoStoredProfileKind::NeutralDraft;
-  w.u16(neutral ? kNeutralDraftWireVersion : kProfileWireVersion);
+  w.u16(kNeutralDraftWireVersion);
   w.u32(snapshot.generation);
   w.u8(g.device_count);
   w.u8(g.signal_count);
@@ -265,10 +261,8 @@ inline IpoProfileCodecStatus encodeIpoProfile(const DurableIpoProfile& snapshot,
   }
   w.u8(static_cast<std::uint8_t>(p.exhaust_fan_available ? 1U : 0U));
   w.u8(static_cast<std::uint8_t>(p.humidifier_available ? 1U : 0U));
-  if (neutral) {
-    w.u8(snapshot.neutral_temperature_enabled ? 1U : 0U);
-    w.u8(snapshot.neutral_humidity_enabled ? 1U : 0U);
-  }
+  w.u8(snapshot.neutral_temperature_enabled ? 1U : 0U);
+  w.u8(snapshot.neutral_humidity_enabled ? 1U : 0U);
   for (std::size_t i = 0; i < g.device_count; ++i) {
     const auto& d = g.devices[i];
     w.u16(d.id);
@@ -292,18 +286,6 @@ inline IpoProfileCodecStatus encodeIpoProfile(const DurableIpoProfile& snapshot,
     w.u8(a.safe_off ? 1U : 0U);
     w.u32(a.min_on_ms);
     w.u32(a.min_off_ms);
-  }
-  for (std::size_t i = 0; i < g.process_count; ++i) {
-    const auto& p1 = g.processes[i];
-    w.u16(p1.id);
-    w.u8(static_cast<std::uint8_t>(p1.kind));
-    w.u8(p1.enabled ? 1U : 0U);
-  }
-  for (std::size_t i = 0; i < g.link_count; ++i) {
-    const auto& l = g.links[i];
-    w.u16(l.process_id);
-    w.u16(l.actuator_id);
-    w.u8(static_cast<std::uint8_t>(l.effect));
   }
   if (!w.valid() || w.position() + sizeof(std::uint32_t) > kMaximumProfileWireBytes) {
     encoded = {};
@@ -331,12 +313,10 @@ inline IpoProfileCodecStatus decodeIpoProfile(const std::uint8_t* data, std::siz
   if (r.u32() != kProfileMagic)
     return IpoProfileCodecStatus::InvalidMagic;
   const auto wire_version = r.u16();
-  if (wire_version != kProfileWireVersion && wire_version != kNeutralDraftWireVersion)
+  if (wire_version != kNeutralDraftWireVersion)
     return IpoProfileCodecStatus::UnsupportedVersion;
   DurableIpoProfile incoming{};
-  const bool neutral = wire_version == kNeutralDraftWireVersion;
-  if (neutral)
-    incoming.kind = IpoStoredProfileKind::NeutralDraft;
+  incoming.kind = IpoStoredProfileKind::NeutralDraft;
   incoming.generation = r.u32();
   auto& g = incoming.graph;
   g.device_count = r.u8();
@@ -346,8 +326,8 @@ inline IpoProfileCodecStatus decodeIpoProfile(const std::uint8_t* data, std::siz
   g.link_count = r.u8();
   if (g.device_count > ::growbox::ipo::kMaxDevices ||
       g.signal_count > ::growbox::ipo::kMaxSignalSources ||
-      g.actuator_count > ::growbox::ipo::kMaxActuators ||
-      g.process_count > ::growbox::ipo::kMaxProcesses || g.link_count > ::growbox::ipo::kMaxLinks)
+      g.actuator_count > ::growbox::ipo::kMaxActuators || g.process_count != 0U ||
+      g.link_count != 0U)
     return IpoProfileCodecStatus::InvalidLength;
   auto& p = incoming.schedule;
   p.version = r.u16();
@@ -374,14 +354,12 @@ inline IpoProfileCodecStatus decodeIpoProfile(const std::uint8_t* data, std::siz
     return IpoProfileCodecStatus::InvalidSchedule;
   p.exhaust_fan_available = exhaust_available == 1U;
   p.humidifier_available = humidifier_available == 1U;
-  if (neutral) {
-    const auto temperature = r.u8();
-    const auto humidity = r.u8();
-    if (temperature > 1U || humidity > 1U)
-      return IpoProfileCodecStatus::InvalidSchedule;
-    incoming.neutral_temperature_enabled = temperature == 1U;
-    incoming.neutral_humidity_enabled = humidity == 1U;
-  }
+  const auto temperature = r.u8();
+  const auto humidity = r.u8();
+  if (temperature > 1U || humidity > 1U)
+    return IpoProfileCodecStatus::InvalidSchedule;
+  incoming.neutral_temperature_enabled = temperature == 1U;
+  incoming.neutral_humidity_enabled = humidity == 1U;
   for (std::size_t i = 0; i < g.device_count; ++i) {
     auto& d = g.devices[i];
     d.id = r.u16();
@@ -411,21 +389,6 @@ inline IpoProfileCodecStatus decodeIpoProfile(const std::uint8_t* data, std::siz
     a.safe_off = safe == 1U;
     a.min_on_ms = r.u32();
     a.min_off_ms = r.u32();
-  }
-  for (std::size_t i = 0; i < g.process_count; ++i) {
-    auto& process = g.processes[i];
-    process.id = r.u16();
-    process.kind = static_cast<::growbox::ipo::ProcessKind>(r.u8());
-    const auto enabled = r.u8();
-    if (enabled > 1U)
-      return IpoProfileCodecStatus::InvalidGraph;
-    process.enabled = enabled == 1U;
-  }
-  for (std::size_t i = 0; i < g.link_count; ++i) {
-    auto& link = g.links[i];
-    link.process_id = r.u16();
-    link.actuator_id = r.u16();
-    link.effect = static_cast<::growbox::ipo::Effect>(r.u8());
   }
   if (!r.valid() || r.remaining() != 0U)
     return IpoProfileCodecStatus::InvalidLength;
