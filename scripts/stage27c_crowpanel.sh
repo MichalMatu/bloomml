@@ -4,19 +4,22 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+COMMAND="${1:-build}"
+case "$COMMAND" in
+  configure|build) ;;
+  *)
+    echo "Usage: $0 {configure|build}; hardware operations are not supported here" >&2
+    exit 2
+    ;;
+esac
+
 # shellcheck disable=SC1091
 source "$ROOT/scripts/source_idf.sh"
 
-COMMAND="${1:-build}"
 BUILD_DIR="${STAGE27C_BUILD_DIR:-build/idf-stage27c-crowpanel}"
 SDKCONFIG_PATH="${STAGE27C_SDKCONFIG:-${BUILD_DIR}/sdkconfig}"
 RUNTIME_PROFILE="${GROWBOX_RUNTIME_PROFILE:-stage27c-crowpanel}"
 FIRMWARE_GIT_SHA="${GROWBOX_FIRMWARE_GIT_SHA:-$(git rev-parse HEAD)}"
-
-STAGE27C_PYTHON="${STAGE27C_PYTHON:-$ROOT/.venv/bin/python}"
-if [[ ! -x "$STAGE27C_PYTHON" ]]; then
-  STAGE27C_PYTHON="$(command -v python3)"
-fi
 
 SDKCONFIG_DEFAULTS="config/idf/sdkconfig.defaults;config/idf/sdkconfig.defaults.n8r8;config/idf/sdkconfig.defaults.stage27;config/idf/sdkconfig.defaults.stage27c"
 if [[ "${GROWBOX_RF433_LOOPBACK_ENABLED:-0}" == "1" ]]; then
@@ -25,23 +28,8 @@ fi
 
 # Local panel build using runtime-configured outputs and the existing supervisor.
 if [[ "${BLOOMML_LOCAL_HTTP:-0}" == "1" ]]; then
-  if [[ "$COMMAND" != "build" && "$COMMAND" != "configure" ]]; then
-    if [[ "$COMMAND" != "flash" ||
-          "${BLOOMML_LOCAL_HTTP_HARDWARE_ACCEPTANCE:-0}" != "1" ||
-          "${PORT:-}" != "/dev/cu.usbserial-110" ]]; then
-      echo "Local HTTP flash requires explicit isolated acceptance and port /dev/cu.usbserial-110" >&2
-      exit 2
-    fi
-    if [[ ! "${BLOOMML_LOCAL_HTTP_IMAGE_SHA256:-}" =~ ^[0-9a-f]{64}$ ||
-          "$FIRMWARE_GIT_SHA" != "$(git rev-parse HEAD)" ||
-          -n "$(git status --porcelain)" ]]; then
-      echo "Local HTTP flash requires a clean source revision and qualified image SHA256" >&2
-      exit 2
-    fi
-  fi
   if [[ "${BLOOMML_LOCAL_RF_MAINTENANCE:-0}" == "1" ]]; then
-    if [[ ( "$COMMAND" != "build" && "$COMMAND" != "configure" ) ||
-          "${BLOOMML_LAB_RF_SERVICE:-0}" != "1" ||
+    if [[ "${BLOOMML_LAB_RF_SERVICE:-0}" != "1" ||
           "${GROWBOX_RF433_LOOPBACK_ENABLED:-0}" != "1" ]]; then
       echo "Local RF maintenance requires explicit service profile; ordinary flash remains prohibited" >&2
       exit 2
@@ -81,10 +69,6 @@ if [[ "${BLOOMML_LOCAL_HTTP:-0}" == "1" ]]; then
 fi
 
 if [[ "${BLOOMML_LAB_SHELLY_READONLY:-0}" == "1" ]]; then
-  if [[ "$COMMAND" != "build" && "$COMMAND" != "configure" ]]; then
-    echo "Shelly read-only integration is not approved for hardware installation" >&2
-    exit 2
-  fi
   SDKCONFIG_DEFAULTS+=";config/idf/sdkconfig.defaults.shelly_readonly"
 fi
 
@@ -108,34 +92,6 @@ append_env_override() {
 for name in   GROWBOX_BLE_TP357_MAC   GROWBOX_BLE_XIAOMI_MAC   GROWBOX_STAGE27_SD_ENABLED   GROWBOX_STAGE27_FLASH_FALLBACK_ENABLED   GROWBOX_SD_CMD0_PRECONDITION   GROWBOX_RF433_LOOPBACK_ENABLED   GROWBOX_RF433_REMOTE_CAPTURE_ENABLED   GROWBOX_RF433_TX_GPIO   GROWBOX_RF433_RX_GPIO   GROWBOX_EINK_DISPLAY_ENABLED   GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED   GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED   GROWBOX_STAGE28_THERMAL_TEST_SEQUENCE_ENABLED   GROWBOX_STAGE28E_BREADCRUMB_RESTART_SELFTEST; do
   append_env_override "$name"
 done
-
-resolved_port=""
-resolve_crowpanel_port() {
-  if [[ -n "${PORT:-}" ]]; then
-    resolved_port="$PORT"
-  else
-    resolved_port="$($STAGE27C_PYTHON -c 'from tools.stage27c_soak import detect_ch340_port; print(detect_ch340_port())')"
-  fi
-  if [[ -z "$resolved_port" ]]; then
-    echo "Unable to resolve CrowPanel serial port" >&2
-    exit 2
-  fi
-  echo "CrowPanel serial port: $resolved_port" >&2
-}
-
-verify_esp32s3_port() {
-  local probe
-  if ! probe="$(esptool.py --port "$resolved_port" chip_id 2>&1)"; then
-    echo "$probe" >&2
-    echo "Unable to identify chip on $resolved_port; refusing to flash" >&2
-    exit 2
-  fi
-  echo "$probe" >&2
-  if ! grep -q "ESP32-S3" <<<"$probe"; then
-    echo "Port $resolved_port is not ESP32-S3; refusing to flash" >&2
-    exit 2
-  fi
-}
 
 verify_local_http_memory_policy() {
   if [[ "${BLOOMML_LOCAL_HTTP:-0}" != "1" ]]; then
@@ -162,44 +118,5 @@ case "$COMMAND" in
   build)
     idf.py "${idf_args[@]}" build
     verify_local_http_memory_policy
-    ;;
-  flash)
-    resolve_crowpanel_port
-    if [[ "${BLOOMML_LOCAL_HTTP:-0}" == "1" ]]; then
-      test -c "$resolved_port"
-      if lsof "$resolved_port" /dev/tty.usbserial-110; then
-        echo "Authorized serial device is busy" >&2
-        exit 2
-      fi
-      verify_local_http_memory_policy
-      idf.py "${idf_args[@]}" build
-      verify_local_http_memory_policy
-      actual_sha="$("$STAGE27C_PYTHON" -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$BUILD_DIR/growbox_ml_controller.bin")"
-      if [[ "$actual_sha" != "$BLOOMML_LOCAL_HTTP_IMAGE_SHA256" ]]; then
-        echo "Qualified local HTTP image changed; refusing to flash" >&2
-        exit 2
-      fi
-      verify_esp32s3_port
-      idf.py "${idf_args[@]}" -p "$resolved_port" flash
-    else
-      verify_esp32s3_port
-      idf.py "${idf_args[@]}" -p "$resolved_port" build flash
-    fi
-    ;;
-  monitor)
-    resolve_crowpanel_port
-    idf.py -B "$BUILD_DIR" -p "$resolved_port" monitor
-    ;;
-  flash-monitor)
-    resolve_crowpanel_port
-    verify_esp32s3_port
-    idf.py "${idf_args[@]}" -p "$resolved_port" build flash monitor
-    ;;
-  clean)
-    rm -rf "$BUILD_DIR"
-    ;;
-  *)
-    echo "Usage: $0 {configure|build|flash|monitor|flash-monitor|clean}" >&2
-    exit 2
     ;;
 esac

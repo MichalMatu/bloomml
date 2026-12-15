@@ -30,8 +30,6 @@ def lab(tmp_path):
         "BLOOMML_LOCAL_RF_MAINTENANCE": "1",
         "BLOOMML_LAB_RF_SERVICE": "1",
         "GROWBOX_RF433_LOOPBACK_ENABLED": "1",
-        "BLOOMML_LOCAL_HTTP_HARDWARE_ACCEPTANCE": "1",
-        "BLOOMML_LOCAL_HTTP_IMAGE_SHA256": "b" * 64,
         "PORT": "/dev/cu.usbserial-110",
         "STAGE27C_BUILD_DIR": "build/isolated",
     }
@@ -41,23 +39,11 @@ def lab(tmp_path):
 @pytest.mark.parametrize(
     "command,override,expected",
     [
-        ("flash", {}, "ordinary flash remains prohibited"),
-        ("flash", {"PORT": "/dev/invalid"}, "requires explicit isolated acceptance"),
-        (
-            "flash",
-            {"PORT": "/dev/cu.usbserial-130"},
-            "requires explicit isolated acceptance",
-        ),
-        (
-            "flash",
-            {"BLOOMML_LOCAL_HTTP_HARDWARE_ACCEPTANCE": "0"},
-            "requires explicit isolated acceptance",
-        ),
-        (
-            "flash",
-            {"BLOOMML_LOCAL_HTTP_IMAGE_SHA256": "invalid"},
-            "requires a clean source revision",
-        ),
+        ("flash", {}, "hardware operations are not supported"),
+        ("flash", {"BLOOMML_LOCAL_HTTP": "0"}, "hardware operations are not supported"),
+        ("flash-monitor", {}, "hardware operations are not supported"),
+        ("monitor", {}, "hardware operations are not supported"),
+        ("clean", {}, "hardware operations are not supported"),
         (
             "configure",
             {"GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED": "1"},
@@ -68,7 +54,7 @@ def lab(tmp_path):
             {"GROWBOX_EINK_DISPLAY_ENABLED": "0"},
             "RF maintenance display approval requires e-ink",
         ),
-        ("rf-lab-install", {}, "requires explicit isolated acceptance"),
+        ("rf-lab-install", {}, "hardware operations are not supported"),
         ("rf-lab-install", {"BLOOMML_LOCAL_HTTP": "0"}, "Usage:"),
     ],
 )
