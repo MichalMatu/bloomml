@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react"
 import { useIpoDraft } from "@/hooks/use-ipo-draft"
+import { useProfileApply } from "@/hooks/use-profile-apply"
 import {
   removeDraftDevice,
   disableOrphanLightSchedule,
@@ -24,13 +25,8 @@ import {
 import type { InputSettings } from "@/domain/ipo-input-settings"
 import { addBoardInput, assignBoardInput } from "@/domain/native-ble-sensors"
 import type { BoardInput } from "@/domain/native-ble-sensors"
-import {
-  assignSensor,
-  bleDriver,
-  sensorLocator,
-  sensorName,
-} from "@/domain/native-ble-sensors"
-import type { BleSensor, SensorRole } from "@/domain/native-ble-sensors"
+import { assignSensor } from "@/domain/native-ble-sensors"
+import type { RuntimeBleInput, SensorRole } from "@/domain/native-ble-sensors"
 import { EFFECT_ROLE, PROCESS_CATALOG } from "@/domain/ipo-catalog"
 import type {
   DriverId,
@@ -58,17 +54,36 @@ import type {
 } from "@/domain/ipo-profile"
 import { assessCrowPanelProfile } from "@/domain/ipo-board-readiness"
 
-export function useIpoEditor(showResearchLinks: boolean) {
+export function useIpoEditor(showResearchLinks: boolean, showOutputs = false) {
   const {
     profile,
-    setProfile,
+    setProfile: setLocalProfile,
     reset: resetDraft,
     configurationGeneration,
-    dirty,
     configurationProblem,
     configurationSaved,
     reloadConfiguration,
   } = useIpoDraft(!showResearchLinks)
+  const operation = useProfileApply({
+    showOutputs,
+    configurationGeneration,
+    configurationSaved,
+    reloadConfiguration,
+  })
+  function setProfile(
+    update: IpoProfileV2 | ((previous: IpoProfileV2) => IpoProfileV2)
+  ): Promise<boolean> {
+    if (showResearchLinks) {
+      setLocalProfile(update)
+      return Promise.resolve(true)
+    }
+    if (operation.busy || configurationGeneration === null)
+      return Promise.resolve(false)
+    const candidate = typeof update === "function" ? update(profile) : update
+    if (JSON.stringify(candidate) === JSON.stringify(profile))
+      return Promise.resolve(true)
+    return operation.run("applyAndSave", candidate)
+  }
   const [newDriver, setNewDriver] = useState<DriverId>("rf433.binary_socket")
   const [newOutputRole, setNewOutputRole] = useState<OutputRole>("exhaust_fan")
   const [newProcessKind, setNewProcessKind] =
@@ -119,13 +134,13 @@ export function useIpoEditor(showResearchLinks: boolean) {
     setMessage(null)
   }
   function changeProcess(id: string, patch: Partial<Process>) {
-    setProfile((previous) => ({
+    setMessage(null)
+    return setProfile((previous) => ({
       ...previous,
       processes: previous.processes.map((p) =>
         p.id === id ? { ...p, ...patch } : p
       ),
     }))
-    setMessage(null)
   }
   function addDevice(driver: DriverId = newDriver) {
     if (!canAddDevice) return
@@ -150,11 +165,11 @@ export function useIpoEditor(showResearchLinks: boolean) {
     )
   }
   function removeDevice(id: string) {
-    setProfile((previous) => {
+    setMessage(null)
+    return setProfile((previous) => {
       const next = removeDraftDevice(previous, id)
       return showResearchLinks ? next : disableOrphanLightSchedule(next)
     })
-    setMessage("Device and related links removed from the draft.")
   }
   function updateSource(role: SignalRole, priority: number, selected: string) {
     setProfile((previous) =>
@@ -198,10 +213,10 @@ export function useIpoEditor(showResearchLinks: boolean) {
     }))
     setMessage("Output added to the draft. Select its role and minimum times.")
   }
-  function saveOutputSettings(
+  async function saveOutputSettings(
     id: string | null,
     settings: OutputSettings
-  ): string | null {
+  ): Promise<string | null> {
     const result = (
       showResearchLinks ? saveDraftOutput : saveNativeDraftOutput
     )(profile, id, settings)
@@ -223,9 +238,10 @@ export function useIpoEditor(showResearchLinks: boolean) {
           return "Check the device name and address."
       }
     }
-    setProfile(result.profile)
     setMessage(null)
-    return null
+    return (await setProfile(result.profile))
+      ? null
+      : "Save not confirmed. Check controller status."
   }
   function removeActuator(id: string) {
     setProfile((previous) => {
@@ -292,16 +308,19 @@ export function useIpoEditor(showResearchLinks: boolean) {
     setMessage(null)
   }
   function resetProfile() {
-    resetDraft()
-    setImportErrors([])
-    setMessage("Draft reset.")
+    if (showResearchLinks) {
+      resetDraft()
+      setImportErrors([])
+      setMessage("Draft reset.")
+    }
+    // Native reset is not a casual draft action; use individual removals.
   }
   function updateControl(patch: Partial<IpoProfileV2["control"]>) {
-    setProfile((previous) => ({
+    setMessage(null)
+    return setProfile((previous) => ({
       ...previous,
       control: { ...previous.control, ...patch },
     }))
-    setMessage(null)
   }
   function updateTarget(
     period: "day" | "night",
@@ -323,11 +342,12 @@ export function useIpoEditor(showResearchLinks: boolean) {
       setMessage("Import rejected. Choose a current configuration file.")
       return
     }
-    setProfile(imported.profile)
     setImportErrors([])
-    setMessage(
-      "Configuration loaded into the draft. Select Save to send it to the controller."
-    )
+    if (!(await setProfile(imported.profile))) {
+      setImportErrors(["Import not confirmed by controller."])
+      return
+    }
+    setMessage(showResearchLinks ? "Configuration imported." : null)
   }
   function downloadDraft() {
     if (!valid) {
@@ -349,46 +369,51 @@ export function useIpoEditor(showResearchLinks: boolean) {
   }
 
   function addOnboardSensor(input: BoardInput) {
-    setProfile((previous) => addBoardInput(previous, input))
     setMessage(null)
+    return setProfile((previous) => {
+      const next = addBoardInput(previous, input)
+      const device = next.devices.find((d) => d.locator === input.locator)
+      return device ? assignBoardInput(next, device.id, true) : next
+    })
   }
   function changeBoardAssignment(id: string, enabled: boolean) {
-    setProfile((previous) => assignBoardInput(previous, id, enabled))
     setMessage(null)
+    return setProfile((previous) => assignBoardInput(previous, id, enabled))
   }
-  function addBleSensor(sensor: BleSensor) {
-    const locator = sensorLocator(sensor)
-    setProfile((previous) => {
-      if (
-        previous.devices.length >= MAX_IPO_DEVICES ||
-        previous.devices.some(
-          (d) => d.locator.toLowerCase() === locator.toLowerCase()
-        )
-      )
-        return previous
-      const id = nextProfileId(
-        "device_",
-        previous.devices.map((d) => d.id)
-      )
-      return {
-        ...previous,
-        devices: [
-          ...previous.devices,
-          {
-            ...createIpoDevice(id, bleDriver(sensor)),
-            locator,
-            label: sensorName(sensor),
-          },
-        ],
-      }
-    })
-    setMessage(null)
+  function addBleSensor(
+    sensor: RuntimeBleInput,
+    role: "inside" | "outside" | "none" = "inside"
+  ) {
+    if (
+      profile.devices.length >= MAX_IPO_DEVICES ||
+      profile.devices.some((d) => d.driver === sensor.driver)
+    ) {
+      return Promise.resolve(false)
+    }
+    const id = nextProfileId(
+      "device_",
+      profile.devices.map((d) => d.id)
+    )
+    const next = {
+      ...profile,
+      devices: [
+        ...profile.devices,
+        {
+          ...createIpoDevice(id, sensor.driver),
+          locator: sensor.locator,
+          label: sensor.label,
+        },
+      ],
+    }
+    const candidate = assignSensor(next, id, role, 3)
+    if (!candidate) return Promise.resolve(false)
+    return setProfile(candidate)
   }
 
-  function saveSensorSettings(
+  async function saveSensorSettings(
     id: string,
     settings: InputSettings
-  ): string | null {
+  ): Promise<string | null> {
     const result = applyInputSettings(profile, id, settings)
     if (!result.ok) {
       return result.reason === "capacity"
@@ -397,9 +422,10 @@ export function useIpoEditor(showResearchLinks: boolean) {
           ? "Enter a valid name."
           : "Invalid sensor settings."
     }
-    setProfile(result.profile)
     setMessage(null)
-    return null
+    return (await setProfile(result.profile))
+      ? null
+      : "Save not confirmed. Check controller status."
   }
 
   function changeSensorAssignment(
@@ -412,14 +438,14 @@ export function useIpoEditor(showResearchLinks: boolean) {
       setMessage("Assignment unavailable: all source slots are occupied.")
       return
     }
-    setProfile(next)
     setMessage(null)
+    return setProfile(next)
   }
 
   return {
     profile,
     configurationGeneration,
-    dirty,
+    operation,
     configurationProblem,
     configurationSaved,
     reloadConfiguration,

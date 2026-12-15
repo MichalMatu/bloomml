@@ -173,7 +173,12 @@ export function decodeSavedConfiguration(
       driver,
       locator: address,
       enabled: flag(),
-      label: DRIVER_CATALOG[driver].label,
+      label:
+        driver === "rf433.binary_socket"
+          ? "RF433 " + address.replace("socket:", "Socket ")
+          : driver === "shelly.switch_meter"
+            ? "Shelly " + address.slice("shelly:".length)
+            : DRIVER_CATALOG[driver].label,
     })
   }
   const priorities = new Map<string, number>()

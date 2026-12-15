@@ -7,7 +7,7 @@ BloomML is a standalone ESP32-S3 controller. The user configures only available 
 ## Operator experience
 
 - Dashboard / Targets: measurements, enabled goals, day/night schedule and actual status.
-- Input / Output: Add/Edit/Delete/Save, sensor roles, equipment functions, normal OFF/AUTO/ON for Shelly and RF433, truthful observations and available meters. ESP owns persistent configuration; browser forms are temporary.
+- Input / Output: Add/Edit/Delete with direct verified persistence, sensor roles, equipment functions, normal OFF/AUTO/ON for Shelly and RF433, truthful observations and available meters. ESP owns persistent configuration; only open form fields are temporary. No separate global Save.
 - Processing: observer only — ML decisions and rationale, Rule comparison/fallback, actual state and learning progress.
 - Datalogger: full retained SD history, live view and export; measurements, targets, ML/Rule, Safety, commands, observed effects and learning/performance. Reuse existing SD logger.
 - Network: local HTTP, AP/STA/AP+STA, Wi-Fi password/network access as trust boundary. No application login, owner proof, operator session or desktop/USB dependency in normal use. No public exposure; other LAN clients have access. Preserve independent physical Safety and reliable validation/recovery.

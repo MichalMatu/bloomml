@@ -1,8 +1,7 @@
 import { useState } from "react"
 import { Pencil } from "lucide-react"
-import { AppFormField, AppStack, AppStyled } from "@/components/app-chrome"
+import { AppStack, AppStyled } from "@/components/app-chrome"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import {
   Sheet,
@@ -27,7 +26,7 @@ import { SensorSelect } from "./sensor-select"
 export type SaveSensorSettings = (
   id: string,
   settings: InputSettings
-) => string | null
+) => Promise<string | null>
 const channelLabels: Record<string, string> = {
   temperature_c: "Temperature",
   humidity_pct: "Humidity",
@@ -53,10 +52,10 @@ function SensorSettingsForm({
   save,
   close,
 }: EditorProps) {
-  const [name, setName] = useState(device.label)
   const [enabled, setEnabled] = useState(device.enabled)
   const [edits, setEdits] = useState<Record<string, InputChannelAssignment>>({})
   const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
   const channels = describeInputChannels(profile, device.id)
   function change(channel: string, role: SignalRole | null, priority: number) {
     setEdits((previous) => ({
@@ -69,14 +68,6 @@ function SensorSettingsForm({
     <>
       <SheetBody>
         <AppStack>
-          <AppFormField label="Name" htmlFor={device.id + "-name"}>
-            <Input
-              id={device.id + "-name"}
-              maxLength={80}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </AppFormField>
           <AppStyled layout="flexItemsCenterJustifyBetween">
             <label htmlFor={device.id + "-enabled"}>Enabled</label>
             <Switch
@@ -167,13 +158,15 @@ function SensorSettingsForm({
       </SheetBody>
       <SheetFooter>
         <Button
-          disabled={!name.trim()}
-          onClick={() => {
-            const message = save(device.id, {
-              label: name,
+          disabled={saving}
+          onClick={async () => {
+            setSaving(true)
+            const message = await save(device.id, {
+              label: device.label,
               enabled,
               assignments: Object.values(edits),
             })
+            setSaving(false)
             if (message) setError(message)
             else close()
           }}
@@ -207,7 +200,7 @@ export function SensorSettingsSheet({
         <SheetHeader>
           <SheetTitle>Edit sensor</SheetTitle>
           <SheetDescription>
-            Changes are saved to the draft only.
+            Changes are saved to the controller.
           </SheetDescription>
         </SheetHeader>
         {open && (

@@ -23,6 +23,7 @@ import {
 import {
   boardAssignment,
   observedSensor,
+  isRuntimeBleInput,
   sensorAssignment,
 } from "@/domain/native-ble-sensors"
 import type { BleSensor, SensorRole } from "@/domain/native-ble-sensors"
@@ -96,7 +97,7 @@ function SensorCardHeader({
               <AlertDialogHeader>
                 <AlertDialogTitle>Remove sensor?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Removes the sensor and its assignments from the draft.
+                  Removes the sensor and its assignments from the controller.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -158,6 +159,7 @@ export function SensorCard({
 >) {
   const current = sensorAssignment(profile, device.id)
   const observed = observedSensor(device, sensors)
+  const runtime = isRuntimeBleInput(device)
   const custom = current.role === "custom"
   return (
     <Card size="sm">
@@ -179,8 +181,9 @@ export function SensorCard({
               : observed?.battery != null
                 ? "Battery " + observed.battery + "%"
                 : "",
-          metaRight:
-            observed?.age != null
+          metaRight: runtime
+            ? "Runtime source"
+            : observed?.age != null
               ? "Last valid " + formatInputAge(observed.age)
               : "Unavailable",
         }}
@@ -310,7 +313,7 @@ export function ConfiguredInputCard({
         reading={{
           main: "—",
           secondary: "",
-          metaLeft: device.enabled ? "Draft" : "Disabled",
+          metaLeft: device.enabled ? "Enabled" : "Disabled",
           metaRight: "Live data unavailable",
         }}
       >

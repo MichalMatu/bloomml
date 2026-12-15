@@ -14,7 +14,6 @@ import {
 } from "@/components/native-admin/dashboard"
 import { LocalSocketsOverview } from "@/components/native-admin/local-sockets-overview"
 import { ProfileApply } from "@/components/native-admin/profile-apply"
-import { useProfileApply } from "@/hooks/use-profile-apply"
 
 import {
   AppDashboardShell,
@@ -52,15 +51,9 @@ function observesLocalStatus(page: DashboardPage) {
 
 export function NativeAdminPreview() {
   const page = useNativeAdminPage(true)
-  const editor = useIpoEditor(false)
+  const editor = useIpoEditor(false, page === "output")
   const configurationReady = editor.configurationGeneration !== null
-  const operation = useProfileApply({
-    profile: editor.profile,
-    dirty: editor.dirty,
-    showOutputs: page === "output",
-    configurationGeneration: editor.configurationGeneration,
-    configurationSaved: editor.configurationSaved,
-  })
+  const operation = editor.operation
   const observe = observesLocalStatus(page)
   const { theme, setTheme } = useTheme()
   const [sections, setSections] = useState<StatusSection[]>(() =>
@@ -195,6 +188,7 @@ export function NativeAdminPreview() {
           <NativeInputCards
             profile={editor.profile}
             onboard={onboard}
+            busy={operation.busy}
             add={editor.addBleSensor}
             addBoard={editor.addOnboardSensor}
             assignBoard={editor.changeBoardAssignment}
@@ -213,7 +207,6 @@ export function NativeAdminPreview() {
             controllerSections={connected ? sections : []}
             owner={
               connected &&
-              !editor.dirty &&
               operation.reply?.active.neutral_ram &&
               operation.reply.active.stored_generation ===
                 editor.configurationGeneration
@@ -249,12 +242,7 @@ export function NativeAdminPreview() {
       {configurationPage && (
         <AppPage>
           {editor.configurationGeneration !== null ? (
-            <ProfileApply
-              valid={editor.valid}
-              dirty={editor.dirty}
-              operation={operation}
-              reloadConfiguration={editor.reloadConfiguration}
-            />
+            <ProfileApply operation={operation} />
           ) : editor.configurationProblem ? (
             <>
               <p role="status">Saved configuration unavailable.</p>

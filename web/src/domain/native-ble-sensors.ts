@@ -25,6 +25,26 @@ export const sensorName = (sensor: BleSensor) =>
   "-" +
   sensor.mac.replaceAll(":", "").slice(-4)
 export const sensorLocator = (sensor: BleSensor) => "ble:" + sensor.mac
+export const RUNTIME_BLE_INPUTS = [
+  { driver: "ble.tp357", locator: "runtime:tp357", label: "TP357 BLE" },
+  { driver: "ble.xiaomi", locator: "runtime:xiaomi", label: "Xiaomi BLE" },
+] as const
+export type RuntimeBleInput = (typeof RUNTIME_BLE_INPUTS)[number]
+export function isRuntimeBleInput(device: Device) {
+  return RUNTIME_BLE_INPUTS.some(
+    (d) => d.driver === device.driver && d.locator === device.locator
+  )
+}
+export function availableRuntimeBleInputs(
+  profile: IpoProfileV2,
+  discovered: readonly BleSensor[]
+) {
+  return RUNTIME_BLE_INPUTS.filter(
+    (d) =>
+      !profile.devices.some((existing) => existing.driver === d.driver) &&
+      discovered.some((sensor) => bleDriver(sensor) === d.driver)
+  )
+}
 export function decodeBleSensors(value: unknown): BleSensor[] {
   if (!value || typeof value !== "object")
     throw new Error("Invalid discovery frame")

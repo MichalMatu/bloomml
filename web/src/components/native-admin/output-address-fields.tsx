@@ -33,19 +33,14 @@ export function ShellyAddressFields({ id, locator, change }: Props) {
   const initial = parseShellyAddress(locator)
   const [ip, setIp] = useState(initial?.ip ?? "")
   const [channel, setChannel] = useState(initial?.channel ?? "0")
-  const [legacy, setLegacy] = useState(!initial && !!locator)
   return (
     <AppStack gap="sm">
-      {legacy && (
-        <p role="status">Legacy binding: {locator}. Enter IP to replace it.</p>
-      )}
       <AppFormField label="IP address" htmlFor={id + "-ip"}>
         <Input
           id={id + "-ip"}
           value={ip}
-          placeholder="192.168.0.10"
+          placeholder="192.168.0.10 or http://192.168.0.10/"
           onChange={(e) => {
-            setLegacy(false)
             setIp(e.target.value)
             change(encodeShellyAddress(e.target.value, channel))
           }}
@@ -59,12 +54,11 @@ export function ShellyAddressFields({ id, locator, change }: Props) {
         value={channel}
         options={["0", "1", "2", "3"].map((v) => ({ value: v, label: v }))}
         change={(v) => {
-          setLegacy(false)
           setChannel(v)
           change(encodeShellyAddress(ip, v))
         }}
       />
-      {!legacy && !locator && ip && (
+      {!locator && ip && (
         <p role="status">Enter a valid private IPv4 address.</p>
       )}
     </AppStack>

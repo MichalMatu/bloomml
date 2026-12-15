@@ -16,28 +16,31 @@ import type { OnboardReadings } from "@/domain/native-onboard-readings"
 import {
   BOARD_INPUTS,
   isBoardInput,
-  isPhysicalBleInput,
+  isRuntimeBleInput,
+  availableRuntimeBleInputs,
   readBleSensors,
-  sensorLocator,
-  sensorName,
 } from "@/domain/native-ble-sensors"
 import type {
   BoardInput,
   BleSensor,
+  RuntimeBleInput,
   SensorRole,
 } from "@/domain/native-ble-sensors"
 import type { IpoProfileV2 } from "@/domain/ipo-profile"
 import { SensorSelect } from "./sensor-select"
 import { BoardCard, SensorCard, ConfiguredInputCard } from "./input-device-card"
 import { draftInputDevices } from "@/domain/ipo-input-settings"
-import { reading } from "./input-card-values"
 import type { SaveSensorSettings } from "./sensor-settings-sheet"
 
 type Props = {
   profile: IpoProfileV2
   onboard: OnboardReadings
-  add: (sensor: BleSensor) => void
-  addBoard: (input: BoardInput) => void
+  add: (
+    sensor: RuntimeBleInput,
+    role: "inside" | "outside" | "none"
+  ) => Promise<boolean>
+  addBoard: (input: BoardInput) => Promise<boolean>
+  busy: boolean
   assignBoard: (id: string, enabled: boolean) => void
   save: SaveSensorSettings
   remove: (id: string) => void
@@ -57,11 +60,14 @@ export function NativeInputCards({
   remove,
   assign,
   assignBoard,
+  busy,
 }: Props) {
   const [sensors, setSensors] = useState<BleSensor[]>([])
   const [online, setOnline] = useState(false)
   const [open, setOpen] = useState(false)
   const [chosen, setChosen] = useState("")
+  const [role, setRole] = useState<"inside" | "outside" | "none">("inside")
+  const [error, setError] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
@@ -90,13 +96,8 @@ export function NativeInputCards({
   }, [])
   const devices = draftInputDevices(profile)
   const current = online ? sensors : []
-  const available = current.filter(
-    (s) =>
-      !profile.devices.some(
-        (d) => d.locator.toLowerCase() === sensorLocator(s).toLowerCase()
-      )
-  )
-  const selected = available.find((s) => sensorLocator(s) === chosen)
+  const available = availableRuntimeBleInputs(profile, current)
+  const selected = available.find((s) => s.locator === chosen)
   const boardAvailable = BOARD_INPUTS.filter(
     (d) =>
       !profile.devices.some(
@@ -111,11 +112,15 @@ export function NativeInputCards({
           open={open}
           onOpenChange={(next) => {
             setOpen(next)
-            if (next) setChosen("")
+            if (next) {
+              setChosen("")
+              setRole("inside")
+              setError(false)
+            }
           }}
         >
           <SheetTrigger asChild>
-            <Button disabled={profile.devices.length >= 24}>
+            <Button disabled={busy || profile.devices.length >= 24}>
               <Plus /> Add sensor
             </Button>
           </SheetTrigger>
@@ -135,13 +140,8 @@ export function NativeInputCards({
                   label="Discovered sensors"
                   value={selected ? chosen : ""}
                   options={available.map((s) => ({
-                    value: sensorLocator(s),
-                    label:
-                      sensorName(s) +
-                      " · " +
-                      reading(s, "temperature", "°C") +
-                      " · " +
-                      reading(s, "humidity", "% RH"),
+                    value: s.locator,
+                    label: s.label + " (runtime source)",
                   }))}
                   change={setChosen}
                   disabled={!available.length}
@@ -164,16 +164,36 @@ export function NativeInputCards({
                   disabled={!boardAvailable.length}
                 />
                 {!boardAvailable.length && <p>All onboard sensors added.</p>}
+                {selected && (
+                  <SensorSelect
+                    label="Role"
+                    value={role}
+                    options={[
+                      { value: "inside", label: "Inside" },
+                      { value: "outside", label: "Outside" },
+                      { value: "none", label: "Unassigned" },
+                    ]}
+                    change={(value) => setRole(value as typeof role)}
+                  />
+                )}
+                {error && (
+                  <p role="alert">
+                    Save not confirmed. Check controller status.
+                  </p>
+                )}
               </AppStyled>
             </SheetBody>
             <SheetFooter>
               <Button
-                disabled={!selected && !selectedBoard}
-                onClick={() => {
-                  if (selected) add(selected)
-                  else if (selectedBoard) addBoard(selectedBoard)
-                  else return
-                  setOpen(false)
+                disabled={busy || (!selected && !selectedBoard)}
+                onClick={async () => {
+                  const ok = selected
+                    ? await add(selected, role)
+                    : selectedBoard
+                      ? await addBoard(selectedBoard)
+                      : false
+                  if (ok) setOpen(false)
+                  else setError(true)
                 }}
               >
                 Add sensor
@@ -196,7 +216,7 @@ export function NativeInputCards({
               remove={remove}
               assignBoard={assignBoard}
             />
-          ) : isPhysicalBleInput(device) ? (
+          ) : isRuntimeBleInput(device) ? (
             <SensorCard
               key={device.id}
               device={device}

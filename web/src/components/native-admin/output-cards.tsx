@@ -64,7 +64,10 @@ import { SensorSelect } from "./sensor-select"
 import { availableRfPresets } from "@/domain/native-rf-presets"
 import { RfAddressFields, ShellyAddressFields } from "./output-address-fields"
 
-type Save = (id: string | null, settings: OutputSettings) => string | null
+type Save = (
+  id: string | null,
+  settings: OutputSettings
+) => Promise<string | null>
 type Props = {
   profile: IpoProfileV2
   save: Save
@@ -93,9 +96,6 @@ function OutputForm({
   const [driver, setDriver] = useState<DriverId>(
     device?.driver ?? "rf433.binary_socket"
   )
-  const [name, setName] = useState(
-    device?.label ?? DRIVER_CATALOG[driver].label
-  )
   const [locator, setLocator] = useState(
     device?.locator ??
       (driver === "rf433.binary_socket"
@@ -111,6 +111,7 @@ function OutputForm({
     String(mapping ? mapping.min_off_ms / 1000 : outputMinSeconds(role))
   )
   const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
   const id = device?.id ?? "new-output"
   const multiple =
     device &&
@@ -139,7 +140,6 @@ function OutputForm({
                 change={(value) => {
                   const next = value as DriverId
                   setDriver(next)
-                  setName(DRIVER_CATALOG[next].label)
                   setLocator(
                     next === "shelly.switch_meter"
                       ? ""
@@ -152,14 +152,6 @@ function OutputForm({
               />
             </AppStack>
           )}
-          <AppFormField label="Name" htmlFor={id + "-label"}>
-            <Input
-              id={id + "-label"}
-              maxLength={80}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </AppFormField>
           {driver === "rf433.binary_socket" ? (
             <RfAddressFields
               key={driver}
@@ -251,27 +243,29 @@ function OutputForm({
       <SheetFooter>
         <Button
           disabled={
-            !name.trim() ||
+            saving ||
             !locator.trim() ||
             !minOn.trim() ||
             !minOff.trim() ||
             multiple
           }
-          onClick={() => {
-            const message = save(device?.id ?? null, {
+          onClick={async () => {
+            setSaving(true)
+            const message = await save(device?.id ?? null, {
               driver,
-              label: name,
+              label: DRIVER_CATALOG[driver].label,
               locator,
               enabled,
               role,
               minOn: Number(minOn),
               minOff: Number(minOff),
             })
+            setSaving(false)
             if (message) setError(message)
             else close()
           }}
         >
-          {device ? "Done" : "Add output"}
+          {device ? "Save" : "Add output"}
         </Button>
       </SheetFooter>
     </>
@@ -314,7 +308,7 @@ function OutputSheet({
         <SheetHeader>
           <SheetTitle>{device ? "Edit output" : "Add output"}</SheetTitle>
           <SheetDescription>
-            Save the configuration to apply changes.
+            Changes are saved to the controller.
           </SheetDescription>
         </SheetHeader>
         {open && (
@@ -373,7 +367,7 @@ function OutputCard({
                 <AlertDialogHeader>
                   <AlertDialogTitle>Remove output?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Save the configuration to apply removal.
+                    Remove this output from the controller.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

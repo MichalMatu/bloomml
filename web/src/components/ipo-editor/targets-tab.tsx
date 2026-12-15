@@ -34,7 +34,7 @@ import { option } from "./select-option"
 
 type TargetProps = {
   control: DraftControl
-  updateControl: (patch: Partial<DraftControl>) => void
+  updateControl: (patch: Partial<DraftControl>) => void | Promise<boolean>
   updateOptionalCo2?: (period: "day" | "night", value: string) => void
   updateTarget: (
     period: "day" | "night",
@@ -268,6 +268,8 @@ export function ProcessTargetSettings({
   const [draft, setDraft] = useState(control)
   const errors = validateIpoControl(draft)
   const changed = JSON.stringify(draft) !== JSON.stringify(control)
+  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
   return (
     <AppStack>
       <TargetFields
@@ -290,9 +292,17 @@ export function ProcessTargetSettings({
       {errors.length > 0 && (
         <p role="alert">Check target ranges and day/night times.</p>
       )}
+      {failed && (
+        <p role="alert">Save not confirmed. Check controller status.</p>
+      )}
       <Button
-        disabled={!changed || errors.length > 0}
-        onClick={() => updateControl(draft)}
+        disabled={saving || !changed || errors.length > 0}
+        onClick={async () => {
+          setSaving(true)
+          const ok = await updateControl(draft)
+          setSaving(false)
+          setFailed(ok === false)
+        }}
       >
         Save targets
       </Button>

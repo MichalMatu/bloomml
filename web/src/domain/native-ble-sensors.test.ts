@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { createDefaultIpoProfile, validateIpoProfile } from "./ipo-profile"
 import {
   assignSensor,
+  availableRuntimeBleInputs,
   decodeBleSensors,
   observedSensor,
   sensorAssignment,
@@ -19,6 +20,19 @@ const packet = {
 }
 const frame = (devices: unknown[]) => ({ schema_version: 1, devices })
 describe("BLE draft sensor cards", () => {
+  it("offers only unconfigured runtime sources without pretending to pin a discovered MAC", () => {
+    const empty = emptyNativeInputDraft(createDefaultIpoProfile())
+    const discovered = decodeBleSensors(
+      frame([packet, { ...packet, mac: "12:34:56:78:AB:CE" }])
+    )
+    expect(
+      availableRuntimeBleInputs(empty, discovered).map((d) => d.locator)
+    ).toEqual(["runtime:tp357"])
+    expect(
+      availableRuntimeBleInputs(createDefaultIpoProfile(), discovered)
+    ).toEqual([])
+    expect(availableRuntimeBleInputs(empty, [])).toEqual([])
+  })
   it("uses the full device identity and never guesses a MAC from a runtime alias", () => {
     const [sensor] = decodeBleSensors(frame([packet]))
     expect(sensorName(sensor)).toBe("TP357-ABCD")

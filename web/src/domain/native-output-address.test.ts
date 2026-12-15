@@ -74,6 +74,20 @@ describe("explicit output draft addresses", () => {
       parseShellyAddress(encodeShellyAddress("192.168.0.16", "2"))
     ).toEqual({ ip: "192.168.0.16", channel: "2" })
     for (const ip of [
+      "http://192.168.0.16/",
+      "https://192.168.0.16/",
+      "  192.168.0.16  ",
+      "192.168.0.16/",
+    ])
+      expect(encodeShellyAddress(ip, "2")).toBe("shelly:192.168.0.16:2")
+    expect(parseShellyAddress("shelly:192.168.0.16/:2")).toBeUndefined()
+    for (const ip of [
+      "http://192.168.0.16:81/",
+      "http://192.168.0.16/rpc",
+      "http://192.168.0.16/?x=1",
+      "http://user@192.168.0.16/",
+      "http://8.8.8.8/",
+      "http://192.168.0.016/",
       "8.8.8.8",
       "127.0.0.1",
       "192.168.0.255",

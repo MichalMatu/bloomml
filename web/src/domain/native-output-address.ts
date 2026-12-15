@@ -54,6 +54,9 @@ export function parseRfAddress(locator: string): RfAddress | undefined {
 }
 
 export function encodeShellyAddress(ip: string, channel: string): string {
+  const match = /^(?:https?:\/\/)?([0-9.]+)\/?$/i.exec(ip.trim())
+  if (!match) return ""
+  ip = match[1]
   const parts = ip.split(".")
   if (
     parts.length !== 4 ||

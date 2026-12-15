@@ -181,9 +181,11 @@ export function IpoValidationTab({
             </AppActionRow>
           )}
           <AppActionRow>
-            <Button type="button" variant="ghost" onClick={resetProfile}>
-              {navbar ? "Reset configuration" : "Reset Mint"}
-            </Button>
+            {!navbar && (
+              <Button type="button" variant="ghost" onClick={resetProfile}>
+                Reset Mint
+              </Button>
+            )}
             <input
               ref={inputFile}
               type="file"

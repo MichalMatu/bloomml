@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { createDefaultIpoProfile } from "@/domain/ipo-profile"
 import { emptyNativeInputDraft } from "@/domain/native-ble-sensors"
 import { readSavedConfiguration } from "@/domain/native-saved-configuration"
+import type { SavedConfiguration } from "@/domain/native-saved-configuration"
 
 function defaults() {
   return emptyNativeInputDraft(createDefaultIpoProfile())
@@ -9,7 +10,6 @@ function defaults() {
 
 export function useIpoDraft(native: boolean) {
   const [profile, setProfile] = useState(defaults)
-  const [savedDraft, setSavedDraft] = useState<string | null>(null)
   const [generation, setGeneration] = useState<number | null>(null)
   const [problem, setProblem] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -22,7 +22,6 @@ export function useIpoDraft(native: boolean) {
         const saved = await readSavedConfiguration(controller.signal)
         if (!controller.signal.aborted) {
           setProfile(saved.profile)
-          setSavedDraft(JSON.stringify(saved.profile))
           setGeneration(saved.generation)
         }
       } catch {
@@ -37,15 +36,13 @@ export function useIpoDraft(native: boolean) {
     setProfile,
     reset: () => setProfile(defaults()),
     configurationGeneration: generation,
-    dirty: savedDraft !== JSON.stringify(profile),
     configurationProblem: problem,
-    configurationSaved: (value: number, draft: string) => {
-      setSavedDraft(draft)
-      setGeneration(value)
+    configurationSaved: (saved: SavedConfiguration) => {
+      setProfile(saved.profile)
+      setGeneration(saved.generation)
     },
     reloadConfiguration: () => {
       setGeneration(null)
-      setSavedDraft(null)
       setProblem(false)
       setAttempt((previous) => previous + 1)
     },

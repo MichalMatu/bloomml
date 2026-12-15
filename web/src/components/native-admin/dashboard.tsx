@@ -36,7 +36,7 @@ function DashboardOverview({
   changeProcess,
 }: {
   control: DraftControl
-  updateControl: (patch: Partial<DraftControl>) => void
+  updateControl: (patch: Partial<DraftControl>) => void | Promise<boolean>
   processes: readonly Process[]
   changeProcess: (id: string, patch: Partial<Process>) => void
   sections: StatusSection[]
@@ -224,7 +224,7 @@ export function NativeDashboard({
   changeProcess,
 }: {
   control: DraftControl
-  updateControl: (patch: Partial<DraftControl>) => void
+  updateControl: (patch: Partial<DraftControl>) => void | Promise<boolean>
   processes: readonly Process[]
   changeProcess: (id: string, patch: Partial<Process>) => void
   sections: StatusSection[]

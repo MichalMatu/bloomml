@@ -1,6 +1,8 @@
 import type { OwnerEndpoint, OwnerAction } from "@/domain/native-owner-profile"
 import { useEffect, useRef, useState } from "react"
 import { readSavedConfiguration } from "@/domain/native-saved-configuration"
+import type { SavedConfiguration } from "@/domain/native-saved-configuration"
+import { validateIpoProfile } from "@/domain/ipo-profile"
 
 import type { IpoProfileV2 } from "@/domain/ipo-profile"
 import { readShellyMeters } from "@/domain/native-shelly-meters"
@@ -14,23 +16,20 @@ import type {
 } from "@/domain/native-owner-profile"
 
 export function useProfileApply({
-  profile,
   showOutputs,
-  dirty,
   configurationGeneration,
   configurationSaved,
+  reloadConfiguration,
 }: {
-  profile: IpoProfileV2
   showOutputs: boolean
-  dirty: boolean
   configurationGeneration: number | null
-  configurationSaved: (generation: number, draft: string) => void
+  configurationSaved: (saved: SavedConfiguration) => void
+  reloadConfiguration: () => void
 }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
   const [reply, setReply] = useState<ProfileReply | null>(null)
   const active = useRef(false)
-  const draft = JSON.stringify(profile)
   useEffect(() => {
     if (configurationGeneration === null) return
     const controller = new AbortController()
@@ -59,25 +58,41 @@ export function useProfileApply({
       clearTimeout(timer)
     }
   }, [showOutputs, configurationGeneration])
-  async function run(op: ProfileOperation) {
-    if (active.current || configurationGeneration === null) return
+  async function run(
+    op: ProfileOperation,
+    candidate?: IpoProfileV2
+  ): Promise<boolean> {
+    if (active.current || configurationGeneration === null) return false
+    if (
+      op === "applyAndSave" &&
+      (!candidate ||
+        validateIpoProfile(candidate, { allowEmptyDevices: true }).length)
+    ) {
+      setMessage("Invalid configuration.")
+      return false
+    }
     active.current = true
     setBusy(true)
     setMessage("")
     try {
-      if (op === "applyAndSave") {
-        const preview = await requestConfiguration("preview", draft, {
-          base_generation: configurationGeneration,
-          candidate_crc32: 0,
-        })
+      if (op === "applyAndSave" && candidate) {
+        const preview = await requestConfiguration(
+          "preview",
+          JSON.stringify(candidate),
+          {
+            base_generation: configurationGeneration,
+            candidate_crc32: 0,
+          }
+        )
         setReply(preview)
         if (!preview.preview.valid || preview.result !== 1) {
+          if (preview.result === 4) reloadConfiguration()
           setMessage(
             preview.result === 4
-              ? "Saved configuration changed. Reload it before saving."
+              ? "Configuration changed. Reloading current configuration."
               : "Validation rejected (" + preview.preview.status + ")"
           )
-          return
+          return false
         }
         if (!preview.runtime_quiesced) {
           setMessage("Preparing outputs for Save…")
@@ -85,7 +100,7 @@ export function useProfileApply({
           setReply(pause)
           if (!pause.operation_accepted) {
             setMessage("Controller could not prepare outputs for Save.")
-            return
+            return false
           }
           // Await the existing serialized transition; read status only.
           // A timeout never authorizes reconfiguration or retries a write.
@@ -98,7 +113,7 @@ export function useProfileApply({
           }
           if (!status.runtime_quiesced) {
             setMessage("Outputs not confirmed safe for Save.")
-            return
+            return false
           }
         }
         // Warm the existing observation path before one save request.
@@ -130,12 +145,12 @@ export function useProfileApply({
           }
           return false
         }
-        const selected = profile.devices
+        const selected = candidate.devices
           .filter(
             (device) =>
               device.enabled &&
               device.driver === "shelly.switch_meter" &&
-              profile.actuators.some((a) => a.device_id === device.id)
+              candidate.actuators.some((a) => a.device_id === device.id)
           )
           .map((device) => device.locator)
         for (const locator of selected) {
@@ -151,7 +166,7 @@ export function useProfileApply({
             !(await waitForOff([locator], 30000))
           ) {
             setMessage("Shelly identity or OFF readback unavailable.")
-            return
+            return false
           }
           let enrolled = await requestConfiguration("enrollShelly", locator)
           const enrollDeadline = performance.now() + 10000
@@ -164,7 +179,7 @@ export function useProfileApply({
           }
           if (!enrolled.operation_accepted) {
             setMessage("Shelly identity rejected.")
-            return
+            return false
           }
         }
         const result = await requestConfiguration(op, "", preview.preview)
@@ -172,19 +187,24 @@ export function useProfileApply({
         if (result.result === 14 && result.active.neutral_ram) {
           const saved = await readSavedConfiguration()
           if (saved.generation !== result.active.stored_generation) {
+            reloadConfiguration()
             setMessage(
-              "Configuration changed during readback. Reload before saving."
+              "Configuration changed during readback. Reloading current configuration."
             )
-            return
+            return false
           }
-          configurationSaved(saved.generation, draft)
+          configurationSaved(saved)
           setMessage(
             result.automation_requested || !preview.automation_requested
               ? "Configuration saved"
               : "Saved. Automation remains paused."
           )
+          return true
         } else if (result.operation_accepted && result.active.neutral_ram) {
-          setMessage("Configuration in memory · permanent save failed")
+          reloadConfiguration()
+          setMessage(
+            "Permanent save failed. Check Safety and controller status."
+          )
         } else {
           setMessage(
             "Configuration rejected or rolled back (" +
@@ -192,7 +212,7 @@ export function useProfileApply({
               ")"
           )
         }
-        return
+        return false
       }
       const result = await requestConfiguration(op)
       setReply(result)
@@ -202,6 +222,7 @@ export function useProfileApply({
             ? "Request accepted"
             : "Request not admitted"
         )
+      return result.operation_accepted
     } catch {
       setMessage("Result unknown. Check status before retrying.")
       try {
@@ -209,6 +230,8 @@ export function useProfileApply({
       } catch {
         setReply(null)
       }
+      if (op === "applyAndSave") reloadConfiguration()
+      return false
     } finally {
       active.current = false
       setBusy(false)
@@ -217,7 +240,6 @@ export function useProfileApply({
   async function command(endpoint: OwnerEndpoint, action: OwnerAction) {
     if (
       active.current ||
-      dirty ||
       !reply?.owner ||
       !endpoint.admitted ||
       reply.active.stored_generation !== configurationGeneration ||

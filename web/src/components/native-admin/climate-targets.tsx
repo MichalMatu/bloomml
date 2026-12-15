@@ -26,7 +26,7 @@ import type { dashboardSummary } from "@/domain/native-overview"
 
 type Props = {
   control: DraftControl
-  updateControl: (patch: Partial<DraftControl>) => void
+  updateControl: (patch: Partial<DraftControl>) => void | Promise<boolean>
 }
 type Scope = "temperature" | "humidity" | "co2_target" | "light_schedule"
 
