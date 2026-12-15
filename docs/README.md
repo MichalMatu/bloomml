@@ -7,7 +7,7 @@
 - [Roadmap](PROJECT_ROADMAP.md) — integrated work and acceptance, not staged partial releases.
 - [Agent instructions](../AGENTS.md) — workflow, scope, verification.
 
-Read the relevant reference only. [Next chat](NEXT_CHAT.md) lists the references for resuming work.
+Read the relevant reference only. Distinguish the latest repository revision, the verified product implementation baseline and the last recorded installed firmware. CURRENT_STATUS records evidence; PRODUCT_DIRECTION and ML_FIRST_CONTRACT describe the intended target; PROJECT_ROADMAP describes delivery priorities. Historical notes do not supersede these documents. [Next chat](NEXT_CHAT.md) lists the references for resuming work.
 
 ## Product references
 

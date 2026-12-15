@@ -4,7 +4,7 @@ Reviewed 2026-12-15. Rule controls the device and ML runs in Shadow. The [produc
 
 | Item | Evidence |
 | --- | --- |
-| Published product source | [`faf12ab8`](https://github.com/MichalMatu/bloomml/commit/faf12ab8e86ac15f70ca9c12ee5947b8261733ca). Publication gate and separate normal HTTP ESP-IDF build passed. |
+| Last published product implementation | [`faf12ab8`](https://github.com/MichalMatu/bloomml/commit/faf12ab8e86ac15f70ca9c12ee5947b8261733ca). Publication gate and separate normal HTTP ESP-IDF build passed. |
 | Last recorded installed source | [`63c64d04`](https://github.com/MichalMatu/bloomml/commit/63c64d04dbba2832be5ed5a70e88b0b32ae4bf85), from the [2026-12-15 read-only acceptance record](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-owner-install-readonly-acceptance-20261215-v1.json). |
 | Configuration and network | ESP returns the saved NVS configuration to each client. The panel holds in-memory edits and offers one Save with a generation check. Network settings are available from the LAN or recovery AP while the recovery AP is ready. See [configuration flow](CONFIGURATION_FLOW.md). |
 | Output control | Local OFF/AUTO/ON uses OutputSupervisor. Each configured endpoint qualifies for startup independently. RF433 OFF can be recorded from operator observation. Shelly has scoped feedback evidence from an earlier build. See [panel and API](NATIVE_ADMIN.md). |
