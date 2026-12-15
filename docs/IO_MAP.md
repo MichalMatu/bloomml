@@ -12,20 +12,20 @@ Compact production-oriented summary. **Canonical configuration:** [CONFIGURATION
 
 The older `schemas/environment-controller.json` v4 contract and `docs/simulator/*` describe broad simulator/training tooling and are not the production climate-v6 runtime contract.
 
-## Reference real-input composition (historical Mint defaults)
+## Example sensor assignments
 
-The historical Mint reference uses these mappings. Actual configured neutral profile and live status determine the current selection; no fixed sensor inventory is required.
+This example documents a previously used sensor arrangement. The saved configuration and live status identify the sources used on each installation.
 
-| Semantic role | Current source | Production use |
+| Semantic role | Example source | Use |
 | --- | --- | --- |
 | inside temperature | TP357 BLE | inside air temperature |
 | inside relative humidity | TP357 BLE | inside RH |
-| inside CO₂ | SCD41 | CO₂ only in the composed inside snapshot |
+| inside CO₂ | SCD41 | inside CO₂ concentration |
 | nearby/outside temperature | Xiaomi BLE | nearby/outside air temperature |
 | nearby/outside relative humidity | Xiaomi BLE | nearby/outside RH |
 | wall clock | DS3231/runtime clock path | schedule/time context |
 
-The legacy RuntimeInsideSource takes T/RH from TP357 and CO2 from SCD41. SCD41 T/RH are available measurements; actual selected/consumed values depend on active configuration. Do not assume the reference is the live binding.
+`RuntimeInsideSource` selects configured temperature, humidity and CO₂ roles independently. The SCD41 can also supply temperature and humidity when assigned to those roles.
 
 Missing or stale hardware remains unavailable/invalid; it is never represented as a fake successful zero measurement.
 

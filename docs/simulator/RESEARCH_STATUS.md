@@ -25,4 +25,4 @@ Dokumenty szczegółowe, bez przepisywania danych:
 
 **Historyczny retest jest dostępny:** `agent-control:.agent/results/la-bloomml-mpc-safety-regression-20261104-v1.json` raportuje 37/37 testów jednostkowych PASS na `9258ae41` i nadal 19/22 porażek macierzy. Jest to dowód na tamten dokładny kod, nie automatycznie na wszystkie dalsze commity ani pełny build.
 
-**Kontrola po konsolidacji:** Mac Local Agent `la-bloomml-main-consolidation-20261107-v2`, exit 0, exact `main@8ed884a56c91fcd8650796cdb3db7ea4cbf37312`, 37/37 MPC unittest i 18/18 dataset unittest PASS, badawcza gałąź usunięta. Nie zmienia to wcześniejszej oceny 19/22 FAIL ani statusu sprzętu BLOCKED.
+**Kontrola po konsolidacji:** Mac Local Agent `la-bloomml-main-consolidation-20261107-v2`, exit 0, exact `main@8ed884a56c91fcd8650796cdb3db7ea4cbf37312`, 37/37 MPC unittest i 18/18 dataset unittest PASS, badawcza gałąź usunięta. Wcześniejszy wynik oceny to 19/22 FAIL. Kwalifikacja sprzętowa nadal wymaga potwierdzenia.

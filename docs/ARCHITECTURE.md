@@ -4,9 +4,9 @@
 
 ## Configuration and product ingress
 
-The local ESP HTTP panel is a view/editor of device-owned configuration, without an application admin authentication ceremony. Reuse the typed profile decoder, neutral inventory/capability compiler, single configuration transaction, durable NVS journal and actual runtime readback. Preserve true atomic transition, real independent Safety, identity, stale-generation handling and rollback; remove lab-only/global restrictions that do not serve those responsibilities. A genuine fault remains a fault. OutputSupervisor exclusively owns execution; both RF433 and Shelly use existing adapters. RF transmission is not independent physical readback.
+The local HTTP panel reads and edits device-owned configuration. The typed decoder and neutral inventory compiler feed one validated transaction with generation checking, durable NVS readback and rollback. See [configuration flow](CONFIGURATION_FLOW.md).
 
-Historical fixed Mint/ClosedIpoActivationGate and signed-owner stages are provenance, not the current target. Baseline still needs the CORE SIMPLIFICATION change; see current status. Rule authoritative, ML Shadow.
+Independent Safety and OutputSupervisor own physical constraints and execution. Each configured RF433 or Shelly endpoint checks its own startup readiness. RF transmission and operator observation are recorded separately. Rule remains authoritative and ML runs in Shadow.
 
 ## Development-domain boundaries
 
@@ -44,7 +44,7 @@ exercised by passing host tests. It is not wired to Rule and does not
 constitute physical acknowledgement.
 No new sensor/actuator driver, wire format or model is admitted here.
 
-This M02 port description is historical reference. Current neutral profile composition and actual device support follow CONFIGURATION_FLOW and CURRENT_STATUS; fixed Mint is not a mandatory product inventory.
+See [configuration flow](CONFIGURATION_FLOW.md) for the current inventory and [current status](CURRENT_STATUS.md) for device verification.
 
 ## Production real-input path
 

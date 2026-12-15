@@ -1,5 +1,12 @@
 # Changelog
 
+See [current status](CURRENT_STATUS.md) for the installed release and device verification.
+
+## 2026-12-15 — Local controller configuration and output startup
+
+- The local HTTP panel reads the saved ESP configuration on load and uses one Save with a generation check.
+- Outputs qualify individually at startup. The panel supports per-device OFF/AUTO/ON and records operator observations of RF433 OFF. [Source commit](https://github.com/MichalMatu/bloomml/commit/faf12ab8e86ac15f70ca9c12ee5947b8261733ca).
+
 ## 2026-11-07 — General repository repair and manual software gates
 
 - Repaired four IPO button-size type errors and moved 96 feature-page styling violations into 40 typed `app-chrome` presets without weakening ESLint.
@@ -10,7 +17,6 @@
 ## 2026-11-07 — Documentation freeze and hardware handoff
 
 - Consolidated current status, IPO contract and roadmap into one unambiguous source of truth; removed duplicated historical Bridge 1–4/B5 status paragraphs and stale “UNVERIFIED” assertions from active docs, keeping prior checkpoints and source history.
-- **Only next action:** connect authorized CrowPanel and prove physical output isolation; then hardware safety qualification; then supervisor-owned lock and authenticated activation API.
 - No runtime code, hardware flash, activation gate or physical outputs changed. [Final checkpoint](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/checkpoints/2026-11-07-bloomml-documentation-freeze-handoff.md).
 
 ## 2026-11-07 — IPO v2 CrowPanel build + NVS adapter fault matrix
@@ -44,7 +50,7 @@ Only milestones that still help understand the current codebase are kept here. D
 
 ### Documentation/vendor preparation — 2026-09-14
 
-- Re-audited live documentation against the current `main` line and removed the stale SCD41-as-active-blocker narrative.
+- Aligned the SCD41 documentation with the recorded sensor evidence.
 - Added `docs/README.md` as the single documentation entry point.
 - Added `docs/DISPLAY_UI_PORT.md` as the live contract for later Clay/menu/button/simulator work.
 - Separated production `environment-controller.v6.json` documentation from the older v4 128-feature/15-output simulator/tooling contract.

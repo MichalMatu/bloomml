@@ -170,7 +170,7 @@ Bootstrap performs only offline dependency installation from the pack. It does n
 
 Hardware tests are never claimed by sandbox profiles.
 
-## Historical GitHub workflow definitions — not executed
+## Manual sandbox-pack workflow
 
 `.github/workflows/sandbox-pack.yml` is manual-dispatch only; it has no push trigger and uses three-day artifact retention. If explicitly authorized and actually needed for a separate offline environment, it can create an exact source snapshot and selected dependency packs, with a combined validation job when all three packs are rebuilt. Routine QA and ordinary source publication do not create or retain new sandbox packs.
 

@@ -1,30 +1,18 @@
 # BloomML — current status
 
-2026-12-14: integrated target confirmed; earlier CORE/C4 execution blockers remain HOLD. [Current owner scope](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/handoffs/BLOOMML_2026-12-13_PRODUCTION_UNLOCK.md). Rule authoritative, ML Shadow. Owner confirmed the complete coupled system, automatic compromises/energy/switching, full retained SD history/export and one integrated implementation. See [ML contract](ML_FIRST_CONTRACT.md); this is not a claim of implementation. [Product direction](PRODUCT_DIRECTION.md) describes the target, not deployed behavior.
+Reviewed 2026-12-15. Rule controls the device and ML runs in Shadow. The [product direction](PRODUCT_DIRECTION.md) and [ML contract](ML_FIRST_CONTRACT.md) define the integrated target.
 
-| Item | Verified state |
+| Item | Evidence |
 | --- | --- |
-| Latest previously verified product-code checkpoint | `9075656ee5c6a508965c282288160b73faa4688f`, exact full Quality Gate PASS ([receipt](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-history-existing-climate-output-projections-20261214-v2.json)) |
-| Last known installed source | `57db3abaea6167fb95ca2a23735fd9d072f65c8b`, owner installation evidence; not freshly verified on hardware |
-| Independent cleanup | Published `cd6ffbf`, full gate PASS, frontend 322/322 on that candidate |
-| Shelly observation expiry fix | Published; no new installation or physical acceptance |
-| Configuration / SD | Browser draft and recent SD display verified; retained sessions and bounded archive/export software published at `b8b7c5c5`; physical SD acceptance and durable ESP-owned configuration remain open |
-| Shelly | Scoped single-channel and same-unit second-channel evidence; ordinary product control not accepted |
-| RF433 | Software support; independent physical operation not qualified |
-| ML DEV research | Joint-action diagnosis and paired training completed; six interaction features yielded mixed, modest improvement; no candidate promoted. Stop this synthetic tuning direction. [Receipt](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-ml-ventilation-interaction-pilot-20261215-v1.json). Real calibration and qualified control remain open. |
-| C4 | E2E V2 aborted during HTTP setup; V3 dispatch rejected, no execution |
-| Primary blockers | Live cross-client save/restore, partial output startup and normal manual control still require hardware verification. |
+| Published product source | [`faf12ab8`](https://github.com/MichalMatu/bloomml/commit/faf12ab8e86ac15f70ca9c12ee5947b8261733ca). Publication gate and separate normal HTTP ESP-IDF build passed. |
+| Last recorded installed source | [`63c64d04`](https://github.com/MichalMatu/bloomml/commit/63c64d04dbba2832be5ed5a70e88b0b32ae4bf85), from the [2026-12-15 read-only acceptance record](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-owner-install-readonly-acceptance-20261215-v1.json). |
+| Configuration and network | ESP returns the saved NVS configuration to each client. The panel holds in-memory edits and offers one Save with a generation check. Network settings are available from the LAN or recovery AP while the recovery AP is ready. See [configuration flow](CONFIGURATION_FLOW.md). |
+| Output control | Local OFF/AUTO/ON uses OutputSupervisor. Each configured endpoint qualifies for startup independently. RF433 OFF can be recorded from operator observation. Shelly has scoped feedback evidence from an earlier build. See [panel and API](NATIVE_ADMIN.md). |
+| Datalogger | The published panel browses retained SD sessions and exports NDJSON with a 32 MiB browser limit. Completeness on the device still needs verification. |
+| ML research | Six interaction features gave mixed results in DEV. Real calibration and qualification for active control remain open. [Research receipt](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-ml-ventilation-interaction-pilot-20261215-v1.json). |
 
-In main `16b5a4cc`, the normal HTTP build always enabled the separate Shelly diagnostic macro. Profile changes and normal manual commands require signed owner requests. Apply activates the profile in RAM, and Save persists it to NVS. A restored profile requires Resume. Startup verifies OFF evidence for every configured endpoint before enabling transport.
-
-Local changes pending publication load the verified NVS configuration into the panel on every client. Forms hold edits in memory and Save checks the stored generation before applying a change. The neutral wire record supplies devices, assignments, targets and equipment constraints. Display labels are generated from driver names because the journal does not store custom labels. The panel sends configuration and normal per-output commands directly over local HTTP. Network forms use the local panel from AP or LAN while the recovery AP is ready.
-
-The local HTTP build can start Wi-Fi with UART diagnostics and e-ink disabled. Stored outputs can qualify independently for startup. The panel records RF433 OFF after explicit operator observation and transports retain their separate evidence. HTTPS commissioning and the fixed Mint boot inventory have been removed from the runtime. Isolated RF maintenance retains its three test routes. Historical reference data and host fixtures remain in their test and codec paths.
-
-Latest source may advance for documentation alone; verify live main, installed release and daemon independently. Historical OFF/BootLocked is not current observation. Preserve private rollback and scope. [Supervisor resume](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/handoffs/BLOOMML_2026-12-13_SUPERVISOR_RESUME.md) owns precise continuation and evidence. [C4 draft](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-c4-climate-actual-draft-20261214-v2.json), [C4 E2E V2](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-c4-climate-actual-e2e-20261214-v2.json).
-
-Do not repeat passed campaigns or bypass the rejected operations. Resume material permitted work or resolve the concrete blocker through supported channels. Preserve independent Safety, endpoint identity, truthful evidence and one OutputSupervisor. No new loads or ML authority change. Full integrated product acceptance remains pending; previous C4 evidence is credited, not a separate work order.
+Device acceptance for `faf12ab8` still needs exact-build evidence for cross-client save and restart, independent output startup, per-device control and physical observations on both transports, and retained SD history. See the [verification plan](TEST_LAB.md).
 
 ## 2026-12-10 — historical
 
-[Previous status](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/CURRENT_STATUS.md); [HISTORY.md](HISTORY.md).
+[Previous status](https://github.com/MichalMatu/bloomml/blob/e7dc66b3a553d4b2ed7ae06fcec088e96fdb51a7/docs/CURRENT_STATUS.md) and [project history](HISTORY.md).

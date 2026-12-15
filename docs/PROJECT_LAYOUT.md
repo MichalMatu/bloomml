@@ -37,7 +37,7 @@ Use `docs/README.md` for documentation navigation and `CURRENT_STATUS.md` for ac
 │       ├── output/
 │       ├── rf433/
 │       ├── runtime/
-│       │   ├── admin/          # local HTTP observer, API, historical TLS lab, bounded mailboxes
+│       │   ├── admin/          # local HTTP panel, API and bounded mailboxes
 │       │   ├── console/        # explicit local diagnostics/maintenance requests
 │       │   ├── core/           # runtime composition, lifetime and tick orchestration
 │       │   ├── diagnostics/    # diagnostics only
@@ -65,7 +65,7 @@ Directory-level ownership does not change existing artifact admission, generated
 ## UI and research ownership
 
 - `tools/panel/`: local **demo/serial** panel using v4 research scenario commands; not production device-profile UI or a safe remote server. Keep default loopback binding and do not expose it to untrusted networks.
-- `web/`: `/` is draft IPO v2 editor with dynamic device/signal/process/output graph; `/lab/profile-v1` preserves fixed v1, `/lab/v5` research v5, `/chamber-3d` geometry. These research/developer paths are separate from the actual ESP-served native panel; its current configuration acceptance is in [CURRENT_STATUS.md](CURRENT_STATUS.md).
+- `web/`: the development configurator serves the IPO v2 editor at `/`, research v5 at `/lab/v5` and geometry at `/chamber-3d`. The native bundle is served at `/` on ESP and `/native-admin.html` in Vite.
 - `src/climate/display/`: physical e-ink observer/navigation, never control or output authority.
 - `tools/ml/` on `main`: research physics/MPC/Kaggle; no production runtime dependency or output authority.
 - `docs/ML_FIRST_CONTRACT.md`: canonical product target; reuse existing portable climate/profile owners for neutral compilation and bounded local adaptation, no second engine. `docs/PRODUCT_DIRECTION.md` explains the operator flow.
@@ -87,10 +87,9 @@ Do not move climate policy into transport, direct configured-output writes into 
 
 ## Native administration boundary
 
-- EspLocalHttpPanel serves immutable assets, fresh status and network
-  evidence. In the baseline, setup AP admits bounded Wi-Fi configuration and scan requests; this describes provisioning, not a permanent restriction on normal local product control. No second control owner. ServerOwner handles
-  listener lifecycle. The 4096-byte owner stack, 8192-byte HTTP task stack
-  and 16 KiB status response buffer remain; runtime margins require measurement.
+- `EspLocalHttpPanel` serves the native bundle and local API. `ServerOwner`
+  handles listener lifecycle. The [panel reference](NATIVE_ADMIN.md) describes
+  provisioning conditions and API routes.
 - RuntimeWifiStation is the sole driver/event owner; RuntimeWifiProvisioningTask
   serializes boot, trial, retry, scan and NVS operations in the local HTTP
   profile. LocalWifiNvsStore owns the versioned Wi-Fi-only records. The
@@ -104,8 +103,6 @@ Do not move climate policy into transport, direct configured-output writes into 
   never the telemetry log or LAN API. The web Network page composes the
   existing shadcn controls and app-chrome; no page-local styling.
 
-- Historical EspNativeAdmin composes server, session, API, mailbox and bridge; legacy access/session code is removal scope. Construction
-  does not start work or grant physical authority.
 - SocketHttpMailbox transfers bounded requests to the existing maintenance
   owner; SocketMaintenanceBridge calls before/after its single existing tick.
 - OutputMaintenanceControl owns maintenance lifecycle, request state and raw
@@ -114,13 +111,13 @@ Do not move climate policy into transport, direct configured-output writes into 
   request and dispatch. No second owner, task, queue or allocation.
 - Network/Shelly code supplies identity/relay evidence and transport results,
   never climate policy. Readback is not independent physical feedback.
-- Native panel assets are immutable firmware resources. The current target is ESP-owned persistent configuration through existing typed owners; browser forms are temporary. Baseline draft-only and signed-owner remnants are removal scope, not target architecture.
+- Native panel assets are immutable firmware resources. The ESP owns persisted configuration. Browser forms keep temporary edits through `web/src/hooks/use-ipo-draft.ts` and load the saved record on startup.
 
 ## Frontend module ownership
 
 - `web/src/pages/ipo-setup-page.tsx` owns the single draft profile, selectors, import/export orchestration and section composition; `components/ipo-editor/` owns six draft section views and small shared selection primitives. Native navigation uses standalone sections with canonical labels in `config/ipo-sections.ts`; the research root retains tabs. `domain/ipo-draft-graph.ts` owns pure offline graph transformations, tested independently; no activation or control authority.
 - `web/src/pages/native-network-page.tsx` owns polling, request lifecycle and form state; `components/native-network/` owns status, internet-time, Wi-Fi and AP-password presentation.
-- `web/src/pages/native-admin-preview.tsx` owns navigation and observation lifecycle; obsolete application session ownership is removal scope; `components/native-admin/` owns Dashboard, read-only Diagnostics, local inventory presentation and shared status cards. The shared app-chrome dashboard shell owns grouped navigation and mobile focus restoration.
+- `web/src/pages/native-admin-preview.tsx` owns navigation and observation lifecycle. `components/native-admin/` owns Dashboard, read-only Diagnostics, local inventory presentation and shared status cards. The shared app-chrome dashboard shell owns grouped navigation and mobile focus restoration.
 - Shared design primitives and layout tokens remain in `components/ui/`, `components/app-chrome/` and the existing global theme. No feature-level styling. Domain must not depend on pages/components; components must not depend on pages. `config/module-boundaries.test.ts` enforces these directions and local TS dependency cycles in the existing web gate; `config/ui-consistency.test.ts` enforces the design surface.
 
 ## Test placement
