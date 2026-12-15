@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { decodeSavedConfiguration } from "./native-saved-configuration"
+import {
+  decodeSavedConfiguration,
+  decodeConfirmedSavedConfiguration,
+} from "./native-saved-configuration"
 
 // Neutral V3 record with a TP357, two inputs and an RF433 exhaust relay.
 const record = () =>
@@ -41,6 +44,62 @@ describe("configuration read from the ESP journal", () => {
     expect(() => decodeSavedConfiguration(damaged.buffer)).toThrow()
     expect(() =>
       decodeSavedConfiguration(damaged.slice(0, -1).buffer)
+    ).toThrow()
+  })
+})
+
+describe("confirmed saved configuration generation", () => {
+  it("uses the authoritative generation for empty and older records", () => {
+    expect(
+      decodeConfirmedSavedConfiguration(new ArrayBuffer(0), "0")
+    ).toMatchObject({
+      generation: 0,
+      olderRecord: false,
+    })
+    expect(
+      decodeConfirmedSavedConfiguration(new ArrayBuffer(0), "42")
+    ).toMatchObject({
+      generation: 42,
+      olderRecord: true,
+    })
+    expect(
+      decodeConfirmedSavedConfiguration(new ArrayBuffer(0), "4294967295")
+        .generation
+    ).toBe(4294967295)
+  })
+  it("requires the nonempty record and the generation header to agree", () => {
+    expect(
+      decodeConfirmedSavedConfiguration(record().buffer, "7")
+    ).toMatchObject({
+      generation: 7,
+      olderRecord: false,
+    })
+    for (const header of ["0", "6", "8", null]) {
+      expect(() =>
+        decodeConfirmedSavedConfiguration(record().buffer, header)
+      ).toThrow()
+    }
+    const damaged = record()
+    damaged[10] ^= 1
+    expect(() =>
+      decodeConfirmedSavedConfiguration(damaged.buffer, "7")
+    ).toThrow()
+  })
+  it.each([
+    null,
+    "",
+    " ",
+    "01",
+    "-1",
+    "+1",
+    "1.0",
+    "1e1",
+    "0x1",
+    "4294967296",
+    "1, 2",
+  ])("rejects an unconfirmed generation: %s", (header) => {
+    expect(() =>
+      decodeConfirmedSavedConfiguration(new ArrayBuffer(0), header)
     ).toThrow()
   })
 })

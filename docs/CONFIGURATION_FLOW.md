@@ -14,7 +14,7 @@ Input / Targets / Output forms
   -> actual status and existing SD history -> panel
 ```
 
-Input, Targets and Output edit one controller configuration. Forms hold temporary edits until the operator selects Save. One Save validates and applies the changes through the existing firmware transaction, commits them to NVS and confirms success after readback. The panel reads the committed record and generation from `GET /api/v1/configuration` on load. The panel generates display labels from driver names. Restart restores valid saved configuration and applies safe-start rules. Invalid or interrupted changes retain the last valid configuration or surface an explicit fault.
+Input, Targets and Output edit one controller configuration. Forms hold temporary edits until the operator selects Save. One Save validates and applies the changes through the existing firmware transaction, commits them to NVS and confirms success after readback. The panel reads the committed record and generation from `GET /api/v1/configuration` on load. The response must contain the authoritative decimal uint32 generation header, matching the generation inside every nonempty verified record. Missing or invalid generation evidence is a read failure, not a new empty configuration. An empty record with a nonzero generation identifies an older format requiring explicit replacement. The panel generates display labels from driver names. Restart restores valid saved configuration and applies safe-start rules. Invalid or interrupted changes retain the last valid configuration or surface an explicit fault.
 
 ## Owners
 

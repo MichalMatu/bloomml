@@ -13,6 +13,28 @@ import { createDefaultIpoProfile } from "./ipo-profile-model"
 
 export type SavedConfiguration = { profile: IpoProfileV2; generation: number }
 
+// The device emits this header on every successful GET, including an empty
+// record. Do not infer generation zero from an absent or malformed header.
+export function decodeConfirmedSavedConfiguration(
+  buffer: ArrayBuffer,
+  generationHeader: string | null
+): SavedConfiguration & { olderRecord: boolean } {
+  if (
+    generationHeader === null ||
+    !/^(0|[1-9][0-9]{0,9})$/.test(generationHeader)
+  )
+    return invalid()
+  const generation = Number(generationHeader)
+  if (generation > 0xffffffff) return invalid()
+  const saved = decodeSavedConfiguration(buffer)
+  if (buffer.byteLength && generation !== saved.generation) return invalid()
+  return {
+    profile: saved.profile,
+    generation,
+    olderRecord: buffer.byteLength === 0 && generation !== 0,
+  }
+}
+
 const channels = [
   "temperature_c",
   "humidity_pct",
