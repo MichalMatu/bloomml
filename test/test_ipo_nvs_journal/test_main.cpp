@@ -293,7 +293,7 @@ void testNeutralDraftUsesExistingJournal() {
   runtime::RuntimeScheduleProfileOwner ram;
   const auto truth = profile::buildIpoProfileReadback(ram, stored);
   assert(truth.stored_is_neutral_draft && truth.stored_record_valid &&
-         truth.active_is_builtin_mint && !truth.active_is_operator_v2);
+         truth.active_is_builtin_mint && !truth.active_is_neutral_ram);
   assert(ram.generation() == 0U);
   // A failed selector commit cannot promote a partially written draft.
   restored.schedule.day.temperature_c = 29.0F;

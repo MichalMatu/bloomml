@@ -262,7 +262,7 @@ void testLocalConfigurationApi(const std::string& full) {
   live.service = 17U;
   auto preview = api.handle(req);
   assert(preview.status == Status::Handled && preview.preview.valid_candidate);
-  assert(!preview.readback.active_is_builtin_mint && !preview.readback.active_is_operator_v2);
+  assert(!preview.readback.active_is_builtin_mint && !preview.readback.active_is_neutral_ram);
   assert(preview.readback.stored_is_neutral_draft && preview.readback.stored_generation == 1U);
   const auto token = preview.preview;
   auto activate = admin::IpoAdminRequest{Operation::ActivateAndSave, {},  token.base_generation,

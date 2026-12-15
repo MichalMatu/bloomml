@@ -66,7 +66,7 @@ void testFullyPopulated(bool print) {
                       max_counter,
                       max_counter};
   e.health.profile = {
-      true, snapshot.captured_ms, ProfileOrigin::OperatorV2, true, max_counter, true, max_counter,
+      true, snapshot.captured_ms, ProfileOrigin::NeutralRam, true, max_counter, true, max_counter,
       false};
   char buffer[8192]{};
   const auto size = encodeNativeStatus(snapshot, buffer, sizeof(buffer));

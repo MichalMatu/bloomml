@@ -26,7 +26,6 @@ struct IpoProfileReadback final {
   bool runtime_valid{false};
   bool runtime_quiesced{false};
   bool active_is_builtin_mint{true};
-  bool active_is_operator_v2{false}; // only a qualified transaction may prove this
   bool active_is_neutral_ram{false}; // actual inventory and schedule readback, not stored
   std::uint32_t active_neutral_fingerprint{0U};
   std::uint32_t active_ram_generation{0U};
@@ -63,7 +62,7 @@ inline IpoProfileReadback buildIpoProfileReadback(const RuntimeScheduleProfileOw
     }
   }
   // Critically: stored_record_valid is NEVER runtime-activation evidence.
-  // Callers without a verified transaction marker must report no active v2.
+  // Only the verified transaction owner can attest current active inventory.
   return result;
 }
 

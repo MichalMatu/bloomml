@@ -38,8 +38,12 @@ void testHealth() {
   active = projectProfile(profile, 11U);
   check(active.active_origin == ProfileOrigin::BuiltinMint);
   check(active.active_generation == 1U && active.stored_generation == 7U);
-  profile.active_is_operator_v2 = true;
+  profile.active_is_neutral_ram = true;
   check(projectProfile(profile, 12U).active_origin == ProfileOrigin::Unknown);
+  profile.active_is_builtin_mint = false;
+  check(projectProfile(profile, 13U).active_origin == ProfileOrigin::NeutralRam);
+  profile.active_is_neutral_ram = false;
+  check(projectProfile(profile, 14U).active_origin == ProfileOrigin::Unknown);
 }
 } // namespace
 

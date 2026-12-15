@@ -114,8 +114,8 @@ inline const char* profileName(ProfileOrigin value) noexcept {
     return "unknown";
   case ProfileOrigin::BuiltinMint:
     return "builtin_mint";
-  case ProfileOrigin::OperatorV2:
-    return "operator_v2";
+  case ProfileOrigin::NeutralRam:
+    return "neutral_ram";
   }
   return nullptr;
 }

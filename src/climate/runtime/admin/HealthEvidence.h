@@ -7,7 +7,7 @@
 namespace growbox::app::climate_io::runtime::admin {
 
 enum class WifiEvidenceState : std::uint8_t { Unknown, Disconnected, IpReady };
-enum class ProfileOrigin : std::uint8_t { Unknown, BuiltinMint, OperatorV2 };
+enum class ProfileOrigin : std::uint8_t { Unknown, BuiltinMint, NeutralRam };
 
 struct WifiEvidence {
   WifiEvidenceState state = WifiEvidenceState::Unknown;
@@ -70,8 +70,8 @@ inline StorageEvidence projectStorage(const storage::Stage27StorageStatus& statu
   return out;
 }
 
-// The production gate is closed. Stored generations are never evidence of
-// an active profile; use only the transaction owner's readback.
+// Stored generations are never evidence of active configuration.
+// Use only the transaction owner's verified RAM readback.
 inline ProfileEvidence projectProfile(const profile::IpoProfileReadback& readback,
                                       std::uint64_t now_ms) noexcept {
   if (now_ms > kMaxWireInteger)
@@ -82,9 +82,9 @@ inline ProfileEvidence projectProfile(const profile::IpoProfileReadback& readbac
   out.active_generation_known = readback.runtime_valid;
   if (readback.runtime_valid) {
     out.active_generation = readback.active_ram_generation;
-    if (readback.active_is_builtin_mint != readback.active_is_operator_v2)
+    if (readback.active_is_builtin_mint != readback.active_is_neutral_ram)
       out.active_origin =
-          readback.active_is_builtin_mint ? ProfileOrigin::BuiltinMint : ProfileOrigin::OperatorV2;
+          readback.active_is_builtin_mint ? ProfileOrigin::BuiltinMint : ProfileOrigin::NeutralRam;
   }
   out.stored_generation_known = readback.stored_record_valid;
   if (out.stored_generation_known)

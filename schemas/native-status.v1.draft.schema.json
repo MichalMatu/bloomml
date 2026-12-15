@@ -384,7 +384,7 @@
                   "enum": [
                     "unknown",
                     "builtin_mint",
-                    "operator_v2"
+                    "neutral_ram"
                   ]
                 },
                 "active_generation": {

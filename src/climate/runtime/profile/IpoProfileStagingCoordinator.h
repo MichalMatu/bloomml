@@ -10,10 +10,8 @@
 
 namespace growbox::app::climate_io::runtime::profile {
 
-// No transport and no active apply: this coordinator handles only a validated
-// staging transaction. A future authenticated transport may call it from ONE
-// serialized owner task, after focused firmware and power-loss qualification.
-// Persistence success never implies physical execution or active runtime state.
+// Prepare current configuration for the single serialized activation owner.
+// Staging changes neither persistent storage nor active runtime.
 enum class IpoStagingStatus : std::uint8_t {
   Prepared,
   StoredNotApplied,
@@ -34,7 +32,6 @@ struct IpoStagePreview {
   std::uint32_t candidate_crc32{0U};
   bool valid_candidate{false};
   bool active_runtime_changed{false};
-  bool fixed_runtime_bindings_match{false};
   // Separate software compilation from durable/physical admission.
   IpoJsonStatus json_status{IpoJsonStatus::InvalidJson};
   NeutralProfileStatus neutral_status{NeutralProfileStatus::InvalidInventory};

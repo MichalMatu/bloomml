@@ -106,9 +106,6 @@ public:
                           NeutralCompilation* neutral = nullptr) noexcept {
     stored_preview_ = false;
     preview_ = staging_.prepareNeutralRam(json, length, runtime_.generation(), neutral);
-    const auto* prepared = staging_.preparedProfile();
-    preview_.fixed_runtime_bindings_match =
-        prepared && ::growbox::ipo::matchesCrowPanelFixedRuntimeBindings(prepared->graph);
     expected_runtime_generation_ = runtime_.generation();
     expected_runtime_hash_ = runtimeScheduleFingerprint(runtime_.active());
     last_ = preview_.valid_candidate ? IpoActivationResult::Prepared

@@ -213,7 +213,7 @@ void testNeutralRamApply() {
   NeutralGate gate;
   profile::IpoProfileActivationTransaction txn(journal, ram, stored, gate);
   const auto p = txn.preview("dy", 2U);
-  assert(p.valid_candidate && p.neutral_compiled && !p.fixed_runtime_bindings_match);
+  assert(p.valid_candidate && p.neutral_compiled);
   assert(p.base_generation == 0U && p.candidate_generation == 1U);
   assert(txn.activate(p.base_generation, p.candidate_crc32 ^ 1U) ==
          profile::IpoActivationResult::TokenConflict);
@@ -221,7 +221,7 @@ void testNeutralRamApply() {
          profile::IpoActivationResult::AppliedVerified);
   const auto first = txn.readback();
   assert(first.active_is_neutral_ram && !first.active_is_builtin_mint &&
-         !first.active_is_operator_v2 && !first.stored_record_valid);
+         !first.stored_record_valid);
   assert(first.active_neutral_fingerprint == p.candidate_crc32 &&
          first.active_ram_generation == 1U && gate.active.graph.devices[0].id == 91U);
   assert(profile::fake.commits == 0U && profile::fake.rollbacks == 0U);
@@ -466,7 +466,7 @@ void testClosedGateAndNoStoredEqualsActive() {
          profile::IpoActivationResult::QualificationMissing);
   assert(profile::fake.commits == 0U && ram.generation() == 0U);
   const auto status = txn.readback();
-  assert(status.active_is_builtin_mint && !status.active_is_operator_v2);
+  assert(status.active_is_builtin_mint && !status.active_is_neutral_ram);
   assert(!status.stored_record_valid);
 }
 
@@ -630,7 +630,7 @@ void testLabLifecycleActivationBoundary() {
   assert(safe.locks == 1U && safe.ends == 1U && !safe.active);
   assert(!safe.lifecycle.normalExecutionEnabled());
   assert(!safe.automation->requestEnabled(true));
-  assert(!next.readback().active_is_operator_v2);
+  assert(!next.readback().active_is_neutral_ram);
   assert(ram.generation() == 0U);
   output::OutputSupervisorResolver resolver(safe.bindings);
   output::OutputSupervisorCycleInput cycle{};

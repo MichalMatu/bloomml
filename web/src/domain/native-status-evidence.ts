@@ -266,7 +266,7 @@ function validateHealth(value: unknown): void {
   if (health.profile !== null) {
     const profile = record(health.profile)
     requireValid(
-      oneOf(profile.active_origin, "unknown", "builtin_mint", "operator_v2") &&
+      oneOf(profile.active_origin, "unknown", "builtin_mint", "neutral_ram") &&
         (profile.active_generation === null ||
           uint(profile.active_generation, 4294967295)) &&
         (profile.stored_generation === null ||

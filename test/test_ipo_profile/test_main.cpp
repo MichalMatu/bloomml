@@ -560,7 +560,7 @@ void testStoredProfileIsNotActiveProfileEvidence() {
   const auto truth = profile::buildIpoProfileReadback(active, store);
   assert(truth.runtime_valid);
   assert(truth.active_is_builtin_mint);
-  assert(!truth.active_is_operator_v2);
+  assert(!truth.active_is_neutral_ram);
   assert(truth.active_ram_generation == 0U);
   assert(truth.stored_record_valid);
   assert(truth.stored_generation == 11U);
@@ -570,13 +570,13 @@ void testStoredProfileIsNotActiveProfileEvidence() {
   store.status = profile::IpoJournalStatus::RecoveredFromBackup;
   store.selected_backup = true;
   const auto backup = profile::buildIpoProfileReadback(active, store);
-  assert(backup.stored_is_backup && !backup.active_is_operator_v2);
+  assert(backup.stored_is_backup && !backup.active_is_neutral_ram);
 
   store.status = profile::IpoJournalStatus::Corrupt;
   const auto corrupt = profile::buildIpoProfileReadback(active, store);
   assert(!corrupt.stored_record_valid);
   assert(!corrupt.stored_fingerprint_valid);
-  assert(!corrupt.active_is_operator_v2);
+  assert(!corrupt.active_is_neutral_ram);
 }
 
 } // namespace

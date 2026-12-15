@@ -63,7 +63,7 @@ describe("onboard input card evidence", () => {
     }
     expect(projectOnboardReadings(p).clock.main).toBe("—")
     expect(projectOnboardReadings(p).clock.metaRight).toBe("Invalid")
-    p.health.profile!.active_origin = "operator_v2"
+    p.health.profile!.active_origin = "neutral_ram"
     co2.status = "fresh"
     co2.value = 1200
     expect(projectOnboardReadings(p).co2.main).toBe("—")
