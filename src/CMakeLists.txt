@@ -142,14 +142,6 @@ elseif(GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs")
       "climate/runtime/telemetry/TelemetryReporter.cpp"
       "climate/runtime/diagnostics/RfDiagnostics.cpp"
       "climate/runtime/MaintenanceRfTransport.cpp"
-      "climate/runtime/console/Stage28ServiceConsole.cpp"
-      "climate/runtime/console/ServiceConsoleTextSink.cpp"
-      "climate/runtime/console/Stage28ServiceConsoleOutputCommands.cpp"
-      "climate/runtime/console/Stage28ServiceConsoleStorageCommands.cpp"
-      "climate/runtime/console/Stage28ServiceConsoleSystemCommands.cpp"
-      "climate/runtime/console/Stage28ServiceConsoleStatus.cpp"
-      "climate/runtime/console/Stage28ServiceConsoleCommand.cpp"
-      "climate/runtime/console/Stage28ServiceConsoleRouter.cpp"
       "climate/runtime/diagnostics/Stage28eLog.cpp"
       "climate/telemetry/Stage27LogFormat.cpp"
       "climate/storage/Stage27TelemetryLogger.cpp"
@@ -176,6 +168,21 @@ endif()
 
 get_filename_component(GROWBOX_PROJECT_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 include("${GROWBOX_PROJECT_ROOT}/config/runtime/GrowboxRuntimeConfig.cmake")
+
+# The normal controller has no UART service command implementation when disabled.
+if(GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs" AND GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED)
+  target_sources(${COMPONENT_LIB} PRIVATE
+      "climate/runtime/console/Stage28ServiceConsole.cpp"
+      "climate/runtime/console/ServiceConsoleTextSink.cpp"
+      "climate/runtime/console/Stage28ServiceConsoleOutputCommands.cpp"
+      "climate/runtime/console/Stage28ServiceConsoleStorageCommands.cpp"
+      "climate/runtime/console/Stage28ServiceConsoleSystemCommands.cpp"
+      "climate/runtime/console/Stage28ServiceConsoleStatus.cpp"
+      "climate/runtime/console/Stage28ServiceConsoleCommand.cpp"
+      "climate/runtime/console/Stage28ServiceConsoleRouter.cpp"
+  )
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_SERVICE_CONSOLE=1)
+endif()
 
 set(GROWBOX_GENERATED_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
 file(MAKE_DIRECTORY "${GROWBOX_GENERATED_INCLUDE_DIR}/climate/runtime")

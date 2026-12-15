@@ -141,6 +141,16 @@ for relative, forbidden in {
         if token in content:
             errors.append(f"ipo-implementation-coupling:{relative}:{token}")
 
+# A disabled or failed UART service must not gate normal Wi-Fi or the cycle.
+if "kServiceConsoleEnabled && wifi_provisioning.begin()" in bootstrap:
+    errors.append("wifi-provisioning-depends-on-console")
+if "Stage28ServiceConsole* service_console{nullptr};" not in coordinator_header:
+    errors.append("console-must-be-optional")
+if "if (services_.support.service_console != nullptr)" not in coordinator:
+    errors.append("console-poll-must-be-conditional")
+if "{active_service_console, rf_diagnostics" not in bootstrap:
+    errors.append("console-readiness-not-used-for-optional-service")
+
 # The serial diagnostic is an observer of the SCD41 measurement cache.
 # Telemetry may still poll when the normal Process input path was skipped.
 console = (root / "src/climate/runtime/console/Stage28ServiceConsoleSystemCommands.cpp").read_text(

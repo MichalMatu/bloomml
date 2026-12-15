@@ -2,6 +2,8 @@
 
 The ESP32 serves the React/shadcn panel over HTTP in AP, STA and AP+STA modes. Any client that can reach the panel can configure the controller and submit normal output commands. Keep it on a trusted local network. A factory-fresh recovery AP starts open and has a password setting separate from the router password.
 
+The ordinary local HTTP firmware build excludes the UART service command implementation by default. Wi-Fi setup, profile restore and the control loop do not require console readiness. Explicit service profiles retain the console. Standalone physical boot remains a separate acceptance check.
+
 ## Panel
 
 - **Input, Targets, Output** edit the ESP configuration. Forms hold edits in memory until Save. The ESP validates and journals the change in NVS. A new browser client reads the saved record. See [configuration flow](CONFIGURATION_FLOW.md).

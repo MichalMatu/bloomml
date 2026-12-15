@@ -24,7 +24,9 @@
 #include "climate/runtime/network/LocalShellyDiagnostic.h"
 #include "climate/runtime/profile/RuntimeNeutralActivationGate.h"
 #endif
+#ifdef BLOOMML_SERVICE_CONSOLE
 #include "climate/runtime/console/Stage28ServiceConsole.h"
+#endif
 #include "climate/runtime/core/RealInputRuntimeComposition.h"
 #include "climate/runtime/core/RealInputRuntimeCoordinator.h"
 #include "climate/runtime/diagnostics/Stage28eLog.h"
@@ -208,12 +210,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   static_assert(!runtime_config::kRealOutputsEnabled,
                 "Local networking cannot use the legacy fixed-output transport");
   static runtime::RuntimeWifiProvisioningTask wifi_provisioning;
-#ifdef BLOOMML_LOCAL_HTTP
   const bool wifi_provisioning_ready = wifi_provisioning.begin();
-#else
-  const bool wifi_provisioning_ready =
-      runtime_config::kServiceConsoleEnabled && wifi_provisioning.begin();
-#endif
 #endif
 
 #ifdef BLOOMML_LOCAL_HTTP
@@ -240,6 +237,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
            static_cast<unsigned>(sizeof(ipo_activation)));
 #endif
 
+#ifdef BLOOMML_SERVICE_CONSOLE
   runtime::Stage28ServiceConsole service_console(
       {runtime_config::kServiceConsoleEnabled, runtime_config::kFirmwareGitSha,
        &execution_status.output_ready, &storage_logger, &runtime_timing,
@@ -253,6 +251,12 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
       },
       ble, scd41, clock, rf_diagnostics);
   const bool service_console_ready = service_console.begin();
+  auto* active_service_console = service_console_ready ? &service_console : nullptr;
+#else
+  static_assert(!runtime_config::kServiceConsoleEnabled);
+  constexpr bool service_console_ready = false;
+  runtime::Stage28ServiceConsole* active_service_console = nullptr;
+#endif
 
   static runtime::RuntimeControlOwner control_owner;
   ClimateApplication application(control_owner.runtimeController(), composite,
@@ -263,6 +267,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
     ipo_activation_gate.restoreShellyIdentities();
     (void)ipo_activation.armStoredBootRestore(static_cast<std::uint64_t>(esp_timer_get_time()) /
                                               1000U);
+#ifdef BLOOMML_SERVICE_CONSOLE
     service_console.bindShellyEnrollment(
         [](void* context, const runtime::ShellyReadOnlyTargets& targets,
            std::uint64_t now) noexcept {
@@ -270,6 +275,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
               ->enrollShelly(targets, now);
         },
         &ipo_activation_gate);
+#endif
   }
   if (production_neutral_apply) {
     ipo_activation_gate.bindRf(runtime::makeBoardRfOutputAdapters(io_owner.rfOutputTransport()), 3U,
@@ -400,7 +406,9 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   // Same boot identity as existing diagnostics. No second hardware sample or network listener.
   static runtime::admin::CycleSnapshotMailbox cycle_observer(boot_identity.boot_id);
 #ifdef BLOOMML_LOCAL_HTTP
+#ifdef BLOOMML_SERVICE_CONSOLE
   service_console.bindLocalShellyDiagnostic(local_shelly);
+#endif
   static runtime::admin::EspLocalHttpPanel local_panel(
       wifi_provisioning, cycle_observer, &local_shelly.meters(), &ble, &storage_logger);
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
@@ -433,7 +441,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
        persistence_owner.persistence(), persistence_owner.stateStore(), output_bindings_valid,
        endpointFor(output::OutputEndpointRole::ScheduledLight),
        endpointFor(output::OutputEndpointRole::ExhaustFan), &equipment},
-      {service_console, rf_diagnostics, telemetry_reporter, runtime_timing, &cycle_observer,
+      {active_service_console, rf_diagnostics, telemetry_reporter, runtime_timing, &cycle_observer,
        storage_logger_ready ? &storage_logger : nullptr, &ipo_activation,
 #ifdef BLOOMML_WIFI_PROVISIONING
        wifi_provisioning_ready ? &wifi_provisioning : nullptr

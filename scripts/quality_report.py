@@ -30,6 +30,10 @@ REQUIRED = {
     "idf_legacy": "build",
     "idf_fake": "build",
     "idf_crowpanel": "build",
+    "native_admin_build": "build",
+    "native_admin_package": "build",
+    "idf_production_http": "build",
+    "production_console_boundary": "check",
 }
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 

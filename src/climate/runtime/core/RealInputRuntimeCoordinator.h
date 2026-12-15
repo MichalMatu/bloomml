@@ -85,7 +85,7 @@ struct RealInputRuntimeOutputServices final {
 };
 
 struct RealInputRuntimeSupportServices final {
-  Stage28ServiceConsole& service_console;
+  Stage28ServiceConsole* service_console{nullptr};
   RfDiagnostics& rf_diagnostics;
   TelemetryReporter& telemetry_reporter;
   RuntimeTimingMetrics& timing;

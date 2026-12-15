@@ -20,7 +20,9 @@
 #include "climate/runtime/admin/EspLocalHttpPanel.h"
 #endif
 #include "climate/runtime/RuntimeBuildConfig.h"
+#ifdef BLOOMML_SERVICE_CONSOLE
 #include "climate/runtime/console/Stage28ServiceConsole.h"
+#endif
 #include "climate/runtime/core/RuntimeOutputAdmission.h"
 #include "climate/runtime/core/RuntimeOutputTransport.h"
 #include "climate/runtime/diagnostics/RfDiagnostics.h"
@@ -55,10 +57,14 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
     services_.outputs.exhaust_endpoint = fan ? fan->endpoint : output::kInvalidOutputEndpoint;
   }
 
-  const std::uint64_t console_started_us = static_cast<std::uint64_t>(esp_timer_get_time());
-  services_.support.service_console.poll(now_ms);
-  services_.support.timing.service_console.observe(
-      static_cast<std::uint64_t>(esp_timer_get_time()) - console_started_us);
+#ifdef BLOOMML_SERVICE_CONSOLE
+  if (services_.support.service_console != nullptr) {
+    const std::uint64_t console_started_us = static_cast<std::uint64_t>(esp_timer_get_time());
+    services_.support.service_console->poll(now_ms);
+    services_.support.timing.service_console.observe(
+        static_cast<std::uint64_t>(esp_timer_get_time()) - console_started_us);
+  }
+#endif
 
   const std::uint64_t rf_started_us = static_cast<std::uint64_t>(esp_timer_get_time());
   services_.support.rf_diagnostics.tick(now_ms);
