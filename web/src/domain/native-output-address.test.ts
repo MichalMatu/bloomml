@@ -12,7 +12,7 @@ import {
   parseIpoJson,
 } from "./ipo-profile"
 import { emptyNativeInputDraft } from "./native-ble-sensors"
-import { saveNativeDraftOutput } from "./ipo-output-settings"
+import { saveDraftOutput, saveNativeDraftOutput } from "./ipo-output-settings"
 import type { OutputSettings } from "./ipo-output-settings"
 import { assessCrowPanelProfile } from "./ipo-board-readiness"
 
@@ -56,11 +56,18 @@ describe("explicit output draft addresses", () => {
       )
     ).toBe(true)
     const p = createDefaultIpoProfile()
-    const result = saveNativeDraftOutput(p, null, {
+    const conflicting = {
       ...settings,
       locator: encodeRfAddress({ ...frame, on: "906118656", bits: "32" }),
+    }
+    expect(saveDraftOutput(p, null, conflicting)).toEqual({
+      ok: false,
+      reason: "duplicate_device",
     })
-    expect(result).toEqual({ ok: false, reason: "duplicate_device" })
+    expect(saveNativeDraftOutput(p, null, conflicting)).toEqual({
+      ok: false,
+      reason: "invalid_device",
+    })
   })
   it("roundtrips private Shelly addresses without inventing identities", () => {
     expect(
@@ -79,7 +86,11 @@ describe("explicit output draft addresses", () => {
   })
   it("persists both explicit addresses in the existing backup and stays unadmitted", () => {
     let p = emptyNativeInputDraft(createDefaultIpoProfile())
-    const r = saveNativeDraftOutput(p, null, settings)
+    expect(saveNativeDraftOutput(p, null, settings)).toEqual({
+      ok: false,
+      reason: "invalid_device",
+    })
+    const r = saveDraftOutput(p, null, settings)
     if (!r.ok) throw Error(r.reason)
     p = r.profile
     const s = saveNativeDraftOutput(p, null, {
