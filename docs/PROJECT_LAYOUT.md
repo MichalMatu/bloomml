@@ -28,7 +28,6 @@ Use `docs/README.md` for documentation navigation and `CURRENT_STATUS.md` for ac
 ├── components/                 # ESP-IDF components, including growbox_clay_ui wrapper
 ├── src/
 │   ├── main.cpp                # app-mode dispatcher
-│   ├── demo/                   # retained historical tool contracts and shared heap diagnostics
 │   └── climate/
 │       ├── application/
 │       ├── display/            # presenter/async transaction/SSD1680/service
@@ -64,7 +63,7 @@ Directory-level ownership does not change existing artifact admission, generated
 
 ## UI and research ownership
 
-- `tools/panel/`: local **demo/serial** panel using v4 research scenario commands; not production device-profile UI or a safe remote server. Keep default loopback binding and do not expose it to untrusted networks.
+- `tools/panel/`: historical local **demo/serial** panel for archived v4 research firmware, not the current ESP device or a safe remote server. Keep default loopback binding and do not expose it to untrusted networks.
 - `web/`: the development configurator serves the IPO v2 editor at `/`, research v5 at `/lab/v5` and geometry at `/chamber-3d`. The native bundle is served at `/` on ESP and `/native-admin.html` in Vite.
 - `src/climate/display/`: physical e-ink observer/navigation, never control or output authority.
 - `tools/ml/` on `main`: research physics/MPC/Kaggle; no production runtime dependency or output authority.

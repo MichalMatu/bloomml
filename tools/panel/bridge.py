@@ -16,7 +16,7 @@ class SerialBridgeError(RuntimeError):
     """Raised when the panel cannot talk to the demo firmware."""
 
 
-# Must match growbox::demo::SerialJsonProtocol::kMaximumLineBytes (SerialJsonProtocol.h).
+# Archived v4 firmware contract: archive/pre-skeleton-cleanup, src/demo/SerialJsonProtocol.h.
 SERIAL_MAX_LINE_BYTES = 8192
 
 _SCENARIO_SNAPSHOT_KEYS = (

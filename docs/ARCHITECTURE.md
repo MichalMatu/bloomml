@@ -194,7 +194,7 @@ The broader v4 `schemas/environment-controller.json` / 128-feature / 15-output c
 
 ## Legacy isolation
 
-The device has one executable runtime, `climate-v6-real-inputs`. The legacy and fake firmware entrypoints remain in the archive branch. Host research models, deterministic fixtures and their tests remain; the shared heap diagnostics helper is still compiled in the real-input runtime. Source-directory placement alone does not establish build isolation; `src/CMakeLists.txt` defines actual selection.
+The device has one executable runtime, `climate-v6-real-inputs`. Legacy and fake firmware entrypoints and their demo UART protocol remain in `archive/pre-skeleton-cleanup`. Host research models, deterministic fixtures and their tests remain. Heap diagnostics live in the production runtime diagnostics module, with unchanged measurement behavior. The v4 local demo panel retains its archived wire-contract fixture for host tests; it does not operate the production device.
 
 `src/main.cpp` is an app-mode dispatcher; it does not own production control orchestration.
 

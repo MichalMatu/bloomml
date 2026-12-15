@@ -6,9 +6,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
-namespace growbox {
-namespace demo {
-namespace wire {
+namespace growbox::app::climate_io::runtime {
 
 HeapSnapshot captureHeapSnapshot() noexcept {
   HeapSnapshot snapshot{};
@@ -38,6 +36,4 @@ TaskSnapshot captureTaskSnapshot() noexcept {
   return snapshot;
 }
 
-} // namespace wire
-} // namespace demo
-} // namespace growbox
+} // namespace growbox::app::climate_io::runtime

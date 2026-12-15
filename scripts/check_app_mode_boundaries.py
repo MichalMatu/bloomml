@@ -25,6 +25,7 @@ for token in (
     "SerialJsonProtocol",
     "ClimateV6FakeRuntime",
     "GROWBOX_APP_CLIMATE_V6_FAKE",
+    "demo/",
 ):
     if token in main or token in src:
         errors.append(f"retired-runtime-in-firmware:{token}")

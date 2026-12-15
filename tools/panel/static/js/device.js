@@ -95,7 +95,7 @@ function renderTopBarMessages(state = lastState) {
     let instructions = "<ul><li>Sprawdź log serial i spróbuj zresetować płytkę</li></ul>";
     if (code === "line_too_long") {
       message = "Scenariusz v2 jest za duży dla bufora UART na płytce (stare firmware: 1536 B, aktualne: 4096 B).";
-      instructions = "<ul><li>Wgraj najnowsze firmware (<code>make flash</code>)</li><li>Odłącz i połącz ponownie, potem <strong>Wyślij</strong></li></ul>";
+      instructions = "<ul><li>Sprawdź zgodność archiwalnego firmware v4 (nie jest to produkcyjny BloomML)</li><li>Odłącz i połącz ponownie, potem <strong>Wyślij</strong></li></ul>";
     }
     items.push({
       level: "danger",

@@ -815,9 +815,13 @@ def test_panel_action_btn_tokens_and_live_pot_filter():
     assert '"targets": { "soil_moisture_pct":' in fixture
 
 
-def test_decision_wire_includes_pot_soil_targets():
+def test_archived_decision_wire_includes_pot_soil_targets():
     codec = (
-        Path(__file__).resolve().parents[1] / "src" / "demo" / "protocol" / "ScenarioWireCodec.cpp"
+        Path(__file__).resolve().parents[1]
+        / "tests"
+        / "fixtures"
+        / "legacy"
+        / "ScenarioWireCodec.cpp.txt"
     ).read_text(encoding="utf-8")
     start = codec.index("void addDecisionContext")
     end = codec.index("bool parseLoadScenario", start)

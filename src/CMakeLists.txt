@@ -28,7 +28,7 @@ endif()
 idf_component_register(
   SRCS
     "main.cpp"
-    "demo/protocol/HeapDiagnostics.cpp"
+    "climate/runtime/diagnostics/HeapDiagnostics.cpp"
     "climate/application/ClimateIoAdapters.cpp"
     "climate/application/ClimateApplication.cpp"
     "climate/application/ClimateCompositeInput.cpp"
@@ -58,7 +58,6 @@ idf_component_register(
     "climate/runtime/diagnostics/Stage28eBreadcrumbs.cpp"
   INCLUDE_DIRS
     "."
-    "demo"
   REQUIRES
     environment_control
     growbox_clay_ui

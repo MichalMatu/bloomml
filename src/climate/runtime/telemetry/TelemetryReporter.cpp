@@ -3,8 +3,8 @@
 #include "climate/display/DisplayTelemetryObserver.h"
 #include "climate/runtime/RuntimeBuildConfig.h"
 
+#include "climate/runtime/diagnostics/HeapDiagnostics.h"
 #include "climate/runtime/diagnostics/Stage28eLog.h"
-#include "demo/protocol/HeapDiagnostics.h"
 
 #include <esp_heap_caps.h>
 #include <esp_log.h>
@@ -50,8 +50,8 @@ void TelemetryReporter::record(
 
   InsideEnvironmentSnapshot scd_diag{};
   static_cast<void>(scd41_.sample(now_ms, scd_diag));
-  const auto heap = ::growbox::demo::wire::captureHeapSnapshot();
-  const auto task = ::growbox::demo::wire::captureTaskSnapshot();
+  const auto heap = captureHeapSnapshot();
+  const auto task = captureTaskSnapshot();
 
   incrementSaturating(heartbeat_sequence_);
   GROWBOX_STAGE28E_LOG_INFO(DiagnosticLogModule::Watchdog,
