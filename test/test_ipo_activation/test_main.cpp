@@ -150,29 +150,6 @@ void decodeIpoDeviceProfileJsonInto(const char* json, std::size_t length, std::u
 } // namespace growbox::app::climate_io::runtime::profile
 
 namespace {
-struct FakeGate final : profile::IpoActivationSafetyGate {
-  bool authorized{true};
-  unsigned fail_safe_at{0U};
-  unsigned safe_calls{0U};
-  unsigned begins{0U};
-  unsigned ends{0U};
-  unsigned locks{0U};
-  bool begin(const profile::DurableIpoProfile&) noexcept override {
-    ++begins;
-    return authorized;
-  }
-  bool stillSafe() noexcept override {
-    ++safe_calls;
-    return fail_safe_at == 0U || fail_safe_at != safe_calls;
-  }
-  void emergencyLock() noexcept override {
-    ++locks;
-  }
-  void end() noexcept override {
-    ++ends;
-  }
-};
-
 void reset() {
   profile::fake = {};
 }
@@ -182,6 +159,7 @@ struct NeutralGate final : profile::IpoActivationSafetyGate {
   bool begun{}, fail_readback{}, fail_restore{}, locked{}, paused{true};
   bool boot_admitted{true}, identity_matches{true}, seal_allowed{true};
   bool pause_requested{};
+  unsigned safe_calls{}, fail_safe_at{};
   bool storedIdentityMatches(const profile::DurableIpoProfile&) const noexcept override {
     return identity_matches;
   }
@@ -202,11 +180,12 @@ struct NeutralGate final : profile::IpoActivationSafetyGate {
   }
   bool begin(const profile::DurableIpoProfile& candidate) noexcept override {
     previous = active;
+    safe_calls = 0U;
     begun = boot_admitted && candidate.kind == profile::IpoStoredProfileKind::NeutralDraft;
     return begun;
   }
   bool stillSafe() noexcept override {
-    return begun && !locked;
+    return begun && !locked && ++safe_calls != fail_safe_at;
   }
   bool applyNeutral(const profile::DurableIpoProfile& candidate) noexcept override {
     if (!begun)
@@ -502,164 +481,29 @@ void testClosedGateAndNoStoredEqualsActive() {
   assert(!status.stored_record_valid);
 }
 
-void testSuccessfulQualifiedApplyAndRebootSeparation() {
+void testCurrentGenerationConflictAndFinalSafety() {
+  using Result = profile::IpoActivationResult;
   reset();
   profile::IpoProfileNvsJournal journal;
   runtime::RuntimeScheduleProfileOwner ram;
-  auto observed = journal.load();
-  FakeGate gate;
-  profile::IpoProfileActivationTransaction txn(journal, ram, observed, gate);
-  const auto p = txn.preview("ok", 2U);
-  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
-         profile::IpoActivationResult::AppliedVerified);
-  const auto status = txn.readback();
-  assert(status.active_is_operator_v2 && !status.active_is_builtin_mint);
-  assert(status.active_ram_generation == 1U && status.stored_generation == 1U);
-  assert(status.stored_record_fingerprint == p.candidate_crc32);
-  assert(ram.active().day.temperature_c == 26.0F);
-  assert(gate.ends == 1U && gate.locks == 0U);
-
-  // Reboot reads stored generation 1, but built-in Mint RAM is *not* replaced.
-  runtime::RuntimeScheduleProfileOwner cold_boot_ram;
-  auto cold_store = journal.load();
-  profile::ClosedIpoActivationGate cold_gate;
-  profile::IpoProfileActivationTransaction cold(journal, cold_boot_ram, cold_store, cold_gate);
-  const auto cold_truth = cold.readback();
-  assert(cold_truth.active_is_builtin_mint && !cold_truth.active_is_operator_v2);
-  assert(cold_truth.stored_generation == 1U && cold_truth.active_ram_generation == 0U);
-}
-
-void testTokenAndGenerationConflictNoWrites() {
-  reset();
-  profile::IpoProfileNvsJournal journal;
-  runtime::RuntimeScheduleProfileOwner ram;
-  auto observed = journal.load();
-  FakeGate gate;
-  profile::IpoProfileActivationTransaction txn(journal, ram, observed, gate);
-  const auto p = txn.preview("ok", 2U);
-  assert(txn.activate(p.base_generation, p.candidate_crc32 ^ 1U) ==
-         profile::IpoActivationResult::TokenConflict);
-  assert(gate.begins == 0U && profile::fake.commits == 0U);
-  runtime::RuntimeScheduleProfile edited = ram.active();
+  auto stored = journal.load();
+  NeutralGate gate;
+  profile::IpoProfileActivationTransaction txn(journal, ram, stored, gate, false);
+  auto p = txn.preview("ok", 2U);
+  auto edited = ram.active();
   edited.day.temperature_c = 25.0F;
   assert(ram.replaceValidated(edited, 0U));
-  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
-         profile::IpoActivationResult::GenerationConflict);
-  assert(profile::fake.commits == 0U);
-}
-
-void testFailAfterStoredCommitRollsBackToEmpty() {
-  reset();
-  profile::IpoProfileNvsJournal journal;
-  runtime::RuntimeScheduleProfileOwner ram;
-  auto observed = journal.load();
-  FakeGate gate;
-  gate.fail_safe_at = 2U; // fails after NVS commit, before RAM apply
-  profile::IpoProfileActivationTransaction txn(journal, ram, observed, gate);
-  const auto p = txn.preview("ok", 2U);
-  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
-         profile::IpoActivationResult::RolledBack);
-  assert(txn.lastFailure() == profile::IpoActivationResult::SafetyChanged);
-  assert(ram.generation() == 0U && !profile::fake.has_record);
-  assert(profile::fake.rollbacks == 1U && gate.locks == 0U);
-  assert(txn.readback().active_is_builtin_mint);
-}
-
-void testFailAfterRamApplyRestoresBoth() {
-  reset();
-  profile::IpoProfileNvsJournal journal;
-  runtime::RuntimeScheduleProfileOwner ram;
-  auto observed = journal.load();
-  FakeGate gate;
-  gate.fail_safe_at = 3U; // fails after RAM apply, before final readback
-  profile::IpoProfileActivationTransaction txn(journal, ram, observed, gate);
-  const auto p = txn.preview("ok", 2U);
-  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
-         profile::IpoActivationResult::RolledBack);
-  assert(ram.generation() == 2U && !profile::fake.has_record);
-  assert(ram.active().day.temperature_c == 24.5F);
-  assert(txn.readback().active_is_builtin_mint);
-  assert(!txn.readback().active_is_operator_v2);
-}
-
-void testSafetyLostDuringFinalReadbackRollsBack() {
-  reset();
-  profile::IpoProfileNvsJournal journal;
-  runtime::RuntimeScheduleProfileOwner ram;
-  auto observed = journal.load();
-  FakeGate gate;
-  gate.fail_safe_at = 4U; // after final readback, before success
-  profile::IpoProfileActivationTransaction txn(journal, ram, observed, gate);
-  const auto p = txn.preview("ok", 2U);
-  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
-         profile::IpoActivationResult::RolledBack);
-  assert(txn.lastFailure() == profile::IpoActivationResult::SafetyChanged);
-  assert(ram.generation() == 2U && !profile::fake.has_record);
-  assert(profile::fake.rollbacks == 1U && gate.ends == 1U);
-  assert(txn.readback().active_is_builtin_mint && !txn.readback().active_is_operator_v2);
-}
-
-void testPowerLossSimulationAndCRCFailure() {
-  reset();
-  profile::IpoProfileNvsJournal journal;
-  runtime::RuntimeScheduleProfileOwner ram;
-  auto observed = journal.load();
-  FakeGate gate;
-  profile::IpoProfileActivationTransaction txn(journal, ram, observed, gate);
-  profile::fake.fail_after_switch = true;
-  auto p = txn.preview("ok", 2U);
-  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
-         profile::IpoActivationResult::RolledBack);
-  assert(txn.lastFailure() == profile::IpoActivationResult::StorageFailed);
-  assert(!profile::fake.has_record && ram.generation() == 0U);
-
-  profile::fake.fail_after_switch = false;
-  profile::fake.falsify_crc = true;
+  assert(txn.activate(p.base_generation, p.candidate_crc32) == Result::GenerationConflict);
+  assert(!gate.begun && profile::fake.commits == 0U);
   p = txn.preview("ok", 2U);
-  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
-         profile::IpoActivationResult::RolledBack);
-  assert(txn.lastFailure() == profile::IpoActivationResult::ReadbackFailed);
-  assert(!profile::fake.has_record && txn.readback().active_is_builtin_mint);
-}
-
-void testFailedRollbackQuarantinesOutputs() {
-  reset();
-  profile::IpoProfileNvsJournal journal;
-  runtime::RuntimeScheduleProfileOwner ram;
-  auto observed = journal.load();
-  FakeGate gate;
-  gate.fail_safe_at = 2U;
-  profile::fake.fail_rollback = true;
-  profile::IpoProfileActivationTransaction txn(journal, ram, observed, gate);
-  const auto p = txn.preview("ok", 2U);
-  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
-         profile::IpoActivationResult::Quarantined);
-  assert(gate.locks == 1U && gate.ends == 1U);
-  assert(!txn.readback().active_is_operator_v2);
-  assert(profile::fake.has_record && ram.generation() == 0U);
-}
-
-void testRollbackToPreviousGoodGeneration() {
-  reset();
-  profile::fake.has_record = true;
-  profile::fake.record.graph = ipo::makeCrowPanelMintReferenceGraph();
-  profile::fake.record.schedule = runtime::makeMintRuntimeScheduleProfile();
-  profile::fake.record.generation = 7U;
-  profile::IpoProfileNvsJournal journal;
-  runtime::RuntimeScheduleProfileOwner ram;
-  auto observed = journal.load();
-  const auto old_crc = observed.stored_record_fingerprint;
-  FakeGate gate;
   gate.fail_safe_at = 3U;
-  profile::IpoProfileActivationTransaction txn(journal, ram, observed, gate);
-  const auto p = txn.preview("ok", 2U);
-  assert(p.base_generation == 7U);
-  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
-         profile::IpoActivationResult::RolledBack);
-  assert(profile::fake.record.generation == 7U);
-  assert(txn.readback().stored_record_fingerprint == old_crc);
-  assert(txn.readback().active_is_builtin_mint);
+  const auto before_hash = runtime::runtimeScheduleFingerprint(ram.active());
+  assert(txn.activate(p.base_generation, p.candidate_crc32) == Result::RolledBack);
+  assert(txn.lastFailure() == Result::SafetyChanged);
+  assert(runtime::runtimeScheduleFingerprint(ram.active()) == before_hash);
+  assert(!txn.readback().active_is_neutral_ram && profile::fake.commits == 0U);
 }
+
 namespace output = growbox::app::output;
 
 // Host-only bridge: exercise the existing lifecycle and resolver, not a
@@ -732,6 +576,15 @@ struct LabLifecycleGate final : profile::IpoActivationSafetyGate {
     return true;
   }
 
+  bool neutralRamSupported() const noexcept override {
+    return true;
+  }
+  bool applyNeutral(const profile::DurableIpoProfile&) noexcept override {
+    return active;
+  }
+  bool restoreNeutral() noexcept override {
+    return false;
+  }
   bool begin(const profile::DurableIpoProfile&) noexcept override {
     active = quiesced();
     return active;
@@ -782,8 +635,7 @@ void testLabLifecycleActivationBoundary() {
   assert(profile::fake.commits == 0U); // missing simulated isolation
   safe.synthetic_isolation = true;
   assert(safe.quiesced());
-  safe.fail_at = 2U; // after storage write
-  profile::fake.fail_rollback = true;
+  safe.fail_at = 2U; // after current inventory apply; recovery fails
   assert(next.activate(q.base_generation, q.candidate_crc32) ==
          profile::IpoActivationResult::Quarantined);
   assert(safe.locks == 1U && safe.ends == 1U && !safe.active);
@@ -828,14 +680,7 @@ int main() {
   testNeutralDurableSaveAndQualifiedRestore();
   testStoredBootRestoreUsesLiveGateAndIsSuperseded();
   testClosedGateAndNoStoredEqualsActive();
-  testSuccessfulQualifiedApplyAndRebootSeparation();
-  testTokenAndGenerationConflictNoWrites();
-  testFailAfterStoredCommitRollsBackToEmpty();
-  testFailAfterRamApplyRestoresBoth();
-  testSafetyLostDuringFinalReadbackRollsBack();
-  testPowerLossSimulationAndCRCFailure();
-  testFailedRollbackQuarantinesOutputs();
-  testRollbackToPreviousGoodGeneration();
+  testCurrentGenerationConflictAndFinalSafety();
   testLabLifecycleActivationBoundary();
   std::cout << "TL05_LIFECYCLE_GATE_PASS\n";
   return 0;

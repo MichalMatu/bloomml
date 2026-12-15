@@ -104,35 +104,65 @@ void testGoalEvidence(const profile::NeutralCompilation& compiled, bool minimal)
   assert(climate::policy::diagnoseGoals(input, evaluation).no_equipment & climate::GoalTemperature);
 }
 
-// Explicit host-only fault injection at the existing gate seam.
+// Host-only fault injection at the current inventory gate.
 struct ProductHostGate final : profile::IpoActivationSafetyGate {
-  unsigned calls{0U};
-  unsigned fail_at{0U};
-  bool begin(const profile::DurableIpoProfile&) noexcept override {
-    calls = 0U;
+  profile::DurableIpoProfile active{}, previous{};
+  unsigned calls{}, fail_at{};
+  bool begun{};
+  bool neutralRamSupported() const noexcept override {
     return true;
   }
+  bool begin(const profile::DurableIpoProfile& candidate) noexcept override {
+    previous = active;
+    calls = 0U;
+    begun = candidate.kind == profile::IpoStoredProfileKind::NeutralDraft;
+    return begun;
+  }
   bool stillSafe() noexcept override {
-    return ++calls != fail_at;
+    return begun && ++calls != fail_at;
+  }
+  bool applyNeutral(const profile::DurableIpoProfile& candidate) noexcept override {
+    if (!begun)
+      return false;
+    active = candidate;
+    return true;
+  }
+  bool matchesNeutral(const profile::DurableIpoProfile& candidate) const noexcept override {
+    profile::EncodedIpoProfile a{}, b{};
+    return profile::encodeIpoProfile(active, a) == profile::IpoProfileCodecStatus::Ok &&
+           profile::encodeIpoProfile(candidate, b) == profile::IpoProfileCodecStatus::Ok &&
+           a.size == b.size && a.bytes == b.bytes;
+  }
+  bool restoreNeutral() noexcept override {
+    active = previous;
+    return true;
+  }
+  bool quiesced() const noexcept override {
+    return !begun;
+  }
+  bool sealStoredIdentity(const profile::DurableIpoProfile&) noexcept override {
+    return true;
+  }
+  bool storedIdentityMatches(const profile::DurableIpoProfile&) const noexcept override {
+    return true;
   }
   void emergencyLock() noexcept override {
     assert(false && "unexpected quarantine");
   }
-  void end() noexcept override {}
+  void end() noexcept override {
+    begun = false;
+  }
 };
 
-// Same stored base, different validated draft. A stale preview must never
-// authorize the replacement draft. Use real parser and fake NVS only.
+// Same active generation, different current draft. Stale tokens cannot
+// authorize a replacement, and an apply does not persist implicitly.
 void testDistinctPreviewFingerprints(const std::string& full) {
   reset();
   profile::IpoProfileNvsJournal journal;
-  seededGeneration1(journal);
-  const auto saved = persistent;
-  const auto writes = commit_counter;
   runtime::RuntimeScheduleProfileOwner ram;
   auto stored = journal.load();
   ProductHostGate gate;
-  profile::IpoProfileActivationTransaction txn(journal, ram, stored, gate);
+  profile::IpoProfileActivationTransaction txn(journal, ram, stored, gate, false);
   const auto first = txn.preview(full.data(), full.size());
   auto changed = full;
   const auto pos = changed.find("24.5");
@@ -145,55 +175,15 @@ void testDistinctPreviewFingerprints(const std::string& full) {
   assert(first.candidate_crc32 != second.candidate_crc32);
   assert(txn.activate(first.base_generation, first.candidate_crc32) ==
          profile::IpoActivationResult::TokenConflict);
-  assert(persistent == saved && commit_counter == writes && ram.generation() == 0U);
+  assert(persistent.empty() && commit_counter == 0U && ram.generation() == 0U);
   assert(txn.activate(second.base_generation, second.candidate_crc32) ==
          profile::IpoActivationResult::AppliedVerified);
-  assert(txn.readback().stored_record_fingerprint == second.candidate_crc32);
+  assert(txn.readback().active_neutral_fingerprint == second.candidate_crc32);
   assert(ram.active().day.temperature_c == 26.0F);
-}
-
-// The existing RAM owner applies schedule settings only. A durable graph
-// that changes actual equipment or input bindings cannot become active truth.
-void testScheduleOnlyOwnerRejectsUnappliedBindings(const std::string& full) {
-  reset();
-  profile::IpoProfileNvsJournal journal;
-  seededGeneration1(journal);
-  const auto saved = persistent;
-  const auto writes = commit_counter;
-  runtime::RuntimeScheduleProfileOwner ram;
-  auto stored = journal.load();
-  ProductHostGate gate;
-  profile::IpoProfileActivationTransaction txn(journal, ram, stored, gate);
-  auto changed = full;
-  const auto dwell = changed.find("120000");
-  assert(dwell != std::string::npos);
-  changed.replace(dwell, 6U, "240000");
-  const auto p = txn.preview(changed.data(), changed.size());
-  assert(p.valid_candidate && p.neutral_compiled && !p.fixed_runtime_bindings_match);
-  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
-         profile::IpoActivationResult::QualificationMissing);
-  assert(persistent == saved && commit_counter == writes && ram.generation() == 0U);
-  assert(!txn.readback().active_is_operator_v2);
-  std::unique_ptr<cJSON, decltype(&cJSON_Delete)> json(cJSON_Parse(full.c_str()), cJSON_Delete);
-  assert(json);
-  auto* signals = cJSON_GetObjectItemCaseSensitive(json.get(), "signals");
-  assert(signals && cJSON_GetArraySize(signals) == 6);
-  cJSON_DeleteItemFromArray(signals, 4);
-  cJSON_DeleteItemFromArray(signals, 3);
-  char* raw = cJSON_PrintUnformatted(json.get());
-  assert(raw);
-  const std::string subset(raw);
-  cJSON_free(raw);
-  const auto q = txn.preview(subset.data(), subset.size());
-  assert(q.valid_candidate && q.neutral_compiled && !q.fixed_runtime_bindings_match);
-  assert(txn.activate(q.base_generation, q.candidate_crc32) ==
-         profile::IpoActivationResult::QualificationMissing);
-  assert(persistent == saved && commit_counter == writes && ram.generation() == 0U);
-  const auto good = txn.preview(full.data(), full.size());
-  assert(good.valid_candidate && good.fixed_runtime_bindings_match);
-  assert(txn.activate(good.base_generation, good.candidate_crc32) ==
-         profile::IpoActivationResult::AppliedVerified);
-  assert(txn.readback().active_is_operator_v2);
+  assert(persistent.empty() && commit_counter == 0U);
+  assert(txn.saveActiveNeutral() == profile::IpoActivationResult::SavedVerified);
+  assert(journal.load().profile.kind == profile::IpoStoredProfileKind::NeutralDraft);
+  assert(txn.readback().stored_record_fingerprint == second.candidate_crc32);
 }
 
 void testLocalConfigurationApi(const std::string& full) {
@@ -332,30 +322,31 @@ void testLocalConfigurationApi(const std::string& full) {
 
 void testProductIntegration(const char* fixture_path) {
   using growbox::ipo::OutputRole;
+  using Result = profile::IpoActivationResult;
   std::ifstream input(fixture_path);
   assert(input);
   const std::string full((std::istreambuf_iterator<char>(input)), {});
   testDistinctPreviewFingerprints(full);
-  testScheduleOnlyOwnerRejectsUnappliedBindings(full);
   testLocalConfigurationApi(full);
   reset();
   profile::IpoProfileNvsJournal journal;
-  seededGeneration1(journal);
+  profile::NeutralClimateProfile initial{};
+  assert(journal.commitNeutralDraft(initial, 0U) == profile::IpoJournalStatus::Ok);
   const auto original_store = persistent;
-  const auto original_commit_count = commit_counter;
+  const auto original_commits = commit_counter;
   runtime::RuntimeScheduleProfileOwner ram;
   const auto original_ram_hash = runtime::runtimeScheduleFingerprint(ram.active());
   auto observed = journal.load();
   const auto original_crc = observed.stored_record_fingerprint;
   profile::ClosedIpoActivationGate gate;
-  profile::IpoProfileActivationTransaction txn(journal, ram, observed, gate);
+  profile::IpoProfileActivationTransaction txn(journal, ram, observed, gate, false);
   profile::NeutralCompilation compiled{};
   const auto unchanged = [&] {
-    assert(persistent == original_store && commit_counter == original_commit_count);
+    assert(persistent == original_store && commit_counter == original_commits);
     assert(ram.generation() == 0U &&
            runtime::runtimeScheduleFingerprint(ram.active()) == original_ram_hash);
     const auto truth = txn.readback();
-    assert(truth.active_is_builtin_mint && !truth.active_is_operator_v2);
+    assert(!truth.active_is_builtin_mint && !truth.active_is_neutral_ram);
     assert(truth.stored_generation == 1U && truth.stored_record_fingerprint == original_crc);
   };
   const auto prepare = [&](const std::string& json) {
@@ -364,24 +355,18 @@ void testProductIntegration(const char* fixture_path) {
   auto preview = prepare(full);
   assert(preview.neutral_compiled && compiled.valid() && preview.valid_candidate);
   assert(preview.status == profile::IpoStagingStatus::Prepared);
-  assert(preview.base_generation == 1U && preview.candidate_generation == 2U);
-  assert(compiled.profile.source_generation == 2U);
+  assert(preview.base_generation == 0U && preview.candidate_generation == 1U);
   assert(compiled.output_plan.find(OutputRole::Exhaust));
   assert(compiled.output_plan.find(OutputRole::Humidifier));
   assert(compiled.output_plan.find(OutputRole::Light));
   unchanged();
   assert(txn.activate(preview.base_generation, preview.candidate_crc32) ==
-         profile::IpoActivationResult::QualificationMissing);
+         Result::QualificationMissing);
   unchanged();
 
   for (const bool minimal : {true, false}) {
-    const auto subset = productSubset(full, minimal);
-    preview = prepare(subset);
-    assert(preview.neutral_compiled && compiled.valid() && !preview.valid_candidate);
-    assert(preview.status == profile::IpoStagingStatus::UnsupportedHardware);
-    assert(preview.board_status ==
-           (minimal ? growbox::ipo::CrowPanelAdmissionStatus::MissingRequiredInput
-                    : growbox::ipo::CrowPanelAdmissionStatus::MissingRequiredOutput));
+    preview = prepare(productSubset(full, minimal));
+    assert(preview.neutral_compiled && compiled.valid() && preview.valid_candidate);
     testGoalEvidence(compiled, minimal);
     assert(compiled.profile.temperature_enabled);
     assert(compiled.profile.humidity_enabled == !minimal);
@@ -389,22 +374,19 @@ void testProductIntegration(const char* fixture_path) {
     assert(!compiled.output_plan.find(OutputRole::Light));
     assert((compiled.output_plan.find(OutputRole::Humidifier) != nullptr) == !minimal);
     assert(txn.activate(preview.base_generation, preview.candidate_crc32) ==
-           profile::IpoActivationResult::NotPrepared);
+           Result::QualificationMissing);
     unchanged();
   }
   const auto prior = prepare(full);
   assert(prior.valid_candidate);
   preview = prepare("not json");
   assert(!preview.neutral_compiled && !compiled.valid() && !preview.valid_candidate);
-  assert(txn.activate(prior.base_generation, prior.candidate_crc32) ==
-         profile::IpoActivationResult::NotPrepared);
+  assert(txn.activate(prior.base_generation, prior.candidate_crc32) == Result::NotPrepared);
   unchanged();
-  std::cout << "P1_REAL_PARSER_JOURNAL_CLOSED_GATE_PASS\n";
 
-  // Verify stored/active/rollback with the real journal on the NVS API double.
-  // This gate exists only inside this host fixture; production stays closed.
+  // Current activation and durable save are independently verified.
   ProductHostGate host;
-  profile::IpoProfileActivationTransaction qualified(journal, ram, observed, host);
+  profile::IpoProfileActivationTransaction qualified(journal, ram, observed, host, false);
   auto changed = full;
   const auto pos = changed.find("24.5");
   assert(pos != std::string::npos);
@@ -413,26 +395,42 @@ void testProductIntegration(const char* fixture_path) {
   assert(preview.valid_candidate && compiled.valid());
   host.fail_at = 3U;
   assert(qualified.activate(preview.base_generation, preview.candidate_crc32) ==
-         profile::IpoActivationResult::RolledBack);
-  assert(qualified.lastFailure() == profile::IpoActivationResult::SafetyChanged);
-  assert(journal.load().profile.generation == 1U);
-  assert(qualified.readback().stored_record_fingerprint == original_crc);
+         Result::RolledBack);
+  assert(qualified.lastFailure() == Result::SafetyChanged);
+  assert(journal.load().stored_record_fingerprint == original_crc);
   assert(runtime::runtimeScheduleFingerprint(ram.active()) == original_ram_hash);
-  assert(!qualified.readback().active_is_operator_v2);
+  assert(!qualified.readback().active_is_neutral_ram);
+  assert(persistent == original_store && commit_counter == original_commits);
   host.fail_at = 0U;
   preview = qualified.preview(changed.data(), changed.size(), &compiled);
   assert(preview.valid_candidate);
   assert(qualified.activate(preview.base_generation, preview.candidate_crc32) ==
-         profile::IpoActivationResult::AppliedVerified);
-  assert(qualified.readback().active_is_operator_v2 &&
-         qualified.readback().stored_generation == 2U);
+         Result::AppliedVerified);
+  assert(qualified.readback().active_is_neutral_ram &&
+         qualified.readback().stored_generation == 1U);
   assert(ram.active().day.temperature_c == 26.0F);
+  assert(persistent == original_store && commit_counter == original_commits);
+  failCommit(2U, true);
+  assert(qualified.saveActiveNeutral() == Result::RolledBack);
+  assert(journal.load().stored_record_fingerprint == original_crc);
+  assert(qualified.readback().active_is_neutral_ram);
+  failCommit(0U, false);
+  assert(qualified.saveActiveNeutral() == Result::SavedVerified);
+  assert(journal.load().profile.kind == profile::IpoStoredProfileKind::NeutralDraft);
+  assert(journal.load().profile.generation == 2U);
   reboot();
   runtime::RuntimeScheduleProfileOwner cold;
   auto stored = journal.load();
-  profile::IpoProfileActivationTransaction cold_txn(journal, cold, stored, gate);
+  ProductHostGate cold_gate;
+  profile::IpoProfileActivationTransaction cold_txn(journal, cold, stored, cold_gate, false);
   assert(cold_txn.readback().stored_generation == 2U);
-  assert(cold_txn.readback().active_is_builtin_mint && !cold_txn.readback().active_is_operator_v2);
-  std::cout << "P1_GOAL_EVIDENCE_AND_REAL_JOURNAL_ROLLBACK_PASS\n";
+  assert(!cold_txn.readback().active_is_neutral_ram && cold.generation() == 0U);
+  const auto token = cold_txn.previewStoredNeutral();
+  assert(token.valid_candidate);
+  assert(cold_txn.activate(token.base_generation, token.candidate_crc32) ==
+         Result::AppliedVerified);
+  assert(cold_txn.readback().active_is_neutral_ram && cold.active().day.temperature_c == 26.0F);
+  assert(journal.load().profile.generation == 2U && commit_counter == 0U);
+  std::cout << "P1_CURRENT_GOAL_EVIDENCE_AND_REAL_JOURNAL_PASS\n";
 }
 } // namespace
