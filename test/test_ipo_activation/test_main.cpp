@@ -109,12 +109,10 @@ IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* json, std::size_t len
   result.profile.schedule.day.temperature_c = 26.0F;
   result.profile.generation = generation;
   result.status = IpoJsonStatus::Ok;
-  result.admitted = true;
   if (neutral)
     *neutral = compileLegacyClimateProfile(result.profile);
   if (dynamic && neutral && neutral->valid()) {
-    // Change an actual inventory ID, not merely a target. Legacy board
-    // admission may reject; neutral compilation retains the inventory.
+    // Change an actual inventory ID, not merely a target.
     auto& inv = neutral->profile.inventory;
     const auto prior = inv.devices[0].id;
     inv.devices[0].id = 91U;
@@ -125,9 +123,6 @@ IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* json, std::size_t len
       if (inv.actuators[i].device_id == prior)
         inv.actuators[i].device_id = 91U;
     *neutral = compileNeutralProfile(neutral->profile);
-    result.admitted = false;
-    result.status = IpoJsonStatus::UnsupportedBoard;
-    result.profile = {};
   }
   return result;
 }

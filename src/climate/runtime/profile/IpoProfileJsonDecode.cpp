@@ -544,10 +544,8 @@ void parseIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,
   return;
 }
 
-// Use the same typed draft and C2 compiler for offline preparation. The
-// derived availability is for neutral compilation only; the original wire
-// admission below is unchanged.
-NeutralCompilation compileParsedNeutral(DurableIpoProfile draft) noexcept {
+// Derive capability presence from the configured graph before compilation.
+NeutralCompilation compileParsedNeutral(DurableIpoProfile& draft) noexcept {
   const auto plan = buildOutputPlan(draft.graph);
   draft.schedule.exhaust_fan_available = plan.find(OutputRole::Exhaust) != nullptr;
   draft.schedule.humidifier_available = plan.find(OutputRole::Humidifier) != nullptr;
@@ -564,19 +562,15 @@ void decodeIpoDeviceProfileJsonInto(const char* bytes, std::size_t byte_count,
   parseIpoDeviceProfileJson(bytes, byte_count, target_generation, result);
   if (result.status != IpoJsonStatus::Ok)
     return;
-  if (neutral)
+  if (neutral) {
     *neutral = compileParsedNeutral(result.profile);
-  const auto admission = validateDurableIpoProfile(result.profile);
-  result.board_status = assessCrowPanelReference(result.profile.graph).status;
-  if (admission != IpoProfileCodecStatus::Ok) {
-    result.status = admission == IpoProfileCodecStatus::InvalidGraph
-                        ? IpoJsonStatus::InvalidGraph
-                        : IpoJsonStatus::UnsupportedBoard;
-    result.profile = {};
+    if (neutral->valid())
+      return;
+  } else if (compileParsedNeutral(result.profile).valid()) {
     return;
   }
-  result.admitted = true; // storage candidate, not physical output authority
-  return;
+  result.status = IpoJsonStatus::InvalidGraph;
+  result.profile = {};
 }
 
 IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,

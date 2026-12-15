@@ -36,8 +36,6 @@ struct IpoStagePreview {
   IpoJsonStatus json_status{IpoJsonStatus::InvalidJson};
   NeutralProfileStatus neutral_status{NeutralProfileStatus::InvalidInventory};
   bool neutral_compiled{false};
-  ::growbox::ipo::CrowPanelAdmissionStatus board_status{
-      ::growbox::ipo::CrowPanelAdmissionStatus::InvalidGraph};
 };
 
 class IpoProfileStagingCoordinator final {
@@ -61,10 +59,9 @@ public:
                                    &compilation);
     const auto& decoded = decoded_scratch_;
     preview.json_status = decoded.status;
-    preview.board_status = decoded.board_status;
     preview.neutral_status = compilation.status;
     preview.neutral_compiled = compilation.valid();
-    if (!compilation.valid()) {
+    if (decoded.status != IpoJsonStatus::Ok || !compilation.valid()) {
       preview.status = IpoStagingStatus::InvalidNeutralProfile;
       return preview;
     }

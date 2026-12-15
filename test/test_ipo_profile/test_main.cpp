@@ -84,8 +84,6 @@ void testDisabledDeviceAdmissionMatchesJsonBoundary() {
   snapshot.graph = graph;
   snapshot.schedule = runtime::makeMintRuntimeScheduleProfile();
   snapshot.generation = 1U;
-  assert(profile::validateDurableIpoProfile(snapshot) ==
-         profile::IpoProfileCodecStatus::UnsupportedBoard);
   profile::EncodedIpoProfile encoded{};
   assert(profile::encodeIpoProfile(snapshot, encoded) ==
          profile::IpoProfileCodecStatus::InvalidGraph);
@@ -506,7 +504,6 @@ void testNeutralDraftWireRoundtrip() {
   assert(profile::makeNeutralDraftRecord(draft, 3U, record));
   assert(record.kind == Kind::NeutralDraft && record.graph.process_count == 0U &&
          record.graph.link_count == 0U);
-  assert(profile::validateDurableIpoProfile(record) == Codec::UnsupportedBoard);
   assert(!profile::compileLegacyClimateProfile(record).valid());
   profile::EncodedIpoProfile bytes{}, again{};
   assert(profile::encodeIpoProfile(record, bytes) == Codec::Ok);

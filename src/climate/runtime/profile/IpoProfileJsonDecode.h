@@ -32,14 +32,11 @@ enum class IpoJsonStatus : std::uint8_t {
 struct IpoJsonDecodeResult {
   IpoJsonStatus status{IpoJsonStatus::InvalidJson};
   DurableIpoProfile profile{};
-  bool admitted{false}; // storage candidate only; NOT runtime apply authority
-  ::growbox::ipo::CrowPanelAdmissionStatus board_status{
-      ::growbox::ipo::CrowPanelAdmissionStatus::InvalidGraph};
 };
 
-// Strict, fail-closed decoder from v2 operator JSON to a bounded *execution*
-// snapshot. Runtime numeric ids are canonicalized; labels/ID strings remain
-// external UI metadata and are not part of the binary execution snapshot.
+// Strict decoder for the current operator JSON contract and configured graph.
+// Runtime numeric ids are canonicalized; labels/ID strings remain UI metadata.
+// Ok means software compilation only, never physical activation authority.
 // No NVS, RF, GPIO, ML mode switching or physical commands in this function.
 IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,
                                                std::uint32_t target_generation,

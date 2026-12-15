@@ -40,7 +40,7 @@ static profile::IpoJsonDecodeResult decodeTree(cJSON* root) {
 }
 
 static void assertRejected(const profile::IpoJsonDecodeResult& result) {
-  assert(!result.admitted && result.status != profile::IpoJsonStatus::Ok);
+  assert(result.status != profile::IpoJsonStatus::Ok);
 }
 
 // Isolated host-only hooks prove the decoder rejects before allocating.
@@ -56,7 +56,7 @@ static void testResourceBudget(const std::string& fixture) {
   const auto rejectWithoutAllocation = [](const std::string& input) {
     resourceAllocations = 0U;
     const auto result = decode(input);
-    assert(result.status == profile::IpoJsonStatus::ResourceLimit && !result.admitted);
+    assert(result.status == profile::IpoJsonStatus::ResourceLimit);
     assert(resourceAllocations == 0U);
   };
   const auto flat = [](std::size_t count) {
@@ -81,15 +81,15 @@ static void testResourceBudget(const std::string& fixture) {
   resourceAllocations = 0U;
   assertRejected(decode(nested(profile::kMaximumIpoJsonDepth)));
   assert(resourceAllocations > 0U);
-  assert(decode(fixture).admitted);
+  assert(decode(fixture).status == profile::IpoJsonStatus::Ok);
   assert(fixture.size() <= profile::kMaximumIpoProfileJsonBytes);
   assert(decode(fixture + std::string(profile::kMaximumIpoProfileJsonBytes - fixture.size(), ' '))
-             .admitted);
+             .status == profile::IpoJsonStatus::Ok);
   {
     auto root = parse(fixture);
     auto* label = member(cJSON_GetArrayItem(member(root.get(), "devices"), 0), "label");
     assert(cJSON_SetValuestring(label, "escaped \" quote \\ [ { , ] }"));
-    assert(decodeTree(root.get()).admitted);
+    assert(decodeTree(root.get()).status == profile::IpoJsonStatus::Ok);
   }
   cJSON_InitHooks(nullptr);
 }
@@ -109,8 +109,8 @@ static void testNeutralCompilation(const std::string& fixture) {
   profile::decodeIpoDeviceProfileJson(fixture.data(), fixture.size(), 1U, &original);
   assert(original.valid());
   auto root = parse(fixture);
-  // A v2 profile may intentionally retain T-only and exhaust with no lamp
-  // or humidifier. The exact board decoder still must refuse that draft.
+  // The current configuration supports T-only and exhaust without lamp
+  // or humidifier.
   auto* rows = member(root.get(), "actuators");
   cJSON_DeleteItemFromArray(rows, 2);
   cJSON_DeleteItemFromArray(rows, 1);
@@ -130,7 +130,7 @@ static void testNeutralCompilation(const std::string& fixture) {
   assert(!migrated.profile.humidity_enabled);
   assert(migrated.profile.inventory.signal_count == 1U);
   assert(migrated.profile.inventory.actuator_count == 1U);
-  assertRejected(decodeTree(root.get()));
+  assert(decodeTree(root.get()).status == profile::IpoJsonStatus::Ok);
   cJSON_DeleteItemFromArray(member(root.get(), "links"), 1);
   const auto missingSafety = compileTree(root.get());
   assert(!missingSafety.valid());
@@ -177,8 +177,8 @@ static void testShellyProfileBindings(const std::string& fixture) {
   assert(changed == 2U);
   const auto migrated = compileTree(root.get());
   assert(migrated.valid());
-  // Legacy physical execution remains locked even with a valid neutral draft.
-  assertRejected(decodeTree(root.get()));
+  // Software compilation is not physical activation.
+  assert(decodeTree(root.get()).status == profile::IpoJsonStatus::Ok);
   const auto compiled = profile::compileNeutralProfile(migrated.profile);
   assert(compiled.valid() && compiled.output_plan.count == 3U);
   class NoSend final : public out::OutputTransport {
@@ -322,7 +322,7 @@ int main(int argc, char** argv) {
   profile::NeutralCompilation compiled{};
   const auto decoded =
       profile::decodeIpoDeviceProfileJson(fixture.data(), fixture.size(), 1U, &compiled);
-  assert(decoded.admitted && decoded.status == profile::IpoJsonStatus::Ok && compiled.valid());
+  assert(decoded.status == profile::IpoJsonStatus::Ok && compiled.valid());
   assert(decoded.profile.graph.actuator_count == 3U);
   assert(decoded.profile.graph.signal_count == 6U);
   assert(!decoded.profile.schedule.day.co2_enabled);
@@ -355,7 +355,7 @@ int main(int argc, char** argv) {
   assert(cJSON_AddBoolToObject(night, "co2_enabled", false));
   assert(cJSON_AddNumberToObject(night, "co2_ppm", 0));
   const auto withCo2 = decodeTree(root.get());
-  assert(withCo2.admitted && withCo2.profile.schedule.day.co2_enabled);
+  assert(withCo2.status == profile::IpoJsonStatus::Ok && withCo2.profile.schedule.day.co2_enabled);
   assert(withCo2.profile.schedule.day.co2_ppm == 900.0F);
   assert(!withCo2.profile.schedule.night.co2_enabled);
   testProfileVerticalHost(withCo2.profile);
@@ -383,9 +383,8 @@ int main(int argc, char** argv) {
   auto* temperature = cJSON_GetArrayItem(signals, 0);
   auto* fallback = cJSON_Parse(R"({"device_id":"scd41","channel":"temperature_c"})");
   assert(fallback && cJSON_AddItemToArray(member(temperature, "sources"), fallback));
-  const auto incompatible = decodeTree(root.get());
-  assertRejected(incompatible);
-  assert(incompatible.status == profile::IpoJsonStatus::UnsupportedBoard);
+  assert(compileTree(root.get()).valid());
+  assert(decodeTree(root.get()).status == profile::IpoJsonStatus::Ok);
 
   root = parse(fixture);
   cJSON_DeleteItemFromArray(member(root.get(), "actuators"), 0);

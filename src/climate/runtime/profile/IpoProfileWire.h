@@ -158,23 +158,6 @@ private:
   bool valid_{true};
 };
 
-inline IpoProfileCodecStatus validateDurableIpoProfile(const DurableIpoProfile& snapshot) noexcept {
-  if (snapshot.kind != IpoStoredProfileKind::LegacyExecution)
-    return IpoProfileCodecStatus::UnsupportedBoard;
-  if (snapshot.generation == 0U ||
-      ::growbox::ipo::validateGraph(snapshot.graph) != ::growbox::ipo::GraphStatus::Ok)
-    return IpoProfileCodecStatus::InvalidGraph;
-  // Even if the process graph contains CO2-safety -> exhaust, disabling the
-  // only physical exhaust capability would make that safety path ineffective.
-  // The current CrowPanel adapter must reject such a stored candidate.
-  if (!validateRuntimeScheduleProfile(snapshot.schedule) ||
-      !snapshot.schedule.exhaust_fan_available)
-    return IpoProfileCodecStatus::InvalidSchedule;
-  if (!::growbox::ipo::assessCrowPanelReference(snapshot.graph).matches_compiled_board)
-    return IpoProfileCodecStatus::UnsupportedBoard;
-  return IpoProfileCodecStatus::Ok;
-}
-
 // Storage validity is distinct from execution admission. V3 stores only
 // the existing neutral inventory and independent targets, never process links
 // or activation authority. Older storage formats are not supported.
