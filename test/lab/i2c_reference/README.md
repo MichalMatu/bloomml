@@ -5,8 +5,9 @@ SDA GPIO21, SCL GPIO38, SCD41 0x62, DS3231 0x68. Modern driver and
 legacy driver (100/50 kHz) variants. No normal output/safety layer:
 build-only by default; physical output isolation and explicit operator
 approval are mandatory for hardware testing. Never use full-project
-flash or erase; preserve the verified product partition table, NVS,
-and exact product rollback image. These projects are not production
+flash or erase; preserve the verified product partition table and NVS.
+Restore normal development operation by rebuilding and installing the current
+qualified product source. These projects are not production
 components.
 
 2026-12-05 hardware evidence: both variants timed out on both devices

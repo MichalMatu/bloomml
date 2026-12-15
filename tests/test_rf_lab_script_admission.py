@@ -42,34 +42,34 @@ def lab(tmp_path):
     "command,override,expected",
     [
         ("flash", {}, "ordinary flash remains prohibited"),
-        ("rf-lab-install", {"PORT": "/dev/invalid"}, "requires explicit isolated acceptance"),
+        ("flash", {"PORT": "/dev/invalid"}, "requires explicit isolated acceptance"),
         (
-            "rf-lab-install",
+            "flash",
             {"PORT": "/dev/cu.usbserial-130"},
             "requires explicit isolated acceptance",
         ),
         (
-            "rf-lab-install",
+            "flash",
             {"BLOOMML_LOCAL_HTTP_HARDWARE_ACCEPTANCE": "0"},
             "requires explicit isolated acceptance",
         ),
         (
-            "rf-lab-install",
+            "flash",
             {"BLOOMML_LOCAL_HTTP_IMAGE_SHA256": "invalid"},
             "requires a clean source revision",
         ),
         (
-            "rf-lab-install",
+            "configure",
             {"GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED": "1"},
             "without legacy output or commissioning modes",
         ),
         (
-            "rf-lab-install",
+            "configure",
             {"GROWBOX_EINK_DISPLAY_ENABLED": "0"},
             "RF maintenance display approval requires e-ink",
         ),
-        ("rf-lab-install", {}, "requires explicit isolated approval"),
-        ("rf-lab-install", {"BLOOMML_LOCAL_HTTP": "0"}, "requires explicit isolated approval"),
+        ("rf-lab-install", {}, "requires explicit isolated acceptance"),
+        ("rf-lab-install", {"BLOOMML_LOCAL_HTTP": "0"}, "Usage:"),
     ],
 )
 def test_shell_denial_before_any_device_operation(lab, command, override, expected):

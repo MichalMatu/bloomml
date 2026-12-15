@@ -9,7 +9,7 @@
 - control branch: `agent-control`
 - publishing branch: `gh-pages`
 
-**Single development branch (2026-11-07):** source, tests, documents and offline research now use `main`. Do not create a new working/research branch unless requested by the operator. `agent-control` remains the Local Agent control plane, and `gh-pages` is publishing-only. Historical research branch names are provenance, not active instructions. The merge of experimental code onto `main` does not grant ML/MPC any authority over hardware; `tools/ml/`, `notebooks/` and research-only tests are separate from production.
+**Single-owner, unreleased development project (2026-12-15):** BloomML has no released versions or customer installations to maintain. Source, tests, documentation and offline research use `main` only. Do not create working, release, migration or compatibility branches unless the owner explicitly requests one. Temporary development failures are acceptable; diagnose the current code, fix it, qualify it and flash again. Do not build release-maintenance infrastructure for hypothetical future users. `agent-control` remains the Local Agent control plane, and `gh-pages` is publishing-only. Historical research branch names are provenance, not active instructions. The merge of experimental code onto `main` does not grant ML/MPC any authority over hardware; `tools/ml/`, `notebooks/` and research-only tests are separate from production.
 
 Do not infer or substitute another repository. A different repository requires an explicit Chat Bridge rebind.
 
@@ -19,7 +19,7 @@ Read [product direction](docs/PRODUCT_DIRECTION.md), [ML contract](docs/ML_FIRST
 
 ## Current product format policy
 
-Owner decision (2026-12-15): zero backward compatibility in the product. Admit only the current configuration, API and firmware contracts. Do not introduce migration or compatibility adapters. Incompatible historical device data may be cleared when necessary under the registered device scope; preserve working Wi-Fi and unrelated state where possible. Current-format integrity checks, two-slot recovery, safe activation and rollback are not backward compatibility. Keep historical fixtures and offline research isolated from product admission.
+Owner decision (2026-12-15): zero backward compatibility in the product. Admit only the current configuration, API and firmware contracts. Do not introduce migration or compatibility adapters. Incompatible historical device data may be cleared when necessary under the registered device scope; preserve working Wi-Fi and unrelated state where possible. Keep current-format integrity checks, atomic persistence and safe activation. Do not confuse transaction failure handling with firmware version maintenance. Keep historical fixtures and offline research isolated from product admission.
 
 ## Work mode
 
@@ -89,7 +89,7 @@ Designated unloaded test sockets are authorized for bounded normal switching and
 
 The [current owner directive](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/handoffs/BLOOMML_2026-12-13_PRODUCTION_UNLOCK.md) confirms the designated BloomML test sockets are empty/unloaded and grants standing authorization for Add/Apply, normal manual ON/OFF/AUTO, qualified firmware installation and bounded live verification on these devices. Continue autonomously, including the registered \`/dev/cu.usbserial-110\` board. Do not ask again for permission or whether a load is connected at every task, flash, chat or poll. Carry this owner fact until changed or contradicted by concrete new evidence; elapsed time, new candidates or historical test-only isolation text do not invalidate it.
 
-Verify actual registered target and exclusive access, candidate/rollback, endpoint identity, real Safety and truthful physical readback. No unapproved target, loaded experiment, raw transport bypass or change to ML authority. HTTP-only is the owner choice: no application administrator authentication; keep the panel on a trusted local network, without public exposure. Other LAN clients have access. Preserve real physical Safety. Keep ordinary configuration and output control available through the local panel. Use targeted changed-path regressions and mandatory publication gates; no repeated passed campaigns, redundant mock APIs or isolated locked-only milestones. A status poll means continue if safe. Continue independently while the verified conditions hold.
+Verify actual registered target and exclusive access, current qualified image, endpoint identity, real Safety and truthful physical readback. No firmware rollback copies, older-image admission, automatic reflash of a prior version, or mandatory recovery image. If a flash or boot fails, stop hardware tests, diagnose and repair the current code, then qualify and flash it again. Keep device identity, image verification and independent Safety. No unapproved target, loaded experiment, raw transport bypass or change to ML authority. HTTP-only is the owner choice: no application administrator authentication; keep the panel on a trusted local network, without public exposure. Other LAN clients have access. Preserve real physical Safety. Keep ordinary configuration and output control available through the local panel. Use targeted changed-path regressions and mandatory publication gates; no repeated passed campaigns, redundant mock APIs or isolated locked-only milestones. A status poll means continue if safe. Continue independently while the verified conditions hold.
 
 ## Frozen ownership/safety rules
 
@@ -158,7 +158,7 @@ After changing `tools/panel/static/js/form.js` or `tools/panel/static/panel.css`
 - Reuse the registered managed checkout, compatible incremental build directories, host SDKs, package-manager stores and browser cache. Keep the existing TensorFlow research environment and distinct incompatible firmware profiles.
 - Do not create per-test checkout clones or archive complete QA workspaces, including after failed tests. Never retain copies of `.git`, dependency trees or reproducible build caches as routine QA evidence.
 - Retain the exact source SHA, selected checks, outcome, necessary diagnostics and unique unpublished work. Remove only disposable test outputs after descendants exit and durable evidence exists, regardless of outcome.
-- Preserve research datasets, model artifacts, hardware captures and exact firmware evidence that cannot be reproduced from Git, and required release/rollback state. Do not clean active work or an owner's checkout.
+- Preserve research datasets, model artifacts, hardware captures and exact firmware evidence that cannot be reproduced from Git, and evidence needed to reproduce current development results. No mandatory firmware rollback artifacts. Do not clean active work or an owner's checkout.
 - Use the existing focused verification paths and compatible incremental builds. Do not add a cache manager, archive manager or scheduled cleanup service.
 
 ## Verification selection

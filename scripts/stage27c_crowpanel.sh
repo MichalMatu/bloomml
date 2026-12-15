@@ -26,7 +26,7 @@ fi
 # Local panel build using runtime-configured outputs and the existing supervisor.
 if [[ "${BLOOMML_LOCAL_HTTP:-0}" == "1" ]]; then
   if [[ "$COMMAND" != "build" && "$COMMAND" != "configure" ]]; then
-    if [[ ( "$COMMAND" != "flash" && "$COMMAND" != "rf-lab-install" ) ||
+    if [[ "$COMMAND" != "flash" ||
           "${BLOOMML_LOCAL_HTTP_HARDWARE_ACCEPTANCE:-0}" != "1" ||
           "${PORT:-}" != "/dev/cu.usbserial-110" ]]; then
       echo "Local HTTP flash requires explicit isolated acceptance and port /dev/cu.usbserial-110" >&2
@@ -40,7 +40,7 @@ if [[ "${BLOOMML_LOCAL_HTTP:-0}" == "1" ]]; then
     fi
   fi
   if [[ "${BLOOMML_LOCAL_RF_MAINTENANCE:-0}" == "1" ]]; then
-    if [[ ( "$COMMAND" != "build" && "$COMMAND" != "configure" && "$COMMAND" != "rf-lab-install" ) ||
+    if [[ ( "$COMMAND" != "build" && "$COMMAND" != "configure" ) ||
           "${BLOOMML_LAB_RF_SERVICE:-0}" != "1" ||
           "${GROWBOX_RF433_LOOPBACK_ENABLED:-0}" != "1" ]]; then
       echo "Local RF maintenance requires explicit service profile; ordinary flash remains prohibited" >&2
@@ -155,25 +155,6 @@ verify_local_http_memory_policy() {
 }
 
 case "$COMMAND" in
-  rf-lab-install)
-    if [[ "${BLOOMML_LOCAL_HTTP:-0}" != "1" ||
-          "${BLOOMML_LOCAL_RF_MAINTENANCE:-0}" != "1" ||
-          "${BLOOMML_RF_LAB_INSTALL_APPROVED:-0}" != "1" ]]; then
-      echo "RF lab installation requires explicit isolated approval and the local RF profile" >&2
-      exit 2
-    fi
-    verify_local_http_memory_policy
-    "$STAGE27C_PYTHON" -m tools.rf_lab_deploy \
-      --candidate "${BLOOMML_RF_LAB_CANDIDATE:?}" \
-      --rollback "${BLOOMML_RF_LAB_ROLLBACK:?}" \
-      --source "$FIRMWARE_GIT_SHA" \
-      --image-sha "$BLOOMML_LOCAL_HTTP_IMAGE_SHA256" \
-      --rollback-source "${BLOOMML_RF_LAB_ROLLBACK_SOURCE:?}" \
-      --rollback-sha "${BLOOMML_RF_LAB_ROLLBACK_SHA256:?}" \
-      --partition-sha "${BLOOMML_RF_LAB_PARTITION_SHA256:?}" \
-      --target-mac "${BLOOMML_RF_LAB_TARGET_MAC:?}" \
-      --idf-python "$(command -v python)"
-    ;;
   configure)
     idf.py "${idf_args[@]}" reconfigure
     verify_local_http_memory_policy
@@ -218,7 +199,7 @@ case "$COMMAND" in
     rm -rf "$BUILD_DIR"
     ;;
   *)
-    echo "Usage: $0 {configure|build|flash|rf-lab-install|monitor|flash-monitor|clean}" >&2
+    echo "Usage: $0 {configure|build|flash|monitor|flash-monitor|clean}" >&2
     exit 2
     ;;
 esac
