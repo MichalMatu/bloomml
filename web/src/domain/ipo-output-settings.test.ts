@@ -143,7 +143,7 @@ describe("native role-first draft outputs", () => {
     expect(p.control).toEqual(before.control)
     expect(initial).toEqual(before)
   })
-  it("preserves imported links and refuses an incompatible change without mutating", () => {
+  it("preserves unchanged links and remaps only the edited output role", () => {
     const p = createDefaultIpoProfile()
     const before = structuredClone(p)
     const result = saveNativeDraftOutput(p, "fan_socket", {
@@ -153,19 +153,32 @@ describe("native role-first draft outputs", () => {
     })
     if (!result.ok) throw Error(result.reason)
     expect(result.profile.links).toEqual(p.links)
+    const changed = saveNativeDraftOutput(p, "fan_socket", {
+      ...settings,
+      locator: "socket:1",
+      role: "heater",
+    })
+    if (!changed.ok) throw Error(changed.reason)
+    const actuator = changed.profile.actuators.find(
+      (a) => a.device_id === "fan_socket"
+    )!
+    expect(actuator.role).toBe("heater")
     expect(
-      saveNativeDraftOutput(p, "fan_socket", {
-        ...settings,
-        locator: "socket:1",
-        role: "heater",
-      })
-    ).toEqual({ ok: false, reason: "linked_role" })
+      changed.profile.links
+        .filter((l) => l.actuator_id === actuator.id)
+        .map((l) => l.effect)
+    ).toEqual(["heat"])
+    expect(
+      changed.profile.links.filter((l) => l.actuator_id !== actuator.id)
+    ).toEqual(p.links.filter((l) => l.actuator_id !== actuator.id))
+    expect(validateIpoProfile(changed.profile)).toEqual([])
     expect(p).toEqual(before)
   })
   it("does not enable or invent planned processes", () => {
     const p = emptyNativeInputDraft(createDefaultIpoProfile())
     const result = saveNativeDraftOutput(p, null, {
       ...settings,
+      locator: "socket:1",
       role: "co2_doser",
     })
     if (!result.ok) throw Error(result.reason)

@@ -81,7 +81,11 @@ bool optionalNestedMeter(const cJSON* object, const char* key, const char* membe
          (uniqueObject(node) && optionalMeter(node, member, value, nonnegative));
 }
 bool validRequest(const ShellyRpcRequest& r) noexcept {
-  return r.token != 0U && r.token <= kShellyRpcMaxToken && validShellyChannel(r.target) &&
+  if (!r.token || r.token > kShellyRpcMaxToken)
+    return false;
+  if (isShellyDiscovery(r))
+    return true;
+  return r.discovery_ip == std::array<std::uint8_t, 4U>{} && validShellyChannel(r.target) &&
          (r.method == ShellyRpcMethod::GetDeviceInfo || r.method == ShellyRpcMethod::GetStatus ||
           (r.method == ShellyRpcMethod::Set && r.target.actuator));
 }
@@ -137,7 +141,7 @@ bool decodeShellyRpc(const ShellyRpcRequest& r, const char* json, std::size_t si
   if (end != json + size)
     return false;
   if (!equalNumber(root.get(), "id", static_cast<unsigned>(r.token)) ||
-      !matchesSource(string(root.get(), "src"), r.target))
+      (!isShellyDiscovery(r) && !matchesSource(string(root.get(), "src"), r.target)))
     return false;
   const auto* result = field(root.get(), "result");
   if (field(root.get(), "error") || !uniqueObject(result))
@@ -153,8 +157,24 @@ bool decodeShellyRpc(const ShellyRpcRequest& r, const char* json, std::size_t si
   out.observed.actuator = false;
   switch (r.method) {
   case ShellyRpcMethod::GetDeviceInfo:
-    if (!matchesMac(string(result, "mac"), r.target) ||
-        !equalNumber(result, "gen", r.target.generation))
+    if (isShellyDiscovery(r)) {
+      const auto* mac = string(result, "mac");
+      if (!mac || std::strlen(mac) != 12U)
+        return false;
+      for (std::size_t i = 0; i < out.observed.mac.size(); ++i) {
+        const auto hi = hex(mac[2U * i]), lo = hex(mac[2U * i + 1U]);
+        if (hi < 0 || lo < 0)
+          return false;
+        out.observed.mac[i] = static_cast<std::uint8_t>(hi * 16 + lo);
+      }
+      out.observed.generation = equalNumber(result, "gen", 3U)   ? 3U
+                                : equalNumber(result, "gen", 4U) ? 4U
+                                                                 : 0U;
+      if (!validShellyChannel(out.observed) ||
+          !matchesSource(string(root.get(), "src"), out.observed))
+        return false;
+    } else if (!matchesMac(string(result, "mac"), r.target) ||
+               !equalNumber(result, "gen", r.target.generation))
       return false;
     break;
   case ShellyRpcMethod::GetStatus: {

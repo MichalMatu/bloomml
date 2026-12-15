@@ -159,12 +159,16 @@ public:
   }
 
   // A serialized activation transaction must first independently establish
-  // physical quiescence of old outputs, revoke admission and drain the worker.
-  // This method never treats command history or 0W as isolation evidence.
+  // safe transition of old outputs, revoke admission and drain the worker.
+  // RF transmission is not physical isolation; Shelly requires relay readback.
   bool canReconfigure(bool require_transport_off = true) const noexcept;
   bool replaceQuiesced(const output::ConfiguredOutputEquipment& candidate) noexcept;
   bool bindingsValid() const noexcept {
     return bindings_valid_;
+  }
+
+  const output::OutputStateStore& stateStore() const noexcept {
+    return state_store_;
   }
 
   RuntimeOutputTransport& transport() noexcept {

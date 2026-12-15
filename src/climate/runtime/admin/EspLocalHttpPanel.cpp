@@ -286,7 +286,8 @@ esp_err_t EspLocalHttpPanel::ownerProfileRequest(httpd_req_t& request,
       const auto& a = r.readback;
       int size = std::snprintf(
           response_, kResponseBytes,
-          "{\"operation_accepted\":%s,\"runtime_quiesced\":%s,\"status\":%u,\"result\":%u,"
+          "{\"operation_accepted\":%s,\"runtime_quiesced\":%s,\"automation_requested\":%s,"
+          "\"fault_locked\":%s,\"status\":%u,\"result\":%u,"
           "\"failure\":%u,\"preview\":{"
           "\"valid\":%s,\"base_generation\":%lu,\"candidate_generation\":%lu,"
           "\"candidate_crc32\":%lu,"
@@ -294,6 +295,7 @@ esp_err_t EspLocalHttpPanel::ownerProfileRequest(httpd_req_t& request,
           "\"neutral_ram\":%s,\"fingerprint\":%lu,\"stored_generation\":%lu},"
           "\"physical_confirmed\":false",
           r.operation_accepted ? "true" : "false", a.runtime_quiesced ? "true" : "false",
+          a.automation_requested ? "true" : "false", a.fault_locked ? "true" : "false",
           static_cast<unsigned>(r.status), static_cast<unsigned>(r.result),
           static_cast<unsigned>(r.failure), p.valid_candidate ? "true" : "false",
           static_cast<unsigned long>(p.base_generation),
@@ -326,14 +328,15 @@ esp_err_t EspLocalHttpPanel::ownerProfileRequest(httpd_req_t& request,
       for (std::size_t i = 0; i < context.count; ++i) {
         const auto& e = context.endpoints[i];
         if (!append("%s{\"endpoint\":%u,\"role\":%u,\"revision\":\"%llu\",\"lifecycle_generation\":"
-                    "\"%llu\",\"manual\":%s,\"requested_on\":%s,\"admitted\":%s,\"operator_off_"
-                    "observed\":%s}",
+                    "\"%llu\",\"locator\":%u,\"min_on_ms\":%u,\"min_off_ms\":%u,"
+                    "\"manual\":%s,\"requested_on\":%s,\"admitted\":%s}",
                     i ? "," : "", static_cast<unsigned>(e.mode.endpoint),
                     static_cast<unsigned>(e.role), static_cast<unsigned long long>(e.mode.revision),
                     static_cast<unsigned long long>(e.mode.lifecycle_generation),
-                    e.mode.manual ? "true" : "false",
+                    static_cast<unsigned>(e.locator), static_cast<unsigned>(e.min_on_ms),
+                    static_cast<unsigned>(e.min_off_ms), e.mode.manual ? "true" : "false",
                     e.mode.requested == output::BinaryOutputState::On ? "true" : "false",
-                    e.admitted ? "true" : "false", e.operator_off_observed ? "true" : "false"))
+                    e.admitted ? "true" : "false"))
           return ESP_FAIL;
       }
       if (!append("]}}"))

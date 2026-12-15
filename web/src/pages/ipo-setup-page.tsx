@@ -1,12 +1,10 @@
 import type { ReactNode } from "react"
-import { IPO_GROUP_LABELS, IPO_SECTION_LABELS } from "@/config/ipo-sections"
-import type { IpoGroup, IpoSection } from "@/config/ipo-sections"
+import { IPO_SECTION_LABELS } from "@/config/ipo-sections"
+import type { IpoSection } from "@/config/ipo-sections"
 import { IpoOutputsTab } from "@/components/ipo-editor/outputs-tab"
 import { IpoProcessesTab } from "@/components/ipo-editor/processes-tab"
 import { IpoTargetsTab } from "@/components/ipo-editor/targets-tab"
 import { IpoValidationTab } from "@/components/ipo-editor/validation-tab"
-import { NativeInputCards } from "@/components/native-admin/input-cards"
-import { NativeOutputCards } from "@/components/native-admin/output-cards"
 import { IpoDevicesTab } from "@/components/ipo-editor/devices-tab"
 import { IpoSignalsTab } from "@/components/ipo-editor/signals-tab"
 import {
@@ -16,45 +14,20 @@ import {
   AppPageHeader,
   AppTabsList,
   AppStyled,
-  AppStack,
 } from "@/components/app-chrome"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { navigate, ROUTES } from "@/lib/routing"
 
-import type { StatusSection } from "@/domain/native-status-view"
 import { useIpoEditor } from "@/hooks/use-ipo-editor"
 import { DRIVER_IDS } from "@/domain/ipo-catalog"
 import type { DriverId } from "@/domain/ipo-catalog"
 import type { Device } from "@/domain/ipo-profile"
 
-type IpoSetupProps = {
-  showResearchLinks?: boolean
-  section?: IpoSection
-  nativeGroup?: IpoGroup
-  liveOverview?: ReactNode
-  liveBle?: boolean
-  activeProfileEvidence?: string
-  controllerSections?: readonly StatusSection[]
-  outputMeters?: readonly StatusSection[]
-}
-
-export function IpoSetupPage(props: IpoSetupProps = {}) {
-  const editor = useIpoEditor(props.showResearchLinks ?? true)
-  return <IpoSetupContent {...props} editor={editor} />
-}
-
-export function IpoSetupContent({
-  showResearchLinks = true,
-  section,
-  nativeGroup,
-  liveOverview,
-  liveBle = false,
-  activeProfileEvidence,
-  controllerSections = [],
-  outputMeters = [],
-  editor,
-}: IpoSetupProps & { editor: ReturnType<typeof useIpoEditor> }) {
+// Standalone research editor only. The ESP product composes its real
+// input/output cards directly and never constructs these graph tabs.
+export function IpoSetupPage() {
+  const editor = useIpoEditor(true)
   const {
     profile,
     newDriver,
@@ -88,7 +61,6 @@ export function IpoSetupContent({
     removeDevice,
     updateSource,
     addActuator,
-    saveOutputSettings,
     removeActuator,
     addProcess,
     removeProcess,
@@ -101,11 +73,6 @@ export function IpoSetupContent({
     updateTarget,
     importFile,
     downloadDraft,
-    addOnboardSensor,
-    changeBoardAssignment,
-    addBleSensor,
-    saveSensorSettings,
-    changeSensorAssignment,
   } = editor
   // One draft owner, different compositions; do not fork the profile or its actions.
 
@@ -121,7 +88,6 @@ export function IpoSetupContent({
       <IpoDevicesTab
         devices={devices}
         driverIds={driverIds}
-        hideAdd={nativeGroup === "output"}
         title={title}
         newDriver={driver}
         setNewDriver={setNewDriver}
@@ -145,7 +111,6 @@ export function IpoSetupContent({
     ),
     outputs: (
       <IpoOutputsTab
-        hideAdd={nativeGroup === "output"}
         actuators={profile.actuators}
         outputDevices={outputDevices}
         newOutputRole={newOutputRole}
@@ -158,7 +123,6 @@ export function IpoSetupContent({
     ),
     processes: (
       <IpoProcessesTab
-        hideAdd={nativeGroup === "processing"}
         processes={profile.processes}
         actuators={profile.actuators}
         links={profile.links}
@@ -180,7 +144,6 @@ export function IpoSetupContent({
     ),
     targets: (
       <IpoTargetsTab
-        compact={nativeGroup === "processing"}
         control={profile.control}
         updateControl={updateControl}
         updateTarget={updateTarget}
@@ -199,8 +162,6 @@ export function IpoSetupContent({
         downloadDraft={downloadDraft}
         importFile={importFile}
         resetProfile={resetProfile}
-        navbar={!showResearchLinks}
-        activeProfileEvidence={activeProfileEvidence}
       />
     ),
   }
@@ -208,34 +169,24 @@ export function IpoSetupContent({
   return (
     <AppPage width="wide">
       <AppPageHeader
-        title={
-          nativeGroup
-            ? IPO_GROUP_LABELS[nativeGroup]
-            : section
-              ? !showResearchLinks && section === "validation"
-                ? "Settings"
-                : IPO_SECTION_LABELS[section]
-              : "BloomML · IPO map"
-        }
+        title="BloomML · IPO map"
         actions={
-          showResearchLinks ? (
-            <AppActionRow>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => navigate(ROUTES.chamber3d)}
-              >
-                3D view
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => navigate(ROUTES.legacyV5)}
-              >
-                V5 lab
-              </Button>
-            </AppActionRow>
-          ) : undefined
+          <AppActionRow>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => navigate(ROUTES.chamber3d)}
+            >
+              3D view
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => navigate(ROUTES.legacyV5)}
+            >
+              V5 lab
+            </Button>
+          </AppActionRow>
         }
       />
 
@@ -245,39 +196,7 @@ export function IpoSetupContent({
         </AppStyled>
       )}
 
-      {nativeGroup ? (
-        <AppStack>
-          {nativeGroup !== "output" && liveOverview}
-          {nativeGroup === "input" && (
-            <NativeInputCards
-              profile={profile}
-              live={liveBle}
-              add={addBleSensor}
-              addBoard={addOnboardSensor}
-              assignBoard={changeBoardAssignment}
-              save={saveSensorSettings}
-              remove={removeDevice}
-              assign={changeSensorAssignment}
-              controllerSections={controllerSections}
-              activeProfileEvidence={activeProfileEvidence}
-            />
-          )}
-          {nativeGroup === "output" && (
-            <>
-              <NativeOutputCards
-                meters={outputMeters}
-                controllerSections={controllerSections}
-                profile={profile}
-                save={saveOutputSettings}
-                remove={removeDevice}
-              />
-              {liveOverview}
-            </>
-          )}
-        </AppStack>
-      ) : section ? (
-        <AppStyled layout="textSm">{panels[section]}</AppStyled>
-      ) : (
+      {
         <Tabs defaultValue="devices">
           <AppTabsList>
             {Object.entries(IPO_SECTION_LABELS).map(([id, label]) => (
@@ -292,14 +211,12 @@ export function IpoSetupContent({
             </TabsContent>
           ))}
         </Tabs>
-      )}
+      }
 
-      {showResearchLinks && (
-        <AppPageFooter>
-          Source: <code>schemas/device-profile.v2.schema.json</code> · ML Shadow
-          is observation only.
-        </AppPageFooter>
-      )}
+      <AppPageFooter>
+        Source: <code>schemas/device-profile.v2.schema.json</code> · ML Shadow
+        is observation only.
+      </AppPageFooter>
     </AppPage>
   )
 }

@@ -13,8 +13,8 @@ namespace growbox::app::climate_io::runtime::profile {
 struct ProfileOwnerEndpoint {
   output::OwnerOutputMode mode{};
   output::OutputEndpointRole role{};
+  std::uint32_t locator{}, min_on_ms{}, min_off_ms{};
   bool admitted{};
-  bool operator_off_observed{};
 };
 struct ProfileOwnerContext {
   std::uint64_t boot_id{}, configuration_generation{};
@@ -25,6 +25,7 @@ struct IpoProfileReadback final {
   ProfileOwnerContext owner{};
   bool runtime_valid{false};
   bool runtime_quiesced{false};
+  bool automation_requested{}, fault_locked{};
   bool active_is_builtin_mint{true};
   bool active_is_neutral_ram{false}; // actual inventory and schedule readback, not stored
   std::uint32_t active_neutral_fingerprint{0U};

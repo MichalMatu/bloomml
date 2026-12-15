@@ -52,7 +52,7 @@ function TargetEdit({
         <SheetHeader>
           <SheetTitle>{label}</SheetTitle>
           <SheetDescription>
-            Browser draft only. The controller is unchanged.
+            Set the target, then save the configuration.
           </SheetDescription>
         </SheetHeader>
         <SheetBody>
@@ -107,7 +107,7 @@ function ClimateTargetCard({
           )}
           {goal && (
             <AppStyled layout="flexItemsCenterJustifyBetween">
-              <span>Enable target · draft</span>
+              <span>Enable target</span>
               <Switch
                 aria-label={"Enable " + label + " target"}
                 checked={goal.enabled}

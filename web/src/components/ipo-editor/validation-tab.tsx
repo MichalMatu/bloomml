@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
   Card,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -32,10 +31,8 @@ export function IpoValidationTab({
   importFile,
   resetProfile,
   navbar = false,
-  activeProfileEvidence,
 }: {
   navbar?: boolean
-  activeProfileEvidence?: string
 
   profile: Pick<
     IpoProfileV2,
@@ -66,13 +63,15 @@ export function IpoValidationTab({
           )}
         </CardHeader>
         <AppStyled as="CardContent" layout="spaceY4">
-          <AppFormField label="Profile ID" htmlFor="ipo_profile_id">
-            <Input
-              id="ipo_profile_id"
-              value={profile.profile_id}
-              onChange={(e) => changeProfileId(e.target.value)}
-            />
-          </AppFormField>
+          {!navbar && (
+            <AppFormField label="Profile ID" htmlFor="ipo_profile_id">
+              <Input
+                id="ipo_profile_id"
+                value={profile.profile_id}
+                onChange={(e) => changeProfileId(e.target.value)}
+              />
+            </AppFormField>
+          )}
           <AppStyled layout="gridGap3SmGridCols2">
             {[
               ["Devices", profile.devices.length],
@@ -93,17 +92,13 @@ export function IpoValidationTab({
           {valid ? (
             <AppStyled as="p" layout="textSmFontMedium">
               {navbar
-                ? "Valid draft"
+                ? "Configuration valid"
                 : "Draft structure is valid. This does not qualify hardware control."}
             </AppStyled>
           ) : (
             <AppErrorList errors={errors} />
           )}
-          {navbar ? (
-            <AppStyled as="p" layout="textSmTextMutedForeground">
-              Controller validation is performed by Preview before Apply.
-            </AppStyled>
-          ) : (
+          {!navbar && (
             <AppStack gap="sm">
               <AppStyled as="p" layout="textSmFontSemibold">
                 Legacy Mint reference compatibility
@@ -187,7 +182,7 @@ export function IpoValidationTab({
           )}
           <AppActionRow>
             <Button type="button" variant="ghost" onClick={resetProfile}>
-              {navbar ? "Reset draft" : "Reset Mint"}
+              {navbar ? "Reset configuration" : "Reset Mint"}
             </Button>
             <input
               ref={inputFile}
@@ -204,23 +199,6 @@ export function IpoValidationTab({
           <AppErrorList errors={importErrors} />
         </AppStyled>
       </Card>
-      {navbar && (
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>Active configuration</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <AppStack gap="sm">
-              <AppStyled as="p" layout="textSmFontMedium">
-                {activeProfileEvidence ?? "Unavailable"}
-              </AppStyled>
-              <AppStyled as="p" layout="textXsTextMutedForeground">
-                Firmware readback · draft is not applied
-              </AppStyled>
-            </AppStack>
-          </CardContent>
-        </Card>
-      )}
     </>
   )
 }

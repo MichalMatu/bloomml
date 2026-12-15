@@ -32,6 +32,10 @@ public:
                        std::uint64_t& observed_ms) const noexcept {
     return owner_.readObservation(endpoint, now, wifi, status, observed_ms);
   }
+  bool identify(const std::array<std::uint8_t, 4U>& ip, std::uint8_t component, std::uint64_t now,
+                WifiReadiness wifi, ShellyReadOnlyLocation& result) noexcept {
+    return started_ && !rebind_pending_ && owner_.identify(ip, component, now, wifi, result);
+  }
   bool started() const noexcept {
     return started_;
   }

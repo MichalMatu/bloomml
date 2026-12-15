@@ -21,7 +21,6 @@ inline bool decodeProfileRequest(std::string_view wire, IpoAdminRequest& request
   case IpoAdminOperation::ObserveShelly:
   case IpoAdminOperation::EnrollShelly:
   case IpoAdminOperation::ActivateAndSave:
-  case IpoAdminOperation::ConfirmRfOff:
     break;
   default:
     return false;

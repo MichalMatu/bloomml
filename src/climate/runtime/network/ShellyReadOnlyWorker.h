@@ -138,6 +138,11 @@ public:
   }
 
   // Serialized maintenance owner only; never start while a command is reserved.
+  bool identify(const std::array<std::uint8_t, 4U>& ip, std::uint8_t component, std::uint64_t now,
+                WifiReadiness wifi, ShellyReadOnlyLocation& result) noexcept {
+    return !adapter_.active() && probe_.identify(ip, component, now, wifi, result);
+  }
+
   bool startProbe(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi,
                   bool maintenance_idle) noexcept {
     return valid_ && maintenance_idle && !adapter_.active() && probe_.start(endpoint, now, wifi);

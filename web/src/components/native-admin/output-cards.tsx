@@ -1,9 +1,16 @@
 import type { StatusSection } from "@/domain/native-status-view"
 import { matchRfOutputSection } from "@/domain/native-status-view"
+import { matchOwnerEndpoint } from "@/domain/native-owner-profile"
+import type {
+  OwnerContext,
+  OwnerEndpoint,
+  OwnerAction,
+} from "@/domain/native-owner-profile"
 import { useState } from "react"
 import { Plug, Pencil, Plus, Trash2 } from "lucide-react"
 import {
   AppNavbarActions,
+  AppActionRow,
   AppFormField,
   AppStack,
   AppStyled,
@@ -64,6 +71,9 @@ type Props = {
   remove: (id: string) => void
   meters?: readonly StatusSection[]
   controllerSections?: readonly StatusSection[]
+  owner?: OwnerContext
+  busy: boolean
+  command: (endpoint: OwnerEndpoint, action: OwnerAction) => Promise<void>
 }
 
 function OutputForm({
@@ -117,14 +127,15 @@ function OutputForm({
               <SensorSelect
                 label="Device type"
                 value={driver}
-                options={outputDrivers.map((d) => ({
-                  value: d,
-                  label:
-                    DRIVER_CATALOG[d].label +
-                    (DRIVER_CATALOG[d].status === "proposed"
-                      ? " · planned"
-                      : ""),
-                }))}
+                options={outputDrivers
+                  .filter(
+                    (d) =>
+                      d === "rf433.binary_socket" || d === "shelly.switch_meter"
+                  )
+                  .map((d) => ({
+                    value: d,
+                    label: DRIVER_CATALOG[d].label,
+                  }))}
                 change={(value) => {
                   const next = value as DriverId
                   setDriver(next)
@@ -229,15 +240,10 @@ function OutputForm({
             </AppFormField>
           </AppStyled>
           <AppStyled as="p" layout="textXsTextMutedForeground">
-            Fail-safe OFF ·{" "}
-            {DRIVER_CATALOG[driver].status === "proposed"
-              ? "Planned driver"
-              : "Draft mapping"}
+            Fail-safe OFF
           </AppStyled>
           {multiple && (
-            <p role="alert">
-              Multiple mappings need review in the legacy editor.
-            </p>
+            <p role="alert">This device has multiple output mappings.</p>
           )}
           {error && <p role="alert">{error}</p>}
         </AppStack>
@@ -265,7 +271,7 @@ function OutputForm({
             else close()
           }}
         >
-          {device ? "Save" : "Add output"}
+          {device ? "Done" : "Add output"}
         </Button>
       </SheetFooter>
     </>
@@ -308,7 +314,7 @@ function OutputSheet({
         <SheetHeader>
           <SheetTitle>{device ? "Edit output" : "Add output"}</SheetTitle>
           <SheetDescription>
-            Changes are saved to the draft only.
+            Save the configuration to apply changes.
           </SheetDescription>
         </SheetHeader>
         {open && (
@@ -330,9 +336,13 @@ function OutputCard({
   remove,
   meters = [],
   controllerSections = [],
+  owner,
+  busy,
+  command,
 }: { device: Device } & Props) {
   const mappings = profile.actuators.filter((a) => a.device_id === device.id)
   const rf = matchRfOutputSection(controllerSections, device, mappings)
+  const endpoint = matchOwnerEndpoint(owner, device, mappings)
   const meter =
     device.enabled && device.driver === "shelly.switch_meter"
       ? meters.find((m) => m.shellyLocator === device.locator)
@@ -363,8 +373,7 @@ function OutputCard({
                 <AlertDialogHeader>
                   <AlertDialogTitle>Remove output?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Removes the device and its links from the draft. The
-                    controller is unchanged.
+                    Save the configuration to apply removal.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -394,17 +403,50 @@ function OutputCard({
               {device.locator}
             </AppStyled>
           </AppStyled>
+          {endpoint?.admitted && (
+            <AppActionRow>
+              {(["off", "auto", "on"] as const).map((action) => (
+                <Button
+                  key={action}
+                  type="button"
+                  disabled={busy}
+                  variant={
+                    (endpoint.manual
+                      ? endpoint.requested_on
+                        ? "on"
+                        : "off"
+                      : "auto") === action
+                      ? "default"
+                      : "outline"
+                  }
+                  onClick={() => void command(endpoint, action)}
+                >
+                  {action.toUpperCase()}
+                </Button>
+              ))}
+            </AppActionRow>
+          )}
           {rf && (
             <dl>
-              {rf.rows.filter((r) =>
-                ["Control mode", "Manual intent", "Last command", "Physical readback"].includes(r.label) &&
-                r.value !== "Unavailable"
-              ).map((r) => (
-                <AppStyled key={r.label} layout="flexItemsCenterJustifyBetweenGap3">
-                  <dt>{r.label}</dt>
-                  <dd>{r.value}</dd>
-                </AppStyled>
-              ))}
+              {rf.rows
+                .filter(
+                  (r) =>
+                    [
+                      "Control mode",
+                      "Manual intent",
+                      "Last command",
+                      "Physical readback",
+                    ].includes(r.label) && r.value !== "Unavailable"
+                )
+                .map((r) => (
+                  <AppStyled
+                    key={r.label}
+                    layout="flexItemsCenterJustifyBetweenGap3"
+                  >
+                    <dt>{r.label}</dt>
+                    <dd>{r.value}</dd>
+                  </AppStyled>
+                ))}
             </dl>
           )}
           {meter && (
@@ -424,19 +466,7 @@ function OutputCard({
                 ))}
             </dl>
           )}
-          {device.enabled &&
-            device.driver === "shelly.switch_meter" &&
-            !meter && (
-              <AppStyled as="p" layout="textXsTextMutedForeground">
-                No verified meter reading
-              </AppStyled>
-            )}
           <AppStyled layout="flexItemsCenterJustifyBetween">
-            <AppStyled as="span" layout="textXsTextMutedForeground">
-              {DRIVER_CATALOG[device.driver].status === "proposed"
-                ? "Planned"
-                : "Draft"}
-            </AppStyled>
             <AppStyled as="span" layout="textXsTextMutedForeground">
               {mappings.length === 1
                 ? "ON / OFF min. " +

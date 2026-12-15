@@ -201,7 +201,7 @@ export function NativeDiagnostics({
           <CardContent>
             <details>
               <AppStyled as="summary" layout="cursorPointerTextSmFontMedium">
-                Output diagnostics and RF service
+                Output diagnostics
               </AppStyled>
               <AppStack>{serviceDetails}</AppStack>
             </details>

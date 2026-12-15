@@ -17,7 +17,10 @@ import {
 import type { OutputSettings } from "@/domain/ipo-output-settings"
 import { addDraftProcessLink } from "@/domain/ipo-process-view"
 import { patchDraftTarget } from "@/domain/ipo-control-draft"
-import { applyInputSettings, draftInputDevices } from "@/domain/ipo-input-settings"
+import {
+  applyInputSettings,
+  draftInputDevices,
+} from "@/domain/ipo-input-settings"
 import type { InputSettings } from "@/domain/ipo-input-settings"
 import { addBoardInput, assignBoardInput } from "@/domain/native-ble-sensors"
 import type { BoardInput } from "@/domain/native-ble-sensors"
@@ -28,10 +31,7 @@ import {
   sensorName,
 } from "@/domain/native-ble-sensors"
 import type { BleSensor, SensorRole } from "@/domain/native-ble-sensors"
-import {
-  EFFECT_ROLE,
-  PROCESS_CATALOG,
-} from "@/domain/ipo-catalog"
+import { EFFECT_ROLE, PROCESS_CATALOG } from "@/domain/ipo-catalog"
 import type {
   DriverId,
   OutputRole,
@@ -64,6 +64,7 @@ export function useIpoEditor(showResearchLinks: boolean) {
     setProfile,
     reset: resetDraft,
     configurationGeneration,
+    dirty,
     configurationProblem,
     configurationSaved,
     reloadConfiguration,
@@ -209,7 +210,7 @@ export function useIpoEditor(showResearchLinks: boolean) {
         case "linked_role":
           return showResearchLinks
             ? "Unlink incompatible processes before changing the role."
-            : "This imported mapping has incompatible legacy links. Remove and add the output to change its role; the controller remains unchanged."
+            : "The output role is incompatible with its configuration."
         case "duplicate_device":
           return "This physical address is already configured."
         case "capacity":
@@ -324,7 +325,9 @@ export function useIpoEditor(showResearchLinks: boolean) {
     }
     setProfile(imported.profile)
     setImportErrors([])
-    setMessage("Configuration loaded into the draft. Select Save to send it to the controller.")
+    setMessage(
+      "Configuration loaded into the draft. Select Save to send it to the controller."
+    )
   }
   function downloadDraft() {
     if (!valid) {
@@ -416,6 +419,7 @@ export function useIpoEditor(showResearchLinks: boolean) {
   return {
     profile,
     configurationGeneration,
+    dirty,
     configurationProblem,
     configurationSaved,
     reloadConfiguration,

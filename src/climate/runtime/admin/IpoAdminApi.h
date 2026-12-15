@@ -14,8 +14,7 @@ enum class IpoAdminOperation : std::uint8_t {
   ObserveShelly = 8,
   EnrollShelly = 9,
   ActivateAndSave = 10,
-  ReadSaved = 11,
-  ConfirmRfOff = 12
+  ReadSaved = 11
 };
 enum class IpoAdminStatus : std::uint8_t { Denied, InvalidRequest, PreviewRequired, Handled };
 
@@ -67,10 +66,6 @@ public:
     case IpoAdminOperation::ReadSaved:
       response.operation_accepted = saved && transaction_.readStoredNeutral(*saved);
       break;
-    case IpoAdminOperation::ConfirmRfOff:
-      response.operation_accepted = transaction_.recordRfOffObservation(
-          static_cast<std::uint32_t>(request.body.front() - '0'), read_(context_).now_ms);
-      break;
     case IpoAdminOperation::Preview:
       if (!transaction_.currentConfigurationWritable()) {
         discard();
@@ -86,8 +81,10 @@ public:
       transaction_.cancelStoredBootRestore();
       discard();
       response.preview = transaction_.preview(request.body.data(), request.body.size());
-      if (response.preview.valid_candidate)
+      if (response.preview.valid_candidate) {
         preview_service_ = request.service;
+        resume_after_save_ = transaction_.readback().automation_requested;
+      }
       break;
     case IpoAdminOperation::ActivateAndSave: {
       if (!transaction_.currentConfigurationWritable()) {
@@ -105,6 +102,8 @@ public:
         if (transaction_.saveActiveNeutral(isAdmitted, &admission) !=
             profile::IpoActivationResult::SavedVerified)
           (void)transaction_.requestQuiesce(true);
+        else if (resume_after_save_ && isAdmitted(&admission))
+          (void)transaction_.requestQuiesce(false);
       }
       // One activation attempt per preview. The transaction
       // performs rollback itself; do not erase its result on completion.
@@ -155,12 +154,10 @@ private:
     if (request.operation == IpoAdminOperation::Preview)
       return !request.body.empty() && request.body.size() <= profile::kMaximumIpoProfileJsonBytes &&
              request.candidate_crc32 == 0U;
-    if (request.operation == IpoAdminOperation::ConfirmRfOff)
-      return request.body.size() == 1U && request.body.front() >= '1' &&
-             request.body.front() <= '3' && !request.base_generation && !request.candidate_crc32;
     if (request.operation == IpoAdminOperation::ObserveShelly ||
         request.operation == IpoAdminOperation::EnrollShelly)
-      return request.body.size() == 24U && !request.base_generation && !request.candidate_crc32;
+      return request.body.size() >= 16U && request.body.size() <= 24U && !request.base_generation &&
+             !request.candidate_crc32;
     if (!request.body.empty())
       return false;
     return request.operation == IpoAdminOperation::ActivateAndSave ||
@@ -169,12 +166,14 @@ private:
   void discard() noexcept {
     transaction_.cancelPreview();
     preview_service_ = 0U;
+    resume_after_save_ = false;
   }
 
   profile::IpoProfileActivationTransaction& transaction_;
   ReadObservation read_;
   const void* context_;
   std::uint64_t preview_service_{};
+  bool resume_after_save_{};
 };
 
 } // namespace growbox::app::climate_io::runtime::admin

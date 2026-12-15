@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { createDefaultIpoProfile } from "@/domain/ipo-profile"
 import { emptyNativeInputDraft } from "@/domain/native-ble-sensors"
-import { decodeConfirmedSavedConfiguration } from "@/domain/native-saved-configuration"
+import { readSavedConfiguration } from "@/domain/native-saved-configuration"
 
 function defaults() {
   return emptyNativeInputDraft(createDefaultIpoProfile())
@@ -9,6 +9,7 @@ function defaults() {
 
 export function useIpoDraft(native: boolean) {
   const [profile, setProfile] = useState(defaults)
+  const [savedDraft, setSavedDraft] = useState<string | null>(null)
   const [generation, setGeneration] = useState<number | null>(null)
   const [problem, setProblem] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -18,27 +19,10 @@ export function useIpoDraft(native: boolean) {
     const controller = new AbortController()
     void (async () => {
       try {
-        const response = await fetch("/api/v1/configuration", {
-          cache: "no-store",
-          credentials: "omit",
-          redirect: "error",
-          signal: AbortSignal.any([
-            controller.signal,
-            AbortSignal.timeout(6000),
-          ]),
-        })
-        if (
-          !response.ok ||
-          response.headers.get("content-type") !== "application/octet-stream"
-        )
-          throw new Error("Configuration unavailable")
-        const body = await response.arrayBuffer()
-        const saved = decodeConfirmedSavedConfiguration(
-          body,
-          response.headers.get("X-BloomML-Configuration-Generation")
-        )
+        const saved = await readSavedConfiguration(controller.signal)
         if (!controller.signal.aborted) {
           setProfile(saved.profile)
+          setSavedDraft(JSON.stringify(saved.profile))
           setGeneration(saved.generation)
         }
       } catch {
@@ -53,12 +37,15 @@ export function useIpoDraft(native: boolean) {
     setProfile,
     reset: () => setProfile(defaults()),
     configurationGeneration: generation,
+    dirty: savedDraft !== JSON.stringify(profile),
     configurationProblem: problem,
-    configurationSaved: (value: number) => {
+    configurationSaved: (value: number, draft: string) => {
+      setSavedDraft(draft)
       setGeneration(value)
     },
     reloadConfiguration: () => {
       setGeneration(null)
+      setSavedDraft(null)
       setProblem(false)
       setAttempt((previous) => previous + 1)
     },

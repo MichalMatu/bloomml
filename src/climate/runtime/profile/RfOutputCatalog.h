@@ -1,7 +1,7 @@
 #pragma once
 #include "climate/output/ConfiguredOutputEquipment.h"
 namespace growbox::app::climate_io::runtime::profile {
-class RfPhysicalEnrollment final {
+class RfOutputCatalog final {
 public:
   using Bindings = output::ConfiguredOutputEquipment::Bindings;
   bool bind(const Bindings& bindings, std::size_t count, bool radio_ready) noexcept {
@@ -26,42 +26,8 @@ public:
     radio_ready_ = radio_ready;
     return true;
   }
-  // The operator confirms the intended outlet is physically OFF.
-  bool confirmOff(std::uint32_t slot, std::uint64_t now) noexcept {
-    if (!bound_ || !radio_ready_)
-      return false;
-    for (std::size_t i = 0; i < count_; ++i)
-      if (bindings_[i].locator == slot) {
-        enrolled_[i] = confirmed_[i] = true;
-        observed_[i] = now;
-        return true;
-      }
-    return false;
-  }
-  bool enrolled(const output::OutputAdapterBinding& route) const noexcept {
-    const auto i = find(route);
-    return i < count_ && enrolled_[i];
-  }
-  bool offConfirmed(const output::OutputAdapterBinding& route, std::uint64_t now) const noexcept {
-    const auto i = find(route);
-    return i < count_ && enrolled_[i] && confirmed_[i] && now >= observed_[i] &&
-           now - observed_[i] <= 120000U;
-  }
-  bool beforeSend(const output::OutputAdapterBinding& route) noexcept {
-    const auto i = find(route);
-    if (i >= count_ || !enrolled_[i])
-      return false;
-    // Invalidate before transmission, even if the driver later fails.
-    confirmed_[i] = false;
-    return true;
-  }
-  Bindings catalog(std::size_t& count) const noexcept {
-    Bindings result{};
-    count = 0;
-    for (std::size_t i = 0; i < count_; ++i)
-      if (enrolled_[i])
-        result[count++] = bindings_[i];
-    return result;
+  bool ready(const output::OutputAdapterBinding& route) const noexcept {
+    return radio_ready_ && registered(route);
   }
   const Bindings& registeredCatalog(std::size_t& count) const noexcept {
     count = count_;
@@ -88,8 +54,6 @@ private:
     return count_;
   }
   Bindings bindings_{};
-  std::array<bool, output::kOutputEndpointCapacity> enrolled_{}, confirmed_{};
-  std::array<std::uint64_t, output::kOutputEndpointCapacity> observed_{};
   std::size_t count_{};
   bool bound_{};
   bool radio_ready_{};

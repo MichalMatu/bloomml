@@ -166,7 +166,26 @@ export function saveNativeDraftOutput(
 ): OutputSettingsResult {
   const prior =
     id === null ? undefined : profile.actuators.find((a) => a.device_id === id)
-  const result = saveDraftOutput(profile, id, settings)
+  if (
+    settings.driver !== "rf433.binary_socket" &&
+    settings.driver !== "shelly.switch_meter"
+  )
+    return { ok: false, reason: "invalid_device" }
+  if (
+    settings.driver === "rf433.binary_socket" &&
+    !/^socket:[1-3]$/.test(settings.locator)
+  )
+    return { ok: false, reason: "invalid_device" }
+  // Role-first product flow owns these edges. Drop only the changed
+  // actuator's old links; the shared validation and capacity checks still apply.
+  const source =
+    prior && prior.role !== settings.role
+      ? {
+          ...profile,
+          links: profile.links.filter((link) => link.actuator_id !== prior.id),
+        }
+      : profile
+  const result = saveDraftOutput(source, id, settings)
   if (!result.ok) return result
   const enabledShelly = (p: IpoProfileV2) =>
     p.devices.filter((d) => d.driver === "shelly.switch_meter" && d.enabled)

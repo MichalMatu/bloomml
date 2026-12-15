@@ -14,14 +14,22 @@ import {
 } from "@/components/native-admin/dashboard"
 import { LocalSocketsOverview } from "@/components/native-admin/local-sockets-overview"
 import { ProfileApply } from "@/components/native-admin/profile-apply"
+import { useProfileApply } from "@/hooks/use-profile-apply"
 
-import { AppDashboardShell, AppPage } from "@/components/app-chrome"
+import {
+  AppDashboardShell,
+  AppPage,
+  AppPageHeader,
+  AppPageLoading,
+} from "@/components/app-chrome"
 import { Button } from "@/components/ui/button"
-import { LocalRfSocketControls } from "@/pages/native-sockets-page"
 import { NativeNetworkPage } from "@/pages/native-network-page"
 import { NativeDataloggerPage } from "@/pages/native-datalogger-page"
 import { useTheme } from "@/components/theme-provider"
-import { IpoSetupContent } from "@/pages/ipo-setup-page"
+import { NativeInputCards } from "@/components/native-admin/input-cards"
+import { NativeOutputCards } from "@/components/native-admin/output-cards"
+import { IpoValidationTab } from "@/components/ipo-editor/validation-tab"
+import { projectOnboardReadings } from "@/domain/native-onboard-readings"
 import { useIpoEditor } from "@/hooks/use-ipo-editor"
 import { projectNativeStatus } from "@/domain/native-status-view"
 import { readLocalObservation } from "@/domain/native-local-status"
@@ -46,12 +54,20 @@ export function NativeAdminPreview() {
   const page = useNativeAdminPage(true)
   const editor = useIpoEditor(false)
   const configurationReady = editor.configurationGeneration !== null
+  const operation = useProfileApply({
+    profile: editor.profile,
+    dirty: editor.dirty,
+    showOutputs: page === "output",
+    configurationGeneration: editor.configurationGeneration,
+    configurationSaved: editor.configurationSaved,
+  })
   const observe = observesLocalStatus(page)
   const { theme, setTheme } = useTheme()
   const [sections, setSections] = useState<StatusSection[]>(() =>
     projectNativeStatus(null)
   )
   const [connected, setConnected] = useState(false)
+  const [onboard, setOnboard] = useState(() => projectOnboardReadings(null))
   const [meters, setMeters] = useState<StatusSection[]>([])
   const requestedMeters = [
     ...new Set(
@@ -84,7 +100,8 @@ export function NativeAdminPreview() {
             if (rows === null) setMeters(unavailableShellyMeters)
             else setMeters(rows)
           },
-          requestedMeters
+          requestedMeters,
+          (evidence) => setOnboard(projectOnboardReadings(evidence))
         )
       } finally {
         if (!controller.signal.aborted) timer = setTimeout(refresh, 2000)
@@ -96,6 +113,7 @@ export function NativeAdminPreview() {
       clearTimeout(timer)
       setConnected(false)
       setSections(projectNativeStatus(null))
+      setOnboard(projectOnboardReadings(null))
       setMeters(unavailableShellyMeters)
     }
   }, [observe, requestedMeters])
@@ -115,7 +133,11 @@ export function NativeAdminPreview() {
   const currentMeters = connected
     ? expireShellyMeters(meters)
     : unavailableShellyMeters(meters)
-  const group = isIpoGroup(page) ? page : undefined
+  const configurationPage =
+    page === "status" ||
+    page === "input" ||
+    page === "output" ||
+    page === "validation"
   return (
     <AppDashboardShell
       page={page}
@@ -128,7 +150,7 @@ export function NativeAdminPreview() {
         )
       }
     >
-      <div hidden={page !== "status"}>
+      {page === "status" && (
         <NativeDashboard
           sections={sections}
           currentMeters={currentMeters}
@@ -140,7 +162,7 @@ export function NativeAdminPreview() {
           processes={editor.profile.processes}
           changeProcess={editor.changeProcess}
         />
-      </div>
+      )}
       {page === "datalogger" && (
         <NativeDataloggerPage sections={sections} connected={connected} />
       )}
@@ -154,59 +176,83 @@ export function NativeAdminPreview() {
               sections={sections}
               currentMeters={currentMeters}
               connected={connected}
-            >
-              <LocalRfSocketControls connected={connected} />
-            </LocalSocketsOverview>
+            />
           }
         />
       )}
       {page === "safety" && (
         <NativeSafetyPage sections={sections} connected={connected} />
       )}
-      <div
-        hidden={
-          (!group && page !== "validation") ||
-          (!configurationReady && page !== "processing")
-        }
-      >
-        <IpoSetupContent
-          editor={editor}
-          showResearchLinks={false}
-          section={page === "validation" ? "validation" : "devices"}
-          nativeGroup={group}
-          liveBle={page === "input"}
-          controllerSections={connected ? sections : []}
-          outputMeters={connected ? currentMeters : []}
-          activeProfileEvidence={
-            connected
-              ? sections
-                  .find((section) => section.title === "Controller")
-                  ?.rows.find((row) => row.label === "Active profile")?.value
-              : undefined
-          }
-          liveOverview={
-            page === "processing" ? (
-              <NativeProcessingStatus sections={sections} />
-            ) : undefined
-          }
-        />
-      </div>
-      <div
-        hidden={
-          page !== "status" &&
-          page !== "input" &&
-          page !== "output" &&
-          page !== "validation"
-        }
-      >
+      {page === "processing" && (
+        <AppPage width="wide">
+          <AppPageHeader title="Processing" />
+          <NativeProcessingStatus sections={sections} />
+        </AppPage>
+      )}
+      {configurationReady && page === "input" && (
+        <AppPage width="wide">
+          <AppPageHeader title="Input" />
+          <NativeInputCards
+            profile={editor.profile}
+            onboard={onboard}
+            add={editor.addBleSensor}
+            addBoard={editor.addOnboardSensor}
+            assignBoard={editor.changeBoardAssignment}
+            save={editor.saveSensorSettings}
+            remove={editor.removeDevice}
+            assign={editor.changeSensorAssignment}
+          />
+        </AppPage>
+      )}
+      {configurationReady && page === "output" && (
+        <AppPage width="wide">
+          <AppPageHeader title="Output" />
+          <NativeOutputCards
+            profile={editor.profile}
+            meters={connected ? currentMeters : []}
+            controllerSections={connected ? sections : []}
+            owner={
+              connected &&
+              !editor.dirty &&
+              operation.reply?.active.neutral_ram &&
+              operation.reply.active.stored_generation ===
+                editor.configurationGeneration
+                ? operation.reply.owner
+                : undefined
+            }
+            busy={operation.busy}
+            command={operation.command}
+            save={editor.saveOutputSettings}
+            remove={editor.removeDevice}
+          />
+        </AppPage>
+      )}
+      {configurationReady && page === "validation" && (
+        <AppPage width="wide">
+          <AppPageHeader title="Settings" />
+          <IpoValidationTab
+            profile={editor.profile}
+            valid={editor.valid}
+            errors={editor.errors}
+            warnings={editor.warnings}
+            firmwareReadiness={editor.firmwareReadiness}
+            changeProfileId={editor.changeProfileId}
+            importErrors={editor.importErrors}
+            inputFile={editor.inputFile}
+            downloadDraft={editor.downloadDraft}
+            importFile={editor.importFile}
+            resetProfile={editor.resetProfile}
+            navbar
+          />
+        </AppPage>
+      )}
+      {configurationPage && (
         <AppPage>
           {editor.configurationGeneration !== null ? (
             <ProfileApply
-              profile={editor.profile}
               valid={editor.valid}
-              showOutputs={page === "output"}
-              configurationGeneration={editor.configurationGeneration}
-              configurationSaved={editor.configurationSaved}
+              dirty={editor.dirty}
+              operation={operation}
               reloadConfiguration={editor.reloadConfiguration}
             />
           ) : editor.configurationProblem ? (
@@ -217,10 +263,10 @@ export function NativeAdminPreview() {
               </Button>
             </>
           ) : (
-            <p role="status">Loading saved configuration…</p>
+            <AppPageLoading inline>Loading configuration…</AppPageLoading>
           )}
         </AppPage>
-      </div>
+      )}
     </AppDashboardShell>
   )
 }

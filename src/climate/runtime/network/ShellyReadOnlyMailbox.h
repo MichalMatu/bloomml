@@ -152,7 +152,11 @@ public:
           diagnostic = {ShellyReadOnlyCompletion::HttpFailure, http};
         } else if (candidate.ok && candidate.token == request.token &&
                    candidate.method == request.method &&
-                   output::sameShellyChannel(candidate.observed, request.target)) {
+                   (output::isShellyDiscovery(request)
+                        ? output::validShellyChannel(candidate.observed) &&
+                              !candidate.observed.actuator &&
+                              candidate.observed.component == request.target.component
+                        : output::sameShellyChannel(candidate.observed, request.target))) {
           result = candidate;
           diagnostic = {ShellyReadOnlyCompletion::Completed};
         } else {

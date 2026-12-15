@@ -69,6 +69,10 @@ enum class ShellyRpcAccess : std::uint8_t { ReadOnly, Maintenance };
 
 inline bool allowedShellyRpc(const ShellyReadOnlyTargets& targets, ShellyRpcAccess access,
                              const output::ShellyRpcRequest& request) noexcept {
+  if (output::isShellyDiscovery(request))
+    return true;
+  if (request.discovery_ip != std::array<std::uint8_t, 4U>{})
+    return false;
   const auto* location = targets.find(request.target);
   return location && (request.method == output::ShellyRpcMethod::GetDeviceInfo ||
                       request.method == output::ShellyRpcMethod::GetStatus ||

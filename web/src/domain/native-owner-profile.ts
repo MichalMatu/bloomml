@@ -1,4 +1,5 @@
 import { parseShellyAddress } from "./native-output-address"
+import type { Device, Actuator } from "./ipo-profile"
 
 export const profileOps = {
   status: 0,
@@ -8,19 +9,20 @@ export const profileOps = {
   observeShelly: 8,
   enrollShelly: 9,
   applyAndSave: 10,
-  confirmRfOff: 12,
 } as const
 export type ProfileOperation = keyof typeof profileOps
 export type PreviewToken = { base_generation: number; candidate_crc32: number }
 export type OwnerEndpoint = {
   endpoint: number
   role: number
+  locator: number
+  min_on_ms: number
+  min_off_ms: number
   revision: string
   lifecycle_generation: string
   manual: boolean
   requested_on: boolean
   admitted: boolean
-  operator_off_observed: boolean
 }
 export type OwnerContext = {
   boot_id: string
@@ -35,6 +37,8 @@ export type ProfileReply = {
   failure: number
   operation_accepted: boolean
   runtime_quiesced: boolean
+  automation_requested: boolean
+  fault_locked: boolean
   preview: PreviewToken & {
     valid: boolean
     candidate_generation: number
@@ -49,30 +53,6 @@ export type ProfileReply = {
 }
 const encoder = new TextEncoder()
 const u64max = (1n << 64n) - 1n
-export function shellyIdentityRecord(
-  locator: string,
-  rawMac: string,
-  generation: string
-) {
-  const address = parseShellyAddress(locator)
-  const mac = rawMac.replace(/[:-]/g, "").toLowerCase()
-  if (
-    !address ||
-    !/^[0-9a-f]{12}$/.test(mac) ||
-    /^0{12}$|^f{12}$/.test(mac) ||
-    parseInt(mac.slice(0, 2), 16) & 1 ||
-    !["3", "4"].includes(generation) ||
-    (generation === "3" && address.channel !== "0")
-  )
-    throw new Error("Invalid Shelly identity")
-  const byte = (value: string) => Number(value).toString(16).padStart(2, "0")
-  return (
-    address.ip.split(".").map(byte).join("") +
-    mac +
-    byte(generation) +
-    byte(address.channel)
-  )
-}
 export function profileRequest(
   operation: ProfileOperation,
   json = "",
@@ -82,12 +62,10 @@ export function profileRequest(
   const needsPreview = operation === "applyAndSave" || operation === "preview"
   if (
     body.length > 32768 ||
-    ["preview", "observeShelly", "enrollShelly", "confirmRfOff"].includes(
-      operation
-    ) !== Boolean(body.length) ||
+    ["preview", "observeShelly", "enrollShelly"].includes(operation) !==
+      Boolean(body.length) ||
     ((operation === "observeShelly" || operation === "enrollShelly") &&
-      !/^[0-9a-f]{24}$/i.test(json)) ||
-    (operation === "confirmRfOff" && !/^[1-3]$/.test(json)) ||
+      !parseShellyAddress(json)) ||
     needsPreview !== Boolean(token)
   )
     throw new Error("Invalid configuration request")
@@ -121,6 +99,8 @@ export function decodeProfileReply(value: unknown): ProfileReply {
     !unsigned32(r.failure) ||
     typeof r.operation_accepted !== "boolean" ||
     typeof r.runtime_quiesced !== "boolean" ||
+    typeof r.automation_requested !== "boolean" ||
+    typeof r.fault_locked !== "boolean" ||
     !r.preview ||
     typeof r.preview.valid !== "boolean" ||
     ![
@@ -169,12 +149,17 @@ export function decodeOwnerContext(raw: unknown): OwnerContext {
       seen.has(e.endpoint) ||
       !unsigned32(e.role) ||
       e.role > 6 ||
+      !unsigned32(e.locator) ||
+      !e.locator ||
+      !unsigned32(e.min_on_ms) ||
+      e.min_on_ms > 3600000 ||
+      !unsigned32(e.min_off_ms) ||
+      e.min_off_ms > 3600000 ||
       !uint64Text(e.revision, true) ||
       !uint64Text(e.lifecycle_generation, true) ||
       typeof e.manual !== "boolean" ||
       typeof e.requested_on !== "boolean" ||
       typeof e.admitted !== "boolean" ||
-      typeof e.operator_off_observed !== "boolean" ||
       (e.admitted &&
         (!uint64Text(c.boot_id) ||
           !uint64Text(c.configuration_generation) ||
@@ -269,4 +254,47 @@ export async function requestOutput(
     reply.endpoint !== endpoint.endpoint
   )
     throw new Error("Output command result unconfirmed")
+}
+
+// Match an exact configured physical location, role and dwell contract.
+// A card for a new/edited draft is never a grant to control old equipment.
+export function matchOwnerEndpoint(
+  context: OwnerContext | undefined,
+  device: Device,
+  mappings: readonly Actuator[]
+): OwnerEndpoint | undefined {
+  if (!device.enabled || mappings.length !== 1) return
+  const mapping = mappings[0]
+  const role = [
+    "exhaust_fan",
+    "light",
+    "humidifier",
+    "heater",
+    "cooler",
+    "dehumidifier",
+    "co2_doser",
+  ].indexOf(mapping.role)
+  let locator = 0
+  if (
+    device.driver === "rf433.binary_socket" &&
+    /^socket:[1-3]$/.test(device.locator)
+  )
+    locator = Number(device.locator.slice(-1))
+  if (device.driver === "shelly.switch_meter") {
+    const address = parseShellyAddress(device.locator)
+    if (!address) return
+    const [a, b, c, d] = address.ip.split(".").map(Number)
+    const tag = a === 10 ? 1 : a === 172 ? 2 : 3
+    const host = ((tag === 1 ? b : tag === 2 ? b - 16 : 0) << 16) | (c << 8) | d
+    locator = ((tag << 30) | (host << 2) | Number(address.channel)) >>> 0
+  }
+  if (!locator || role < 0) return
+  const matches = context?.endpoints.filter(
+    (e) =>
+      e.locator === locator &&
+      e.role === role &&
+      e.min_on_ms === mapping.min_on_ms &&
+      e.min_off_ms === mapping.min_off_ms
+  )
+  return matches?.length === 1 ? matches[0] : undefined
 }

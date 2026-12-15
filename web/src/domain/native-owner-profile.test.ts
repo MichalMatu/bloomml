@@ -6,7 +6,6 @@ import {
   profileRequest,
   requestConfiguration,
   requestOutput,
-  shellyIdentityRecord,
 } from "./native-owner-profile"
 
 const context = {
@@ -16,12 +15,14 @@ const context = {
     {
       endpoint: 4,
       role: 0,
+      locator: 1,
+      min_on_ms: 0,
+      min_off_ms: 0,
       lifecycle_generation: "3",
       revision: "0",
       manual: false,
       requested_on: false,
       admitted: true,
-      operator_off_observed: false,
     },
   ],
 }
@@ -68,17 +69,16 @@ describe("local controller requests", () => {
     ).toThrow()
   })
 
-  it("encodes an explicitly identified Shelly channel", () => {
-    const pin = shellyIdentityRecord(
-      "shelly:192.168.1.20:0",
-      "02:11:22:33:44:55",
-      "4"
-    )
-    expect(pin).toBe("c0a801140211223344550400")
+  it("requests automatic identity only for an exact private Shelly locator", () => {
+    const locator = "shelly:192.168.1.20:0"
     expect(
-      new TextDecoder().decode(profileRequest("enrollShelly", pin).slice(9))
-    ).toBe(pin)
+      new TextDecoder().decode(profileRequest("enrollShelly", locator).slice(9))
+    ).toBe(locator)
     expect(() => profileRequest("observeShelly", "clear")).toThrow()
+    expect(() =>
+      profileRequest("observeShelly", "c0a801140211223344550400")
+    ).toThrow()
+    expect(() => profileRequest("observeShelly", "shelly:8.8.8.8:0")).toThrow()
   })
 
   it("uses the configuration and output routes without credentials", async () => {
@@ -88,6 +88,8 @@ describe("local controller requests", () => {
       failure: 0,
       operation_accepted: false,
       runtime_quiesced: true,
+      automation_requested: false,
+      fault_locked: false,
       preview: {
         valid: false,
         base_generation: 0,

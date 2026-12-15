@@ -7,7 +7,7 @@ The ordinary local HTTP firmware build excludes the UART service command impleme
 ## Panel
 
 - **Input, Targets, Output** edit the ESP configuration. Forms hold edits in memory until Save. The ESP validates and journals the change in NVS. A new browser client reads the saved record. See [configuration flow](CONFIGURATION_FLOW.md).
-- **Output** sends per-device OFF/AUTO/ON through OutputSupervisor. It applies independent Safety, dwell, endpoint identity and lifecycle checks. An RF send records transmission. An operator can record an observed RF433 OFF state.
+- **Output** sends per-device OFF/AUTO/ON through OutputSupervisor. It applies independent Safety, dwell, endpoint identity and lifecycle checks. An RF send records transmission. Startup and transition OFF use qualified supervisor transmission; no manual RF433 OFF confirmation is required and physical relay state remains unknown. Shelly identity is discovered automatically and verified before admission.
 - **Network** shows and updates network mode, credentials and time settings through the local panel from AP or LAN while the recovery AP is ready.
 - **Processing** shows controller decisions and their inputs. Rule remains authoritative and ML runs in Shadow. See [ML contract](ML_FIRST_CONTRACT.md).
 - **Datalogger** shows live measurements and reads retained SD sessions through paged NDJSON. The browser exports a session or the archive up to 32 MiB. An archive export can span multiple SD reads while logging continues.

@@ -40,13 +40,13 @@ ShellyReadOnlyHttp::exchangeDetailed(const output::ShellyRpcRequest& request,
   response = {};
   // Read-only by default; maintenance requires an explicitly writable binding.
   const auto* location = targets_.find(request.target);
-  if (!location || !allowedShellyRpc(targets_, access_, request))
+  if (!allowedShellyRpc(targets_, access_, request))
     return Result::InvalidRequest;
 
   char payload[256]{};
   if (!output::encodeShellyRpc(request, payload, sizeof(payload)))
     return Result::InvalidRequest;
-  const auto& ip = location->ipv4;
+  const auto& ip = output::isShellyDiscovery(request) ? request.discovery_ip : location->ipv4;
   char url[48]{};
   const int length = std::snprintf(url, sizeof(url), "http://%u.%u.%u.%u/rpc",
                                    static_cast<unsigned>(ip[0]), static_cast<unsigned>(ip[1]),

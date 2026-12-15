@@ -64,14 +64,18 @@ export async function readLocalObservation(
   signal: AbortSignal,
   onStatus: (rows: StatusSection[] | null) => void,
   onMeters: (rows: StatusSection[] | null) => void,
-  requestedMeters = ""
+  requestedMeters = "",
+  onEvidence?: (evidence: NativeStatusEvidence | null) => void
 ): Promise<void> {
   if (signal.aborted) return
   let status: StatusSection[]
   try {
-    status = await readLocalStatus(signal)
+    const evidence = await readLocalStatusEvidence(signal)
+    status = projectNativeStatus(evidence)
+    if (!signal.aborted) onEvidence?.(evidence)
   } catch {
     if (!signal.aborted) {
+      onEvidence?.(null)
       onStatus(null)
       onMeters(null)
     }

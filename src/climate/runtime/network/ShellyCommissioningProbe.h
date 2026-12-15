@@ -24,6 +24,36 @@ public:
     return true;
   }
 
+  bool identify(const std::array<std::uint8_t, 4U>& ip, std::uint8_t component, std::uint64_t now,
+                WifiReadiness wifi, ShellyReadOnlyLocation& result) noexcept {
+    result = {};
+    observe(now, wifi);
+    if (identity_.ipv4 == ip && identity_.channel.component == component &&
+        validShellyReadOnlyLocation(identity_) && now >= identified_at_ &&
+        now - identified_at_ < kEvidenceMs) {
+      result = identity_;
+      return true;
+    }
+    if (active_ || !port_.idle() || !wifi.ready || !wifi.generation ||
+        now > std::numeric_limits<std::uint64_t>::max() - kProbeMs ||
+        token_ == output::kShellyRpcMaxToken)
+      return false;
+    output::ShellyRpcRequest request{};
+    request.token = ++token_;
+    request.method = output::ShellyRpcMethod::GetDeviceInfo;
+    request.target.component = component;
+    request.discovery_ip = ip;
+    if (!output::isShellyDiscovery(request))
+      return false;
+    identity_ = {};
+    discovery_ = {ip, request.target};
+    deadline_ = now + kProbeMs;
+    started_ = now;
+    station_ = wifi.generation;
+    active_ = identifying_ = port_.dispatch(request, deadline_);
+    return false;
+  }
+
   bool start(output::OutputEndpointId endpoint, std::uint64_t now, WifiReadiness wifi) noexcept {
     observe(now, wifi);
     const auto index = find(endpoint);
@@ -31,6 +61,7 @@ public:
         wifi.generation == 0U || now > std::numeric_limits<std::uint64_t>::max() - kProbeMs ||
         token_ > output::kShellyRpcMaxToken - 2U)
       return false;
+    identifying_ = false;
     index_ = index;
     evidence_[index_] = {};
     station_ = wifi.generation;
@@ -63,13 +94,24 @@ public:
       return;
     if (now >= deadline_) {
       port_.cancel();
-      active_ = false;
+      active_ = identifying_ = false;
       pass_ = false;
       return;
     }
     output::ShellyRpcResponse response{};
     if (!port_.receive(response))
       return;
+    if (identifying_) {
+      active_ = identifying_ = false;
+      if (response.ok && response.token == token_ &&
+          response.method == output::ShellyRpcMethod::GetDeviceInfo &&
+          response.observed.component == discovery_.channel.component &&
+          !response.observed.actuator && output::validShellyChannel(response.observed)) {
+        identity_ = {discovery_.ipv4, response.observed};
+        identified_at_ = now;
+      }
+      return;
+    }
     const auto& channel = config_.targets.locations[index_].channel;
     if (!response.ok || response.token != token_ || response.method != method_ ||
         !output::sameShellyChannel(response.observed, channel)) {
@@ -153,8 +195,9 @@ public:
   void revoke() noexcept {
     if (active_)
       port_.cancel();
-    active_ = false;
+    active_ = identifying_ = false;
     pass_ = false;
+    identity_ = {};
     evidence_ = {};
     station_ = 0U;
   }
@@ -213,6 +256,9 @@ private:
   output::ShellyRpcMethod method_{};
   bool active_{};
   bool pass_{};
+  bool identifying_{};
+  ShellyReadOnlyLocation discovery_{}, identity_{};
+  std::uint64_t identified_at_{};
 };
 
 } // namespace growbox::app::climate_io::runtime

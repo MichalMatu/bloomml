@@ -19,7 +19,17 @@ struct ShellyRpcRequest {
   ShellyRpcMethod method{};
   ShellyChannel target{};
   bool on{};
+  std::array<std::uint8_t, 4U> discovery_ip{};
 };
+inline bool isShellyDiscovery(const ShellyRpcRequest& r) noexcept {
+  const auto& ip = r.discovery_ip;
+  return r.method == ShellyRpcMethod::GetDeviceInfo && !r.on && !r.target.actuator &&
+         !r.target.generation && r.target.mac == std::array<std::uint8_t, 6U>{} &&
+         r.target.component < 4U &&
+         (ip[0] == 10U || (ip[0] == 172U && ip[1] >= 16U && ip[1] <= 31U) ||
+          (ip[0] == 192U && ip[1] == 168U)) &&
+         ip[3] && ip[3] != 255U;
+}
 struct ShellyRpcResponse {
   std::uint64_t token{};
   ShellyRpcMethod method{};

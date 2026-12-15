@@ -1,4 +1,3 @@
-import type { ReactNode } from "react"
 import {
   AppStack,
   AppSection,
@@ -14,12 +13,10 @@ export function LocalSocketsOverview({
   sections,
   currentMeters,
   connected,
-  children,
 }: {
   sections: StatusSection[]
   currentMeters: StatusSection[]
   connected: boolean
-  children: ReactNode
 }) {
   const observations = liveOutputSections(sections, currentMeters, connected)
   return (
@@ -33,7 +30,6 @@ export function LocalSocketsOverview({
           <NativeStatusCards sections={observations} />
         </AppStyled>
       </AppSection>
-      {children}
     </AppStack>
   )
 }

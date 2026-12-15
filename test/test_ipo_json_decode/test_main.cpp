@@ -1,5 +1,5 @@
 #include "climate/runtime/profile/IpoProfileJsonDecode.h"
-#include "climate/runtime/profile/RfPhysicalEnrollment.h"
+#include "climate/runtime/profile/RfOutputCatalog.h"
 #include "climate/runtime/profile/ShellyRuntimeBindingApply.h"
 #include <cJSON.h>
 #include <cassert>
@@ -226,22 +226,17 @@ static void testShellyProfileBindings(const std::string& fixture) {
       rf_catalog[rf_count++] = {e.driver, e.physical_locator, 1U, 1U, &adapter};
   }
   assert(rf_count == 1U);
-  profile::RfPhysicalEnrollment rf_enrollment;
-  assert(rf_enrollment.bind(rf_catalog, rf_count, true));
-  std::size_t enrolled_count{};
-  (void)rf_enrollment.catalog(enrolled_count);
-  assert(enrolled_count == 0U && !rf_enrollment.beforeSend(rf_catalog[0]));
-  assert(!rf_enrollment.confirmOff(99U, 100U));
-  assert(rf_enrollment.confirmOff(rf_catalog[0].locator, 100U));
-  const auto enrolled = rf_enrollment.catalog(enrolled_count);
-  assert(enrolled_count == 1U && enrolled[0].endpoint == rf_catalog[0].endpoint);
-  assert(rf_enrollment.offConfirmed(enrolled[0], 100U));
-  assert(!rf_enrollment.offConfirmed(enrolled[0], 120101U));
-  auto wrong = enrolled[0];
+  profile::RfOutputCatalog rf;
+  assert(rf.bind(rf_catalog, rf_count, true));
+  std::size_t registered_count{};
+  const auto& registered = rf.registeredCatalog(registered_count);
+  assert(registered_count == rf_count && rf.ready(registered[0]));
+  auto wrong = registered[0];
   ++wrong.endpoint;
-  assert(!rf_enrollment.beforeSend(wrong));
-  assert(rf_enrollment.beforeSend(enrolled[0]));
-  assert(!rf_enrollment.offConfirmed(enrolled[0], 101U) && rf_enrollment.enrolled(enrolled[0]));
+  assert(!rf.ready(wrong));
+  profile::RfOutputCatalog unavailable;
+  assert(unavailable.bind(rf_catalog, rf_count, false));
+  assert(unavailable.registered(rf_catalog[0]) && !unavailable.ready(rf_catalog[0]));
   profile::AsyncOnlyOutputRoute async_route;
   using Equipment = profile::RuntimeEquipmentStatus;
   auto prepared = profile::prepareRuntimeEquipment(compiled.profile, rf_catalog, rf_count,

@@ -2,7 +2,6 @@ import { useEffect, useState } from "react"
 import { Plus } from "lucide-react"
 import { AppNavbarActions, AppStack, AppStyled } from "@/components/app-chrome"
 import { Button } from "@/components/ui/button"
-import type { StatusSection } from "@/domain/native-status-view"
 import {
   Sheet,
   SheetContent,
@@ -13,8 +12,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
-import { readLocalStatusEvidence } from "@/domain/native-local-status"
-import { projectOnboardReadings } from "@/domain/native-onboard-readings"
 import type { OnboardReadings } from "@/domain/native-onboard-readings"
 import {
   BOARD_INPUTS,
@@ -38,9 +35,7 @@ import type { SaveSensorSettings } from "./sensor-settings-sheet"
 
 type Props = {
   profile: IpoProfileV2
-  controllerSections?: readonly StatusSection[]
-  activeProfileEvidence?: string
-  live: boolean
+  onboard: OnboardReadings
   add: (sensor: BleSensor) => void
   addBoard: (input: BoardInput) => void
   assignBoard: (id: string, enabled: boolean) => void
@@ -55,8 +50,7 @@ type Props = {
 
 export function NativeInputCards({
   profile,
-  activeProfileEvidence,
-  live,
+  onboard,
   add,
   addBoard,
   save,
@@ -65,30 +59,13 @@ export function NativeInputCards({
   assignBoard,
 }: Props) {
   const [sensors, setSensors] = useState<BleSensor[]>([])
-  const [onboard, setOnboard] = useState<OnboardReadings>(() =>
-    projectOnboardReadings(null)
-  )
-  const hasOnboard =
-    profile.devices.some(isBoardInput) ||
-    activeProfileEvidence?.startsWith("builtin_mint") === true
   const [online, setOnline] = useState(false)
   const [open, setOpen] = useState(false)
   const [chosen, setChosen] = useState("")
   useEffect(() => {
-    if (!live) return
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     async function refresh() {
-      if (hasOnboard) {
-        try {
-          const status = await readLocalStatusEvidence(controller.signal)
-          if (!controller.signal.aborted)
-            setOnboard(projectOnboardReadings(status))
-        } catch {
-          if (!controller.signal.aborted)
-            setOnboard(projectOnboardReadings(null))
-        }
-      }
       if (controller.signal.aborted) return
       try {
         const result = await readBleSensors(controller.signal)
@@ -110,9 +87,9 @@ export function NativeInputCards({
       controller.abort()
       clearTimeout(timer)
     }
-  }, [live, hasOnboard])
+  }, [])
   const devices = draftInputDevices(profile)
-  const current = live && online ? sensors : []
+  const current = online ? sensors : []
   const available = current.filter(
     (s) =>
       !profile.devices.some(
@@ -213,11 +190,7 @@ export function NativeInputCards({
               device={device}
               profile={profile}
               observation={
-                live
-                  ? onboard[device.driver === "i2c.scd41" ? "co2" : "clock"]
-                  : projectOnboardReadings(null)[
-                      device.driver === "i2c.scd41" ? "co2" : "clock"
-                    ]
+                onboard[device.driver === "i2c.scd41" ? "co2" : "clock"]
               }
               save={save}
               remove={remove}

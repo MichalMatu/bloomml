@@ -246,3 +246,24 @@ export function decodeSavedConfiguration(
     return invalid()
   return { profile, generation }
 }
+
+export async function readSavedConfiguration(
+  signal?: AbortSignal
+): Promise<SavedConfiguration> {
+  const timeout = AbortSignal.timeout(6000)
+  const response = await fetch("/api/v1/configuration", {
+    cache: "no-store",
+    credentials: "omit",
+    redirect: "error",
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  })
+  if (
+    !response.ok ||
+    response.headers.get("content-type") !== "application/octet-stream"
+  )
+    throw new Error("Configuration unavailable")
+  return decodeConfirmedSavedConfiguration(
+    await response.arrayBuffer(),
+    response.headers.get("X-BloomML-Configuration-Generation")
+  )
+}

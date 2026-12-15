@@ -26,10 +26,13 @@ public:
   virtual bool configureShellyIdentity(std::string_view, bool) noexcept {
     return false;
   }
-  virtual bool requestQuiesce(bool) noexcept {
+  virtual bool automationRequested() const noexcept {
     return false;
   }
-  virtual bool recordRfOffObservation(std::uint32_t, std::uint64_t) noexcept {
+  virtual bool faultLocked() const noexcept {
+    return false;
+  }
+  virtual bool requestQuiesce(bool) noexcept {
     return false;
   }
   virtual ProfileOwnerContext ownerContext() const noexcept {
@@ -322,6 +325,8 @@ public:
   IpoProfileReadback readback() const noexcept {
     IpoProfileReadback out = buildIpoProfileReadback(runtime_, observed_store_);
     out.runtime_quiesced = gate_.quiesced();
+    out.automation_requested = gate_.automationRequested();
+    out.fault_locked = gate_.faultLocked();
     out.active_is_neutral_ram = origin_neutral_ && out.runtime_valid &&
                                 out.active_ram_generation == verified_runtime_generation_ &&
                                 out.active_schedule_hash == verified_runtime_hash_ &&
@@ -363,10 +368,6 @@ public:
            (observed_store_.status == IpoJournalStatus::Ok && observed_store_.stored &&
             observed_store_.stored_fingerprint_valid &&
             observed_store_.profile.kind == IpoStoredProfileKind::NeutralDraft);
-  }
-
-  bool recordRfOffObservation(std::uint32_t slot, std::uint64_t now) noexcept {
-    return gate_.recordRfOffObservation(slot, now);
   }
 
 private:

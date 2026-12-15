@@ -7,7 +7,7 @@
 #include "climate/runtime/network/LocalShellyObservationRequest.h"
 #include "climate/runtime/network/RuntimeWifiProvisioningTask.h"
 #include "climate/runtime/profile/IpoProfileActivationTransaction.h"
-#include "climate/runtime/profile/RfPhysicalEnrollment.h"
+#include "climate/runtime/profile/RfOutputCatalog.h"
 #include "climate/runtime/profile/ShellyIdentityStore.h"
 #include "climate/runtime/profile/ShellyRuntimeBindingApply.h"
 #include <esp_timer.h>
@@ -51,11 +51,28 @@ public:
     // authority, no session and no physical state is reconstructed.
   }
   bool configureShellyIdentity(std::string_view body, bool enroll) noexcept override {
-    ShellyReadOnlyTargets request{};
-    if (!enabled_ || !quiesced() || !decodeLocalShellyObservationRequest(body, request, "") ||
-        request.count != 1U)
+    std::uint32_t encoded{};
+    ::growbox::ipo::ShellyLocator locator{};
+    if (!enabled_ || !quiesced() || !::growbox::ipo::parseShellyLocator(body, encoded) ||
+        !::growbox::ipo::decodeShellyLocator(encoded, locator))
       return false;
-    const auto& target = request.locations[0];
+    ShellyReadOnlyLocation target{};
+    const auto find = [&](const ShellyReadOnlyTargets& targets) {
+      for (std::size_t i = 0; i < targets.count; ++i) {
+        const auto& item = targets.locations[i];
+        if (item.ipv4 == locator.ipv4 && item.channel.component == locator.component) {
+          target = item;
+          target.channel.actuator = false;
+          return true;
+        }
+      }
+      return false;
+    };
+    if (!find(enrolled_shelly_) && !find(shelly_.configuration().targets)) {
+      if (enroll ||
+          !shelly_.identify(locator.ipv4, locator.component, nowMs(), wifi_.readiness(), target))
+        return false;
+    }
     if (enroll) {
       if (ShellyIdentityStore::contains(enrolled_shelly_, target))
         return true;
@@ -130,17 +147,6 @@ public:
     enrolled_shelly_ = requested;
     return true;
   }
-  bool recordRfOffObservation(std::uint32_t slot, std::uint64_t now) noexcept override {
-    const auto* route = rf_.byLocator(slot);
-    const bool awaiting_start = route &&
-                                owner_.lifecycle().mode() == output::SupervisorMode::Automatic &&
-                                !admission_.eligible.allows(route->endpoint);
-    if (!enabled_ || active_ || quarantined_ ||
-        (!awaiting_start && (!owner_.canReconfigure(false) || !shelly_.drained() ||
-                             owner_.supervisorSink().asynchronousPending())))
-      return false;
-    return rf_.confirmOff(slot, now);
-  }
   void bindBoot(std::uint64_t boot) noexcept {
     if (!admission_.boot_id && boot)
       admission_.boot_id = boot;
@@ -185,7 +191,7 @@ public:
       if (!route || admission_.eligible.allows(endpoint))
         continue;
       if (route->driver == ::growbox::ipo::Driver::Rf433BinarySocket) {
-        if (!rf_.offConfirmed(*route, now))
+        if (!rf_.ready(*route))
           continue;
       } else {
         output::ShellySwitchReadback status{};
@@ -206,6 +212,7 @@ public:
     // Reset observation-only process fault latch once for this newly
     // qualified generation. Never clear a genuine supervisor fault.
     application_->reset();
+    freshly_rebound_ = false;
     execution_.transport_available = true;
     execution_.output_ready = false;
   }
@@ -215,6 +222,15 @@ public:
   bool sealStoredIdentity(const DurableIpoProfile& candidate) noexcept override {
     return enabled_ && quiesced() && matchesNeutral(candidate) &&
            identity_store_.sealProfile(candidate, enrolled_shelly_);
+  }
+  bool automationRequested() const noexcept override {
+    const auto mode = owner_.lifecycle().mode();
+    return enabled_ && !quarantined_ &&
+           (mode == output::SupervisorMode::Automatic ||
+            (mode == output::SupervisorMode::BootLocked && !resume_required_));
+  }
+  bool faultLocked() const noexcept override {
+    return quarantined_ || owner_.lifecycle().mode() == output::SupervisorMode::FaultLocked;
   }
   bool requestQuiesce(bool pause) noexcept override {
     if (!enabled_ || active_ || quarantined_ || !application_ ||
@@ -260,7 +276,11 @@ public:
       auto& row = result.endpoints[result.count++];
       row.mode = owner_.manualControl().endpointMode(endpoint.endpoint);
       row.role = endpoint.role;
-      row.operator_off_observed = route && rf_.offConfirmed(*route, now);
+      if (const auto* configured = equipment_.configured(endpoint.endpoint)) {
+        row.locator = configured->physical_locator;
+        row.min_on_ms = configured->min_on_ms;
+        row.min_off_ms = configured->min_off_ms;
+      }
       row.admitted = row.mode.valid && execution_.output_ready &&
                      owner_.lifecycle().mode() == output::SupervisorMode::Automatic &&
                      admission_.permits(endpoint.endpoint, now) &&
@@ -278,7 +298,7 @@ public:
       return false;
     if (!execution_.transport_available)
       return owner_.lifecycle().mode() == output::SupervisorMode::BootLocked &&
-             oldOutputsOff(nowMs());
+             (freshly_rebound_ || oldOutputsOff(nowMs()));
     return owner_.lifecycle().mode() == output::SupervisorMode::Disabled && oldOutputsOff(nowMs());
   }
   bool neutralRamSupported() const noexcept override {
@@ -289,9 +309,12 @@ public:
   }
 
   bool begin(const DurableIpoProfile& candidate) noexcept override {
-    return prepare(candidate, false);
+    const bool prepared = prepare(candidate, false);
+    pending_is_new_ = prepared;
+    return prepared;
   }
   bool beginStoredBoot(const DurableIpoProfile& candidate) noexcept override {
+    pending_is_new_ = false;
     return equipment_.policy().configured_empty && prepare(candidate, true);
   }
 
@@ -325,7 +348,7 @@ private:
       const auto& item = plan.entries[i];
       if (item.driver == ::growbox::ipo::Driver::Rf433BinarySocket) {
         const auto* route = rf_.byLocator(item.physical_locator);
-        if (!route || (!stored_boot && !rf_.offConfirmed(*route, now)))
+        if (!route || (!stored_boot && !rf_.ready(*route)))
           return false;
         continue;
       }
@@ -367,7 +390,7 @@ private:
         return false;
     }
     std::size_t rf_count{};
-    const auto rf_catalog = stored_boot ? rf_.registeredCatalog(rf_count) : rf_.catalog(rf_count);
+    const auto& rf_catalog = rf_.registeredCatalog(rf_count);
     const auto prepared =
         prepareRuntimeEquipment(draft, rf_catalog, rf_count, catalog, async_route_);
     if (!prepared.valid())
@@ -435,7 +458,8 @@ public:
     application_->reset();
     if (!matchesNeutral(candidate))
       return false;
-    resume_required_ = false;
+    freshly_rebound_ = pending_is_new_;
+    resume_required_ = pending_is_new_;
     return true;
   }
 
@@ -494,6 +518,7 @@ public:
   }
 
   bool restoreNeutral() noexcept override {
+    freshly_rebound_ = false;
     if (!active_ || !previous_equipment_ || !stillSafe())
       return false;
     if (worker_changed_ && !shelly_.replaceConfiguration(previous_worker_))
@@ -520,6 +545,7 @@ public:
     return owner_.valid() && equipment_.valid();
   }
   void emergencyLock() noexcept override {
+    freshly_rebound_ = false;
     quarantined_ = true;
     execution_.transport_available = execution_.output_ready = false;
     (void)owner_.lifecycle().apply(output::OutputLifecycleCommand::EnterFault);
@@ -557,7 +583,13 @@ private:
       const auto endpoint = policy.endpoints[i].endpoint;
       const auto* route = equipment_.route(endpoint);
       if (route && route->driver == ::growbox::ipo::Driver::Rf433BinarySocket) {
-        if (!rf_.offConfirmed(*route, now))
+        // One-way RF: require the actual most recent OFF transmission,
+        // never restored history or an inferred physical relay state.
+        const auto* state = owner_.stateStore().find(endpoint);
+        if (!state || !state->has_attempt ||
+            state->last_attempt.state != output::BinaryOutputState::Off ||
+            state->last_transport.status != output::TransportStatus::Completed ||
+            state->last_transport.error != output::TransportError::None)
           return false;
         continue;
       }
@@ -584,7 +616,7 @@ private:
     auto& self = *static_cast<RuntimeNeutralActivationGate*>(context);
     const auto* route = self.equipment_.route(command.endpoint);
     return route && route->driver == ::growbox::ipo::Driver::Rf433BinarySocket &&
-           self.admission_.permits(command.endpoint, nowMs()) && self.rf_.beforeSend(*route);
+           self.admission_.permits(command.endpoint, nowMs()) && self.rf_.ready(*route);
   }
   static bool qualifies(const void* context, output::OutputEndpointId endpoint,
                         std::uint64_t generation, std::uint64_t) noexcept {
@@ -599,7 +631,7 @@ private:
     if (!route)
       return false;
     if (route->driver == ::growbox::ipo::Driver::Rf433BinarySocket)
-      return self.rf_.enrolled(*route);
+      return self.rf_.ready(*route);
     if (route->driver != ::growbox::ipo::Driver::ShellySwitchMeter)
       return false;
     const auto wifi = self.wifi_.readiness();
@@ -667,7 +699,7 @@ private:
   const RuntimeWifiProvisioningTask& wifi_;
   ClimateApplication* application_{};
   AsyncOnlyOutputRoute async_route_{};
-  RfPhysicalEnrollment rf_{};
+  RfOutputCatalog rf_{};
   ShellyIdentityStore identity_store_{};
   ShellyReadOnlyTargets enrolled_shelly_{};
   ::growbox::ipo::Inventory inventory_{}, previous_inventory_{};
@@ -683,5 +715,6 @@ private:
   bool active_{}, quarantined_{}, persistence_suspended_{};
   bool previous_temperature_{}, previous_humidity_{}, previous_persistence_{};
   bool equipment_changed_{}, worker_changed_{}, inputs_changed_{};
+  bool pending_is_new_{}, freshly_rebound_{};
 };
 } // namespace growbox::app::climate_io::runtime::profile

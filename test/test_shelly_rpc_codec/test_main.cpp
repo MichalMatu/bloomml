@@ -85,4 +85,24 @@ int main() {
   assert(!o::encodeShellyRpc(r, body, sizeof(body)));
   r.target.actuator = true;
   assert(!o::encodeShellyRpc(r, body, 8U) && body[0] == '\0');
+  // Discovery must be read-only and independently validate source, MAC and generation.
+  r = {};
+  r.token = 17U;
+  r.method = o::ShellyRpcMethod::GetDeviceInfo;
+  r.discovery_ip = {192U, 168U, 1U, 20U};
+  r.target.component = 3U;
+  assert(o::encodeShellyRpc(r, body, sizeof(body)));
+  assert(decode(prefix + R"({"mac":"020203040506","gen":4}})"));
+  assert(response.ok && !response.observed.actuator && response.observed.component == 3U);
+  assert(response.observed.mac[0] == 2U && response.observed.generation == 4U);
+  assert(!decode(prefix + R"({"mac":"020203040507","gen":4}})"));
+  assert(!decode(prefix + R"({"mac":"020203040506","gen":3}})"));
+  assert(!decode(prefix + R"({"mac":"020203040506","gen":2}})"));
+  r.method = o::ShellyRpcMethod::Set;
+  assert(!o::encodeShellyRpc(r, body, sizeof(body)));
+  r.method = o::ShellyRpcMethod::GetStatus;
+  assert(!o::encodeShellyRpc(r, body, sizeof(body)));
+  r.method = o::ShellyRpcMethod::GetDeviceInfo;
+  r.discovery_ip = {8U, 8U, 8U, 8U};
+  assert(!o::encodeShellyRpc(r, body, sizeof(body)));
 }
