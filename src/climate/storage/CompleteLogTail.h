@@ -1,9 +1,9 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <cstdint>
 #include <string_view>
 
 namespace growbox::app::climate_io::storage {
@@ -97,16 +97,15 @@ inline bool decodeHistoryCursor(std::string_view text, HistoryCursor& out) noexc
 // Bounded backward page over an already-open binary stream. -1 selects
 // the current end; subsequent cursors must be complete-record boundaries.
 // The caller owns file lifetime and session identity.
-inline LogPageResult readCompleteLogPage(std::FILE* file, char* buffer,
-                                         std::size_t capacity, long end_offset = -1L) noexcept {
+inline LogPageResult readCompleteLogPage(std::FILE* file, char* buffer, std::size_t capacity,
+                                         long end_offset = -1L) noexcept {
   if (!file || !buffer || capacity == 0U || capacity > 16384U || std::fseek(file, 0, SEEK_END) != 0)
     return {};
   const long file_end = std::ftell(file);
   if (file_end < 0 || end_offset < -1L || end_offset > file_end)
     return {};
   const long end = end_offset == -1L ? file_end : end_offset;
-  if (end_offset > 0L &&
-      (std::fseek(file, end - 1L, SEEK_SET) != 0 || std::fgetc(file) != '\n'))
+  if (end_offset > 0L && (std::fseek(file, end - 1L, SEEK_SET) != 0 || std::fgetc(file) != '\n'))
     return {};
   const long start = end > static_cast<long>(capacity) ? end - static_cast<long>(capacity) : 0L;
   bool starts_at_record = start == 0L;

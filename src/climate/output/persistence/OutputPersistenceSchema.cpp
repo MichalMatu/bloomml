@@ -236,8 +236,8 @@ decodeOutputPersistence(const std::uint8_t* data, std::size_t size,
   if (validateOutputPolicyConfig(safe_defaults) != OutputPolicyConfigStatus::Ok) {
     return fallbackResult(OutputPersistenceStatus::InvalidSafeDefaults, safe_defaults);
   }
-  if (data == nullptr || (size != kOutputPersistenceEncodedSize &&
-                          size != kLegacyOutputPersistenceEncodedSize)) {
+  if (data == nullptr ||
+      (size != kOutputPersistenceEncodedSize && size != kLegacyOutputPersistenceEncodedSize)) {
     return fallbackResult(OutputPersistenceStatus::InvalidLength, safe_defaults);
   }
 
@@ -258,8 +258,8 @@ decodeOutputPersistence(const std::uint8_t* data, std::size_t size,
     return fallbackResult(OutputPersistenceStatus::UnsupportedVersion, safe_defaults);
   }
   const std::size_t slot_count = legacy ? 3U : kOutputEndpointCapacity;
-  const std::size_t expected_size = legacy ? kLegacyOutputPersistenceEncodedSize
-                                           : kOutputPersistenceEncodedSize;
+  const std::size_t expected_size =
+      legacy ? kLegacyOutputPersistenceEncodedSize : kOutputPersistenceEncodedSize;
   if (size != expected_size || encoded_size != expected_size) {
     return fallbackResult(OutputPersistenceStatus::InvalidLength, safe_defaults);
   }

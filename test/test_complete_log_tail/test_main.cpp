@@ -54,9 +54,8 @@ static void checkCursor() {
   assert(cursor.session == 0xffffffffU && cursor.end == 2147483647L);
   assert(decodeHistoryCursor("00000000:1", cursor));
   assert(cursor.session == 0U && cursor.end == 1L);
-  for (auto invalid : {"", "ffffffff:0", "ffffffff:01", "ffffffff:-1",
-                       "ffffffff:2147483648", "FFFFFFFF:5", "../file:5",
-                       "ffffffff:1x", "ffffffff:1:2"}) {
+  for (auto invalid : {"", "ffffffff:0", "ffffffff:01", "ffffffff:-1", "ffffffff:2147483648",
+                       "FFFFFFFF:5", "../file:5", "ffffffff:1x", "ffffffff:1:2"}) {
     assert(!decodeHistoryCursor(invalid, cursor));
     assert(cursor.session == 0U && cursor.end == 1L);
   }
@@ -65,7 +64,8 @@ static void checkCursor() {
 static void checkCatalog() {
   HistoryCursor cursor{};
   assert(decodeHistoryCursor("00000000:latest", cursor));
-  assert(cursor.selection == HistorySelection::Session && cursor.session == 0U && cursor.end == -1L);
+  assert(cursor.selection == HistorySelection::Session && cursor.session == 0U &&
+         cursor.end == -1L);
   assert(decodeHistoryCursor("catalog:start", cursor));
   assert(cursor.selection == HistorySelection::Catalog && cursor.end == -1L);
   assert(!decodeHistoryCursor("catalog:../file", cursor));

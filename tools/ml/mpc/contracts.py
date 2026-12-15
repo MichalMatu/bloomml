@@ -1,10 +1,20 @@
 """Research-only MPC contracts. All units explicit; parameters are NOT calibrated."""
-from __future__ import annotations
-from dataclasses import dataclass, fields
-import math
 
-CHANNELS = ('heater', 'cooler', 'humidifier', 'dehumidifier', 'exhaust_fan',
-            'circulation_fan', 'co2_doser', 'lamp_dimmer')
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+CHANNELS = (
+    "heater",
+    "cooler",
+    "humidifier",
+    "dehumidifier",
+    "exhaust_fan",
+    "circulation_fan",
+    "co2_doser",
+    "lamp_dimmer",
+)
 
 
 @dataclass(frozen=True)
@@ -19,8 +29,10 @@ class Command:
     lamp_dimmer: float = 0.0
 
     def __post_init__(self) -> None:
-        if any(not math.isfinite(getattr(self, n)) or not 0 <= getattr(self, n) <= 1 for n in CHANNELS):
-            raise ValueError('commands must be finite fractions in [0,1]')
+        if any(
+            not math.isfinite(getattr(self, n)) or not 0 <= getattr(self, n) <= 1 for n in CHANNELS
+        ):
+            raise ValueError("commands must be finite fractions in [0,1]")
 
     def as_dict(self) -> dict[str, float]:
         return {n: getattr(self, n) for n in CHANNELS}
@@ -38,19 +50,19 @@ class Targets:
 
     def __post_init__(self) -> None:
         if (self.rh_pct is None) == (self.vpd_kpa is None):
-            raise ValueError('specify exactly one of RH or VPD')
+            raise ValueError("specify exactly one of RH or VPD")
         if not 10 <= self.temperature_c <= 40 or not 300 <= self.co2_ppm <= 1800:
-            raise ValueError('target outside research envelope')
+            raise ValueError("target outside research envelope")
         if self.rh_pct is not None and not 20 <= self.rh_pct <= 90:
-            raise ValueError('invalid RH target')
+            raise ValueError("invalid RH target")
         if self.vpd_kpa is not None and not 0.1 <= self.vpd_kpa <= 3:
-            raise ValueError('invalid VPD target')
+            raise ValueError("invalid VPD target")
         if not 0 <= self.ppfd_umol_m2_s <= 2000:
-            raise ValueError('invalid PPFD target')
+            raise ValueError("invalid PPFD target")
         if self.dli_mol_m2 is not None and not 0 <= self.dli_mol_m2 <= 70:
-            raise ValueError('invalid DLI target')
+            raise ValueError("invalid DLI target")
         if self.day_seconds_remaining is not None and self.day_seconds_remaining <= 0:
-            raise ValueError('invalid remaining photoperiod')
+            raise ValueError("invalid remaining photoperiod")
 
 
 @dataclass(frozen=True)
@@ -63,15 +75,24 @@ class SafetyEnvelope:
     max_sensor_age_s: float = 180.0
 
     def __post_init__(self) -> None:
-        if (not all(math.isfinite(v) for v in (
-                self.temperature_min_c, self.temperature_max_c,
-                self.rh_min_pct, self.rh_max_pct,
-                self.co2_max_ppm, self.max_sensor_age_s))
-                or not -40 <= self.temperature_min_c < self.temperature_max_c <= 80
-                or not 0 <= self.rh_min_pct < self.rh_max_pct <= 100
-                or not 300 <= self.co2_max_ppm <= 100000
-                or self.max_sensor_age_s <= 0):
-            raise ValueError('invalid research safety envelope')
+        if (
+            not all(
+                math.isfinite(v)
+                for v in (
+                    self.temperature_min_c,
+                    self.temperature_max_c,
+                    self.rh_min_pct,
+                    self.rh_max_pct,
+                    self.co2_max_ppm,
+                    self.max_sensor_age_s,
+                )
+            )
+            or not -40 <= self.temperature_min_c < self.temperature_max_c <= 80
+            or not 0 <= self.rh_min_pct < self.rh_max_pct <= 100
+            or not 300 <= self.co2_max_ppm <= 100000
+            or self.max_sensor_age_s <= 0
+        ):
+            raise ValueError("invalid research safety envelope")
 
 
 @dataclass(frozen=True)
@@ -86,11 +107,16 @@ class MPCConfig:
     switching_weight: float = 0.025
 
     def __post_init__(self) -> None:
-        if not (0 < self.step_s <= 3600 and 1 <= self.horizon_steps <= 12
-                and 1 <= self.beam_width <= 8 and 1 <= self.max_evaluations <= 2000
-                and 0 < self.time_limit_s <= 120 and self.energy_weight >= 0
-                and self.switching_weight >= 0):
-            raise ValueError('invalid bounded MPC configuration')
+        if not (
+            0 < self.step_s <= 3600
+            and 1 <= self.horizon_steps <= 12
+            and 1 <= self.beam_width <= 8
+            and 1 <= self.max_evaluations <= 2000
+            and 0 < self.time_limit_s <= 120
+            and self.energy_weight >= 0
+            and self.switching_weight >= 0
+        ):
+            raise ValueError("invalid bounded MPC configuration")
 
 
 @dataclass(frozen=True)
@@ -101,4 +127,4 @@ class Decision:
     evaluations: int
     predicted_cost: float | None
     predictions: tuple[dict, ...] = ()
-    uncertainty: str = 'synthetic_uncalibrated'
+    uncertainty: str = "synthetic_uncalibrated"

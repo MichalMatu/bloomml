@@ -265,8 +265,11 @@ def test_stage27c_v2_keeps_legacy_nonzero_io_status_rule() -> None:
 def test_sd_window_diagnostics_preserve_lifetime_gate() -> None:
     summary = SoakSummary(expected_sha="a" * 40)
     for uptime, errors, written in ((1000, 8, 160), (11000, 8, 226)):
-        record = parse_soak_line(_line_v3(uptime_ms=uptime,
-            storage_sd_mount_errors=errors, storage_records_written=written))
+        record = parse_soak_line(
+            _line_v3(
+                uptime_ms=uptime, storage_sd_mount_errors=errors, storage_records_written=written
+            )
+        )
         assert record is not None
         summary.observe(record)
     assert summary.first_sd_mount_errors == 8
@@ -279,10 +282,12 @@ def test_sd_window_diagnostics_preserve_lifetime_gate() -> None:
 
 def test_sd_window_diagnostics_do_not_hide_counter_regressions() -> None:
     summary = SoakSummary()
-    for uptime, errors, written in ((1000, 8, 160), (11000, 9, 161),
-                                    (21000, 0, 0), (31000, 1, 2)):
-        record = parse_soak_line(_line_v3(uptime_ms=uptime,
-            storage_sd_mount_errors=errors, storage_records_written=written))
+    for uptime, errors, written in ((1000, 8, 160), (11000, 9, 161), (21000, 0, 0), (31000, 1, 2)):
+        record = parse_soak_line(
+            _line_v3(
+                uptime_ms=uptime, storage_sd_mount_errors=errors, storage_records_written=written
+            )
+        )
         assert record is not None
         summary.observe(record)
     assert summary.sd_mount_errors_added == 2
@@ -294,22 +299,32 @@ def test_sd_window_diagnostics_do_not_hide_counter_regressions() -> None:
 
 def test_valid_input_gate_rejects_missing_sample_even_at_zero_age() -> None:
     summary = SoakSummary()
-    record = parse_soak_line(_line_v3(uptime_ms=31000, scd_sample=0, scd_age_ms=0,
-                                     tp_sample=0, tp_age_ms=0, xiaomi_sample=0,
-                                     xiaomi_age_ms=0, rtc_trusted=0))
+    record = parse_soak_line(
+        _line_v3(
+            uptime_ms=31000,
+            scd_sample=0,
+            scd_age_ms=0,
+            tp_sample=0,
+            tp_age_ms=0,
+            xiaomi_sample=0,
+            xiaomi_age_ms=0,
+            rtc_trusted=0,
+        )
+    )
     assert record is not None
     summary.observe(record)
     assert summary.violations() == []
     assert set(summary.violations(require_valid_inputs=True)) == {
-        "SCD41 sample missing", "TP357 sample missing",
-        "Xiaomi sample missing", "RTC sample untrusted",
+        "SCD41 sample missing",
+        "TP357 sample missing",
+        "Xiaomi sample missing",
+        "RTC sample untrusted",
     }
 
 
 def test_valid_input_gate_allows_boot_grace_but_requires_later_evidence() -> None:
     summary = SoakSummary()
-    first = parse_soak_line(_line_v3(uptime_ms=1152, scd_sample=0, tp_sample=0,
-                                    xiaomi_sample=0))
+    first = parse_soak_line(_line_v3(uptime_ms=1152, scd_sample=0, tp_sample=0, xiaomi_sample=0))
     assert first is not None
     summary.observe(first)
     assert summary.violations(require_valid_inputs=True) == ["no post-startup input records"]

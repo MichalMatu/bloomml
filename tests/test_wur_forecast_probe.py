@@ -1,12 +1,14 @@
 """Leakage-proof diagnostic model probes on small synthetic WUR ZIPs."""
+
 from __future__ import annotations
 
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 from tests.test_wur_external_benchmark import synthetic_archive
-from tools.ml.wur_external_benchmark import excel_tick, SITES
+
+from tools.ml.wur_external_benchmark import excel_tick
 from tools.ml.wur_forecast_probe import _fit_sums, _test, probe_archive
 
 
@@ -38,24 +40,28 @@ class TestWurForecastProbe(unittest.TestCase):
 
     def test_fit_does_not_consume_holdout_target_or_future(self):
         tick = excel_tick("43815.00000")
-        values = {tick + 0: {"CO2air": 400.},
-                  tick + 1: {"CO2air": 401.},
-                  tick + 2: {"CO2air": 402.},
-                  tick + 288: {"CO2air": 500.},
-                  tick + 289: {"CO2air": 600.},
-                  tick + 290: {"CO2air": 1_000_000.}}
+        values = {
+            tick + 0: {"CO2air": 400.0},
+            tick + 1: {"CO2air": 401.0},
+            tick + 2: {"CO2air": 402.0},
+            tick + 288: {"CO2air": 500.0},
+            tick + 289: {"CO2air": 600.0},
+            tick + 290: {"CO2air": 1_000_000.0},
+        }
         cutoff = "2019-12-17"
         train = _fit_sums(values, "CO2air", 1, cutoff)
-        self.assertEqual(train, (1., 1., 1))
-        values[tick + 289]["CO2air"] = -3_000_000.
+        self.assertEqual(train, (1.0, 1.0, 1))
+        values[tick + 289]["CO2air"] = -3_000_000.0
         self.assertEqual(_fit_sums(values, "CO2air", 1, cutoff), train)
 
     def test_evaluation_rejects_train_day_histories_and_uses_identical_pairs(self):
         tick = excel_tick("43815.00000")
-        data = {tick: {"Tair": 10.},
-                tick + 288: {"Tair": 11.},
-                tick + 289: {"Tair": 12.},
-                tick + 290: {"Tair": 13.}}
+        data = {
+            tick: {"Tair": 10.0},
+            tick + 288: {"Tair": 11.0},
+            tick + 289: {"Tair": 12.0},
+            tick + 290: {"Tair": 13.0},
+        }
         report = _test(data, "Tair", 1, "2019-12-17", alpha=1, lo=-40, hi=80)
         self.assertEqual(report["comparable_test_pairs"], 1)
         self.assertAlmostEqual(report["persistence"]["mae"], 1)

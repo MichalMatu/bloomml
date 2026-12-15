@@ -16,7 +16,10 @@ class RfDiagnostics;
 class RuntimeScheduleProfileOwner;
 class RuntimeInsideSource;
 class RuntimeNearbySource;
-namespace profile { struct IpoJournalReadResult; class IpoProfileActivationTransaction; }
+namespace profile {
+struct IpoJournalReadResult;
+class IpoProfileActivationTransaction;
+} // namespace profile
 
 class Stage28ServiceConsoleSystemCommands final {
 public:

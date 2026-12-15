@@ -59,10 +59,14 @@ def leaf_vpd_kpa(leaf_temperature_c: float, vapor_pressure: float) -> float:
     return (saturation_pressure_pa(leaf_temperature_c) - vapor_pressure) / 1000.0
 
 
-def moist_air_density_kg_m3(temperature_c: float, pressure_pa: float, vapor_pressure: float) -> float:
+def moist_air_density_kg_m3(
+    temperature_c: float, pressure_pa: float, vapor_pressure: float
+) -> float:
     if not 50_000 <= pressure_pa <= 110_000 or not math.isfinite(pressure_pa):
         raise ValueError("pressure outside supported atmosphere range")
     if vapor_pressure < 0 or vapor_pressure >= pressure_pa:
         raise ValueError("invalid vapor partial pressure")
     absolute_temperature = temperature_c + 273.15
-    return (pressure_pa - vapor_pressure) / (R_DRY_AIR * absolute_temperature) + vapor_pressure / (R_WATER_VAPOR * absolute_temperature)
+    return (pressure_pa - vapor_pressure) / (R_DRY_AIR * absolute_temperature) + vapor_pressure / (
+        R_WATER_VAPOR * absolute_temperature
+    )

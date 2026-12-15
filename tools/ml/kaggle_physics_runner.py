@@ -3,15 +3,15 @@
 This module does NOT claim that the NumPy physics solver runs on CUDA.
 It verifies both CUDA devices and emits an exact source/provenance manifest.
 """
+
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
-import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 from tools.ml.physics.run_thermodynamic_sweep import sweep
 
@@ -57,10 +57,14 @@ def gpu_probe(*, required: int = 2) -> dict[str, object]:
         value = float(c[0, 0].item())
         if abs(value - 256.0) > 1e-2:
             raise RuntimeError(f"CUDA device {index} arithmetic check failed: {value}")
-        devices.append({
-            "cuda_index": index, "name": torch.cuda.get_device_name(index),
-            "smoke_matmul_value": value, "device": str(device),
-        })
+        devices.append(
+            {
+                "cuda_index": index,
+                "name": torch.cuda.get_device_name(index),
+                "smoke_matmul_value": value,
+                "device": str(device),
+            }
+        )
     return {
         "cuda_available": True,
         "device_count": count,
@@ -71,15 +75,15 @@ def gpu_probe(*, required: int = 2) -> dict[str, object]:
     }
 
 
-def execute(*, output_dir: Path, scenarios: int, steps: int,
-            seed: int, required_gpus: int, source_dir: Path) -> dict[str, object]:
+def execute(
+    *, output_dir: Path, scenarios: int, steps: int, seed: int, required_gpus: int, source_dir: Path
+) -> dict[str, object]:
     """GPU-preflight + deterministic CPU oracle, explicitly not GPU physics."""
     source_sha = git_sha(source_dir)
     gpu = gpu_probe(required=required_gpus)
     output_dir.mkdir(parents=True, exist_ok=True)
     trajectories = output_dir / "cpu_golden.ndjson"
-    physics = sweep(scenarios=scenarios, steps=steps, seed=seed,
-                    trajectories=trajectories)
+    physics = sweep(scenarios=scenarios, steps=steps, seed=seed, trajectories=trajectories)
     manifest = {
         "schema": SCHEMA,
         "repository": "MichalMatu/bloomml",
@@ -127,18 +131,27 @@ def main() -> int:
     parser.add_argument("--require-gpus", type=int, default=2)
     args = parser.parse_args()
     manifest = execute(
-        output_dir=args.output, source_dir=args.source,
-        scenarios=args.scenarios, steps=args.steps,
-        seed=args.seed, required_gpus=args.require_gpus,
+        output_dir=args.output,
+        source_dir=args.source,
+        scenarios=args.scenarios,
+        steps=args.steps,
+        seed=args.seed,
+        required_gpus=args.require_gpus,
     )
-    print(json.dumps({
-        "source_commit": manifest["source_commit"],
-        "gpu_names": [x["name"] for x in manifest["accelerator"]["used_devices"]],
-        "cpu_oracle_total_steps": manifest["physics_summary"]["total_steps"],
-        "cpu_oracle_sha256": manifest["physics_summary"]["sha256"],
-        "gpu_physics_ready": False,
-        "manifest": str(args.output / "kaggle_manifest.json"),
-    }, ensure_ascii=False, indent=2))
+    print(
+        json.dumps(
+            {
+                "source_commit": manifest["source_commit"],
+                "gpu_names": [x["name"] for x in manifest["accelerator"]["used_devices"]],
+                "cpu_oracle_total_steps": manifest["physics_summary"]["total_steps"],
+                "cpu_oracle_sha256": manifest["physics_summary"]["sha256"],
+                "gpu_physics_ready": False,
+                "manifest": str(args.output / "kaggle_manifest.json"),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
     return 0
 
 

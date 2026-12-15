@@ -9,8 +9,9 @@ that a current BloomML board actually has all those sensors.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from typing import Literal, Mapping
+from typing import Literal
 
 from .growbox_dynamics import GrowboxForcing
 
@@ -51,7 +52,14 @@ CHANNELS: tuple[Channel, ...] = (
     Channel("canopy_ppfd_umol_m2_s", "umol/m2/s", 0, 3500, "light"),
     Channel("canopy_ppfd_upper_umol_m2_s", "umol/m2/s", 0, 3500, "spatial"),
     Channel("canopy_ppfd_lower_umol_m2_s", "umol/m2/s", 0, 3500, "spatial"),
-    Channel("canopy_illuminance_lux", "lx", 0, 250000, "light", "Lux cannot be converted to PPFD without a calibrated spectrum"),
+    Channel(
+        "canopy_illuminance_lux",
+        "lx",
+        0,
+        250000,
+        "light",
+        "Lux cannot be converted to PPFD without a calibrated spectrum",
+    ),
     Channel("red_photon_flux_umol_m2_s", "umol/m2/s", 0, 3500, "spectrum"),
     Channel("blue_photon_flux_umol_m2_s", "umol/m2/s", 0, 3500, "spectrum"),
     Channel("far_red_photon_flux_umol_m2_s", "umol/m2/s", 0, 3500, "spectrum"),
@@ -100,8 +108,11 @@ class Measurement:
         if self.name not in CHANNEL_BY_NAME:
             raise ValueError(f"unregistered measurement {self.name}")
         spec = CHANNEL_BY_NAME[self.name]
-        if (not self.sensor_id or not math.isfinite(self.value)
-                or not spec.low <= self.value <= spec.high):
+        if (
+            not self.sensor_id
+            or not math.isfinite(self.value)
+            or not spec.low <= self.value <= spec.high
+        ):
             raise ValueError(f"out of range / missing provenance: {self.name}")
         if type(self.observed_at_ms) is not int or self.observed_at_ms < 0:
             raise ValueError("invalid measurement timestamp")
@@ -126,8 +137,10 @@ BOUNDARY_FIELDS: dict[str, str] = {
 
 
 def measured_forcing(
-    readings: Mapping[str, Measurement], *,
-    now_ms: int, max_age_ms: int = 30_000,
+    readings: Mapping[str, Measurement],
+    *,
+    now_ms: int,
+    max_age_ms: int = 30_000,
     nominal: GrowboxForcing | None = None,
 ) -> tuple[GrowboxForcing, dict[str, str]]:
     """Only verified, current measurements update a model boundary.

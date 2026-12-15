@@ -19,7 +19,8 @@ bool buildScheduleIntent(std::uint64_t monotonic_ms, const ClimateWallClockSnaps
   output = {};
 
   ClimateScheduleConfigSnapshot resolved{};
-  if (!resolveConfiguredScheduleProfile(clock, profile, resolved)) return false;
+  if (!resolveConfiguredScheduleProfile(clock, profile, resolved))
+    return false;
 
   ::growbox::app::output::ScheduleIntent intent{};
   intent.metadata.sequence = sequence;
@@ -27,8 +28,8 @@ bool buildScheduleIntent(std::uint64_t monotonic_ms, const ClimateWallClockSnaps
   intent.metadata.source = ::growbox::app::output::OutputSource::Schedule;
   intent.metadata.reason = ::growbox::app::output::OutputReason::ScheduleRequest;
   if (::growbox::app::output::isValidOutputEndpoint(lamp) &&
-      !::growbox::app::output::setEndpointIntent(
-          intent.endpoints[0], lamp, resolved.schedule.light_level)) {
+      !::growbox::app::output::setEndpointIntent(intent.endpoints[0], lamp,
+                                                 resolved.schedule.light_level)) {
     return false;
   }
 

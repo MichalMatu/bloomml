@@ -17,7 +17,12 @@ from typing import Any
 
 SCHEMA = "growbox-log-v3"
 ACTION_NAMES = (
-    "heater", "cooler", "exhaust_fan", "humidifier", "dehumidifier", "co2_doser",
+    "heater",
+    "cooler",
+    "exhaust_fan",
+    "humidifier",
+    "dehumidifier",
+    "co2_doser",
 )
 
 
@@ -101,7 +106,9 @@ def _write_json_atomic(path: Path, data: object) -> None:
         tmp.unlink(missing_ok=True)
 
 
-def import_file(source: Path, destination: Path, *, stale_after_ms: int = 30000) -> dict[str, object]:
+def import_file(
+    source: Path, destination: Path, *, stale_after_ms: int = 30000
+) -> dict[str, object]:
     """Read SD file and emit research observations; never imply calibration readiness."""
     if stale_after_ms < 0:
         raise ValueError("stale_after_ms must be nonnegative")
@@ -131,13 +138,15 @@ def import_file(source: Path, destination: Path, *, stale_after_ms: int = 30000)
     destination.mkdir(parents=True, exist_ok=True)
     temp = output_path.with_name(output_path.name + ".tmp")
     try:
-        with source.open("r", encoding="utf-8-sig") as stream, temp.open(
-            "w", encoding="utf-8"
-        ) as output:
+        with (
+            source.open("r", encoding="utf-8-sig") as stream,
+            temp.open("w", encoding="utf-8") as output,
+        ):
             for line_no, raw in enumerate(stream, start=1):
                 if not raw.strip():
                     continue
                 try:
+
                     def reject_constant(token: str) -> None:
                         raise ValueError(f"non-finite JSON constant {token}")
 
@@ -186,7 +195,11 @@ def import_file(source: Path, destination: Path, *, stale_after_ms: int = 30000)
                     _nonnegative_int(actions[0])
                     _nonnegative_int(actions[1])
                     timestamp = unix if session["rtc_trusted_at_start"] and unix > 0 else None
-                    if timestamp is not None and previous_unix is not None and timestamp < previous_unix:
+                    if (
+                        timestamp is not None
+                        and previous_unix is not None
+                        and timestamp < previous_unix
+                    ):
                         raise ValueError("non-monotonic wall time")
                     if previous_uptime is not None and uptime <= previous_uptime:
                         raise ValueError("non-monotonic accepted uptime")
@@ -258,11 +271,16 @@ def main() -> int:
         manifest = import_capture(args.source, args.out, stale_after_ms=args.stale_after_ms)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
-    print(json.dumps({
-        "accepted": manifest["accepted"],
-        "rejected": manifest["rejected"],
-        "manifest": str(args.out / "import_manifest.json"),
-    }, ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                "accepted": manifest["accepted"],
+                "rejected": manifest["rejected"],
+                "manifest": str(args.out / "import_manifest.json"),
+            },
+            ensure_ascii=False,
+        )
+    )
     return 0 if manifest["accepted"] else 1
 
 

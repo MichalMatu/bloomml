@@ -186,8 +186,8 @@ bool SdStorageBackend::appendLine(const char* data, std::size_t length) noexcept
   return writeLineDurably(file_, data, length, "telemetry_record");
 }
 
-LogPageResult SdStorageBackend::readSessionPage(char* buffer, std::size_t capacity,
-                                                long end, std::uint32_t session) noexcept {
+LogPageResult SdStorageBackend::readSessionPage(char* buffer, std::size_t capacity, long end,
+                                                std::uint32_t session) noexcept {
   closeCatalog();
   if (!card_ || !file_)
     return {};
@@ -199,11 +199,10 @@ LogPageResult SdStorageBackend::readSessionPage(char* buffer, std::size_t capaci
   // Admit only the logger's own v3 files with matching session headers.
   char header[512]{}, identity[32]{};
   std::snprintf(identity, sizeof(identity), "\"sid\":\"%08" PRIx32 "\"", session);
-  const bool valid = std::fgets(header, sizeof(header), reader) &&
-                     std::strchr(header, '\n') &&
-                     std::string_view(header).find("{\"t\":\"session\",\"schema\":\"growbox-log-v3\",") == 0U &&
-                     std::strstr(header, identity) &&
-                     std::strstr(header, "\"backend\":\"sd\"");
+  const bool valid =
+      std::fgets(header, sizeof(header), reader) && std::strchr(header, '\n') &&
+      std::string_view(header).find("{\"t\":\"session\",\"schema\":\"growbox-log-v3\",") == 0U &&
+      std::strstr(header, identity) && std::strstr(header, "\"backend\":\"sd\"");
   const auto result = valid ? readCompleteLogPage(reader, buffer, capacity, end) : LogPageResult{};
   return std::fclose(reader) == 0 ? result : LogPageResult{};
 }
@@ -233,7 +232,7 @@ HistoryReadResult SdStorageBackend::readSessionCatalog(char* buffer, std::size_t
       std::size_t used = 0U;
       for (std::size_t i = 0U; i < catalog_.count; ++i) {
         const int length = std::snprintf(buffer + used, capacity - used,
-                                        "{\"id\":\"%08" PRIx32 "\"}\n", catalog_.ids[i]);
+                                         "{\"id\":\"%08" PRIx32 "\"}\n", catalog_.ids[i]);
         if (length <= 0 || static_cast<std::size_t>(length) >= capacity - used)
           return {};
         used += static_cast<std::size_t>(length);

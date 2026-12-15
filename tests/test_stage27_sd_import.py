@@ -10,25 +10,33 @@ from tools.ml.stage27_sd_import import import_capture, import_file
 
 def session(**changes: object) -> dict[str, object]:
     return {
-        "t": "session", "schema": "growbox-log-v3", "sid": "001a0001", "fw": "abc123",
-        "rtc": 1, "backend": "sd", **changes,
+        "t": "session",
+        "schema": "growbox-log-v3",
+        "sid": "001a0001",
+        "fw": "abc123",
+        "rtc": 1,
+        "backend": "sd",
+        **changes,
     }
 
 
 def sample(u: int = 10000, **changes: object) -> dict[str, object]:
     return {
-        "t": "s", "v": 3, "u": u, "x": 1793736000 + u // 1000,
+        "t": "s",
+        "v": 3,
+        "u": u,
+        "x": 1793736000 + u // 1000,
         "scd": [1, 1, 24.0, 60.0, 700.0, 1000],
-        "tp": [0, 0.0, 0.0, 0], "xm": [0, 0.0, 0.0, 0],
+        "tp": [0, 0.0, 0.0, 0],
+        "xm": [0, 0.0, 0.0, 0],
         "c": [0, 0, 0, 0, 0.2, 0.0, 0.3, 0.5, 0.0, 0.0],
-        "out": {"v": 2, "ep": []}, **changes,
+        "out": {"v": 2, "ep": []},
+        **changes,
     }
 
 
 def write(path: Path, records: list[dict[str, object]]) -> None:
-    path.write_text(
-        "\n".join(json.dumps(record) for record in records) + "\n", encoding="utf-8"
-    )
+    path.write_text("\n".join(json.dumps(record) for record in records) + "\n", encoding="utf-8")
 
 
 def test_import_preserves_provenance_and_control_vs_physical_boundary(tmp_path: Path) -> None:
@@ -41,9 +49,7 @@ def test_import_preserves_provenance_and_control_vs_physical_boundary(tmp_path: 
     assert result["rejected"] == 0
     assert not result["calibration_ready"]
     report = result["sources"][0]
-    rows = [
-        json.loads(line) for line in Path(str(report["output"])).read_text().splitlines()
-    ]
+    rows = [json.loads(line) for line in Path(str(report["output"])).read_text().splitlines()]
     assert rows[0]["inside_scd41"]["temperature_c"] == 24.0
     assert rows[0]["controller_applied"]["exhaust_fan"] == 0.3
     assert "NOT physical" in rows[0]["actuation_evidence"]
@@ -55,13 +61,17 @@ def test_import_preserves_provenance_and_control_vs_physical_boundary(tmp_path: 
 
 def test_import_rejects_invalid_stale_and_nonmonotonic_records(tmp_path: Path) -> None:
     source = tmp_path / "2.JL"
-    write(source, [
-        session(), sample(),
-        sample(20000, scd=[1, 1, 24.0, 60.0, 800.0, 50000]),
-        sample(15000),
-        sample(30000, scd=[1, 1, 24.0, 160.0, 800.0, 0]),
-        sample(40000),
-    ])
+    write(
+        source,
+        [
+            session(),
+            sample(),
+            sample(20000, scd=[1, 1, 24.0, 60.0, 800.0, 50000]),
+            sample(15000),
+            sample(30000, scd=[1, 1, 24.0, 160.0, 800.0, 0]),
+            sample(40000),
+        ],
+    )
     report = import_file(source, tmp_path / "out")
     assert report["accepted"] == 2
     assert report["rejected"] == 3

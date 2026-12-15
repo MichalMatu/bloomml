@@ -5,18 +5,19 @@ All raw CSVs are read directly from a locally supplied ZIP; no extraction needed
 Timestamp %time is an Excel-like serial day with 5-minute quantization, NOT
 verified UTC. Requested/realized controls MUST NOT become measured airflow.
 """
+
 from __future__ import annotations
 
 import argparse
-from collections import Counter
 import csv
+import json
+import math
+from collections import Counter
 from datetime import datetime, timedelta
 from hashlib import sha256
 from io import TextIOWrapper
-import json
-import math
 from pathlib import Path
-from zipfile import ZipFile, BadZipFile
+from zipfile import BadZipFile, ZipFile
 
 MIRROR_ID = "piantic/autonomous-greenhouse-challengeagc-2nd-2019"
 MIRROR_SHA256 = "c19d385e7f4731a77e59ebfd763fd49e35e7ac4128d0aaf41b5717709cd75a68"
@@ -27,16 +28,27 @@ TICK_SECONDS = 300
 TICKS_PER_DAY = 288
 SITES = ("AICU", "Automatoes", "Digilog", "IUACAAS", "Reference", "TheAutomators")
 MEASURED_TARGETS = {
-    "Tair": ("temperature_c", -40., 80.),
-    "Rhair": ("relative_humidity_pct", 0., 100.),
-    "CO2air": ("co2_ppm", 0., 100_000.),
-    "Tot_PAR": ("reported_par_umol_m2_s", 0., 10_000.),
+    "Tair": ("temperature_c", -40.0, 80.0),
+    "Rhair": ("relative_humidity_pct", 0.0, 100.0),
+    "CO2air": ("co2_ppm", 0.0, 100_000.0),
+    "Tot_PAR": ("reported_par_umol_m2_s", 0.0, 10_000.0),
 }
 HORIZONS_MIN = (5, 15, 60)
 METEO_KEYS = ("Tout", "Rhout", "PARout", "Iglob")
-CONTROL_KEYS = ("VentLee", "Ventwind", "AssimLight", "co2_dos", "co2_sp",
-                "co2_vip", "t_heat_sp", "t_heat_vip", "window_pos_lee_sp",
-                "window_pos_lee_vip", "t_ventlee_vip", "t_ventwind_vip")
+CONTROL_KEYS = (
+    "VentLee",
+    "Ventwind",
+    "AssimLight",
+    "co2_dos",
+    "co2_sp",
+    "co2_vip",
+    "t_heat_sp",
+    "t_heat_vip",
+    "window_pos_lee_sp",
+    "window_pos_lee_vip",
+    "t_ventlee_vip",
+    "t_ventwind_vip",
+)
 SOURCE_TYPES = {
     "Tair": "source_reported_climate_observation",
     "Rhair": "source_reported_climate_observation",
@@ -57,7 +69,7 @@ def excel_tick(value: str) -> int:
         raise ValueError("out-of-domain Excel timestamp")
     index = round(scaled)
     # 5 decimal places in source: tick quantization jitter <0.0015 tick
-    if abs(scaled - index) > .02:
+    if abs(scaled - index) > 0.02:
         raise ValueError("source timestamp is not five-minute aligned")
     return index
 
@@ -83,14 +95,23 @@ def baseline(errors: list[float]) -> dict:
     if not errors:
         return {"status": "NO_COMPLETE_PAIRS", "n": 0}
     n = len(errors)
-    return {"status": "PERSISTENCE_ONLY", "n": n,
-            "mae": sum(abs(x) for x in errors) / n,
-            "rmse": math.sqrt(sum(x * x for x in errors) / n),
-            "bias_pred_minus_actual": sum(errors) / n}
+    return {
+        "status": "PERSISTENCE_ONLY",
+        "n": n,
+        "mae": sum(abs(x) for x in errors) / n,
+        "rmse": math.sqrt(sum(x * x for x in errors) / n),
+        "bias_pred_minus_actual": sum(errors) / n,
+    }
 
 
-def audit_member(z: ZipFile, name: str, targets: dict[str, tuple[str, float, float]],
-                 *, holdout_fraction: float, control_fields: tuple[str, ...] = ()) -> tuple[dict, dict[int, dict]]:
+def audit_member(
+    z: ZipFile,
+    name: str,
+    targets: dict[str, tuple[str, float, float]],
+    *,
+    holdout_fraction: float,
+    control_fields: tuple[str, ...] = (),
+) -> tuple[dict, dict[int, dict]]:
     if name not in z.namelist():
         raise ValueError("expected WUR source member missing: " + name)
     info = z.getinfo(name)
@@ -102,7 +123,10 @@ def audit_member(z: ZipFile, name: str, targets: dict[str, tuple[str, float, flo
     previous = None
     first = last = None
     gaps = Counter()
-    with z.open(name) as raw, TextIOWrapper(raw, encoding="utf-8-sig", errors="strict", newline="") as text:
+    with (
+        z.open(name) as raw,
+        TextIOWrapper(raw, encoding="utf-8-sig", errors="strict", newline="") as text,
+    ):
         reader = csv.DictReader(text)
         columns = reader.fieldnames or []
         required = {"%time"} | set(targets)
@@ -144,7 +168,12 @@ def audit_member(z: ZipFile, name: str, targets: dict[str, tuple[str, float, flo
                 if col in columns:
                     # Control channels only: no physical airflow or watt confirmation.
                     raw_value = row.get(col)
-                    if raw_value is not None and raw_value.strip().lower() not in ("", "nan", "none", "null"):
+                    if raw_value is not None and raw_value.strip().lower() not in (
+                        "",
+                        "nan",
+                        "none",
+                        "null",
+                    ):
                         actuation[col] += 1
             observations[tick] = values
     if first is None or last is None or len(observations) < 100:
@@ -171,16 +200,20 @@ def audit_member(z: ZipFile, name: str, targets: dict[str, tuple[str, float, flo
     total = len(observations)
     cover = {targets[k][0]: (total - missing[k]) / total for k in targets}
     for label, ratio in cover.items():
-        if ratio < .80:
+        if ratio < 0.80:
             extra_warnings.append(f"{label} completeness below 80%")
     if gaps.get(1, 0) < total - 1:
         extra_warnings.append("source timestamp gaps, no interpolation")
     if any(invalid.values()):
         extra_warnings.append("invalid numeric values skipped, never imputed")
     if any(extreme.values()):
-        extra_warnings.append("extreme plausible but suspicious greenhouse values; review source provenance")
+        extra_warnings.append(
+            "extreme plausible but suspicious greenhouse values; review source provenance"
+        )
     summary = {
-        "member": name, "rows": total, "source_columns": len(columns),
+        "member": name,
+        "rows": total,
+        "source_columns": len(columns),
         "first_source_excel_serial_tick": first,
         "last_source_excel_serial_tick": last,
         "first_date_unverified_timezone": tick_date(first),
@@ -189,18 +222,22 @@ def audit_member(z: ZipFile, name: str, targets: dict[str, tuple[str, float, flo
         "missing_values": dict(missing),
         "invalid_numeric_values": dict(invalid),
         "extreme_physical_review_counts": dict(extreme),
-        "coverage": cover, "observed_ranges": measured_ranges,
+        "coverage": cover,
+        "observed_ranges": measured_ranges,
         "control_column_nonmissing": dict(actuation),
-        "holdout_cutoff_naive_day": test_cutoff, "holdout_rows": len(heldout_ticks),
-        "baseline": evaluation, "unsupported_horizons_min": [1],
+        "holdout_cutoff_naive_day": test_cutoff,
+        "holdout_rows": len(heldout_ticks),
+        "baseline": evaluation,
+        "unsupported_horizons_min": [1],
         "warnings": extra_warnings,
     }
     return summary, observations
 
 
-def audit_archive(source_zip: Path, *, expected_sha256: str = MIRROR_SHA256,
-                  holdout_fraction: float = .2) -> dict:
-    if not .05 <= holdout_fraction <= .5:
+def audit_archive(
+    source_zip: Path, *, expected_sha256: str = MIRROR_SHA256, holdout_fraction: float = 0.2
+) -> dict:
+    if not 0.05 <= holdout_fraction <= 0.5:
         raise ValueError("invalid chronological holdout fraction")
     if not source_zip.is_file():
         raise ValueError("source ZIP not found")
@@ -215,17 +252,28 @@ def audit_archive(source_zip: Path, *, expected_sha256: str = MIRROR_SHA256,
         if z.testzip() is not None:
             raise ValueError("corrupt archive CRC")
         weather, weather_index = audit_member(
-            z, "Weather/Weather.csv",
-            {x: (x, -80., 80.) if x == "Tout"
-             else (x, 0., 100.) if x == "Rhout"
-             else (x, 0., 10_000.) for x in METEO_KEYS},
-            holdout_fraction=holdout_fraction)
+            z,
+            "Weather/Weather.csv",
+            {
+                x: (x, -80.0, 80.0)
+                if x == "Tout"
+                else (x, 0.0, 100.0)
+                if x == "Rhout"
+                else (x, 0.0, 10_000.0)
+                for x in METEO_KEYS
+            },
+            holdout_fraction=holdout_fraction,
+        )
         sites = []
         for site in SITES:
             name = site + "/GreenhouseClimate.csv"
-            stats, data = audit_member(z, name, MEASURED_TARGETS,
-                                       holdout_fraction=holdout_fraction,
-                                       control_fields=CONTROL_KEYS)
+            stats, data = audit_member(
+                z,
+                name,
+                MEASURED_TARGETS,
+                holdout_fraction=holdout_fraction,
+                control_fields=CONTROL_KEYS,
+            )
             common = set(data).intersection(weather_index)
             stats["site"] = site
             stats["weather_matching_exact_timestamps"] = len(common)
@@ -235,13 +283,17 @@ def audit_archive(source_zip: Path, *, expected_sha256: str = MIRROR_SHA256,
     total_rows = sum(x["rows"] for x in sites)
     return {
         "schema": "bloomml-wur-2019-mirror-benchmark-v1",
-        "original_doi": ORIGINAL_DOI, "original_license": LICENSE,
-        "mirror_ref": MIRROR_ID, "mirror_sha256": digest,
+        "original_doi": ORIGINAL_DOI,
+        "original_license": LICENSE,
+        "mirror_ref": MIRROR_ID,
+        "mirror_sha256": digest,
         "original_archive_byte_equivalence": "NOT_VERIFIED",
         "provenance": "measured_external_via_unverified_third_party_mirror",
-        "clock_basis": SOURCE_CLOCK, "timezone_confirmed": False,
+        "clock_basis": SOURCE_CLOCK,
+        "timezone_confirmed": False,
         "training_approval": "EXPLORATORY_ONLY_ORIGINAL_VERIFICATION_PENDING",
-        "physical_growbox_calibration": False, "source_processed_raw_status": "NOT_INDEPENDENTLY_VERIFIED",
+        "physical_growbox_calibration": False,
+        "source_processed_raw_status": "NOT_INDEPENDENTLY_VERIFIED",
         "target_column_meanings": SOURCE_TYPES,
         "control_column_semantics": "requested_or_realized_setpoints_not_proven_physical_airflow",
         "split": "last_20_percent_source_naive_days_per_compartment",
@@ -254,7 +306,9 @@ def audit_archive(source_zip: Path, *, expected_sha256: str = MIRROR_SHA256,
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="WUR CC0 mirror: audit 6 houses, weather and persistence")
+    parser = argparse.ArgumentParser(
+        description="WUR CC0 mirror: audit 6 houses, weather and persistence"
+    )
     parser.add_argument("--zip", type=Path, required=True)
     parser.add_argument("--expected-sha256", default=MIRROR_SHA256)
     parser.add_argument("--output", type=Path, default=None)

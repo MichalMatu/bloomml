@@ -4,22 +4,29 @@ A single-parameter trend model, fitted ONLY on earlier days of five *other*
 greenhouses. Test on last 20% of days in one entirely unseen house. This is a
 source-mirror diagnostic, not validation of the physics solver or production ML.
 """
+
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
 import json
 from pathlib import Path
 from zipfile import ZipFile
 
 from .wur_external_benchmark import (
-    MIRROR_SHA256, MEASURED_TARGETS, SITES, HORIZONS_MIN, audit_member,
-    baseline, tick_date, audit_archive,
+    HORIZONS_MIN,
+    MEASURED_TARGETS,
+    MIRROR_SHA256,
+    SITES,
+    audit_archive,
+    audit_member,
+    baseline,
+    tick_date,
 )
 
 
-def _fit_sums(values: dict[int, dict], target: str, horizon_ticks: int,
-              cutoff: str) -> tuple[float, float, int]:
+def _fit_sums(
+    values: dict[int, dict], target: str, horizon_ticks: int, cutoff: str
+) -> tuple[float, float, int]:
     cross = sq = 0.0
     count = 0
     for tick, current in values.items():
@@ -39,8 +46,15 @@ def _fit_sums(values: dict[int, dict], target: str, horizon_ticks: int,
     return cross, sq, count
 
 
-def _test(values: dict[int, dict], target: str, h_ticks: int,
-          cutoff: str, alpha: float, lo: float, hi: float) -> dict:
+def _test(
+    values: dict[int, dict],
+    target: str,
+    h_ticks: int,
+    cutoff: str,
+    alpha: float,
+    lo: float,
+    hi: float,
+) -> dict:
     persistence, trend = [], []
     for tick, current in values.items():
         # Hold out forecast origins AND their measured 5-min history.
@@ -58,10 +72,13 @@ def _test(values: dict[int, dict], target: str, h_ticks: int,
     p = baseline(persistence)
     m = baseline(trend)
     assert p["n"] == m["n"]
-    rel = (100.0 * (p["mae"] - m["mae"]) / p["mae"]
-           if p["n"] > 0 and p["mae"] > 0 else None)
-    return {"persistence": p, "trained_trend": m,
-            "improvement_mae_percent": rel, "comparable_test_pairs": p["n"]}
+    rel = 100.0 * (p["mae"] - m["mae"]) / p["mae"] if p["n"] > 0 and p["mae"] > 0 else None
+    return {
+        "persistence": p,
+        "trained_trend": m,
+        "improvement_mae_percent": rel,
+        "comparable_test_pairs": p["n"],
+    }
 
 
 def probe_archive(zipfile: Path, *, expected_sha256: str = MIRROR_SHA256) -> dict:
@@ -73,8 +90,9 @@ def probe_archive(zipfile: Path, *, expected_sha256: str = MIRROR_SHA256) -> dic
     records: dict[str, dict[int, dict]] = {}
     with ZipFile(zipfile) as z:
         for site in SITES:
-            _, values = audit_member(z, f"{site}/GreenhouseClimate.csv",
-                                     MEASURED_TARGETS, holdout_fraction=.2)
+            _, values = audit_member(
+                z, f"{site}/GreenhouseClimate.csv", MEASURED_TARGETS, holdout_fraction=0.2
+            )
             records[site] = values
     fits: dict[tuple[str, int, str], tuple[float, float, int]] = {}
     for site in SITES:
@@ -82,13 +100,16 @@ def probe_archive(zipfile: Path, *, expected_sha256: str = MIRROR_SHA256) -> dic
         for target in MEASURED_TARGETS:
             for horizon in HORIZONS_MIN:
                 fits[(site, horizon, target)] = _fit_sums(
-                    records[site], target, horizon // 5, cutoff)
+                    records[site], target, horizon // 5, cutoff
+                )
     reports = []
     for test_site in SITES:
-        row = {"holdout_site": test_site,
-               "holdout_naive_day": stats[test_site]["holdout_cutoff_naive_day"],
-               "fit_other_sites": [s for s in SITES if s != test_site],
-               "targets": {}}
+        row = {
+            "holdout_site": test_site,
+            "holdout_naive_day": stats[test_site]["holdout_cutoff_naive_day"],
+            "fit_other_sites": [s for s in SITES if s != test_site],
+            "targets": {},
+        }
         for target, (label, lo, hi) in MEASURED_TARGETS.items():
             for horizon in HORIZONS_MIN:
                 numerator, denominator, ntrain = 0.0, 0.0, 0
@@ -103,8 +124,15 @@ def probe_archive(zipfile: Path, *, expected_sha256: str = MIRROR_SHA256) -> dic
                     alpha = 0.0
                 else:
                     alpha = max(-4.0, min(4.0, numerator / denominator))
-                score = _test(records[test_site], target, horizon // 5,
-                              row["holdout_naive_day"], alpha, lo, hi)
+                score = _test(
+                    records[test_site],
+                    target,
+                    horizon // 5,
+                    row["holdout_naive_day"],
+                    alpha,
+                    lo,
+                    hi,
+                )
                 score["trained_coefficient"] = alpha
                 score["train_pair_count_five_other_sites"] = ntrain
                 score["formula"] = "bounded(y(t)+a*(y(t)-y(t-5min)))"
@@ -120,15 +148,22 @@ def probe_archive(zipfile: Path, *, expected_sha256: str = MIRROR_SHA256) -> dic
         "hyperparameter_selection": "fixed_formula_alpha_OLS_unbounded_then_clamped_minus4_plus4",
         "split": "train_early_80_percent_days_of_other_five_houses_only;evaluate_late_20_percent_days_of_sixth",
         "predictor_features": ["observed_same_target_now", "observed_same_target_5min_ago"],
-        "forbidden_features": ["future_weather", "future_setpoint", "future_measurements",
-                               "target_house_train_labels", "derived_simulated_targets"],
+        "forbidden_features": [
+            "future_weather",
+            "future_setpoint",
+            "future_measurements",
+            "target_house_train_labels",
+            "derived_simulated_targets",
+        ],
         "comparison": "persistence_and_trend_on_exactly_same_test_rows",
         "reports": reports,
     }
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description="Independent cross-house + chronological WUR forecast probe")
+    p = argparse.ArgumentParser(
+        description="Independent cross-house + chronological WUR forecast probe"
+    )
     p.add_argument("--zip", type=Path, required=True)
     p.add_argument("--expected-sha256", default=MIRROR_SHA256)
     p.add_argument("--output", type=Path)

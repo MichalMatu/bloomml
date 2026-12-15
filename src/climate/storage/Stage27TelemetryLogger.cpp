@@ -113,7 +113,8 @@ Stage27StorageStatus Stage27TelemetryLogger::status() const noexcept {
 }
 
 HistoryReadResult Stage27TelemetryLogger::readHistory(char* buffer, std::size_t capacity,
-                                                       std::uint64_t now, HistoryCursor requested) noexcept {
+                                                      std::uint64_t now,
+                                                      HistoryCursor requested) noexcept {
   if (!sd_mounted_.load(std::memory_order_acquire) ||
       active_backend_kind_.load(std::memory_order_acquire) !=
           static_cast<std::uint8_t>(Stage27StorageBackendKind::Sd))
@@ -163,15 +164,18 @@ void Stage27TelemetryLogger::taskLoop() noexcept {
     const auto now = static_cast<std::uint64_t>(esp_timer_get_time()) / 1000U;
     if (active_backend_ == &sd_backend_ && session_open_ && persisted &&
         uxQueueMessagesWaiting(queue_) == 0U) {
-      history_.service(now, [&](char* buffer, std::size_t capacity,
-                                HistoryCursor requested) noexcept -> HistoryReadResult {
-        if (requested.selection == HistorySelection::Catalog)
-          return sd_backend_.readSessionCatalog(buffer, capacity, requested);
-        const auto session = requested.selection == HistorySelection::Session
-                                 ? requested.session : session_id_;
-        const auto page = sd_backend_.readSessionPage(buffer, capacity, requested.end, session);
-        return {page.ok, page.size, page.older_end, session};
-      });
+      history_.service(now,
+                       [&](char* buffer, std::size_t capacity,
+                           HistoryCursor requested) noexcept -> HistoryReadResult {
+                         if (requested.selection == HistorySelection::Catalog)
+                           return sd_backend_.readSessionCatalog(buffer, capacity, requested);
+                         const auto session = requested.selection == HistorySelection::Session
+                                                  ? requested.session
+                                                  : session_id_;
+                         const auto page =
+                             sd_backend_.readSessionPage(buffer, capacity, requested.end, session);
+                         return {page.ok, page.size, page.older_end, session};
+                       });
     }
   }
 }

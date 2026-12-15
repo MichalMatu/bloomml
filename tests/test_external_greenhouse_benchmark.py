@@ -1,17 +1,28 @@
 """External provenance, leakage and missing-data gates; stdlib unittest only."""
+
 from __future__ import annotations
+
 import csv
-from datetime import datetime, timedelta
 import hashlib
-from pathlib import Path
 import tempfile
 import unittest
+from datetime import datetime, timedelta
+from pathlib import Path
 
-from tools.ml.external_greenhouse_benchmark import evaluate_file, SITES
+from tools.ml.external_greenhouse_benchmark import SITES, evaluate_file
 
 
-def make_csv(path: Path, *, site_id="alava", days=10, missing=False, malformed=False,
-             bad_clock=False, duplicate=False, outlier=False):
+def make_csv(
+    path: Path,
+    *,
+    site_id="alava",
+    days=10,
+    missing=False,
+    malformed=False,
+    bad_clock=False,
+    duplicate=False,
+    outlier=False,
+):
     spec = SITES[site_id]
     cols = ["dateTime", *spec.columns.values(), *spec.actuator_columns]
     rows = []
@@ -59,7 +70,7 @@ class TestExternalGreenhouseBenchmark(unittest.TestCase):
         self.assertEqual(r["baseline"]["air_temperature_c@60min"]["n"], 12)
         self.assertAlmostEqual(r["baseline"]["air_temperature_c@60min"]["mae"], 4)
         self.assertAlmostEqual(r["baseline"]["relative_humidity_pct@60min"]["mae"], 4)
-        self.assertEqual(r["unsupported_horizons_min"], [1,5])
+        self.assertEqual(r["unsupported_horizons_min"], [1, 5])
         self.assertFalse(r["timezone_confirmed"])
         self.assertEqual(r["clock_basis"], "source_naive_timezone_unverified")
         self.assertFalse(r["physical_model_calibrated"])
@@ -69,7 +80,9 @@ class TestExternalGreenhouseBenchmark(unittest.TestCase):
         make_csv(self.path, missing=True)
         r = evaluate_file(self.path, "alava")
         self.assertEqual(r["baseline"]["relative_humidity_pct@15min"]["n"], 0)
-        self.assertEqual(r["baseline"]["relative_humidity_pct@15min"]["status"], "NO_COMPLETE_PAIRS")
+        self.assertEqual(
+            r["baseline"]["relative_humidity_pct@15min"]["status"], "NO_COMPLETE_PAIRS"
+        )
         self.assertGreater(r["baseline"]["air_temperature_c@15min"]["n"], 0)
 
     def test_nonfinite_and_outlier_values_are_not_truth(self):
@@ -92,19 +105,20 @@ class TestExternalGreenhouseBenchmark(unittest.TestCase):
             evaluate_file(self.path, "alava")
         make_csv(self.path)
         with self.assertRaisesRegex(ValueError, "SHA256 mismatch"):
-            evaluate_file(self.path, "alava", expected_sha256="f"*64)
+            evaluate_file(self.path, "alava", expected_sha256="f" * 64)
         with self.assertRaisesRegex(ValueError, "unknown site"):
             evaluate_file(self.path, "unknown")
 
     def test_supported_sites_keep_external_domain_and_do_not_claim_actuation(self):
         for site in ("alava", "navarra_comp0", "cartagena_comp0"):
             make_csv(self.path, site_id=site)
-            r=evaluate_file(self.path, site)
+            r = evaluate_file(self.path, site)
             self.assertIn("external", r["provenance"])
-            self.assertEqual(r["actuator_truth"],
-                "control_status_or_setpoint_not_physical_airflow_confirmation")
+            self.assertEqual(
+                r["actuator_truth"], "control_status_or_setpoint_not_physical_airflow_confirmation"
+            )
             self.assertEqual(r["source_url"], "https://zenodo.org/records/21037154")
-            self.assertEqual(r["source_sha256"],hashlib.sha256(self.path.read_bytes()).hexdigest())
+            self.assertEqual(r["source_sha256"], hashlib.sha256(self.path.read_bytes()).hexdigest())
 
     def test_reject_small_or_unauditable_dataset(self):
         make_csv(self.path, days=2)

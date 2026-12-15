@@ -499,7 +499,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--expected-sha")
     parser.add_argument("--max-scd-age-ms", type=int)
     parser.add_argument(
-        "--require-valid-inputs", action="store_true",
+        "--require-valid-inputs",
+        action="store_true",
         help="Require valid sensor samples and trusted RTC after 30 seconds of device uptime.",
     )
     parser.add_argument("--max-tp-age-ms", type=int)

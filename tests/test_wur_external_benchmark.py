@@ -1,28 +1,43 @@
 """Source-mirror and chronological forecast tests; stdlib only, no download."""
+
 from __future__ import annotations
 
 import csv
-from io import StringIO
-from pathlib import Path
 import tempfile
 import unittest
-from zipfile import ZipFile, ZIP_DEFLATED
+from io import StringIO
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from tools.ml.wur_external_benchmark import (
-    SITES, MEASURED_TARGETS, HORIZONS_MIN, audit_archive, excel_tick,
+    HORIZONS_MIN,
+    MEASURED_TARGETS,
+    SITES,
+    audit_archive,
+    excel_tick,
 )
 
 
-def synthetic_archive(path: Path, *, n_days: int = 12, missing_house: str = "",
-                      duplicate: bool = False, missing_column: bool = False,
-                      nan_measurement: bool = False, extra_weather_missing: bool = False,
-                      extreme_value: bool = False) -> None:
+def synthetic_archive(
+    path: Path,
+    *,
+    n_days: int = 12,
+    missing_house: str = "",
+    duplicate: bool = False,
+    missing_column: bool = False,
+    nan_measurement: bool = False,
+    extra_weather_missing: bool = False,
+    extreme_value: bool = False,
+) -> None:
     with ZipFile(path, "w", compression=ZIP_DEFLATED) as z:
         for site in [*SITES, "Weather"]:
             if site == missing_house:
                 continue
-            keys = ["%time", "Tout", "Rhout", "PARout", "Iglob"] if site == "Weather" else [
-                "%time", *MEASURED_TARGETS, "co2_dos", "co2_sp", "co2_vip", "VentLee"]
+            keys = (
+                ["%time", "Tout", "Rhout", "PARout", "Iglob"]
+                if site == "Weather"
+                else ["%time", *MEASURED_TARGETS, "co2_dos", "co2_sp", "co2_vip", "VentLee"]
+            )
             if missing_column and site == SITES[0]:
                 keys.remove("Tair")
             output = StringIO()
@@ -40,19 +55,32 @@ def synthetic_archive(path: Path, *, n_days: int = 12, missing_house: str = "",
                         if extra_weather_missing and step == 0:
                             row["Tout"] = "NaN"
                     else:
-                        row.update(Tair=20 + step / 10, Rhair=60 + step / 10,
-                                   CO2air=400 + step, Tot_PAR=200 + step,
-                                   co2_dos=0, co2_sp="NaN", co2_vip=400,
-                                   VentLee=5)
+                        row.update(
+                            Tair=20 + step / 10,
+                            Rhair=60 + step / 10,
+                            CO2air=400 + step,
+                            Tot_PAR=200 + step,
+                            co2_dos=0,
+                            co2_sp="NaN",
+                            co2_vip=400,
+                            VentLee=5,
+                        )
                         if nan_measurement and step == 2:
                             row["CO2air"] = "NaN"
-                        if extreme_value and site == "Reference" and day == n_days - 1 and step == 10:
+                        if (
+                            extreme_value
+                            and site == "Reference"
+                            and day == n_days - 1
+                            and step == 10
+                        ):
                             row["Tair"] = "-1.0"
                             row["Rhair"] = "7.7"
                             row["CO2air"] = "2200"
                     wr.writerow({key: row[key] for key in keys})
-            z.writestr(f"{site}/Weather.csv" if site == "Weather" else
-                       f"{site}/GreenhouseClimate.csv", output.getvalue())
+            z.writestr(
+                f"{site}/Weather.csv" if site == "Weather" else f"{site}/GreenhouseClimate.csv",
+                output.getvalue(),
+            )
 
 
 class TestWurMirrorBenchmark(unittest.TestCase):
@@ -151,7 +179,7 @@ class TestWurMirrorBenchmark(unittest.TestCase):
     def test_reject_bad_holdout_parameter(self):
         synthetic_archive(self.archive)
         with self.assertRaisesRegex(ValueError, "invalid chronological holdout"):
-            audit_archive(self.archive, expected_sha256="", holdout_fraction=.99)
+            audit_archive(self.archive, expected_sha256="", holdout_fraction=0.99)
 
 
 if __name__ == "__main__":

@@ -46,7 +46,14 @@ void assertSafeFallback(const output::OutputPersistenceDecodeResult& result,
 }
 
 void testLegacyV1AndVariableCapacity() {
-  const std::uint8_t legacy[] = {71U, 79U, 80U, 49U, 1U, 0U, 134U, 0U, 113U, 125U, 223U, 74U, 1U, 0U, 3U, 1U, 1U, 0U, 0U, 1U, 1U, 0U, 0U, 0U, 0U, 1U, 1U, 1U, 1U, 0U, 0U, 0U, 0U, 1U, 1U, 1U, 1U, 0U, 0U, 0U, 0U, 1U, 1U, 1U, 1U, 0U, 0U, 0U, 0U, 1U, 1U, 2U, 0U, 1U, 1U, 0U, 0U, 0U, 0U, 0U, 1U, 1U, 3U, 0U, 0U, 0U, 0U, 0U, 1U, 1U, 1U, 0U, 0U, 0U, 0U, 0U, 1U, 1U, 1U, 0U, 0U, 0U, 0U, 0U, 1U, 1U, 3U, 0U, 2U, 1U, 2U, 0U, 0U, 0U, 0U, 1U, 1U, 1U, 2U, 0U, 0U, 0U, 0U, 1U, 1U, 1U, 2U, 0U, 0U, 0U, 0U, 1U, 1U, 1U, 2U, 0U, 0U, 0U, 0U, 1U, 1U, 3U, 1U, 0U, 1U, 1U, 2U, 0U, 0U, 0U, 3U, 0U, 0U, 0U};
+  const std::uint8_t legacy[] = {
+      71U, 79U, 80U, 49U, 1U, 0U, 134U, 0U, 113U, 125U, 223U, 74U, 1U, 0U, 3U, 1U, 1U, 0U, 0U, 1U,
+      1U,  0U,  0U,  0U,  0U, 1U, 1U,   1U, 1U,   0U,   0U,   0U,  0U, 1U, 1U, 1U, 1U, 0U, 0U, 0U,
+      0U,  1U,  1U,  1U,  1U, 0U, 0U,   0U, 0U,   1U,   1U,   2U,  0U, 1U, 1U, 0U, 0U, 0U, 0U, 0U,
+      1U,  1U,  3U,  0U,  0U, 0U, 0U,   0U, 1U,   1U,   1U,   0U,  0U, 0U, 0U, 0U, 1U, 1U, 1U, 0U,
+      0U,  0U,  0U,  0U,  1U, 1U, 3U,   0U, 2U,   1U,   2U,   0U,  0U, 0U, 0U, 1U, 1U, 1U, 2U, 0U,
+      0U,  0U,  0U,  1U,  1U, 1U, 2U,   0U, 0U,   0U,   0U,   1U,  1U, 1U, 2U, 0U, 0U, 0U, 0U, 1U,
+      1U,  3U,  1U,  0U,  1U, 1U, 2U,   0U, 0U,   0U,   3U,   0U,  0U, 0U};
   auto decoded = output::decodeOutputPersistence(legacy, sizeof(legacy), safePolicy());
   assert(decoded.status == output::OutputPersistenceStatus::Ok);
   assert(decoded.snapshot.command_count == 3U);
@@ -57,9 +64,10 @@ void testLegacyV1AndVariableCapacity() {
     policy.count = static_cast<std::uint8_t>(count);
     for (unsigned i = 0; i < count; ++i) {
       auto& ep = policy.endpoints[i];
-      ep.endpoint = static_cast<output::OutputEndpointId>(20U+i);
+      ep.endpoint = static_cast<output::OutputEndpointId>(20U + i);
       ep.role = static_cast<output::OutputEndpointRole>(i);
-      for (auto& a : ep.lifecycle) a.order = static_cast<std::uint8_t>(i);
+      for (auto& a : ep.lifecycle)
+        a.order = static_cast<std::uint8_t>(i);
     }
     output::OutputPersistenceSnapshot snapshot{};
     assert(output::makeSafeOutputPersistenceSnapshot(policy, snapshot));

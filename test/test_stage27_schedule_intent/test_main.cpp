@@ -42,7 +42,8 @@ void testOptionalLampAndRemapping() {
   output::ScheduleIntent intent{};
   assert(buildScheduleIntent(1U, clockAt(1768453200ULL), 2U, profile,
                              output::kInvalidOutputEndpoint, intent));
-  for (const auto& ep : intent.endpoints) assert(!output::endpointIntentActive(ep));
+  for (const auto& ep : intent.endpoints)
+    assert(!output::endpointIntentActive(ep));
   assert(buildScheduleIntent(1U, clockAt(1768453200ULL), 2U, profile, 71U, intent));
   assert(intent.endpoints[0].endpoint == 71U && intent.endpoints[0].level == 1.0F);
 }

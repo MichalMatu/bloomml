@@ -1,8 +1,8 @@
 #pragma once
 
 #include "climate/ClimateIoPorts.h"
-#include "climate/application/ClimateSnapshotContract.h"
 #include "climate/application/ClimateRoleContract.h"
+#include "climate/application/ClimateSnapshotContract.h"
 
 #include <cstdint>
 

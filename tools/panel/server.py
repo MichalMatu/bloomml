@@ -41,7 +41,9 @@ def _same_origin_post(handler: BaseHTTPRequestHandler) -> bool:
     # A browser must not reach a loopback-bound panel via a DNS-rebound hostname.
     listen_host = handler.server.server_address[0]
     if listen_host in {"127.0.0.1", "::1", "localhost"} and host_name not in {
-        "127.0.0.1", "::1", "localhost"
+        "127.0.0.1",
+        "::1",
+        "localhost",
     }:
         return False
     origin = handler.headers.get("Origin")
@@ -111,7 +113,11 @@ class PanelHandler(BaseHTTPRequestHandler):
             elif path == "/api/diagnostics":
                 query = parse_qs(urlparse(self.path).query)
                 if query.get("refresh", ["0"])[0].lower() in {"1", "true", "yes"}:
-                    _json_response(self, HTTPStatus.METHOD_NOT_ALLOWED, {"error": "diagnostics_refresh_requires_post"})
+                    _json_response(
+                        self,
+                        HTTPStatus.METHOD_NOT_ALLOWED,
+                        {"error": "diagnostics_refresh_requires_post"},
+                    )
                     return
                 _json_response(self, HTTPStatus.OK, BRIDGE.diagnostics_snapshot())
             elif path == "/api/ports":
@@ -148,7 +154,9 @@ class PanelHandler(BaseHTTPRequestHandler):
                 _json_response(self, HTTPStatus.OK, BRIDGE.snapshot())
             elif path == "/api/diagnostics/refresh":
                 if BRIDGE.snapshot().get("connected") and BRIDGE.request_diagnostics() is None:
-                    _json_response(self, HTTPStatus.GATEWAY_TIMEOUT, {"error": "diagnostics_refresh_timeout"})
+                    _json_response(
+                        self, HTTPStatus.GATEWAY_TIMEOUT, {"error": "diagnostics_refresh_timeout"}
+                    )
                     return
                 _json_response(self, HTTPStatus.OK, BRIDGE.diagnostics_snapshot())
             elif path == "/api/command":

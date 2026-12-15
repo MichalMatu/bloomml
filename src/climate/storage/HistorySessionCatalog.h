@@ -8,8 +8,7 @@
 namespace growbox::app::climate_io::storage {
 
 inline bool decodeHistorySessionFile(std::string_view name, std::uint32_t& id) noexcept {
-  if (name.size() != 11U ||
-      (name.substr(8U) != ".JL" && name.substr(8U) != ".jl"))
+  if (name.size() != 11U || (name.substr(8U) != ".JL" && name.substr(8U) != ".jl"))
     return false;
   return decodeHistorySessionId(name.substr(0U, 8U), id, true);
 }

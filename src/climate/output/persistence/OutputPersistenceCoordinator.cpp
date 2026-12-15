@@ -16,10 +16,12 @@ const DurableOutputCommandState* findDurableCommand(const OutputPersistenceSnaps
 }
 
 bool sameEquipment(const OutputPolicyConfig& a, const OutputPolicyConfig& b) noexcept {
-  if (a.count != b.count) return false;
+  if (a.count != b.count)
+    return false;
   for (std::size_t i = 0; i < a.count; ++i) {
     const auto* endpoint = findOutputPolicyRole(b, a.endpoints[i].role);
-    if (!endpoint || endpoint->endpoint != a.endpoints[i].endpoint) return false;
+    if (!endpoint || endpoint->endpoint != a.endpoints[i].endpoint)
+      return false;
   }
   return true;
 }
@@ -115,7 +117,8 @@ bool OutputPersistenceCoordinator::buildSnapshot(
   }
 
   if (!sameEquipment(policy, store_.safeDefaults()) ||
-      state_store.configuredCount() != policy.count) return false;
+      state_store.configuredCount() != policy.count)
+    return false;
   candidate.policy = policy;
   candidate.command_count = policy.count;
   for (std::size_t index = 0U; index < policy.count; ++index) {
