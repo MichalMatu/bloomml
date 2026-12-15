@@ -13,17 +13,8 @@ set(GROWBOX_ENVIRONMENT_CONTROL_SRCS
   "src/climate/ClimateTrendEstimator.cpp"
 )
 
-if(GROWBOX_APP_MODE STREQUAL "legacy")
-  list(APPEND GROWBOX_ENVIRONMENT_CONTROL_SRCS
-    "src/EnvironmentController.cpp"
-    "src/EnvironmentTypes.cpp"
-    "src/FeatureEncoder.cpp"
-    "src/ModelRuntime.cpp"
-    "src/SafetySupervisor.cpp"
-  )
-elseif(NOT GROWBOX_APP_MODE STREQUAL "climate-v6-fake" AND
-       NOT GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs")
-  message(FATAL_ERROR "Unsupported GROWBOX_APP_MODE in environment_control: ${GROWBOX_APP_MODE}")
+if(NOT GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs")
+  message(FATAL_ERROR "Unsupported BloomML environment_control runtime: ${GROWBOX_APP_MODE}")
 endif()
 
 idf_component_register(

@@ -86,35 +86,10 @@ idf_component_register(
 target_compile_features(${COMPONENT_LIB} PUBLIC cxx_std_17)
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Wpedantic)
 
-if(GROWBOX_APP_MODE STREQUAL "legacy")
-  set(GROWBOX_APP_CLIMATE_V6_FAKE 0)
-  set(GROWBOX_APP_CLIMATE_V6_REAL_INPUTS 0)
-  target_sources(
-    ${COMPONENT_LIB}
-    PRIVATE
-      "legacy/LegacyRuntime.cpp"
-      "demo/DummyEnvironmentSimulator.cpp"
-      "demo/SerialJsonProtocol.cpp"
-      "demo/protocol/JsonLineWriter.cpp"
-      "demo/protocol/ScenarioWireCodec.cpp"
-      "demo/protocol/DecisionWireCodec.cpp"
-      "demo/protocol/DiagnosticsWireCodec.cpp"
-      "demo/protocol/StatusWireCodec.cpp"
-  )
-elseif(GROWBOX_APP_MODE STREQUAL "climate-v6-fake")
-  set(GROWBOX_APP_CLIMATE_V6_FAKE 1)
-  set(GROWBOX_APP_CLIMATE_V6_REAL_INPUTS 0)
-  target_sources(
-    ${COMPONENT_LIB}
-    PRIVATE
-      "climate/ClimateV6FakeRuntime.cpp"
-      "climate/ClimateDeterministicFake.cpp"
-      "climate/ClimateDiagnostics.cpp"
-      "demo/protocol/JsonLineWriter.cpp"
-  )
-elseif(GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs")
-  set(GROWBOX_APP_CLIMATE_V6_FAKE 0)
-  set(GROWBOX_APP_CLIMATE_V6_REAL_INPUTS 1)
+if(NOT GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs")
+  message(FATAL_ERROR "Unsupported BloomML runtime: ${GROWBOX_APP_MODE}")
+endif()
+set(GROWBOX_APP_CLIMATE_V6_REAL_INPUTS 1)
   target_sources(
     ${COMPONENT_LIB}
     PRIVATE
@@ -162,9 +137,6 @@ elseif(GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs")
       "climate/rf433/Rf433RmtLoopback.cpp"
       "climate/rf433/Rf433RmtFrameSender.cpp"
   )
-else()
-  message(FATAL_ERROR "Unsupported GROWBOX_APP_MODE: ${GROWBOX_APP_MODE}")
-endif()
 
 get_filename_component(GROWBOX_PROJECT_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 include("${GROWBOX_PROJECT_ROOT}/config/runtime/GrowboxRuntimeConfig.cmake")
@@ -203,7 +175,6 @@ target_include_directories(
 target_compile_definitions(
   ${COMPONENT_LIB}
   PRIVATE
-    GROWBOX_APP_CLIMATE_V6_FAKE=${GROWBOX_APP_CLIMATE_V6_FAKE}
     GROWBOX_APP_CLIMATE_V6_REAL_INPUTS=${GROWBOX_APP_CLIMATE_V6_REAL_INPUTS}
     GROWBOX_STAGE28E_LOG_COMPILE_LEVEL=${GROWBOX_STAGE28E_LOG_COMPILE_LEVEL}
     GROWBOX_STAGE28E_BREADCRUMB_RESTART_SELFTEST=${GROWBOX_STAGE28E_BREADCRUMB_RESTART_SELFTEST}

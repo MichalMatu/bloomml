@@ -78,9 +78,6 @@ run_stage clang_tidy bash "$ROOT/scripts/run_clang_tidy_host.sh"
     esac
   done < <(compgen -e)
 
-  run_stage idf_legacy bash "$ROOT/scripts/idf_gate_build.sh"
-  IDF_GATE_BUILD_DIR="build/idf-gate-v6-fake" IDF_GATE_APP_MODE="climate-v6-fake" \
-    run_stage idf_fake bash "$ROOT/scripts/idf_gate_build.sh"
   # The real-input runtime requires the Stage27C BLE/NimBLE sdkconfig and actual
   # CrowPanel board profile. A generic legacy sdkconfig does not expose NimBLE headers.
   STAGE27C_BUILD_DIR="build/idf-gate-real-inputs-crowpanel" \

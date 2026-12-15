@@ -51,7 +51,7 @@ help: ## Lista komend make (domyślny cel)
 	@printf '    make monitor        — monitor serial bez resetu przy podłączeniu\n'
 	@printf '    make monitor-reset  — monitor serial z jawnym resetem przy podłączeniu\n'
 	@printf '                         W otwartym monitorze Ctrl+R = jawny restart płytki\n'
-	@printf '    make build-legacy — wyłącznie historyczny build bez instalacji\n\n'
+	@printf '    Historyczne firmware: archive/pre-skeleton-cleanup\n\n'
 	@printf '  Panel i serial:\n'
 	@printf '    make panel          — serwer panelu http://127.0.0.1:8765\n'
 	@printf '    make ports          — lista portów USB (do Połącz w panelu)\n\n'
@@ -76,10 +76,10 @@ help: ## Lista komend make (domyślny cel)
 	@printf '    make test-board     — test E2E na płytce (GROWBOX_BOARD_PORT)\n'
 	@printf '    make test-board-validity-matrix — 2^15 masek validity na płytce (~3–5 h)\n\n'
 	@printf '  Inne profile firmware:\n'
-	@printf '    make build-n8       — build bez PSRAM (DevKitC N8)\n'
-	@printf '    make build-n32r16v  — moduł N32R16V (32 MB flash + PSRAM)\n'
+	@printf '    make build-n8       — wariant archiwalny (wyłączony)\n'
+	@printf '    make build-n32r16v  — wariant archiwalny (wyłączony)\n'
 	@printf '    make build-crowpanel — alias produkcyjnego make build\n'
-	@printf '    make idf-gate-build — szybki build gate CI (N8)\n\n'
+	@printf '    make idf-gate-build — alias produkcyjnego make build\n\n'
 	@printf '  Sprzątanie:\n'
 	@printf '    make clean-idf      — usuń tylko build/idf\n'
 	@printf '    make clean          — usuń build/, sdkconfig, managed_components\n\n'
@@ -129,8 +129,7 @@ check: check-fast
 check-push:
 	bash scripts/quality_gate_push.sh
 
-idf-gate-build:
-	bash scripts/idf_gate_build.sh
+idf-gate-build: build
 
 clang-tidy-host:
 	bash scripts/run_clang_tidy_host.sh
@@ -253,18 +252,9 @@ build: ensure-idf
 	bash scripts/build_product.sh
 
 .PHONY: build-legacy
-build-legacy: ensure-idf
-	$(RUN_IDF) -B $(IDF_BUILD_DIR) $(IDF_BUILD_ARGS) -D GROWBOX_APP_MODE=legacy build
-
-build-n8: ensure-idf
-	$(RUN_IDF) -B $(N8_BUILD_DIR) \
-		-D "SDKCONFIG_DEFAULTS=config/idf/sdkconfig.defaults" \
-		-D GROWBOX_BOARD_PROFILE=esp32s3-devkitc1-n8 build
-
-build-n32r16v: ensure-idf
-	$(RUN_IDF) -B $(N32R16V_BUILD_DIR) \
-		-D "SDKCONFIG_DEFAULTS=config/idf/sdkconfig.defaults.n32r16v" \
-		-D GROWBOX_BOARD_PROFILE=esp32s3-devkitc1-n32r16v build
+build-legacy build-n8 build-n32r16v:
+	@echo 'Historical firmware variants are archived; use make build for BloomML.' >&2
+	@exit 2
 
 build-crowpanel: build
 

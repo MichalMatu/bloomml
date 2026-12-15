@@ -1,10 +1,4 @@
-#if GROWBOX_APP_CLIMATE_V6_FAKE
-#include "climate/ClimateV6FakeRuntime.h"
-#elif GROWBOX_APP_CLIMATE_V6_REAL_INPUTS
 #include "climate/ClimateV6RealInputRuntime.h"
-#else
-#include "legacy/LegacyRuntime.h"
-#endif
 #include "climate/runtime/RuntimeBuildConfig.h"
 #include "climate/runtime/diagnostics/Stage28eBreadcrumbs.h"
 #include "climate/runtime/diagnostics/Stage28ePlatformDiagnostics.h"
@@ -21,13 +15,7 @@ namespace {
 std::uint32_t g_runtime_entry_count = 0U;
 
 const char* runtimeModeName() noexcept {
-#if GROWBOX_APP_CLIMATE_V6_FAKE
-  return "climate-v6-fake";
-#elif GROWBOX_APP_CLIMATE_V6_REAL_INPUTS
   return "climate-v6-real-inputs";
-#else
-  return "legacy";
-#endif
 }
 
 void emitCoreDumpBootDiagnostics() noexcept {
@@ -92,11 +80,5 @@ extern "C" void app_main() {
   emitCoreDumpBootDiagnostics();
   emitBreadcrumbBootDiagnostics();
   emitRuntimeLifecycleDiagnostics();
-#if GROWBOX_APP_CLIMATE_V6_FAKE
-  growbox::app::climate_io::runClimateV6FakeRuntime();
-#elif GROWBOX_APP_CLIMATE_V6_REAL_INPUTS
   growbox::app::climate_io::runClimateV6RealInputRuntime();
-#else
-  growbox::app::legacy::runLegacyRuntime();
-#endif
 }

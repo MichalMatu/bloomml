@@ -194,7 +194,7 @@ The broader v4 `schemas/environment-controller.json` / 128-feature / 15-output c
 
 ## Legacy isolation
 
-The legacy controller and scenario simulator are selected only by explicit `legacy` app mode. The `climate-v6-fake` profile also uses the demo JSON-line writer, and common `demo/protocol/HeapDiagnostics.cpp` is compiled in all app modes. The real-input runtime uses that diagnostic helper, not the legacy controller. Source-directory placement alone does not establish build isolation; `src/CMakeLists.txt` defines the actual selection.
+The device has one executable runtime, `climate-v6-real-inputs`. The legacy and fake firmware entrypoints remain in the archive branch. Host research models, deterministic fixtures and their tests remain; the shared heap diagnostics helper is still compiled in the real-input runtime. Source-directory placement alone does not establish build isolation; `src/CMakeLists.txt` defines actual selection.
 
 `src/main.cpp` is an app-mode dispatcher; it does not own production control orchestration.
 

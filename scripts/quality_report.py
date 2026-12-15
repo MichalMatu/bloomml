@@ -27,8 +27,6 @@ REQUIRED = {
     "stage28d_binary_build": "build",
     "stage28d_binary": "suite",
     "clang_tidy": "check",
-    "idf_legacy": "build",
-    "idf_fake": "build",
     "idf_crowpanel": "build",
     "idf_production_http": "build",
 }
