@@ -290,12 +290,11 @@ void testOwnerCommandContextAndReplay() {
   const auto config = policy();
   auto lifecycle = automaticLifecycle(config);
   output::OutputManualControl control(config, lifecycle);
-  output::OwnerOutputContext live{11U, 22U, 33U, 1000U, true};
+  output::OwnerOutputContext live{11U, 22U, 1000U, true};
   auto fan = control.ownerMode(Role::ExhaustFan);
   assert(fan.valid && !fan.manual && fan.endpoint == 1U);
   output::OwnerOutputCommand on{11U,
                                 22U,
-                                33U,
                                 fan.lifecycle_generation,
                                 fan.revision,
                                 2000U,
@@ -322,14 +321,11 @@ void testOwnerCommandContextAndReplay() {
   bad = on;
   ++bad.configuration_generation;
   assert(control.applyOwnerCommand(bad, live).status == Status::StaleContext);
-  bad = on;
-  ++bad.session_epoch;
-  assert(control.applyOwnerCommand(bad, live).status == Status::StaleContext);
   auto denied = live;
   denied.output_admitted = false;
   assert(control.applyOwnerCommand(on, denied).status == Status::NotAdmitted);
   denied = live;
-  denied.session_epoch = 0U;
+  denied.boot_id = 0U;
   assert(control.applyOwnerCommand(on, denied).status == Status::NotAdmitted);
   output::ManualIntent intent{};
   assert(!control.consume(intent));
@@ -371,101 +367,104 @@ void testAdmittedOwnerMailbox() {
   const auto config = policy();
   auto lifecycle = automaticLifecycle(config);
   output::OutputManualControl control(config, lifecycle);
-  admin::SessionAdmissionMailbox sessions;
   admin::OwnerOutputMailbox mailbox;
+  std::array<char, admin::kOutputRequestBytes> wire{};
+  wire[7] = 11;
+  wire[15] = 22;
+  wire[23] = 3;
+  wire[33] = 1;
+  wire[34] = static_cast<char>(Role::ExhaustFan);
+  wire[35] = static_cast<char>(Action::ManualOn);
+  output::OwnerOutputCommand decoded{};
+  assert(admin::decodeOutputRequest({wire.data(), wire.size()}, decoded));
+  assert(decoded.endpoint == 1U && decoded.boot_id == 11U &&
+         decoded.configuration_generation == 22U && decoded.lifecycle_generation == 3U &&
+         decoded.action == Action::ManualOn && decoded.deadline_ms == 0U);
+  wire[35] = 3;
+  assert(!admin::decodeOutputRequest({wire.data(), wire.size()}, decoded));
   const auto mode = control.ownerMode(Role::ExhaustFan);
   output::OwnerOutputCommand command{11U,
                                      22U,
-                                     33U,
                                      mode.lifecycle_generation,
                                      mode.revision,
                                      2000U,
                                      Role::ExhaustFan,
                                      1U,
                                      Action::ManualOn};
-  output::OwnerOutputContext live{11U, 22U, 999U, 1000U, true};
+  output::OwnerOutputContext live{11U, 22U, 1000U, true};
   output::OwnerOutputResult result{};
   output::ManualIntent intent{};
-  assert(!mailbox.submit(command, sessions, 44U, 1000U));
-  sessions.publish({33U, 44U, 3000U});
-  assert(!mailbox.submit(command, sessions, 45U, 1000U));
-  assert(mailbox.submit(command, sessions, 44U, 1000U));
-  assert(!mailbox.submit(command, sessions, 44U, 1000U));
-  assert(mailbox.collect(sessions, 44U, 1000U, result) == Collect::Pending);
+  assert(!mailbox.submit(command, 0U, 1000U));
+  assert(mailbox.submit(command, 44U, 1000U));
+  assert(!mailbox.submit(command, 44U, 1000U));
+  assert(mailbox.collect(44U, 1000U, result) == Collect::Pending);
   assert(!control.consume(intent));
   assert(mailbox.cancelQueued());
-  assert(!mailbox.service(control, sessions, 44U, live));
-  assert(mailbox.submit(command, sessions, 44U, 1000U));
-  sessions.publish({});
-  assert(mailbox.service(control, sessions, 44U, live));
-  assert(mailbox.collect(sessions, 44U, 1000U, result) == Collect::Rejected);
+  assert(!mailbox.service(control, 44U, live));
+  assert(mailbox.submit(command, 44U, 1000U));
+  assert(mailbox.service(control, 0U, live));
+  assert(mailbox.collect(44U, 1000U, result) == Collect::Rejected);
   assert(!control.consume(intent));
-  sessions.publish({33U, 44U, 3000U});
-  assert(mailbox.submit(command, sessions, 44U, 1000U));
-  assert(mailbox.service(control, sessions, 45U, live));
-  assert(mailbox.collect(sessions, 44U, 1000U, result) == Collect::Rejected);
+  assert(mailbox.submit(command, 44U, 1000U));
+  assert(mailbox.service(control, 45U, live));
+  assert(mailbox.collect(44U, 1000U, result) == Collect::Rejected);
   assert(!control.consume(intent));
-  assert(mailbox.submit(command, sessions, 44U, 1000U));
+  assert(mailbox.submit(command, 44U, 1000U));
   live.now_ms = 2000U;
-  assert(mailbox.service(control, sessions, 44U, live));
-  assert(mailbox.collect(sessions, 44U, 2000U, result) == Collect::Rejected);
+  assert(mailbox.service(control, 44U, live));
+  assert(mailbox.collect(44U, 2000U, result) == Collect::Rejected);
   assert(!control.consume(intent));
   live.now_ms = 1000U;
-  assert(mailbox.submit(command, sessions, 44U, 1000U));
+  assert(mailbox.submit(command, 44U, 1000U));
   live.output_admitted = false;
-  assert(mailbox.service(control, sessions, 44U, live));
-  assert(mailbox.collect(sessions, 44U, 1001U, result) == Collect::Ready);
+  assert(mailbox.service(control, 44U, live));
+  assert(mailbox.collect(44U, 1001U, result) == Collect::Ready);
   assert(result.status == Status::NotAdmitted && !control.consume(intent));
   live.output_admitted = true;
-  assert(mailbox.submit(command, sessions, 44U, 1000U));
-  assert(mailbox.service(control, sessions, 44U, live));
+  assert(mailbox.submit(command, 44U, 1000U));
+  assert(mailbox.service(control, 44U, live));
   assert(!mailbox.cancelQueued());
-  assert(mailbox.collect(sessions, 44U, 1001U, result) == Collect::Ready);
+  assert(mailbox.collect(44U, 1001U, result) == Collect::Ready);
   assert(result.status == Status::Accepted && result.mode.manual);
   assert(control.consume(intent) && intent.endpoints[0].endpoint == 1U);
-  assert(mailbox.submit(command, sessions, 44U, 1000U));
-  assert(mailbox.service(control, sessions, 44U, live));
-  assert(mailbox.collect(sessions, 44U, 1001U, result) == Collect::Ready);
+  assert(mailbox.submit(command, 44U, 1000U));
+  assert(mailbox.service(control, 44U, live));
+  assert(mailbox.collect(44U, 1001U, result) == Collect::Ready);
   assert(result.status == Status::StaleRevision);
   command.expected_revision = control.ownerMode(Role::ExhaustFan).revision;
   command.action = Action::Auto;
-  assert(mailbox.submit(command, sessions, 44U, 1000U));
-  sessions.publish({34U, 44U, 3000U});
-  assert(mailbox.service(control, sessions, 44U, live));
-  assert(mailbox.collect(sessions, 44U, 1001U, result) == Collect::Rejected);
+  assert(mailbox.submit(command, 44U, 1000U));
+  assert(mailbox.service(control, 45U, live));
+  assert(mailbox.collect(44U, 1001U, result) == Collect::Rejected);
   assert(control.held(Role::ExhaustFan));
-  command.session_epoch = 34U;
-  assert(mailbox.submit(command, sessions, 44U, 1000U));
-  assert(mailbox.service(control, sessions, 44U, live));
-  sessions.publish({});
-  assert(mailbox.collect(sessions, 44U, 1001U, result) == Collect::Rejected);
+  assert(mailbox.submit(command, 44U, 1000U));
+  assert(mailbox.service(control, 44U, live));
+  assert(mailbox.collect(45U, 1001U, result) == Collect::Rejected);
   assert(!control.consume(intent)); // Accepted AUTO survives lost response.
-  sessions.publish({35U, 44U, 3000U});
-  command.session_epoch = 35U;
   command.expected_revision = control.ownerMode(Role::ExhaustFan).revision;
   command.action = Action::ManualOn;
   // Stale telemetry may deny ON, but must not prevent a bound held OFF intent.
   const auto off_only = [](auto endpoint, auto action) {
     return endpoint == 1U && action == Action::ManualOff;
   };
-  assert(mailbox.submit(command, sessions, 44U, 1000U));
-  assert(mailbox.serviceQualified(control, sessions, 44U, live, off_only));
-  assert(mailbox.collect(sessions, 44U, 1001U, result) == Collect::Ready);
+  assert(mailbox.submit(command, 44U, 1000U));
+  assert(mailbox.serviceQualified(control, 44U, live, off_only));
+  assert(mailbox.collect(44U, 1001U, result) == Collect::Ready);
   assert(result.status == Status::NotAdmitted && !control.consume(intent));
   command.action = Action::ManualOff;
-  assert(mailbox.submit(command, sessions, 44U, 1000U));
-  assert(mailbox.serviceQualified(control, sessions, 44U, live, off_only));
-  assert(mailbox.collect(sessions, 44U, 1001U, result) == Collect::Ready);
+  assert(mailbox.submit(command, 44U, 1000U));
+  assert(mailbox.serviceQualified(control, 44U, live, off_only));
+  assert(mailbox.collect(44U, 1001U, result) == Collect::Ready);
   assert(result.status == Status::Accepted && result.mode.manual &&
          result.mode.requested == output::BinaryOutputState::Off);
   assert(control.consume(intent) && intent.endpoints[0].endpoint == 1U &&
          intent.endpoints[0].level == 0.0F);
   command.expected_revision = control.ownerMode(Role::ExhaustFan).revision;
   command.action = Action::ManualOn;
-  assert(mailbox.submit(command, sessions, 44U, 1000U));
+  assert(mailbox.submit(command, 44U, 1000U));
   lifecycle.apply(output::OutputLifecycleCommand::EnterFault);
-  assert(mailbox.service(control, sessions, 44U, live));
-  assert(mailbox.collect(sessions, 44U, 1001U, result) == Collect::Ready);
+  assert(mailbox.service(control, 44U, live));
+  assert(mailbox.collect(44U, 1001U, result) == Collect::Ready);
   assert(result.status == Status::StaleContext && !control.consume(intent));
 }
 

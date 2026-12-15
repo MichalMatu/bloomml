@@ -14,6 +14,7 @@ struct ClimateOutputSupervisorCycleContext {
   ::growbox::app::output::ManualIntent manual{};
   ::growbox::app::output::SafetyEnvelope safety{};
   ::growbox::app::output::AsyncSupervisorContext async{};
+  ::growbox::app::output::OutputEndpointEligibility eligibility{};
 };
 
 class ClimateOutputSupervisorSink final : public ::growbox::climate::ClimateActuatorSink {
@@ -82,6 +83,7 @@ public:
   }
 
 private:
+  void filterUnqualifiedCommands() noexcept;
   static float roleLevel(const ::growbox::climate::ClimatePolicyRequest& request,
                          ClimateActuatorRole role) noexcept;
   static void setRoleLevel(::growbox::climate::ClimatePolicyRequest& request,

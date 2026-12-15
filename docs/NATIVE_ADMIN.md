@@ -14,13 +14,15 @@ Both Shelly and RF433 must support normal per-device OFF/AUTO/ON through the exi
 
 Reuse the existing ESP HTTP listener, bounded request/response parsing, existing typed configuration and output ownership, serialized mailboxes where needed for real concurrency, and NVS journal/recovery. Request shape, size, revision/generation and bounded execution checks are not user authentication. Keep the one-second control loop free of blocking HTTP, storage or UI operations. No arbitrary RPC proxy or raw relay bypass.
 
-Current read interfaces include `GET /api/v1/release`, `GET /api/v1/status`, `GET /api/v1/network`, `GET /api/v1/shelly` and `GET /api/v1/history/recent`. Legacy signed owner mutation endpoints exist in the baseline; replace their obsolete access model in the same product increment, not a parallel path. Do not document an unimplemented replacement API as deployed. Follow exact current source for interface details.
+Current read interfaces include `GET /api/v1/configuration`, `GET /api/v1/release`, `GET /api/v1/status`, `GET /api/v1/network`, `GET /api/v1/shelly` and `GET /api/v1/history/recent`. Configuration reads return the verified neutral NVS record and its stored generation. Writes use `POST /api/v1/configuration` and `POST /api/v1/output/control`. The HTTP task assigns request lifetime and listener identity. The runtime validates preview, boot, configuration, endpoint, lifecycle and revision before applying changes. Browser writes must come from the panel's origin. See [current status](CURRENT_STATUS.md) for deployment evidence.
 
 Baseline SD worker supplies bounded recent NDJSON history; full retained archive access/export is not yet implemented. Extend existing logger/read interface with bounded pages or streaming, no arbitrary path, duplicate logger or database. Expose relevant measurements, targets, ML rationale, Rule comparison/fallback, Safety, commands, actual observations and learning/performance. Missing data is unknown, not zero; estimated/requested/observed states distinct. Retention and storage limits must be explicit; history access must not block control.
 
 ## Network and release
 
 Retain existing AP/STA/AP+STA behavior, Wi-Fi password handling, provisioning/recovery and time settings. No secrets in diagnostics. Setup/network interface constraints that are genuinely needed to keep the device reachable should be distinguished from application authorization. Do not claim HTTP protects against other LAN clients or active MITM.
+
+A factory-fresh recovery AP starts open. Its password is configured independently of the router password. Any client that can reach the local HTTP panel can configure the device and submit normal control commands through the supervisor.
 
 Use the same native source for local developer preview and the device-served panel; `/api/v1/release` reports firmware Git SHA, frontend fingerprint and package manifest. Verify exact assets and source as part of a coherent release; a matching hash is not physical qualification. No repeated build/flash merely for documentation. Keep accepted rollback and registered target checks.
 

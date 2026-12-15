@@ -17,6 +17,9 @@ class IpoActivationSafetyGate {
 public:
   virtual ~IpoActivationSafetyGate() = default;
   virtual bool begin(const DurableIpoProfile& candidate) noexcept = 0;
+  virtual bool beginStoredBoot(const DurableIpoProfile& candidate) noexcept {
+    return begin(candidate);
+  }
   virtual bool stillSafe() noexcept = 0;
   virtual void emergencyLock() noexcept = 0;
   virtual void end() noexcept = 0;
@@ -26,10 +29,12 @@ public:
   virtual bool requestQuiesce(bool) noexcept {
     return false;
   }
+  virtual bool recordRfOffObservation(std::uint32_t, std::uint64_t) noexcept {
+    return false;
+  }
   virtual ProfileOwnerContext ownerContext() const noexcept {
     return {};
   }
-  virtual void restoredAtBoot() noexcept {}
   virtual bool storedIdentityMatches(const DurableIpoProfile&) const noexcept {
     return false;
   }
@@ -90,9 +95,10 @@ public:
   IpoProfileActivationTransaction(IpoProfileNvsJournal& journal,
                                   RuntimeScheduleProfileOwner& runtime,
                                   IpoJournalReadResult& observed_store,
-                                  IpoActivationSafetyGate& gate) noexcept
+                                  IpoActivationSafetyGate& gate,
+                                  bool starts_with_mint = true) noexcept
       : journal_(journal), runtime_(runtime), observed_store_(observed_store), gate_(gate),
-        staging_(journal) {}
+        staging_(journal), origin_mint_(starts_with_mint) {}
 
   // The preview token is the exact wire CRC32 + stored base generation.
   // Preview never changes NVS, active RAM, RF or other physical outputs.
@@ -149,8 +155,6 @@ public:
     const auto result = activate(preview_.base_generation, preview_.candidate_crc32);
     if (result == IpoActivationResult::QualificationMissing)
       return false;
-    if (result == IpoActivationResult::AppliedVerified)
-      gate_.restoredAtBoot();
     cancelStoredBootRestore();
     return result == IpoActivationResult::AppliedVerified;
   }
@@ -470,6 +474,23 @@ public:
     return last_failure_;
   }
 
+  bool readStoredNeutral(EncodedIpoProfile& record) const noexcept {
+    record.size = 0U;
+    if (observed_store_.status == IpoJournalStatus::NotFound)
+      return true;
+    const auto& stored = observed_store_.profile;
+    if (!observed_store_.stored || !observed_store_.stored_fingerprint_valid)
+      return false;
+    // The generation still fences an explicit replacement of an old record.
+    // Its unsupported contents never become an editable or active profile.
+    return stored.kind != IpoStoredProfileKind::NeutralDraft ||
+           encodeIpoProfile(stored, record) == IpoProfileCodecStatus::Ok;
+  }
+
+  bool recordRfOffObservation(std::uint32_t slot, std::uint64_t now) noexcept {
+    return gate_.recordRfOffObservation(slot, now);
+  }
+
 private:
   template <typename Authorized>
   IpoActivationResult activateNeutral(const DurableIpoProfile& candidate,
@@ -480,7 +501,8 @@ private:
       cancelPrepared();
       return finish(IpoActivationResult::InvalidCandidate);
     }
-    if (!authorized() || !gate_.begin(candidate))
+    if (!authorized() ||
+        !(boot_restore_armed_ ? gate_.beginStoredBoot(candidate) : gate_.begin(candidate)))
       return finish(IpoActivationResult::QualificationMissing);
 
     const auto previous_schedule = runtime_.active();

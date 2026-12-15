@@ -7,7 +7,7 @@
 namespace growbox::app::climate_io::runtime {
 
 // The existing activation/physical owner must supply this live generation and
-// independent, endpoint-specific qualification. No browser/session value can
+// independent, endpoint-specific qualification. No browser value can
 // populate it. Null or missing qualification is always denied.
 struct RuntimeOutputAdmission {
   using Qualified = bool (*)(const void*, output::OutputEndpointId, std::uint64_t,
@@ -16,6 +16,7 @@ struct RuntimeOutputAdmission {
   std::uint64_t configuration_generation{};
   Qualified qualified{};
   const void* context{};
+  output::OutputEndpointEligibility eligible{};
 
   bool permits(output::OutputEndpointId endpoint, std::uint64_t now) const noexcept {
     return boot_id && configuration_generation && qualified &&
@@ -26,7 +27,6 @@ struct RuntimeOutputAdmission {
 
 struct RuntimeOwnerCommandIngress {
   admin::OwnerOutputMailbox* mailbox{};
-  const admin::SessionAdmissionMailbox* sessions{};
   std::uint64_t (*live_service)(const void*) noexcept = nullptr;
   const void* context{};
 };

@@ -91,6 +91,7 @@ describe("native Input inventory", () => {
   it("does not display example aliases or select onboard devices automatically", () => {
     const original = createDefaultIpoProfile()
     const empty = emptyNativeInputDraft(original)
+    expect(empty.profile_id).toBe("controller")
     expect(
       empty.devices.filter((d) => isPhysicalBleInput(d) || isBoardInput(d))
     ).toEqual([])

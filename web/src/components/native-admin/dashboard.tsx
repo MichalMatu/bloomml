@@ -28,6 +28,7 @@ function DashboardOverview({
   sections,
   meters,
   localHttp,
+  configurationReady,
   connected,
   control,
   updateControl,
@@ -41,6 +42,7 @@ function DashboardOverview({
   sections: StatusSection[]
   meters: StatusSection[]
   localHttp: boolean
+  configurationReady: boolean
   connected: boolean
 }) {
   const values = dashboardSummary(sections, connected)
@@ -55,13 +57,15 @@ function DashboardOverview({
     )
   return (
     <>
-      <NativeClimateTargets
-        values={values}
-        control={control}
-        updateControl={updateControl}
-        processes={processes}
-        changeProcess={changeProcess}
-      />
+      {configurationReady && (
+        <NativeClimateTargets
+          values={values}
+          control={control}
+          updateControl={updateControl}
+          processes={processes}
+          changeProcess={changeProcess}
+        />
+      )}
       <AppStyled layout="gridGap3MdGridCols2">
         <Card size="sm">
           <CardHeader>
@@ -213,6 +217,7 @@ export function NativeDashboard({
   currentMeters,
   connected,
   localHttp,
+  configurationReady,
   control,
   updateControl,
   processes,
@@ -226,6 +231,7 @@ export function NativeDashboard({
   currentMeters: StatusSection[]
   connected: boolean
   localHttp: boolean
+  configurationReady: boolean
 }) {
   return (
     <AppPage width="wide">
@@ -239,6 +245,7 @@ export function NativeDashboard({
         sections={sections}
         meters={currentMeters}
         localHttp={localHttp}
+        configurationReady={configurationReady}
         connected={connected}
         control={control}
         updateControl={updateControl}

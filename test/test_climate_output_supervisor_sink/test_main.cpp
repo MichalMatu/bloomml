@@ -1,8 +1,8 @@
-#include "climate/output/supervisor/ClimateOutputSupervisorSink.h"
-#include "climate/output/ConfiguredOutputEquipment.h"
-#include "climate/output/ConfiguredOutputPolicies.h"
 #include "IpoBoardAdmission.h"
 #include "climate/application/ClimateInputContracts.h"
+#include "climate/output/ConfiguredOutputEquipment.h"
+#include "climate/output/ConfiguredOutputPolicies.h"
+#include "climate/output/supervisor/ClimateOutputSupervisorSink.h"
 
 #include <array>
 #include <cassert>
@@ -47,7 +47,8 @@ public:
     ++writes;
     return {output::TransportStatus::Completed, output::TransportError::None};
   }
-  bool sampleElectrical(std::uint64_t, climate_io::DeviceElectricalSnapshot& value) noexcept override {
+  bool sampleElectrical(std::uint64_t,
+                        climate_io::DeviceElectricalSnapshot& value) noexcept override {
     value = {42U, {12.0F, true, 0U}, {150.0F, true, 0U}};
     ++reads;
     return true;
@@ -128,7 +129,7 @@ void testMintEquipmentParity() {
   const auto graph = ipo::makeCrowPanelMintReferenceGraph();
   output::ConfiguredOutputEquipment::Bindings bindings{};
   for (std::uint16_t i = 1; i <= 3; ++i)
-    bindings[i-1U] = {ipo::Driver::Rf433BinarySocket, i, i, i, &adapter};
+    bindings[i - 1U] = {ipo::Driver::Rf433BinarySocket, i, i, i, &adapter};
   output::ConfiguredOutputEquipment equipment(graph, bindings, 3U);
   assert(equipment.valid());
   const auto previous = output::makeSafeDefaultOutputPolicyConfig(1U, 2U, 3U);
@@ -140,7 +141,8 @@ void testMintEquipmentParity() {
     const auto& b = next.endpoints[i];
     assert(a.endpoint == b.endpoint && a.role == b.role);
     for (std::size_t j = 0; j < a.lifecycle.size(); ++j) {
-      const auto& x = a.lifecycle[j]; const auto& y = b.lifecycle[j];
+      const auto& x = a.lifecycle[j];
+      const auto& y = b.lifecycle[j];
       assert(x.action == y.action && x.order == y.order && x.delay_ms == y.delay_ms);
       assert(x.retransmit == y.retransmit && x.max_retries == y.max_retries);
     }
@@ -168,12 +170,16 @@ void testConfiguredSupervisorAllRoles() {
   output::ConfiguredOutputEquipment::Bindings bindings{};
   std::array<output::OutputEndpointId, output::kOutputEndpointCapacity> endpoints{};
   for (unsigned role = 0; role < 7U; ++role) {
-    const auto id = static_cast<std::uint16_t>(role+1U);
+    const auto id = static_cast<std::uint16_t>(role + 1U);
     graph.devices[graph.device_count++] = {id, ipo::Driver::GpioRelay, id, true};
-    graph.actuators[graph.actuator_count++] = {
-        static_cast<std::uint16_t>(100U+id), id, ipo::Channel::Switch,
-        static_cast<ipo::OutputRole>(role), true, 1000U, 2000U};
-    endpoints[role] = static_cast<output::OutputEndpointId>(10U+id);
+    graph.actuators[graph.actuator_count++] = {static_cast<std::uint16_t>(100U + id),
+                                               id,
+                                               ipo::Channel::Switch,
+                                               static_cast<ipo::OutputRole>(role),
+                                               true,
+                                               1000U,
+                                               2000U};
+    endpoints[role] = static_cast<output::OutputEndpointId>(10U + id);
     bindings[role] = {ipo::Driver::GpioRelay, id, endpoints[role], id, &adapter};
   }
   output::ConfiguredOutputEquipment equipment(graph, bindings, 7U);
@@ -190,13 +196,14 @@ void testConfiguredSupervisorAllRoles() {
   assert(output::setEndpointIntent(context.schedule.endpoints[0], endpoints[2], 1.0F));
   sink.setCycleContext(context);
   climate::ClimatePolicyRequest demand{};
-  demand.heater = demand.cooler = demand.exhaust_fan = demand.humidifier =
-      demand.dehumidifier = demand.co2_doser = 1.0F;
+  demand.heater = demand.cooler = demand.exhaust_fan = demand.humidifier = demand.dehumidifier =
+      demand.co2_doser = 1.0F;
   // This is the Output contract only, not the Rule arbitration policy.
   climate::ClimateExecutionProjection execution{};
   assert(sink.applyAndReportExecution(demand, 1000U, execution));
   assert(adapter.sent_count == 7U);
-  for (auto ep : endpoints) assertPhysicalUnknown(store, ep);
+  for (auto ep : endpoints)
+    assertPhysicalUnknown(store, ep);
   assert(execution.known_mask == climate::ClimateExecutionKnownAll);
   assert(sink.applyAndReportExecution({}, 1500U, execution));
   assert(adapter.sent_count == 7U); // dwell prevents early OFF.
@@ -210,14 +217,20 @@ void testConfiguredEquipmentAndTransportSubstitution() {
     FakeTransport first, second;
     output::ConfiguredOutputEquipment::Bindings bindings{};
     for (unsigned role = 0; role < 7U; ++role) {
-      if (!(mask & (1U << role))) continue;
+      if (!(mask & (1U << role)))
+        continue;
       const auto device = static_cast<std::uint16_t>(role + 1U);
       graph.devices[graph.device_count++] = {device, ipo::Driver::GpioRelay, device, true};
-      graph.actuators[graph.actuator_count++] = {
-          static_cast<std::uint16_t>(100U+device), device, ipo::Channel::Switch,
-          static_cast<ipo::OutputRole>(role), true, 1000U, 2000U};
-      bindings[graph.actuator_count-1U] = {ipo::Driver::GpioRelay, device,
-          static_cast<output::OutputEndpointId>(10U+device), device, &first};
+      graph.actuators[graph.actuator_count++] = {static_cast<std::uint16_t>(100U + device),
+                                                 device,
+                                                 ipo::Channel::Switch,
+                                                 static_cast<ipo::OutputRole>(role),
+                                                 true,
+                                                 1000U,
+                                                 2000U};
+      bindings[graph.actuator_count - 1U] = {ipo::Driver::GpioRelay, device,
+                                             static_cast<output::OutputEndpointId>(10U + device),
+                                             device, &first};
     }
     output::ConfiguredOutputEquipment equipment(graph, bindings, graph.actuator_count);
     if (!mask) {
@@ -263,9 +276,11 @@ void testConfiguredDualDeviceHasIndependentPorts() {
   ipo::Graph graph{};
   graph.processes[graph.process_count++] = {1U, ipo::ProcessKind::Co2Safety, true};
   graph.devices[graph.device_count++] = {42U, ipo::Driver::ShellySwitchMeter, 42U, true};
-  graph.signals[graph.signal_count++] = {ipo::SignalRole::ActivePower, 42U, ipo::Channel::ActivePower, 0U};
+  graph.signals[graph.signal_count++] = {ipo::SignalRole::ActivePower, 42U,
+                                         ipo::Channel::ActivePower, 0U};
   graph.signals[graph.signal_count++] = {ipo::SignalRole::Energy, 42U, ipo::Channel::Energy, 0U};
-  graph.actuators[graph.actuator_count++] = {101U, 42U, ipo::Channel::Switch, ipo::OutputRole::Heater, true, 100U, 100U};
+  graph.actuators[graph.actuator_count++] = {
+      101U, 42U, ipo::Channel::Switch, ipo::OutputRole::Heater, true, 100U, 100U};
   assert(ipo::validateGraph(graph) == ipo::GraphStatus::Ok);
   DualPortFakeDevice device;
   output::ConfiguredOutputEquipment::Bindings bindings{};
@@ -392,6 +407,26 @@ void testExecutionFeedbackIsCompleteCommandTruthAndNotPhysicalAck() {
   assert(near(execution.executed.dehumidifier, 0.0F));
   assert(near(execution.executed.co2_doser, 0.0F));
   assertPhysicalUnknown(store, kFan);
+  assertPhysicalUnknown(store, kHumidifier);
+}
+
+void testUnqualifiedEndpointDoesNotStopQualifiedOutputs() {
+  auto fan = makePolicy();
+  auto humidifier = makePolicy();
+  auto store = makeStore();
+  const auto config = makeSupervisorConfig(fan, humidifier);
+  output::OutputSupervisorResolver resolver(config);
+  FakeTransport transport;
+  output::OutputSupervisorExecutor executor(transport, store, config);
+  climate_io::ClimateOutputSupervisorSink sink(makeClimateConfig(), resolver, executor, store);
+  auto context = scheduleContext(true);
+  context.eligibility = {{kFan, kLamp}, 2U, true};
+  sink.setCycleContext(context);
+  climate::ClimateExecutionProjection execution{};
+  assert(sink.applyAndReportExecution(request(1.0F, 1.0F), 1000U, execution));
+  assert(transport.sent_count == 2U);
+  assert(transport.sent[0].endpoint == kFan && transport.sent[1].endpoint == kLamp);
+  assert(!execution.known(climate::ClimateExecutionKnownHumidifier));
   assertPhysicalUnknown(store, kHumidifier);
 }
 
@@ -621,6 +656,7 @@ int main() {
   testDualDeviceInputIsIndependentOfSupervisorOutput();
   testCompleteClimateRequestUsesOneSupervisorCycleAndProjectsCommandTruth();
   testExecutionFeedbackIsCompleteCommandTruthAndNotPhysicalAck();
+  testUnqualifiedEndpointDoesNotStopQualifiedOutputs();
   testArmingReportsPartialCommandTruthWithoutInventingUnknownState();
   testPartialFailureReturnsFalseAndProjectsLastSuccessfulCommands();
   testDwellHoldReturnsHeldExecutionProjectionWithoutTransport();

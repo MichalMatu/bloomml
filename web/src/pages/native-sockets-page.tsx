@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState } from "react"
-import {
-  AppActionRow,
-  AppMutedText,
-  AppPage,
-  AppPageHeader,
-  AppStack,
-} from "@/components/app-chrome"
+import { AppActionRow, AppMutedText, AppStack } from "@/components/app-chrome"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import {
   localRfCommandAvailable,
   requestLocalRfSockets,
-  requestSockets,
   socketEvidence,
 } from "@/domain/native-sockets"
 import type {
@@ -21,7 +13,6 @@ import type {
   SocketAction,
   SocketState,
 } from "@/domain/native-sockets"
-import { NativeSessionExpired } from "@/domain/native-session"
 
 function SocketCard({
   socket,
@@ -32,14 +23,10 @@ function SocketCard({
   socket: NativeSocket
   busy: boolean
   run: (action: SocketAction) => void
-  localInventory?: LocalRfInventory
+  localInventory: LocalRfInventory
 }) {
-  const [name, setName] = useState(socket.name)
   const canSwitch = (state: SocketState) =>
-    !busy &&
-    (localInventory
-      ? localRfCommandAvailable(localInventory, socket.id, state)
-      : socket.switch_ready)
+    !busy && localRfCommandAvailable(localInventory, socket.id, state)
   return (
     <Card>
       <CardHeader>
@@ -79,107 +66,13 @@ function SocketCard({
               OFF
             </Button>
           </AppActionRow>
-          {!localInventory && (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault()
-                run({ id: socket.id, action: "rename", name: name.trim() })
-              }}
-            >
-              <AppActionRow>
-                <Input
-                  aria-label={"Name " + socket.id}
-                  placeholder="Socket name"
-                  value={name}
-                  maxLength={64}
-                  disabled={busy}
-                  onChange={(event) => setName(event.target.value)}
-                />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  disabled={
-                    busy ||
-                    socket.operation === "pending" ||
-                    !name.trim() ||
-                    name.trim() === socket.name
-                  }
-                >
-                  Save name
-                </Button>
-              </AppActionRow>
-            </form>
-          )}
         </AppStack>
       </CardContent>
     </Card>
   )
 }
 
-export function NativeSocketsPage({
-  onSessionExpired,
-}: { onSessionExpired?: () => void } = {}) {
-  const [sockets, setSockets] = useState<NativeSocket[] | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState(
-    "Refresh to read the controller socket inventory."
-  )
-  const inFlight = useRef(false)
-
-  async function run(action?: SocketAction) {
-    if (inFlight.current) return
-    inFlight.current = true
-    setBusy(true)
-    try {
-      const inventory = await requestSockets(action)
-      setSockets(inventory)
-      setMessage(inventory.length ? "" : "No configured sockets.")
-    } catch (error) {
-      setSockets(null)
-      if (error instanceof NativeSessionExpired) onSessionExpired?.()
-      setMessage(
-        action
-          ? "Result unavailable. Refresh before sending another command."
-          : "Socket API unavailable. Connect to the controller over HTTPS."
-      )
-    } finally {
-      inFlight.current = false
-      setBusy(false)
-    }
-  }
-
-  return (
-    <AppPage>
-      <AppPageHeader
-        title="Sockets"
-        description="Switch one socket, identify it, and save its name."
-      />
-      <AppActionRow>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy}
-          onClick={() => void run()}
-        >
-          {busy ? "Working…" : "Refresh"}
-        </Button>
-      </AppActionRow>
-      {message && <p role="status">{message}</p>}
-      {sockets?.map((socket) => (
-        <SocketCard
-          key={socket.id + ":" + socket.name}
-          socket={socket}
-          busy={busy}
-          run={(action) => void run(action)}
-        />
-      ))}
-    </AppPage>
-  )
-}
-
-// Embedded in the existing local Sockets page. This is the explicitly
-// admitted lab path, not production authentication or a terminal-free grant.
-// Refresh is intentional; no polling or automatic POST retries are added.
+// The explicitly enabled RF maintenance view.
 export function LocalRfSocketControls({ connected }: { connected: boolean }) {
   const [inventory, setInventory] = useState<LocalRfInventory | null>(null)
   const [busy, setBusy] = useState(false)

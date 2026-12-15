@@ -1,7 +1,7 @@
 import path from "node:path"
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig, loadEnv } from "vite"
@@ -18,9 +18,9 @@ function sourceFingerprint() {
     .filter(Boolean)
   const hash = createHash("sha256")
   for (const name of [...new Set(files)].sort()) {
-    const digest = createHash("sha256")
-      .update(readFileSync(path.join(__dirname, name)))
-      .digest("hex")
+    const file = path.join(__dirname, name)
+    if (!existsSync(file)) continue
+    const digest = createHash("sha256").update(readFileSync(file)).digest("hex")
     hash.update(name + "\0" + digest + "\n")
   }
   return hash.digest("hex")
@@ -30,7 +30,6 @@ function sourceFingerprint() {
 export default defineConfig(({ command, mode }) => {
   const env = command === "serve" ? loadEnv(mode, __dirname, "BLOOMML_") : {}
   const target = env.BLOOMML_CONTROLLER_URL
-  const ownerControl = env.BLOOMML_OWNER_CONTROL === "1"
   return {
     base: "./",
     publicDir: false,
@@ -52,7 +51,7 @@ export default defineConfig(({ command, mode }) => {
           ]
         },
       },
-      ...(target ? [readonlyControllerPlugin(target, ownerControl)] : []),
+      ...(target ? [readonlyControllerPlugin(target)] : []),
     ],
     server: { host: "127.0.0.1" },
     resolve: { alias: { "@": path.resolve(__dirname, "./src") } },

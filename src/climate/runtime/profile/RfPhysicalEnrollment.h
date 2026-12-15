@@ -5,7 +5,7 @@ class RfPhysicalEnrollment final {
 public:
   using Bindings = output::ConfiguredOutputEquipment::Bindings;
   bool bind(const Bindings& bindings, std::size_t count, bool radio_ready) noexcept {
-    if (bound_ || !radio_ready || !count || count > bindings.size())
+    if (bound_ || !count || count > bindings.size())
       return false;
     for (std::size_t i = 0; i < count; ++i) {
       const auto& a = bindings[i];
@@ -23,12 +23,12 @@ public:
     bindings_ = bindings;
     count_ = count;
     bound_ = true;
+    radio_ready_ = radio_ready;
     return true;
   }
-  // Trusted physical console only: caller confirms this known preset's
-  // intended outlet is physically OFF. No claim of independent telemetry.
+  // The operator confirms the intended outlet is physically OFF.
   bool confirmOff(std::uint32_t slot, std::uint64_t now) noexcept {
-    if (!bound_)
+    if (!bound_ || !radio_ready_)
       return false;
     for (std::size_t i = 0; i < count_; ++i)
       if (bindings_[i].locator == slot) {
@@ -63,6 +63,13 @@ public:
         result[count++] = bindings_[i];
     return result;
   }
+  const Bindings& registeredCatalog(std::size_t& count) const noexcept {
+    count = count_;
+    return bindings_;
+  }
+  bool registered(const output::OutputAdapterBinding& route) const noexcept {
+    return find(route) < count_;
+  }
   const output::OutputAdapterBinding* byLocator(std::uint32_t slot) const noexcept {
     for (std::size_t i = 0; i < count_; ++i)
       if (bindings_[i].locator == slot)
@@ -85,5 +92,6 @@ private:
   std::array<std::uint64_t, output::kOutputEndpointCapacity> observed_{};
   std::size_t count_{};
   bool bound_{};
+  bool radio_ready_{};
 };
 } // namespace growbox::app::climate_io::runtime::profile

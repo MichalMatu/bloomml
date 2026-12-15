@@ -12,16 +12,6 @@ if("$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")
   set(BLOOMML_SHELLY_REQUIRES esp_wifi esp_event esp_netif esp_http_client)
 endif()
 
-# Explicit one-pass diagnostic using the local HTTP station and existing read-only worker.
-if(DEFINED ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR} AND NOT "$ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR}" STREQUAL "")
-  if(NOT "$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1"
-      OR NOT IS_ABSOLUTE "$ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR}"
-      OR NOT EXISTS "$ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR}/LocalShellyDiagnosticTargets.h")
-    message(FATAL_ERROR "Local Shelly diagnostic requires locked HTTP and local target material")
-  endif()
-  list(APPEND BLOOMML_SHELLY_REQUIRES esp_http_client)
-endif()
-
 # Local HTTP panel uses the existing station and observer, not HTTPS.
 if("$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1")
   list(APPEND BLOOMML_SHELLY_REQUIRES esp_wifi esp_event esp_netif esp_http_server esp_http_client)
@@ -33,14 +23,6 @@ if("$ENV{BLOOMML_LAB_NATIVE_HTTP_COMPILE}" STREQUAL "1")
     message(FATAL_ERROR "Native health adapter requires locked network profile")
   endif()
   list(APPEND BLOOMML_SHELLY_REQUIRES esp_http_server)
-endif()
-
-# Separate compile-only TLS profile; no server or credential owner is instantiated.
-if("$ENV{BLOOMML_LAB_NATIVE_HTTPS_COMPILE}" STREQUAL "1")
-  if(NOT "$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")
-    message(FATAL_ERROR "Native HTTPS requires locked network profile")
-  endif()
-  list(APPEND BLOOMML_SHELLY_REQUIRES esp_https_server)
 endif()
 
 idf_component_register(
@@ -240,22 +222,6 @@ if("$ENV{BLOOMML_LAB_RF_SERVICE}" STREQUAL "1")
   target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LAB_RF_SERVICE=1)
 endif()
 
-# Isolated commissioning boot, still compile-only until operator acceptance.
-# Keep the ordinary HTTPS compile profile and normal firmware unchanged.
-if("$ENV{BLOOMML_LAB_NATIVE_COMMISSIONING}" STREQUAL "1")
-  if(NOT GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs"
-      OR NOT "$ENV{BLOOMML_LAB_NATIVE_HTTPS_COMPILE}" STREQUAL "1"
-      OR NOT "$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1"
-      OR "$ENV{BLOOMML_LAB_RF_SERVICE}" STREQUAL "1"
-      OR "$ENV{BLOOMML_LAB_NATIVE_HTTP_COMPILE}" STREQUAL "1"
-      OR GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED OR GROWBOX_STAGE28_THERMAL_TEST_SEQUENCE_ENABLED
-      OR GROWBOX_RF433_LOOPBACK_ENABLED OR GROWBOX_RF433_REMOTE_CAPTURE_ENABLED
-      OR NOT GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED)
-    message(FATAL_ERROR "Native commissioning requires isolated locked HTTPS/Shelly build")
-  endif()
-  target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LAB_NATIVE_COMMISSIONING=1)
-endif()
-
 # Both profiles share the private local station provisioning, without a second event loop.
 if("$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1" OR "$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1")
   if(NOT GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs"
@@ -291,51 +257,19 @@ if("$ENV{BLOOMML_LAB_NATIVE_HTTP_COMPILE}" STREQUAL "1")
   target_sources(${COMPONENT_LIB} PRIVATE "climate/runtime/admin/EspHealthServer.cpp")
 endif()
 
-if("$ENV{BLOOMML_LAB_NATIVE_HTTPS_COMPILE}" STREQUAL "1")
-  if(NOT CONFIG_ESP_HTTPS_SERVER_ENABLE OR NOT CONFIG_MBEDTLS_TLS_SERVER
-      OR NOT CONFIG_MBEDTLS_HAVE_TIME OR NOT CONFIG_MBEDTLS_HAVE_TIME_DATE
-      OR CONFIG_ESP_TLS_SERVER_MIN_AUTH_MODE_OPTIONAL)
-    message(FATAL_ERROR "Native HTTPS requires server TLS and mandatory certificate validity checks")
-  endif()
-  target_sources(${COMPONENT_LIB} PRIVATE
-    "climate/runtime/admin/LocalPasswordVerifier.cpp"
-    "climate/runtime/admin/LocalSessionCrypto.cpp"
-    "climate/runtime/admin/SocketApi.cpp"
-    "climate/runtime/admin/EspHttpsServer.cpp"
-    "climate/runtime/admin/EspAdminHandler.cpp"
-    "climate/runtime/admin/EspNativeAdmin.cpp")
-  target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LAB_NATIVE_HTTPS_COMPILE=1)
-  target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,-u,bloomml_native_admin_link_probe")
-  # Explicit compile-only asset qualification; no listener or runtime instance.
-  if(DEFINED ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP} AND NOT "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}" STREQUAL "")
-    if(NOT IS_ABSOLUTE "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}" OR NOT EXISTS "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}")
-      message(FATAL_ERROR "Generate the native admin asset C++ file first")
-    endif()
-    target_sources(${COMPONENT_LIB} PRIVATE "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}")
-    target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,-u,bloomml_native_admin_assets")
-    if("$ENV{BLOOMML_LAB_NATIVE_COMMISSIONING}" STREQUAL "1")
-      target_sources(${COMPONENT_LIB} PRIVATE "climate/runtime/admin/NativeBootProvisioning.cpp")
-      target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LAB_NATIVE_BOOTSTRAP=1)
-    endif()
-  endif()
-endif()
-
 # Local network setup: independent of TLS commissioning and physical writes.
 if("$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1")
-  if(NOT GROWBOX_EINK_DISPLAY_ENABLED)
-    message(FATAL_ERROR "Local HTTP network setup requires the physical e-ink display")
-  endif()
   if(NOT GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs"
       OR "$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1"
       OR "$ENV{BLOOMML_LAB_NATIVE_HTTP_COMPILE}" STREQUAL "1"
-      OR "$ENV{BLOOMML_LAB_NATIVE_COMMISSIONING}" STREQUAL "1"
-      OR "$ENV{BLOOMML_LAB_NATIVE_HTTPS_COMPILE}" STREQUAL "1"
       OR GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED OR GROWBOX_STAGE28_THERMAL_TEST_SEQUENCE_ENABLED
-      OR GROWBOX_RF433_REMOTE_CAPTURE_ENABLED
-      OR NOT GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED)
-    message(FATAL_ERROR "Local HTTP panel requires locked real-input runtime")
+      OR GROWBOX_RF433_REMOTE_CAPTURE_ENABLED)
+    message(FATAL_ERROR "Local HTTP requires the real-input runtime without legacy output or commissioning modes")
   endif()
   if("$ENV{BLOOMML_LOCAL_RF_MAINTENANCE}" STREQUAL "1")
+    if(NOT GROWBOX_EINK_DISPLAY_ENABLED)
+      message(FATAL_ERROR "RF maintenance display approval requires e-ink")
+    endif()
     if(NOT "$ENV{BLOOMML_LAB_RF_SERVICE}" STREQUAL "1" OR NOT GROWBOX_RF433_LOOPBACK_ENABLED)
       message(FATAL_ERROR "Local RF maintenance requires explicit maintenance-only RF service")
     endif()
@@ -351,8 +285,6 @@ if("$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1")
   endif()
   target_sources(${COMPONENT_LIB} PRIVATE
     "climate/runtime/admin/EspLocalHttpPanel.cpp"
-    "climate/runtime/admin/LocalSessionCrypto.cpp"
-    "climate/runtime/admin/LocalPasswordVerifier.cpp"
     "climate/runtime/network/LocalWifiNvsStore.cpp"
     "$ENV{BLOOMML_NATIVE_ADMIN_ASSET_CPP}")
   target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LOCAL_HTTP=1)
@@ -360,9 +292,4 @@ if("$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1")
     "climate/runtime/network/ShellyReadOnlyHttp.cpp"
     "climate/runtime/network/ShellyReadOnlyWorker.cpp"
     "climate/output/transport/ShellyRpcCodec.cpp")
-  target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LOCAL_SHELLY_DIAGNOSTIC=1)
-  if(DEFINED ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR} AND NOT "$ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR}" STREQUAL "")
-    target_include_directories(${COMPONENT_LIB} PRIVATE "$ENV{BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DIR}")
-    target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LOCAL_SHELLY_DIAGNOSTIC_DEFAULTS=1)
-  endif()
 endif()

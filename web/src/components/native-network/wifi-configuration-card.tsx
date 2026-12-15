@@ -73,8 +73,8 @@ export function WifiConfigurationCard({
       <CardHeader>
         <CardTitle>Wi-Fi configuration</CardTitle>
         <CardDescription>
-          Join the BloomML access point shown on the physical display to
-          configure the network.
+          Configure Wi-Fi over the local network. The BloomML access point
+          remains available for recovery.
         </CardDescription>
       </CardHeader>
       <CardContent>

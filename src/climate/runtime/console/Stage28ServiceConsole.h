@@ -72,21 +72,11 @@ public:
     local_rf_panel_ = &panel;
   }
 #endif
-#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
+#ifdef BLOOMML_LOCAL_HTTP
   void bindLocalShellyDiagnostic(LocalShellyDiagnostic& diagnostic) noexcept {
     local_shelly_ = &diagnostic;
   }
 #endif
-#ifdef BLOOMML_LOCAL_HTTP
-  void bindOwnerProofPanel(admin::EspLocalHttpPanel& panel) noexcept {
-    owner_proof_panel_ = &panel;
-  }
-#endif
-  using RfOffConfirmation = bool (*)(void*, std::uint32_t, std::uint64_t) noexcept;
-  void bindRfOffConfirmation(RfOffConfirmation confirm, void* context) noexcept {
-    rf_off_confirmation_ = confirm;
-    rf_confirmation_context_ = context;
-  }
   using ShellyEnrollment = bool (*)(void*, const ShellyReadOnlyTargets&, std::uint64_t) noexcept;
   void bindShellyEnrollment(ShellyEnrollment enroll, void* context) noexcept {
     shelly_enrollment_ = enroll;
@@ -107,8 +97,6 @@ private:
   bool realOutputsActive() const noexcept;
   const char* outputModeName() const noexcept;
 
-  RfOffConfirmation rf_off_confirmation_{};
-  void* rf_confirmation_context_{};
   ShellyEnrollment shelly_enrollment_{};
   void* shelly_enrollment_context_{};
   bool enabled_{true};
@@ -121,9 +109,6 @@ private:
   bool discarding_{false};
   bool ready_{false};
 #ifdef BLOOMML_LOCAL_HTTP
-  admin::EspLocalHttpPanel* owner_proof_panel_{};
-#endif
-#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
   LocalShellyDiagnostic* local_shelly_{};
 #endif
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE

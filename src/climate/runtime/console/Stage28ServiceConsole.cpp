@@ -1,15 +1,11 @@
 #include "climate/runtime/console/Stage28ServiceConsole.h"
 
 #include "climate/runtime/console/Stage28ServiceConsoleRouter.h"
-#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
-#include "climate/runtime/network/LocalShellyDiagnostic.h"
-#include "climate/runtime/network/LocalShellyObservationRequest.h"
-#endif
-#if defined(BLOOMML_LOCAL_HTTP) && defined(BLOOMML_WIFI_PROVISIONING)
-#include "climate/runtime/network/LocalWifiConfigRequest.h"
-#endif
 #ifdef BLOOMML_LOCAL_HTTP
 #include "climate/runtime/admin/EspLocalHttpPanel.h"
+#include "climate/runtime/network/LocalShellyDiagnostic.h"
+#include "climate/runtime/network/LocalShellyObservationRequest.h"
+#include "climate/runtime/network/LocalWifiConfigRequest.h"
 #endif
 
 #include <array>
@@ -177,59 +173,7 @@ void Stage28ServiceConsole::poll(std::uint64_t now_ms) noexcept {
 }
 
 void Stage28ServiceConsole::processLine(std::uint64_t now_ms) noexcept {
-  const std::string_view rf_confirmation(line_.data(), length_);
-  constexpr std::string_view rf_prefix = "rf confirm-off ";
-  if (rf_confirmation.substr(0, rf_prefix.size()) == rf_prefix) {
-    const auto args = rf_confirmation.substr(rf_prefix.size());
-    const bool accepted = args.size() == 1U && args[0] >= '1' && args[0] <= '3' &&
-                          rf_off_confirmation_ &&
-                          rf_off_confirmation_(rf_confirmation_context_,
-                                               static_cast<std::uint32_t>(args[0] - '0'), now_ms);
-    writeText(accepted ? "rf physical off attestation accepted; no transmission\r\n"
-                       : "rf physical off attestation rejected\r\n");
-    return;
-  }
 #ifdef BLOOMML_LOCAL_HTTP
-  const std::string_view owner_line(line_.data(), length_);
-  if (owner_line == "owner proof revoke") {
-    if (owner_proof_panel_)
-      owner_proof_panel_->revokeOwnerProof();
-    writeText("owner_proof revoked\r\n");
-    return;
-  }
-  if (owner_line == "owner proof issue") {
-    admin::LocalSessionToken secret{};
-    admin::SessionAdmission admission{};
-    std::uint64_t now{};
-    // Only the existing local physical service console can issue a key.
-    // Physical enrollment is independent of normal output mode.
-    const bool issued = owner_proof_panel_ && real_outputs_active_ &&
-                        owner_proof_panel_->issueOwnerProof(secret, admission, now);
-    if (issued) {
-      writeFormatted("owner_proof service=%llu epoch=%llu now_ms=%llu expires_ms=%llu key=",
-                     static_cast<unsigned long long>(admission.service),
-                     static_cast<unsigned long long>(admission.epoch),
-                     static_cast<unsigned long long>(now),
-                     static_cast<unsigned long long>(admission.expires_ms));
-      constexpr char hex[] = "0123456789abcdef";
-      char text[65]{};
-      for (std::size_t i = 0U; i < secret.size(); ++i) {
-        text[2U * i] = hex[secret[i] >> 4U];
-        text[2U * i + 1U] = hex[secret[i] & 15U];
-      }
-      writeText(text);
-      volatile char* clear = text;
-      for (std::size_t i = 0U; i < sizeof(text); ++i)
-        clear[i] = 0;
-      owner_proof_panel_->clearOwnerProof(secret);
-      writeText("\r\n");
-    } else {
-      writeText("owner_proof unavailable\r\n");
-    }
-    return;
-  }
-#endif
-#ifdef BLOOMML_LOCAL_SHELLY_DIAGNOSTIC
   const std::string_view observation(line_.data(), length_);
   if (observation.substr(0U, 14U) == "shelly enroll ") {
     ShellyReadOnlyTargets targets{};

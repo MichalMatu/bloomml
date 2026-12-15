@@ -83,8 +83,6 @@ def guarded_environment(args):
     for key in (
         "BLOOMML_LAB_SHELLY_READONLY",
         "BLOOMML_LAB_NATIVE_HTTP_COMPILE",
-        "BLOOMML_LAB_NATIVE_HTTPS_COMPILE",
-        "BLOOMML_LAB_NATIVE_COMMISSIONING",
     ):
         require(os.environ.get(key, "0") == "0", f"incompatible profile: {key}")
     require(args.target_mac == REGISTERED_MAC, "registered target MAC mismatch")

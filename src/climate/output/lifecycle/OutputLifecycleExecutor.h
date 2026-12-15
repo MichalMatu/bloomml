@@ -81,6 +81,9 @@ public:
   OutputLifecycleExecutionStatus status() const noexcept {
     return status_;
   }
+  void setEndpointEligibility(const OutputEndpointEligibility& eligibility) noexcept {
+    eligibility_ = eligibility;
+  }
 
   bool start(const OutputLifecycleTransitionReport& transition, std::uint64_t monotonic_ms,
              const ScheduleIntent& schedule) noexcept;
@@ -146,6 +149,7 @@ private:
   void failClosed(OutputLifecycleExecutionStatus status) noexcept;
 
   OutputPolicyConfig policy_{};
+  OutputEndpointEligibility eligibility_{};
   OutputSupervisorLifecycle& lifecycle_;
   OutputTransport& transport_;
   OutputStateStore& state_store_;

@@ -1,5 +1,4 @@
 import { Pencil } from "lucide-react"
-import { navigateNativeAdmin } from "@/lib/routing"
 import { AppStack, AppStyled } from "@/components/app-chrome"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
@@ -154,18 +153,6 @@ export function NativeClimateTargets({
     control.targets.night.co2_enabled
   return (
     <AppStack>
-      <AppStyled layout="flexItemsCenterJustifyBetweenGap3">
-        <AppStyled as="p" layout="textXsTextMutedForeground">
-          Targets · browser draft
-        </AppStyled>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => navigateNativeAdmin("output")}
-        >
-          Review &amp; apply
-        </Button>
-      </AppStyled>
       <AppStyled layout="gridGap3MdGridCols2">
         <ClimateTargetCard
           {...editor}

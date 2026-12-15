@@ -12,7 +12,6 @@ GROUPS = ("LAB_HOST_TARGETS", "LAB_STAGE13_TARGETS", "LAB_NATIVE_TARGETS")
 PY_SUITES = (
     "tests/test_test_lab_replay.py",
     "tests/test_native_admin_assets.py",
-    "tests/test_native_bootstrap.py",
     "tests/test_native_status_schema.py",
 )
 
@@ -84,10 +83,10 @@ def index(root):
             "CTest",
         ),
         (
-            "native API/network/crypto",
+            "native API/network",
             "Product/Test Lab",
             "make test-lab-native-admin",
-            "host+cJSON+mbedTLS",
+            "host+cJSON",
             "CTest/pytest",
         ),
         ("frontend", "Product", "pnpm --dir web gate", "web", "Vitest"),

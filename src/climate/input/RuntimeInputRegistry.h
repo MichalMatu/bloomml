@@ -14,6 +14,9 @@ public:
   RuntimeInputRegistry(const ::growbox::ipo::Graph& graph, native::BleClimateScanner& ble,
                        native::Scd41InsideSource& scd41) noexcept
       : frame_(graph), ble_(ble), scd41_(scd41) {}
+  RuntimeInputRegistry(const ::growbox::ipo::Inventory& inventory, native::BleClimateScanner& ble,
+                       native::Scd41InsideSource& scd41) noexcept
+      : frame_(inventory), ble_(ble), scd41_(scd41) {}
 
   // Called on the serialized activation owner; inventory has firmware-long
   // stable lifetime. Never reuse samples from the previous configuration.

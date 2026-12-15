@@ -9,6 +9,7 @@ import type { Plugin } from "vite"
 
 const readPaths = new Set([
   "/api/v1/status",
+  "/api/v1/configuration",
   "/api/v1/release",
   "/api/v1/shelly",
   "/api/v1/network",
@@ -46,11 +47,7 @@ function jsonResponse(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body))
 }
 
-export function readonlyControllerMiddleware(
-  origin: string,
-  upstream = fetch,
-  ownerControl = false
-) {
+export function readonlyControllerMiddleware(origin: string, upstream = fetch) {
   return async (
     req: IncomingMessage,
     res: ServerResponse,
@@ -67,91 +64,7 @@ export function readonlyControllerMiddleware(
       (req.headers.origin && req.headers.origin !== "http://" + host)
     )
       return jsonResponse(res, 403, { error: "Local preview only" })
-    if (path === "/api/v1/owner/client" && req.method === "GET") {
-      return jsonResponse(res, ownerControl ? 200 : 403, {
-        enabled: ownerControl,
-      })
-    }
-    if (
-      ownerControl &&
-      (path === "/api/v1/owner/profile" || path === "/api/v1/owner/output")
-    ) {
-      // Only a same-origin local trusted client may forward an already signed
-      // binary request. No secret, password or bearer token on this bridge.
-      const rawLength = req.headers["content-length"]
-      const length =
-        typeof rawLength === "string" && /^\d+$/.test(rawLength)
-          ? Number(rawLength)
-          : 0
-      if (
-        req.method !== "POST" ||
-        req.headers.origin !== "http://" + host ||
-        req.headers["content-type"] !== "application/octet-stream" ||
-        req.headers["transfer-encoding"] ||
-        !Number.isSafeInteger(length) ||
-        length < 32 ||
-        length > 32900
-      )
-        return jsonResponse(res, 403, { error: "Invalid signed owner request" })
-      try {
-        const chunks: Buffer[] = []
-        let size = 0
-        for await (const chunk of req) {
-          const bytes = Buffer.from(chunk)
-          size += bytes.length
-          if (size > length) throw new Error("Oversize owner request")
-          chunks.push(bytes)
-        }
-        if (size !== length) throw new Error("Truncated owner request")
-        const response = await upstream(origin + path, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/octet-stream",
-            Accept: "application/json",
-          },
-          body: Buffer.concat(chunks),
-          credentials: "omit",
-          redirect: "error",
-          signal: AbortSignal.timeout(4500),
-        })
-        if (!response.ok)
-          return jsonResponse(res, response.status, {
-            error: "Owner request rejected",
-          })
-        if (
-          !response.headers.get("content-type")?.includes("application/json") ||
-          !response.body
-        )
-          throw new Error("Invalid owner response")
-        const reader = response.body.getReader()
-        const result: Uint8Array[] = []
-        let received = 0
-        try {
-          for (;;) {
-            const { value, done } = await reader.read()
-            if (done) break
-            received += value.byteLength
-            if (received > 4096) {
-              await reader.cancel()
-              throw new Error("Oversize owner response")
-            }
-            result.push(value)
-          }
-        } finally {
-          reader.releaseLock()
-        }
-        return jsonResponse(
-          res,
-          response.status,
-          JSON.parse(Buffer.concat(result).toString("utf8"))
-        )
-      } catch {
-        // An unavailable response is not evidence that a command did not run.
-        return jsonResponse(res, 502, {
-          error: "Result unknown; read status before any retry",
-        })
-      }
-    }
+
     if (
       req.method !== "GET" ||
       !readPaths.has(path) ||
@@ -172,13 +85,20 @@ export function readonlyControllerMiddleware(
       return jsonResponse(res, 403, { error: "Invalid meter lookup" })
     }
     const history = path === "/api/v1/history/recent"
+    const configuration = path === "/api/v1/configuration"
     const cursor = req.headers["x-bloomml-history-cursor"]
-    if (cursor !== undefined &&
-        (!history || typeof cursor !== "string" || !validHistoryCursor(cursor))) {
+    if (
+      cursor !== undefined &&
+      (!history || typeof cursor !== "string" || !validHistoryCursor(cursor))
+    ) {
       return jsonResponse(res, 403, { error: "Invalid history cursor" })
     }
     try {
-      const contentType = history ? "application/x-ndjson" : "application/json"
+      const contentType = configuration
+        ? "application/octet-stream"
+        : history
+          ? "application/x-ndjson"
+          : "application/json"
       const response = await upstream(origin + path, {
         method: "GET",
         headers: {
@@ -195,32 +115,48 @@ export function readonlyControllerMiddleware(
       if (
         !response.ok ||
         !response.headers.get("content-type")?.includes(contentType) ||
-        !response.body
+        (!response.body && !configuration)
       )
         throw new Error("Invalid upstream response")
-      const reader = response.body.getReader()
+      const reader = response.body?.getReader()
       const chunks: Uint8Array[] = []
       let size = 0
       try {
-        for (;;) {
+        while (reader) {
           const { value, done } = await reader.read()
           if (done) break
           size += value.byteLength
-          if (size > (history ? 16384 : 65536)) {
+          if (size > (configuration ? 1536 : history ? 16384 : 65536)) {
             await reader.cancel()
             throw new Error("Upstream response too large")
           }
           chunks.push(value)
         }
       } finally {
-        reader.releaseLock()
+        reader?.releaseLock()
+      }
+      if (configuration) {
+        const generation = response.headers.get(
+          "X-BloomML-Configuration-Generation"
+        )
+        res.statusCode = 200
+        if (generation !== null)
+          res.setHeader("X-BloomML-Configuration-Generation", generation)
+        res.setHeader("Content-Type", contentType)
+        res.setHeader("Cache-Control", "no-store")
+        res.end(Buffer.concat(chunks))
+        return
       }
       if (history) {
         const page = response.headers.get("X-BloomML-History-Page")
         const older = response.headers.get("X-BloomML-History-Older")
-        if ((cursor && (page !== cursor || !older)) ||
-            (older !== null && older !== "end" && older !== "unavailable" &&
-             !validHistoryCursor(older)))
+        if (
+          (cursor && (page !== cursor || !older)) ||
+          (older !== null &&
+            older !== "end" &&
+            older !== "unavailable" &&
+            !validHistoryCursor(older))
+        )
           throw new Error("Invalid upstream history cursor")
         res.statusCode = 200
         if (cursor) res.setHeader("X-BloomML-History-Page", cursor)
@@ -249,18 +185,13 @@ export function readonlyControllerMiddleware(
   }
 }
 
-export function readonlyControllerPlugin(
-  value: string,
-  ownerControl = false
-): Plugin {
+export function readonlyControllerPlugin(value: string): Plugin {
   const origin = controllerOrigin(value)
   return {
     name: "bloomml-native-admin-readonly-controller",
     apply: "serve",
     configureServer(server) {
-      server.middlewares.use(
-        readonlyControllerMiddleware(origin, fetch, ownerControl)
-      )
+      server.middlewares.use(readonlyControllerMiddleware(origin))
     },
   }
 }

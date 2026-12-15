@@ -11,14 +11,7 @@ namespace growbox::app::climate_io::runtime {
 namespace {
 
 constexpr output::OutputStartupMode outputStartupMode() noexcept {
-#if defined(BLOOMML_LAB_NATIVE_COMMISSIONING)
-  static_assert(!runtime_config::kRealOutputsEnabled);
-  static_assert(!runtime_config::kRf433LoopbackEnabled);
-  static_assert(!runtime_config::kRf433RemoteCaptureEnabled);
-  static_assert(!runtime_config::kThermalTestSequenceEnabled);
-  static_assert(runtime_config::kServiceConsoleEnabled);
-  return output::OutputStartupMode::MaintenanceOnly;
-#elif defined(BLOOMML_LAB_RF_SERVICE)
+#if defined(BLOOMML_LAB_RF_SERVICE)
   static_assert(!runtime_config::kRealOutputsEnabled);
   static_assert(runtime_config::kRf433LoopbackEnabled);
   static_assert(!runtime_config::kRf433RemoteCaptureEnabled);
@@ -83,7 +76,7 @@ bool RuntimeIoOwner::beginRf(bool production) noexcept {
 }
 
 output::ConfiguredOutputEquipment::Bindings
-makeMintOutputAdapters(output::OutputTransport& transport) noexcept {
+makeBoardRfOutputAdapters(output::OutputTransport& transport) noexcept {
   using ::growbox::ipo::Driver;
   return {{{Driver::Rf433BinarySocket, 1U, rf433::kRemoteSocket1ClimateEndpoint,
             rf433::kRemoteSocket1ClimateEndpoint, &transport},

@@ -196,7 +196,7 @@ void testScheduleOnlyOwnerRejectsUnappliedBindings(const std::string& full) {
   assert(txn.readback().active_is_operator_v2);
 }
 
-void testAuthenticatedOwnerApi(const std::string& full) {
+void testLocalConfigurationApi(const std::string& full) {
   namespace admin = growbox::app::climate_io::runtime::admin;
   reset();
   profile::IpoProfileNvsJournal journal;
@@ -207,79 +207,73 @@ void testAuthenticatedOwnerApi(const std::string& full) {
   auto stored = journal.load();
   profile::ClosedIpoActivationGate closed;
   profile::IpoProfileActivationTransaction transaction(journal, ram, stored, closed);
-  admin::SessionAdmissionMailbox sessions;
-  admin::LoginObservation live{100U, 17U};
+  admin::LocalRequestWindow live{100U, 17U};
   const auto read = [](const void* ctx) noexcept {
-    return *static_cast<const admin::LoginObservation*>(ctx);
+    return *static_cast<const admin::LocalRequestWindow*>(ctx);
   };
-  admin::IpoAdminApi api(transaction, sessions, read, &live);
+  admin::IpoAdminApi api(transaction, read, &live);
   using Operation = admin::IpoAdminOperation;
   using Status = admin::IpoAdminStatus;
-  admin::IpoAdminRequest req{Operation::Preview, full, 0U, 0U, 17U, 3U, 500U};
+  admin::IpoAdminRequest req{Operation::Preview, full, 1U, 0U, 17U, 500U};
+  live.service = 0U;
   assert(api.handle(req).status == Status::Denied);
-  sessions.publish({3U, 17U, 400U});
+  live.service = 17U;
   auto preview = api.handle(req);
   assert(preview.status == Status::Handled && preview.preview.valid_candidate);
   assert(preview.readback.active_is_builtin_mint && !preview.readback.active_is_operator_v2);
   assert(preview.readback.stored_generation == 1U);
   const auto token = preview.preview;
-  auto activate = admin::IpoAdminRequest{
-      Operation::Activate, {}, token.base_generation, token.candidate_crc32, 17U, 3U, 500U};
+  auto activate = admin::IpoAdminRequest{Operation::ActivateAndSave, {},  token.base_generation,
+                                         token.candidate_crc32,      17U, 500U};
   auto denied = api.handle(activate);
   assert(denied.status == Status::Handled &&
          denied.result == profile::IpoActivationResult::QualificationMissing);
   assert(api.handle(activate).status == Status::PreviewRequired);
   assert(api.handle(req).preview.valid_candidate);
-  sessions.publish({4U, 17U, 400U});
+  live.service = 18U;
   assert(api.handle(activate).status == Status::Denied);
-  activate.epoch = 4U;
+  activate.service = 18U;
   assert(api.handle(activate).status == Status::PreviewRequired);
-  req.epoch = 4U;
+  req.service = 18U;
   assert(api.handle(req).preview.valid_candidate);
-  live.now_ms = 400U;
+  live.now_ms = 500U;
   assert(api.handle(activate).status == Status::Denied);
   live.now_ms = 401U;
-  sessions.publish({5U, 17U, 600U});
-  req.epoch = activate.epoch = 5U;
+  live.service = req.service = activate.service = 19U;
   req.deadline_ms = activate.deadline_ms = 500U;
   assert(api.handle(activate).status == Status::PreviewRequired);
   std::string too_large(profile::kMaximumIpoProfileJsonBytes + 1U, 'x');
   req.body = too_large;
   assert(api.handle(req).status == Status::InvalidRequest);
   req.body = full;
-  assert(api.handle(req).preview.valid_candidate);
-  auto cancel = admin::IpoAdminRequest{Operation::DiscardPreview, {}, 0U, 0U, 17U, 5U, 500U};
-  assert(api.handle(cancel).status == Status::Handled);
   assert(api.handle(activate).status == Status::PreviewRequired);
-  auto status = cancel;
-  status.operation = Operation::Status;
+  auto status = admin::IpoAdminRequest{Operation::Status, {}, 0U, 0U, 19U, 500U};
   assert(api.handle(status).readback.stored_generation == 1U);
   assert(persistent == original && commit_counter == commits && ram.generation() == 0U);
   assert(!transaction.readback().active_is_operator_v2);
 
-  // Authorization disappears while the existing transaction is in progress.
+  // The listener disappears while the existing transaction is in progress.
   // This uses real cJSON/journal with the existing fake NVS, never a device.
   struct RevokingGate final : profile::IpoActivationSafetyGate {
-    admin::SessionAdmissionMailbox& sessions;
+    admin::LocalRequestWindow& live;
     unsigned checks{};
-    explicit RevokingGate(admin::SessionAdmissionMailbox& s) : sessions(s) {}
+    explicit RevokingGate(admin::LocalRequestWindow& window) : live(window) {}
     bool begin(const profile::DurableIpoProfile&) noexcept override {
       checks = 0;
       return true;
     }
     bool stillSafe() noexcept override {
       if (++checks == 3U)
-        sessions.publish({});
+        live.service = 0U;
       return true;
     }
     void emergencyLock() noexcept override {
       assert(false);
     }
     void end() noexcept override {}
-  } gate(sessions);
+  } gate(live);
   profile::IpoProfileActivationTransaction qualified(journal, ram, stored, gate);
-  admin::IpoAdminApi qualified_api(qualified, sessions, read, &live);
-  sessions.publish({5U, 17U, 600U});
+  admin::IpoAdminApi qualified_api(qualified, read, &live);
   preview = qualified_api.handle(req);
   assert(preview.preview.valid_candidate);
   activate.base_generation = preview.preview.base_generation;
@@ -288,8 +282,8 @@ void testAuthenticatedOwnerApi(const std::string& full) {
   // A denied response must not erase the actual rollback outcome.
   assert(qualified.lastResult() == profile::IpoActivationResult::RolledBack);
   assert(qualified.lastFailure() == profile::IpoActivationResult::SafetyChanged);
-  sessions.publish({6U, 17U, 600U});
-  status.epoch = 6U;
+  live.service = 20U;
+  status.service = 20U;
   const auto after_revocation = qualified_api.handle(status);
   assert(after_revocation.status == Status::Handled);
   assert(after_revocation.result == profile::IpoActivationResult::RolledBack);
@@ -308,19 +302,19 @@ void testAuthenticatedOwnerApi(const std::string& full) {
   auto draft_store = journal.load();
   runtime::RuntimeScheduleProfileOwner draft_ram;
   profile::IpoProfileActivationTransaction draft_txn(journal, draft_ram, draft_store, closed);
-  admin::IpoAdminApi draft_api(draft_txn, sessions, read, &live);
-  req.epoch = 6U;
+  admin::IpoAdminApi draft_api(draft_txn, read, &live);
+  req.service = 20U;
   const auto draft_preview = draft_api.handle(req);
   assert(draft_preview.preview.valid_candidate && draft_preview.preview.base_generation == 1U);
   assert(draft_preview.readback.stored_is_neutral_draft);
   assert(!draft_preview.readback.active_is_operator_v2);
-  activate.epoch = 6U;
+  activate.service = 20U;
   activate.base_generation = draft_preview.preview.base_generation;
   activate.candidate_crc32 = draft_preview.preview.candidate_crc32;
   assert(draft_api.handle(activate).result == profile::IpoActivationResult::QualificationMissing);
   assert(journal.load().profile.kind == profile::IpoStoredProfileKind::NeutralDraft);
   assert(draft_ram.generation() == 0U);
-  std::cout << "C4_IPO_AUTHENTICATED_OWNER_CLOSED_AND_REVOKED_PASS\n";
+  std::cout << "IPO_LOCAL_CONFIGURATION_LISTENER_LIFECYCLE_PASS\n";
 }
 
 void testProductIntegration(const char* fixture_path) {
@@ -330,7 +324,7 @@ void testProductIntegration(const char* fixture_path) {
   const std::string full((std::istreambuf_iterator<char>(input)), {});
   testDistinctPreviewFingerprints(full);
   testScheduleOnlyOwnerRejectsUnappliedBindings(full);
-  testAuthenticatedOwnerApi(full);
+  testLocalConfigurationApi(full);
   reset();
   profile::IpoProfileNvsJournal journal;
   seededGeneration1(journal);

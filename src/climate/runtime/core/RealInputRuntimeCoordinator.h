@@ -49,7 +49,6 @@ struct RuntimeOwnerCommandIngress;
 struct RuntimeTimingMetrics;
 namespace admin {
 class CycleSnapshotMailbox;
-class EspNativeAdmin;
 class EspLocalHttpPanel;
 enum class SocketTransport : std::uint8_t;
 } // namespace admin
@@ -94,8 +93,6 @@ struct RealInputRuntimeSupportServices final {
   const storage::Stage27TelemetryLogger* storage_logger{nullptr};
   const profile::IpoProfileActivationTransaction* profile_readback{nullptr};
   const RuntimeWifiProvisioningTask* wifi{nullptr};
-  admin::EspNativeAdmin* native_admin{nullptr};
-  bool (*socket_ready)(output::OutputEndpointId, admin::SocketTransport) noexcept = nullptr;
   admin::EspLocalHttpPanel* local_rf_panel{nullptr};
   // Main runtime owner only; nullptr outside the local HTTP profile.
   const std::uint64_t* last_ntp_sync_unix_s{nullptr};

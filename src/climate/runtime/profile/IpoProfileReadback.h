@@ -14,6 +14,7 @@ struct ProfileOwnerEndpoint {
   output::OwnerOutputMode mode{};
   output::OutputEndpointRole role{};
   bool admitted{};
+  bool operator_off_observed{};
 };
 struct ProfileOwnerContext {
   std::uint64_t boot_id{}, configuration_generation{};

@@ -19,9 +19,6 @@
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
 #include "climate/runtime/admin/EspLocalHttpPanel.h"
 #endif
-#ifdef BLOOMML_LAB_NATIVE_HTTPS_COMPILE
-#include "climate/runtime/admin/EspNativeAdmin.h"
-#endif
 #include "climate/runtime/RuntimeBuildConfig.h"
 #include "climate/runtime/console/Stage28ServiceConsole.h"
 #include "climate/runtime/core/RuntimeOutputAdmission.h"
@@ -125,6 +122,9 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
                                             !hard_safety);
     real_transport_active_this_cycle = services_.outputs.execution_status.transport_available;
   }
+  const auto eligibility = services_.outputs.admission ? services_.outputs.admission->eligible
+                                                       : output::OutputEndpointEligibility{};
+  services_.outputs.lifecycle_executor.setEndpointEligibility(eligibility);
   // The explicitly isolated service boot does not run the automatic boot plan.
   // An invalid safety envelope still quarantines the maintenance path.
   bool hard_safety_active = false;
@@ -193,12 +193,6 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   if (!services_.outputs.runtime_lifecycle.transitionActive()) {
     const auto automation_report = services_.outputs.automation_control.tick(
         now_ms, schedule_intent, safety_snapshot.envelope);
-#ifdef BLOOMML_LAB_NATIVE_HTTPS_COMPILE
-    if (services_.support.native_admin != nullptr) {
-      services_.support.native_admin->beforeMaintenanceTick(now_ms, services_.support.socket_ready,
-                                                            rtc_sampled);
-    }
-#endif
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
     if (services_.support.local_rf_panel)
       services_.support.local_rf_panel->beforeMaintenanceTick(
@@ -210,11 +204,6 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
     if (services_.support.local_rf_panel)
       services_.support.local_rf_panel->afterMaintenanceTick(
           services_.support.rf_diagnostics.ready());
-#endif
-#ifdef BLOOMML_LAB_NATIVE_HTTPS_COMPILE
-    if (services_.support.native_admin != nullptr) {
-      services_.support.native_admin->afterMaintenanceTick(services_.support.socket_ready);
-    }
 #endif
     if (automation_report.status == output::OutputAutomationControlStatus::Invalid ||
         maintenance_report.status == output::OutputMaintenanceStatus::Invalid) {
@@ -233,11 +222,10 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       services_.outputs.runtime_lifecycle.bootCompleted() &&
       services_.outputs.lifecycle.mode() != output::SupervisorMode::FaultLocked;
 
-  // Apply authenticated mailbox commands on the existing serialized owner.
+  // Apply local panel commands on the existing serialized owner.
   // Read service and physical binding independently; no HTTP task writes.
   const auto& o = services_.outputs;
-  if (o.command_ingress && o.command_ingress->mailbox && o.command_ingress->sessions &&
-      o.command_ingress->live_service) {
+  if (o.command_ingress && o.command_ingress->mailbox && o.command_ingress->live_service) {
     const auto& ingress = *o.command_ingress;
     output::OwnerOutputContext live{};
     if (o.admission) {
@@ -256,15 +244,15 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       if (!route || !o.state_store.find(endpoint) || !o.admission->permits(endpoint, now_ms))
         return false;
       if (route->driver == ::growbox::ipo::Driver::ShellySwitchMeter)
-        // Admit the authenticated intent for the bound endpoint. The existing
+        // Admit the typed intent for the bound endpoint. The existing
         // supervisor dispatcher owns fresh evidence and exclusive RPC admission.
         return o.normal_async && o.normal_async->handles(endpoint) &&
                o.normal_async->admitsSupervisor(endpoint);
       return route->driver == ::growbox::ipo::Driver::Rf433BinarySocket &&
              (!o.normal_async || !o.normal_async->handles(endpoint));
     };
-    (void)ingress.mailbox->serviceQualified(o.manual_control, *ingress.sessions,
-                                            ingress.live_service(ingress.context), live, qualified);
+    (void)ingress.mailbox->serviceQualified(o.manual_control, ingress.live_service(ingress.context),
+                                            live, qualified);
   }
 
   output::ManualIntent manual_intent{};
@@ -275,6 +263,7 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   supervisor_context.schedule = schedule_intent;
   supervisor_context.manual = manual_intent;
   supervisor_context.safety = safety_snapshot.envelope;
+  supervisor_context.eligibility = eligibility;
   if (o.equipment && o.equipment->valid() && o.bindings_valid)
     supervisor_context.async = makeRuntimeAsyncContext(
         o.equipment->policy(), o.lifecycle, o.manual_control, o.normal_async, o.admission,

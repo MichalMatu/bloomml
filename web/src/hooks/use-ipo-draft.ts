@@ -1,66 +1,83 @@
-import { useState, useRef } from "react"
-import type { SetStateAction } from "react"
+import { useEffect, useState } from "react"
 import { createDefaultIpoProfile } from "@/domain/ipo-profile"
-import type { IpoProfileV2 } from "@/domain/ipo-profile"
 import { emptyNativeInputDraft } from "@/domain/native-ble-sensors"
-import { readStoredDraft, writeStoredDraft } from "@/domain/ipo-draft-storage"
-import type { DraftStorageState } from "@/domain/ipo-draft-storage"
+import { decodeSavedConfiguration } from "@/domain/native-saved-configuration"
 
-function browserStorage(): Storage | null {
-  try {
-    return window.localStorage
-  } catch {
-    return null
-  }
+function defaults() {
+  return emptyNativeInputDraft(createDefaultIpoProfile())
 }
-function defaults(native: boolean) {
-  const profile = createDefaultIpoProfile()
-  return native ? emptyNativeInputDraft(profile) : profile
-}
-const labels = {
-  empty: "Not saved yet",
-  saved: "Saved in this browser",
-  invalid: "Stored draft unreadable · reset to replace",
-  unavailable: "Browser storage unavailable",
-  invalid_draft: "Unsaved changes · fix draft errors",
-  invalid_storage: "Stored draft unreadable · reset to replace",
-  conflict: "Draft changed in another tab · reload before editing",
-} as const
+
 export function useIpoDraft(native: boolean) {
-  const [initial] = useState(() => {
-    const baseline = readStoredDraft(native ? browserStorage() : null)
-    return { baseline, profile: baseline.profile ?? defaults(native) }
-  })
-  const [profile, setView] = useState(initial.profile)
-  const current = useRef(initial.profile)
-  const baseline = useRef<DraftStorageState>(initial.baseline)
-  const [storageLabel, setStorageLabel] = useState<string>(
-    labels[initial.baseline.kind]
-  )
-  // Called from user events only: no I/O in React state updater or render.
-  function commit(
-    update: SetStateAction<IpoProfileV2>,
-    replaceInvalid = false
-  ) {
-    const next = typeof update === "function" ? update(current.current) : update
-    if (next === current.current && !replaceInvalid) return
-    current.current = next
-    setView(next)
+  const [profile, setProfile] = useState(defaults)
+  const [generation, setGeneration] = useState<number | null>(null)
+  const [problem, setProblem] = useState(false)
+  const [olderRecord, setOlderRecord] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
     if (!native) return
-    const result = writeStoredDraft(
-      browserStorage(),
-      baseline.current,
-      next,
-      replaceInvalid
-    )
-    if (result.kind === "saved")
-      baseline.current = { kind: "saved", raw: result.raw, profile: next }
-    setStorageLabel(labels[result.kind])
-  }
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        const response = await fetch("/api/v1/configuration", {
+          cache: "no-store",
+          credentials: "omit",
+          redirect: "error",
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(6000),
+          ]),
+        })
+        if (
+          !response.ok ||
+          response.headers.get("content-type") !== "application/octet-stream"
+        )
+          throw new Error("Configuration unavailable")
+        const body = await response.arrayBuffer()
+        const saved = decodeSavedConfiguration(body)
+        const generationHeader = response.headers.get(
+          "X-BloomML-Configuration-Generation"
+        )
+        const storedGeneration =
+          generationHeader === null
+            ? saved.generation
+            : Number(generationHeader)
+        if (
+          !Number.isInteger(storedGeneration) ||
+          storedGeneration < 0 ||
+          storedGeneration > 0xffffffff ||
+          (body.byteLength > 0 && storedGeneration !== saved.generation)
+        )
+          throw new Error("Unconfirmed configuration generation")
+        if (!controller.signal.aborted) {
+          setProfile(saved.profile)
+          setGeneration(storedGeneration)
+          setOlderRecord(!body.byteLength && storedGeneration !== 0)
+        }
+      } catch {
+        if (!controller.signal.aborted) setProblem(true)
+      }
+    })()
+    return () => controller.abort()
+  }, [native, attempt])
+
   return {
     profile,
-    setProfile: commit,
-    reset: () => commit(defaults(native), true),
-    storageLabel: native ? storageLabel : undefined,
+    setProfile,
+    reset: () => setProfile(defaults()),
+    configurationGeneration: generation,
+    configurationProblem: problem,
+    configurationSaved: (value: number) => {
+      setGeneration(value)
+      setOlderRecord(false)
+    },
+    reloadConfiguration: () => {
+      setGeneration(null)
+      setProblem(false)
+      setAttempt((previous) => previous + 1)
+    },
+    storageLabel: olderRecord
+      ? "Older configuration format · save to replace"
+      : undefined,
   }
 }

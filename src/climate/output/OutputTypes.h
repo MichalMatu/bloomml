@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -12,6 +13,21 @@ using NormalizedOutputLevel = float;
 inline constexpr OutputEndpointId kInvalidOutputEndpoint =
     std::numeric_limits<OutputEndpointId>::max();
 inline constexpr std::size_t kOutputEndpointCapacity = 7U;
+
+struct OutputEndpointEligibility {
+  std::array<OutputEndpointId, kOutputEndpointCapacity> endpoints{};
+  std::size_t count{};
+  bool restricted{};
+
+  bool allows(OutputEndpointId endpoint) const noexcept {
+    if (!restricted)
+      return true;
+    for (std::size_t i = 0; i < count; ++i)
+      if (endpoints[i] == endpoint)
+        return true;
+    return false;
+  }
+};
 
 enum class BinaryOutputState : std::uint8_t { Off = 0U, On = 1U };
 

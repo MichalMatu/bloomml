@@ -61,7 +61,12 @@ def lab(tmp_path):
         (
             "rf-lab-install",
             {"GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED": "1"},
-            "requires an isolated locked build directory",
+            "without legacy output or commissioning modes",
+        ),
+        (
+            "rf-lab-install",
+            {"GROWBOX_EINK_DISPLAY_ENABLED": "0"},
+            "RF maintenance display approval requires e-ink",
         ),
         ("rf-lab-install", {}, "requires explicit isolated approval"),
         ("rf-lab-install", {"BLOOMML_LOCAL_HTTP": "0"}, "requires explicit isolated approval"),

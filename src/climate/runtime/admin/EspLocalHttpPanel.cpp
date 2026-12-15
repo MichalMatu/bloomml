@@ -9,10 +9,10 @@
 #include <cstring>
 #include <esp_heap_caps.h>
 #include <esp_log.h>
-#include <esp_random.h>
 #include <esp_timer.h>
 #include <freertos/task.h>
 #include <lwip/sockets.h>
+#include <new>
 
 namespace growbox::app::climate_io::runtime::admin {
 namespace {
@@ -43,21 +43,26 @@ bool EspLocalHttpPanel::begin() noexcept {
   }
   if (profile_api_) {
     profile_wire_ = static_cast<char*>(
-        heap_caps_malloc(kOwnerProfileMaxWire, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-    auto* body = static_cast<char*>(heap_caps_malloc(profile::kMaximumIpoProfileJsonBytes,
-                                                     MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-    if (!profile_wire_ || !body ||
-        !owner_proof_.bindProfileBuffer(body, profile::kMaximumIpoProfileJsonBytes)) {
+        heap_caps_malloc(kProfileRequestBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    auto* const readback_storage =
+        heap_caps_malloc(sizeof(profile::EncodedIpoProfile), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (profile_wire_ && readback_storage) {
+      configuration_readback_ = new (readback_storage) profile::EncodedIpoProfile;
+    } else {
       heap_caps_free(profile_wire_);
-      heap_caps_free(body);
+      heap_caps_free(readback_storage);
       profile_wire_ = nullptr;
       profile_api_.reset();
-      ESP_LOGE(kTag, "Profile Apply PSRAM unavailable");
+      ESP_LOGE(kTag, "Configuration request PSRAM unavailable");
     }
   }
   if (xTaskCreate(entry, "local_http", taskStackBytes(), this, tskIDLE_PRIORITY + 1U, &task_) !=
       pdPASS) {
+    heap_caps_free(profile_wire_);
+    heap_caps_free(configuration_readback_);
     heap_caps_free(response_);
+    profile_wire_ = nullptr;
+    configuration_readback_ = nullptr;
     response_ = nullptr;
     return false;
   }
@@ -110,11 +115,11 @@ ServerStartResult EspLocalHttpPanel::start() noexcept {
   route.uri = "/api/v1/network/scan";
   if (httpd_register_uri_handler(handle_, &route) != ESP_OK)
     return stop() ? ServerStartResult::Absent : ServerStartResult::Uncertain;
-  route.uri = "/api/v1/owner/output";
+  route.uri = "/api/v1/output/control";
   if (httpd_register_uri_handler(handle_, &route) != ESP_OK)
     return stop() ? ServerStartResult::Absent : ServerStartResult::Uncertain;
   if (profile_api_) {
-    route.uri = "/api/v1/owner/profile";
+    route.uri = "/api/v1/configuration";
     if (httpd_register_uri_handler(handle_, &route) != ESP_OK)
       return stop() ? ServerStartResult::Absent : ServerStartResult::Uncertain;
   }
@@ -131,7 +136,6 @@ ServerStartResult EspLocalHttpPanel::start() noexcept {
 }
 
 bool EspLocalHttpPanel::stop() noexcept {
-  owner_proof_.revoke();
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
   revokeRfCommand();
 #endif
@@ -140,20 +144,20 @@ bool EspLocalHttpPanel::stop() noexcept {
   if (httpd_stop(handle_) != ESP_OK)
     return false;
   handle_ = nullptr;
+  (void)output_mailbox_.cancelQueued();
+  (void)output_mailbox_.discardDone();
+  profile_mailbox_.abandon();
   return true;
 }
 
-bool EspLocalHttpPanel::ownerEntropy(LocalSessionToken& token) noexcept {
-  // Wi-Fi is active when a listener is admitted; ESP hardware RNG supplies
-  // entropy. No deterministic fallback and no secret in logging.
-  esp_fill_random(token.data(), token.size());
-  return true;
-}
-
-LoginObservation EspLocalHttpPanel::ownerObservation(const void* panel) noexcept {
+LocalRequestWindow EspLocalHttpPanel::requestWindow(const void* panel) noexcept {
   const auto& self = *static_cast<const EspLocalHttpPanel*>(panel);
   return {nowMs(),
           self.owner_.healthGate().admission([&] { return self.wifi_.listenerReadiness(); })};
+}
+
+std::uint64_t EspLocalHttpPanel::outputService(const void* panel) noexcept {
+  return requestWindow(panel).service;
 }
 
 esp_err_t EspLocalHttpPanel::ownerOutputRequest(httpd_req_t& request,
@@ -161,31 +165,36 @@ esp_err_t EspLocalHttpPanel::ownerOutputRequest(httpd_req_t& request,
   const auto fail = [&](const char* status) noexcept {
     if (httpd_resp_set_status(&request, status) != ESP_OK)
       return ESP_FAIL;
-    return httpd_resp_sendstr(&request, "Owner request unavailable");
+    return httpd_resp_sendstr(&request, "Output request unavailable");
   };
   char content_type[48]{};
-  if (request.method != HTTP_POST || request.content_len != kOwnerOutputWireBytes ||
+  if (request.method != HTTP_POST || request.content_len != kOutputRequestBytes ||
       httpd_req_get_hdr_value_str(&request, "Content-Type", content_type, sizeof(content_type)) !=
           ESP_OK ||
       std::string_view(content_type) != "application/octet-stream")
     return fail("400 Bad Request");
   const auto expires = nowMs() + 3000U;
-  std::array<char, kOwnerOutputWireBytes> bytes{};
+  std::array<char, kOutputRequestBytes> bytes{};
   std::size_t offset{};
   while (offset < bytes.size()) {
-    if (nowMs() >= expires || ownerObservation(this).admission != service)
+    if (nowMs() >= expires || outputService(this) != service)
       return fail("503 Service Unavailable");
     const auto count = httpd_req_recv(&request, bytes.data() + offset, bytes.size() - offset);
     if (count <= 0)
       return ESP_FAIL;
     offset += static_cast<std::size_t>(count);
   }
-  if (nowMs() >= expires || ownerObservation(this).admission != service ||
-      !owner_proof_.submit(std::string_view(bytes.data(), bytes.size()), service))
-    return fail("403 Forbidden");
-  while (nowMs() < expires && ownerObservation(this).admission == service) {
+  output::OwnerOutputCommand command{};
+  if (!decodeOutputRequest(std::string_view(bytes.data(), bytes.size()), command))
+    return fail("400 Bad Request");
+  command.deadline_ms = expires;
+  (void)output_mailbox_.discardDone();
+  const auto live = requestWindow(this);
+  if (live.service != service || !output_mailbox_.submit(command, service, live.now_ms))
+    return fail("503 Service Unavailable");
+  while (nowMs() < expires && outputService(this) == service) {
     output::OwnerOutputResult result{};
-    const auto collected = owner_proof_.collect(service, result);
+    const auto collected = output_mailbox_.collect(service, nowMs(), result);
     if (collected == OwnerOutputCollect::Ready) {
       const bool accepted = result.status == output::OwnerOutputStatus::Accepted;
       // This response is an owner decision, never relay confirmation.
@@ -197,7 +206,7 @@ esp_err_t EspLocalHttpPanel::ownerOutputRequest(httpd_req_t& request,
                         static_cast<unsigned>(result.mode.endpoint),
                         static_cast<unsigned long long>(result.mode.revision));
       if (size <= 0 || static_cast<std::size_t>(size) >= kResponseBytes ||
-          ownerObservation(this).admission != service ||
+          outputService(this) != service ||
           httpd_resp_set_status(&request, accepted ? "202 Accepted" : "409 Conflict") != ESP_OK ||
           httpd_resp_set_type(&request, "application/json") != ESP_OK)
         return ESP_FAIL;
@@ -208,7 +217,8 @@ esp_err_t EspLocalHttpPanel::ownerOutputRequest(httpd_req_t& request,
     const auto ticks = pdMS_TO_TICKS(20U);
     vTaskDelay(ticks ? ticks : 1U);
   }
-  owner_proof_.abandon();
+  (void)output_mailbox_.cancelQueued();
+  (void)output_mailbox_.discardDone();
   return fail("503 Service Unavailable");
 }
 
@@ -222,17 +232,22 @@ esp_err_t EspLocalHttpPanel::ownerProfileRequest(httpd_req_t& request,
   char content_type[48]{};
   if (!profile_api_ || !profile_wire_)
     return fail("503 Service Unavailable");
-  if (request.method != HTTP_POST ||
-      request.content_len < kOwnerProfileHeader + LocalSessionToken{}.size() ||
-      request.content_len > kOwnerProfileMaxWire ||
-      httpd_req_get_hdr_value_str(&request, "Content-Type", content_type, sizeof(content_type)) !=
-          ESP_OK ||
-      std::string_view(content_type) != "application/octet-stream")
+  const bool read_saved = request.method == HTTP_GET;
+  if (!read_saved && (request.method != HTTP_POST || request.content_len < kProfileHeaderBytes ||
+                      request.content_len > kProfileRequestBytes ||
+                      httpd_req_get_hdr_value_str(&request, "Content-Type", content_type,
+                                                  sizeof(content_type)) != ESP_OK ||
+                      std::string_view(content_type) != "application/octet-stream"))
     return fail("400 Bad Request");
+  profile_mailbox_.discardDone();
+  if (!profile_mailbox_.idle())
+    return fail("503 Service Unavailable");
+  // The HTTP producer can reuse the body buffer only after the previous
+  // cycle releases it. Timed-out work may still be Running.
   const auto expires = nowMs() + 3000U;
   std::size_t offset{};
   while (offset < request.content_len) {
-    if (nowMs() >= expires || ownerObservation(this).admission != service)
+    if (nowMs() >= expires || outputService(this) != service)
       return fail("503 Service Unavailable");
     const auto count =
         httpd_req_recv(&request, profile_wire_ + offset, request.content_len - offset);
@@ -240,15 +255,33 @@ esp_err_t EspLocalHttpPanel::ownerProfileRequest(httpd_req_t& request,
       return ESP_FAIL;
     offset += static_cast<std::size_t>(count);
   }
-  if (nowMs() >= expires || ownerObservation(this).admission != service ||
-      !owner_proof_.submitProfile(std::string_view(profile_wire_, offset), service))
-    return fail("403 Forbidden");
-  while (nowMs() < expires && ownerObservation(this).admission == service) {
+  IpoAdminRequest command{IpoAdminOperation::ReadSaved};
+  if (!read_saved && !decodeProfileRequest(std::string_view(profile_wire_, offset), command))
+    return fail("400 Bad Request");
+  command.service = service;
+  command.deadline_ms = expires;
+  if (!profile_mailbox_.submit(command, requestWindow(this)))
+    return fail("503 Service Unavailable");
+  while (nowMs() < expires && outputService(this) == service) {
     IpoAdminResponse r{};
-    const auto collected = owner_proof_.collectProfile(service, r);
+    const auto collected = profile_mailbox_.collect(requestWindow(this), r);
     if (collected == OwnerOutputCollect::Ready) {
       if (r.status == IpoAdminStatus::Denied)
         return fail("403 Forbidden");
+      if (command.operation == IpoAdminOperation::ReadSaved) {
+        if (!r.operation_accepted)
+          return fail("409 Conflict");
+        char generation[11]{};
+        std::snprintf(generation, sizeof(generation), "%lu",
+                      static_cast<unsigned long>(r.readback.stored_generation));
+        if (httpd_resp_set_type(&request, "application/octet-stream") != ESP_OK ||
+            httpd_resp_set_hdr(&request, "X-BloomML-Configuration-Generation", generation) !=
+                ESP_OK)
+          return ESP_FAIL;
+        return httpd_resp_send(&request,
+                               reinterpret_cast<const char*>(configuration_readback_->bytes.data()),
+                               configuration_readback_->size);
+      }
       const auto& p = r.preview;
       const auto& a = r.readback;
       int size = std::snprintf(
@@ -293,19 +326,20 @@ esp_err_t EspLocalHttpPanel::ownerProfileRequest(httpd_req_t& request,
       for (std::size_t i = 0; i < context.count; ++i) {
         const auto& e = context.endpoints[i];
         if (!append("%s{\"endpoint\":%u,\"role\":%u,\"revision\":\"%llu\",\"lifecycle_generation\":"
-                    "\"%llu\",\"manual\":%s,\"requested_on\":%s,\"admitted\":%s}",
+                    "\"%llu\",\"manual\":%s,\"requested_on\":%s,\"admitted\":%s,\"operator_off_"
+                    "observed\":%s}",
                     i ? "," : "", static_cast<unsigned>(e.mode.endpoint),
                     static_cast<unsigned>(e.role), static_cast<unsigned long long>(e.mode.revision),
                     static_cast<unsigned long long>(e.mode.lifecycle_generation),
                     e.mode.manual ? "true" : "false",
                     e.mode.requested == output::BinaryOutputState::On ? "true" : "false",
-                    e.admitted ? "true" : "false"))
+                    e.admitted ? "true" : "false", e.operator_off_observed ? "true" : "false"))
           return ESP_FAIL;
       }
       if (!append("]}}"))
         return ESP_FAIL;
       if (size <= 0 || static_cast<std::size_t>(size) >= kResponseBytes ||
-          ownerObservation(this).admission != service ||
+          outputService(this) != service ||
           httpd_resp_set_type(&request, "application/json") != ESP_OK)
         return ESP_FAIL;
       if (r.status != IpoAdminStatus::Handled &&
@@ -318,7 +352,7 @@ esp_err_t EspLocalHttpPanel::ownerProfileRequest(httpd_req_t& request,
     const auto ticks = pdMS_TO_TICKS(20U);
     vTaskDelay(ticks ? ticks : 1U);
   }
-  owner_proof_.abandonProfile();
+  profile_mailbox_.abandon();
   return fail("503 Service Unavailable");
 }
 
@@ -345,53 +379,18 @@ bool EspLocalHttpPanel::hostMatches(httpd_req_t& request) const noexcept {
   return matches(wifi_.apReadiness()) || matches(wifi_.readiness());
 }
 
-bool EspLocalHttpPanel::setupClient(httpd_req_t& request, bool require_origin) const noexcept {
-  const auto ap = wifi_.apReadiness();
-  const auto sta = wifi_.readiness();
-  if (!ap.ready ||
-      (sta.ready && std::equal(ap.ipv4.begin(), ap.ipv4.begin() + 3U, sta.ipv4.begin())))
-    return false;
-  char expected[24]{}, host[32]{}, origin[40]{}, actual_origin[40]{};
-  std::snprintf(expected, sizeof(expected), "%u.%u.%u.%u", ap.ipv4[0], ap.ipv4[1], ap.ipv4[2],
-                ap.ipv4[3]);
+bool EspLocalHttpPanel::sameOrigin(httpd_req_t& request) noexcept {
+  if (httpd_req_get_hdr_value_len(&request, "Origin") == 0U)
+    return true; // Local API clients need no browser headers.
+  char host[32]{}, origin[40]{};
   if (httpd_req_get_hdr_value_str(&request, "Host", host, sizeof(host)) != ESP_OK ||
-      (std::string_view(host) != expected &&
-       !(std::string_view(host).size() == std::strlen(expected) + 3U &&
-         std::string_view(host).substr(0, std::strlen(expected)) == expected &&
-         std::string_view(host).substr(std::strlen(expected)) == ":80")))
+      httpd_req_get_hdr_value_str(&request, "Origin", origin, sizeof(origin)) != ESP_OK)
     return false;
-  if (require_origin) {
-    std::snprintf(origin, sizeof(origin), "http://%s", expected);
-    if (httpd_req_get_hdr_value_str(&request, "Origin", actual_origin, sizeof(actual_origin)) !=
-            ESP_OK ||
-        std::string_view(actual_origin) != origin)
-      return false;
-  }
-  // AP-only has no alternative network ingress. Do not require a DHCP
-  // lease, a MAC/IP lookup, or IPv4-only socket metadata to configure it.
-  if (!sta.ready)
-    return true;
-  // With both interfaces active, retain destination validation. The HTTP
-  // listener may return an IPv4-mapped IPv6 socket on a dual-stack build.
-  sockaddr_storage local{};
-  socklen_t local_size = sizeof(local);
-  const int fd = httpd_req_to_sockfd(&request);
-  if (fd < 0 || getsockname(fd, reinterpret_cast<sockaddr*>(&local), &local_size) != 0)
-    return false;
-  if (local.ss_family == AF_INET && local_size >= sizeof(sockaddr_in)) {
-    const auto& address = reinterpret_cast<const sockaddr_in&>(local);
-    return std::memcmp(&address.sin_addr.s_addr, ap.ipv4.data(), ap.ipv4.size()) == 0;
-  }
-#if LWIP_IPV6
-  if (local.ss_family == AF_INET6 && local_size >= sizeof(sockaddr_in6)) {
-    const auto& address = reinterpret_cast<const sockaddr_in6&>(local);
-    const auto* bytes = reinterpret_cast<const std::uint8_t*>(&address.sin6_addr);
-    constexpr std::array<std::uint8_t, 12U> mapped{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255};
-    return std::memcmp(bytes, mapped.data(), mapped.size()) == 0 &&
-           std::memcmp(bytes + mapped.size(), ap.ipv4.data(), ap.ipv4.size()) == 0;
-  }
-#endif
-  return false;
+  std::string_view address(host);
+  if (address.size() > 3U && address.substr(address.size() - 3U) == ":80")
+    address.remove_suffix(3U);
+  const std::string_view expected(origin);
+  return expected.substr(0, 7U) == "http://" && expected.substr(7U) == address;
 }
 
 const NativeAdminAsset* EspLocalHttpPanel::findAsset(std::string_view target) const noexcept {
@@ -417,17 +416,18 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
     return self.owner_.healthGate().admission([&] { return self.wifi_.listenerReadiness(); });
   };
   const auto service = admitted();
-  if (service == 0U || !self.hostMatches(*request))
+  if (service == 0U || !self.hostMatches(*request) ||
+      (request->method == HTTP_POST && !sameOrigin(*request)))
     return ESP_FAIL;
   if (httpd_resp_set_hdr(request, "Cache-Control", "no-store") != ESP_OK ||
       httpd_resp_set_hdr(request, "Connection", "close") != ESP_OK)
     return ESP_FAIL;
   const std::string_view target(request->uri);
-  if (target == "/api/v1/owner/profile") {
+  if (target == "/api/v1/configuration") {
     (void)self.ownerProfileRequest(*request, service);
     return ESP_FAIL;
   }
-  if (target == "/api/v1/owner/output") {
+  if (target == "/api/v1/output/control") {
     (void)self.ownerOutputRequest(*request, service);
     return ESP_FAIL;
   }
@@ -438,9 +438,8 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
   }
 #endif
   if (target == "/api/v1/network/scan") {
-    if (!self.setupClient(*request, request->method == HTTP_POST) || request->content_len != 0U ||
-        admitted() != service) {
-      (void)httpd_resp_send_err(request, HTTPD_403_FORBIDDEN, "Setup AP required");
+    if (!self.wifi_.apReadiness().ready || request->content_len != 0U || admitted() != service) {
+      (void)httpd_resp_send_err(request, HTTPD_403_FORBIDDEN, "Network configuration unavailable");
       return ESP_FAIL;
     }
     if (request->method == HTTP_POST) {
@@ -481,19 +480,19 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
       return ESP_FAIL;
     json[offset++] = ']';
     json[offset++] = '}';
-    if (admitted() == service && self.setupClient(*request, false) &&
+    if (admitted() == service && self.wifi_.apReadiness().ready &&
         httpd_resp_set_type(request, "application/json") == ESP_OK)
       (void)httpd_resp_send(request, json, offset);
     return ESP_FAIL;
   }
   if (request->method == HTTP_POST) {
     char content_type[48]{};
-    if (target != "/api/v1/network/config" || !self.setupClient(*request, true) ||
+    if (target != "/api/v1/network/config" || !self.wifi_.apReadiness().ready ||
         request->content_len == 0U || request->content_len > 198U ||
         httpd_req_get_hdr_value_str(request, "Content-Type", content_type, sizeof(content_type)) !=
             ESP_OK ||
         std::string_view(content_type) != "application/octet-stream") {
-      (void)httpd_resp_send_err(request, HTTPD_403_FORBIDDEN, "Setup AP required");
+      (void)httpd_resp_send_err(request, HTTPD_403_FORBIDDEN, "Network configuration unavailable");
       return ESP_FAIL;
     }
     struct PrivateBody {
@@ -521,7 +520,7 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
     const bool valid = time_change ? decodeInternetTimeRequest(payload, internet_time)
                        : ap_change ? decodeLocalApPassword(payload, ap_password)
                                    : decodeLocalWifiRequest(payload, profile);
-    const bool accepted = valid && admitted() == service && self.setupClient(*request, true) &&
+    const bool accepted = valid && admitted() == service && self.wifi_.apReadiness().ready &&
                           (time_change ? self.wifi_.submitInternetTime(internet_time)
                            : ap_change ? self.wifi_.submitLocalApPassword(ap_password)
                                        : self.wifi_.submitLocal(profile));
@@ -538,11 +537,7 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
     }
     return ESP_FAIL;
   }
-  if (target == "/api/v1/owner/client") {
-    const bool enabled = self.profile_api_ && self.profile_wire_;
-    if (admitted() == service && httpd_resp_set_type(request, "application/json") == ESP_OK)
-      (void)httpd_resp_sendstr(request, enabled ? "{\"enabled\":true}" : "{\"enabled\":false}");
-  } else if (target == "/api/v1/network") {
+  if (target == "/api/v1/network") {
     const auto station = self.wifi_.readiness();
     const auto ap = self.wifi_.apReadiness();
     const auto configured = self.wifi_.configuredMode();
@@ -560,7 +555,7 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
     char sta_ip[24]{}, ap_ip[24]{}, json[384]{};
     (void)formatIp(station, sta_ip, sizeof(sta_ip));
     (void)formatIp(ap, ap_ip, sizeof(ap_ip));
-    const bool setup_access = self.setupClient(*request, false);
+    const bool setup_access = self.wifi_.apReadiness().ready;
     const int size = std::snprintf(
         json, sizeof(json),
         "{\"schema_version\":1,\"configured_mode\":\"%s\","
@@ -628,9 +623,9 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
       (void)httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Invalid history cursor");
       return ESP_FAIL;
     }
-    const auto page = self.history_
-                          ? self.history_->readHistory(self.response_, kResponseBytes, nowMs(), cursor)
-                          : storage::HistoryReadResult{};
+    const auto page =
+        self.history_ ? self.history_->readHistory(self.response_, kResponseBytes, nowMs(), cursor)
+                      : storage::HistoryReadResult{};
     if (admitted() != service)
       return ESP_FAIL;
     if (!page.ok) {
@@ -644,11 +639,12 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
           (void)std::snprintf(older, sizeof(older), "catalog:%08" PRIx32, page.session);
         else
           (void)std::snprintf(older, sizeof(older), "end");
-      }
-      else if (page.older_end > 0L)
-        (void)std::snprintf(older, sizeof(older), "%08" PRIx32 ":%ld", page.session, page.older_end);
+      } else if (page.older_end > 0L)
+        (void)std::snprintf(older, sizeof(older), "%08" PRIx32 ":%ld", page.session,
+                            page.older_end);
       else
-        (void)std::snprintf(older, sizeof(older), "%s", page.older_end == 0L ? "end" : "unavailable");
+        (void)std::snprintf(older, sizeof(older), "%s",
+                            page.older_end == 0L ? "end" : "unavailable");
       if (httpd_resp_set_hdr(request, "X-BloomML-History-Older", older) == ESP_OK &&
           (!length || httpd_resp_set_hdr(request, "X-BloomML-History-Page", requested) == ESP_OK) &&
           httpd_resp_set_type(request, "application/x-ndjson") == ESP_OK)

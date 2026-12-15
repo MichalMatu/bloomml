@@ -3,7 +3,6 @@
 #ifdef BLOOMML_TEST_SOCKET_BRIDGE
 #include "climate/runtime/admin/LocalRfCommandAdmission.h"
 #include "climate/runtime/admin/LocalRfSocketService.h"
-#include "climate/runtime/admin/SessionAdmissionMailbox.h"
 #include "climate/runtime/admin/SocketMaintenanceBridge.h"
 #include <cstring>
 #endif
@@ -588,11 +587,16 @@ void testLocalRfSocketService() {
   static_assert(sizeof(admin::LocalRfSocketService) < 2048U);
   assert(service.valid());
   auto& http = service.mailbox();
-  admin::SessionAdmissionMailbox grant;
+  std::uint64_t token{}, bound_listener{}, expires{};
   std::uint64_t now = 100U;
   std::uint64_t listener = 7U;
   bool radio = true;
-  auto epoch = [&] { return grant.read(listener, now); };
+  auto epoch = [&] { return bound_listener == listener && now < expires ? token : 0U; };
+  auto admit = [&](std::uint64_t value, std::uint64_t expiry) {
+    token = value;
+    bound_listener = listener;
+    expires = expiry;
+  };
   auto ready = [&] { return radio; };
   auto tick = [&](output::SafetyEnvelope safety = {}) {
     service.beforeMaintenanceTick(now, epoch, ready);
@@ -606,7 +610,7 @@ void testLocalRfSocketService() {
   constexpr auto off = R"({"id":"rf433-1","action":"set","state":"off"})";
   constexpr auto unknown = R"({"id":"shelly-1","action":"set","state":"on"})";
   assert(!http.submit(true, on, epoch(), now, 200U));
-  grant.publish({1U, listener, 500U}); // simulated explicit external admission
+  admit(1U, 500U); // simulated explicit external admission
   assert(http.submit(true, on, epoch(), now, 200U));
   tick();
   assert(collect() == admin::SocketHttpResult::Ready && result == Result::NotReady);
@@ -632,14 +636,14 @@ void testLocalRfSocketService() {
   assert(collect() == admin::SocketHttpResult::Rejected);
   assert(f.raw_transport.count == 0U);
 
-  grant.publish({2U, listener, 150U});
+  admit(2U, 150U);
   assert(http.submit(true, on, epoch(), now, 200U));
   now = 150U; // expired before dispatch
   tick();
   assert(collect() == admin::SocketHttpResult::Rejected);
   assert(f.raw_transport.count == 0U);
 
-  grant.publish({3U, listener, 500U});
+  admit(3U, 500U);
   radio = false;
   assert(http.submit(true, on, epoch(), now, 200U));
   tick();

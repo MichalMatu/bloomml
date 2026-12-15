@@ -149,7 +149,7 @@ describe("frontend module boundaries", () => {
       "hooks/use-ipo-draft.ts"
     )
     expect(graph.get("hooks/use-ipo-draft.ts")).toContain(
-      "domain/ipo-draft-storage.ts"
+      "domain/native-saved-configuration.ts"
     )
   })
 

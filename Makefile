@@ -10,12 +10,10 @@ IDF_GATE_BUILD_DIR ?= build/idf-gate
 HOST_BUILD_DIR ?= build/host-tests
 HOST_BUILD_JOBS ?= 4
 LAB_BUILD_DIR ?= build/host-lab
-LAB_MBEDTLS_INCLUDE ?=
-LAB_MBEDCRYPTO_LIBRARY ?=
 LAB_CJSON_SOURCE_DIR ?= $(if $(IDF_PATH),$(IDF_PATH)/components/json/cJSON)
 LAB_HOST_TARGETS := climate_virtual_hil_tests climate_deterministic_fake_runtime_tests climate_fault_soak_tests climate_runtime_parity_tests stage28d_lamp_safety_tests ipo_activation_tests ipo_json_decode_tests ipo_product_integration_tests scd41_recovery_tests ble_climate_state_tests
 LAB_STAGE13_TARGETS := ipo_json_decode_tests stage13_inference_tests
-LAB_NATIVE_TARGETS := output_maintenance_control_tests native_socket_api_tests shelly_rpc_codec_tests shelly_http_readonly_tests shelly_channel_contract_tests shelly_diagnostic_pass_tests wifi_readiness_state_tests native_admin_cycle_tests native_admin_output_history_tests native_admin_health_tests native_admin_json_writer_tests native_admin_cycle_json_tests native_admin_status_json_tests native_admin_server_lifecycle_tests native_admin_health_request_gate_tests native_admin_server_owner_tests native_admin_status_read_tests native_admin_clock_trust_tests native_admin_clock_evidence_tests native_admin_local_login_tests native_admin_local_password_tests native_admin_local_session_tests native_admin_protected_routes_tests native_private_material_tests
+LAB_NATIVE_TARGETS := output_maintenance_control_tests native_socket_api_tests shelly_rpc_codec_tests shelly_http_readonly_tests shelly_channel_contract_tests shelly_diagnostic_pass_tests wifi_readiness_state_tests native_admin_cycle_tests native_admin_output_history_tests native_admin_health_tests native_admin_json_writer_tests native_admin_cycle_json_tests native_admin_status_json_tests native_admin_server_lifecycle_tests native_admin_health_request_gate_tests native_admin_server_owner_tests native_admin_status_read_tests
 empty :=
 space := $(empty) $(empty)
 LAB_HOST_REGEX := ^($(subst $(space),|,$(strip $(LAB_HOST_TARGETS))))$$
@@ -199,7 +197,7 @@ test-lab-index:
 
 test-lab:
 	@test -n "$(LAB_CJSON_SOURCE_DIR)" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.c" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.h" || { echo 'Set LAB_CJSON_SOURCE_DIR to existing cJSON source (or source ESP-IDF).' >&2; exit 2; }
-	cmake -S test/host -B "$(LAB_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_HOST_MBEDTLS_INCLUDE="" -DBLOOMML_HOST_MBEDCRYPTO_LIBRARY="" -DBLOOMML_LAB_STAGE13_DIR="" -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)"
+	cmake -S test/host -B "$(LAB_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_LAB_STAGE13_DIR="" -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)"
 	cmake --build "$(LAB_BUILD_DIR)" --target $(LAB_HOST_TARGETS) --parallel $(HOST_BUILD_JOBS)
 	$(LAB_VERIFY_REGISTRATION) '$(LAB_HOST_REGEX)' $(LAB_HOST_TARGETS)
 	ctest --test-dir "$(LAB_BUILD_DIR)" --no-tests=error -R '$(LAB_HOST_REGEX)' --output-on-failure
@@ -209,23 +207,22 @@ test-lab:
 test-lab-stage13:
 	@test -n "$(LAB_CJSON_SOURCE_DIR)" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.c" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.h" || { echo 'Set LAB_CJSON_SOURCE_DIR to existing cJSON source (or source ESP-IDF).' >&2; exit 2; }
 	$(PYTHON) -m tools.ml.generate_stage13_lab_fixture --out "$(LAB_BUILD_DIR)/lab-stage13/Stage13Weights.h"
-	cmake -S test/host -B "$(LAB_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_HOST_MBEDTLS_INCLUDE="" -DBLOOMML_HOST_MBEDCRYPTO_LIBRARY="" -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)" -DBLOOMML_LAB_STAGE13_DIR="$(abspath $(LAB_BUILD_DIR)/lab-stage13)"
+	cmake -S test/host -B "$(LAB_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)" -DBLOOMML_LAB_STAGE13_DIR="$(abspath $(LAB_BUILD_DIR)/lab-stage13)"
 	cmake --build "$(LAB_BUILD_DIR)" --target $(LAB_STAGE13_TARGETS) --parallel $(HOST_BUILD_JOBS)
 	$(LAB_VERIFY_REGISTRATION) '$(LAB_STAGE13_REGEX)' $(LAB_STAGE13_TARGETS)
 	ctest --test-dir "$(LAB_BUILD_DIR)" --no-tests=error -R '$(LAB_STAGE13_REGEX)' --output-on-failure -V
 
 
-# Native admin portable boundary, with explicit real cJSON and host crypto dependencies.
+# Native admin portable boundary, with explicit real cJSON.
 # No SDK listener, hardware access, credentials, or firmware upload.
 test-lab-native-admin:
 	@test -n "$(LAB_CJSON_SOURCE_DIR)" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.c" && test -f "$(LAB_CJSON_SOURCE_DIR)/cJSON.h" || { echo 'Set LAB_CJSON_SOURCE_DIR to existing cJSON source (or source ESP-IDF).' >&2; exit 2; }
-	@test -f "$(LAB_MBEDTLS_INCLUDE)/mbedtls/pkcs5.h" && test -f "$(LAB_MBEDCRYPTO_LIBRARY)" || { echo 'Set LAB_MBEDTLS_INCLUDE and LAB_MBEDCRYPTO_LIBRARY to existing host mbedTLS artifacts.' >&2; exit 2; }
-	cmake -S test/host -B "$(LAB_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_LAB_STAGE13_DIR="" -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)" -DBLOOMML_HOST_MBEDTLS_INCLUDE="$(LAB_MBEDTLS_INCLUDE)" -DBLOOMML_HOST_MBEDCRYPTO_LIBRARY="$(LAB_MBEDCRYPTO_LIBRARY)"
+	cmake -S test/host -B "$(LAB_BUILD_DIR)" -DCMAKE_BUILD_TYPE=Debug -DBLOOMML_LAB_STAGE13_DIR="" -DBLOOMML_CJSON_SOURCE_DIR="$(LAB_CJSON_SOURCE_DIR)"
 	cmake --build "$(LAB_BUILD_DIR)" --target $(LAB_NATIVE_TARGETS) --parallel $(HOST_BUILD_JOBS)
 	$(LAB_VERIFY_REGISTRATION) '$(LAB_NATIVE_REGEX)' $(LAB_NATIVE_TARGETS)
 	ctest --test-dir "$(LAB_BUILD_DIR)" --no-tests=error -R '$(LAB_NATIVE_REGEX)' --output-on-failure
-	$(PY) scripts/test_lab_index.py pytest tests/test_native_admin_assets.py tests/test_native_bootstrap.py tests/test_native_status_schema.py
-	$(PY) -m pytest tests/test_native_admin_assets.py tests/test_native_bootstrap.py tests/test_native_status_schema.py -q
+	$(PY) scripts/test_lab_index.py pytest tests/test_native_admin_assets.py tests/test_native_status_schema.py
+	$(PY) -m pytest tests/test_native_admin_assets.py tests/test_native_status_schema.py -q
 
 
 # New IPO v2 narrow gate: transaction and production NVS adapter (mocked NVS API).

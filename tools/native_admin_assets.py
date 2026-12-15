@@ -38,9 +38,11 @@ def source_fingerprint(web: Path) -> str:
     )
     result = hashlib.sha256()
     for name in sorted(set(names) - {""}):
-        result.update(
-            (name + "\0" + hashlib.sha256((web / name).read_bytes()).hexdigest() + "\n").encode()
-        )
+        try:
+            data = (web / name).read_bytes()
+        except FileNotFoundError:
+            continue
+        result.update((name + "\0" + hashlib.sha256(data).hexdigest() + "\n").encode())
     return result.hexdigest()
 
 

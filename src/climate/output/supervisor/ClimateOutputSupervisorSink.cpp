@@ -162,6 +162,15 @@ bool ClimateOutputSupervisorSink::reportTransportCompleted(
   return true;
 }
 
+void ClimateOutputSupervisorSink::filterUnqualifiedCommands() noexcept {
+  auto& plan = last_resolution_.plan;
+  std::size_t accepted = 0;
+  for (std::size_t i = 0; i < plan.size; ++i)
+    if (context_.eligibility.allows(plan.steps[i].endpoint))
+      plan.steps[accepted++] = plan.steps[i];
+  plan.size = static_cast<std::uint8_t>(accepted);
+}
+
 bool ClimateOutputSupervisorSink::executeCycle(const ::growbox::app::output::ControlIntent& control,
                                                std::uint64_t monotonic_ms,
                                                bool& transport_completed) noexcept {
@@ -191,6 +200,7 @@ bool ClimateOutputSupervisorSink::executeCycle(const ::growbox::app::output::Con
     last_resolution_ = {};
     return false;
   }
+  filterUnqualifiedCommands();
   using Status = ::growbox::app::output::AsyncSupervisorStatus;
   auto live = context_.async;
   live.mode = context_.mode;
@@ -415,6 +425,7 @@ bool ClimateOutputSupervisorSink::applyFailSafeOff(std::uint64_t monotonic_ms) n
   }
   // Keep the existing synchronous containment path executable even if the
   // async channel is locked. No normal async admission during fail-safe.
+  filterUnqualifiedCommands();
   ::growbox::app::output::AsyncSupervisorContext live{};
   if (safety_authorized)
     live = context_.async;

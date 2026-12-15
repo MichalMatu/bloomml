@@ -2,7 +2,7 @@ import {
   parseShellyAddress,
   SHELLY_CHANNEL_CAPACITY,
 } from "@/domain/native-output-address"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { isIpoGroup } from "@/config/ipo-sections"
 import { navigateNativeAdmin, useNativeAdminPage } from "@/lib/routing"
 import type { DashboardPage } from "@/components/app-chrome"
@@ -13,18 +13,11 @@ import {
   NativeSafetyPage,
 } from "@/components/native-admin/dashboard"
 import { LocalSocketsOverview } from "@/components/native-admin/local-sockets-overview"
+import { ProfileApply } from "@/components/native-admin/profile-apply"
 
-import {
-  AppDashboardShell,
-  AppPage,
-  AppPageHeader,
-} from "@/components/app-chrome"
+import { AppDashboardShell, AppPage } from "@/components/app-chrome"
 import { Button } from "@/components/ui/button"
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
-import {
-  LocalRfSocketControls,
-  NativeSocketsPage,
-} from "@/pages/native-sockets-page"
+import { LocalRfSocketControls } from "@/pages/native-sockets-page"
 import { NativeNetworkPage } from "@/pages/native-network-page"
 import { NativeDataloggerPage } from "@/pages/native-datalogger-page"
 import { useTheme } from "@/components/theme-provider"
@@ -37,8 +30,6 @@ import {
   unavailableShellyMeters,
 } from "@/domain/native-shelly-meters"
 import type { StatusSection } from "@/domain/native-status-view"
-import { Input } from "@/components/ui/input"
-import { nativeSession, validNativePassword } from "@/domain/native-session"
 
 function observesLocalStatus(page: DashboardPage) {
   return (
@@ -51,17 +42,11 @@ function observesLocalStatus(page: DashboardPage) {
   )
 }
 
-function NativeAdminPanel({
-  onLogout,
-  onSessionExpired,
-}: {
-  onLogout?: () => void
-  onSessionExpired?: () => void
-}) {
-  const localHttp = window.location.protocol === "http:"
-  const page = useNativeAdminPage(localHttp)
+export function NativeAdminPreview() {
+  const page = useNativeAdminPage(true)
   const editor = useIpoEditor(false)
-  const observe = localHttp && observesLocalStatus(page)
+  const configurationReady = editor.configurationGeneration !== null
+  const observe = observesLocalStatus(page)
   const { theme, setTheme } = useTheme()
   const [sections, setSections] = useState<StatusSection[]>(() =>
     projectNativeStatus(null)
@@ -135,37 +120,32 @@ function NativeAdminPanel({
     <AppDashboardShell
       page={page}
       onNavigate={navigateNativeAdmin}
-      localHttp={localHttp}
+      localHttp
       theme={theme}
       onThemeChange={() =>
         setTheme(
           theme === "dark" ? "light" : theme === "light" ? "system" : "dark"
         )
       }
-      onLogout={onLogout}
     >
       <div hidden={page !== "status"}>
         <NativeDashboard
           sections={sections}
           currentMeters={currentMeters}
           connected={connected}
-          localHttp={localHttp}
+          localHttp
+          configurationReady={configurationReady}
           control={editor.profile.control}
           updateControl={editor.updateControl}
           processes={editor.profile.processes}
           changeProcess={editor.changeProcess}
         />
       </div>
-      {!localHttp && (
-        <div hidden={page !== "output"}>
-          <NativeSocketsPage onSessionExpired={onSessionExpired} />
-        </div>
-      )}
-      {localHttp && page === "datalogger" && (
+      {page === "datalogger" && (
         <NativeDataloggerPage sections={sections} connected={connected} />
       )}
-      {localHttp && page === "network" && <NativeNetworkPage />}
-      {localHttp && page === "diagnostics" && (
+      {page === "network" && <NativeNetworkPage />}
+      {page === "diagnostics" && (
         <NativeDiagnostics
           sections={sections}
           connected={connected}
@@ -183,119 +163,64 @@ function NativeAdminPanel({
       {page === "safety" && (
         <NativeSafetyPage sections={sections} connected={connected} />
       )}
-      <div hidden={!group && page !== "validation"}>
+      <div
+        hidden={
+          (!group && page !== "validation") ||
+          (!configurationReady && page !== "processing")
+        }
+      >
         <IpoSetupContent
           editor={editor}
           showResearchLinks={false}
           section={page === "validation" ? "validation" : "devices"}
           nativeGroup={group}
-          liveBle={localHttp && page === "input"}
-          controllerSections={localHttp && connected ? sections : []}
-          outputMeters={localHttp && connected ? currentMeters : []}
+          liveBle={page === "input"}
+          controllerSections={connected ? sections : []}
+          outputMeters={connected ? currentMeters : []}
           activeProfileEvidence={
-            localHttp && connected
+            connected
               ? sections
                   .find((section) => section.title === "Controller")
                   ?.rows.find((row) => row.label === "Active profile")?.value
               : undefined
           }
           liveOverview={
-            localHttp && page === "processing" ? (
+            page === "processing" ? (
               <NativeProcessingStatus sections={sections} />
             ) : undefined
           }
         />
       </div>
-    </AppDashboardShell>
-  )
-}
-
-// Local HTTP opens directly; historical HTTPS preview remains separate.
-export function NativeAdminPreview() {
-  const [authenticated, setAuthenticated] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState("")
-  const inFlight = useRef(false)
-
-  async function login(password: string) {
-    if (inFlight.current) return
-    if (!validNativePassword(password)) {
-      setMessage("Enter a password of 16–64 UTF-8 bytes.")
-      return
-    }
-    inFlight.current = true
-    setBusy(true)
-    setMessage("")
-    try {
-      await nativeSession("login", password)
-      setAuthenticated(true)
-    } catch {
-      setMessage("Login failed or controller unavailable.")
-    } finally {
-      inFlight.current = false
-      setBusy(false)
-    }
-  }
-
-  async function logout() {
-    if (inFlight.current) return
-    inFlight.current = true
-    setAuthenticated(false)
-    setBusy(true)
-    setMessage("")
-    try {
-      await nativeSession("logout")
-    } catch {
-      setMessage("Local panel closed. Server logout could not be confirmed.")
-    } finally {
-      inFlight.current = false
-      setBusy(false)
-    }
-  }
-
-  if (window.location.protocol !== "https:") return <NativeAdminPanel />
-  if (authenticated)
-    return (
-      <NativeAdminPanel
-        onLogout={() => void logout()}
-        onSessionExpired={() => {
-          setAuthenticated(false)
-          setMessage("Session expired. Log in again.")
-        }}
-      />
-    )
-  return (
-    <AppPage>
-      <AppPageHeader title="BloomML" />
-      <Card>
-        <CardHeader>
-          <CardTitle>Log in</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              const form = event.currentTarget
-              const password = String(new FormData(form).get("password") ?? "")
-              form.reset()
-              void login(password)
-            }}
-          >
-            <Input
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              aria-label="Controller password"
-              required
-              disabled={busy}
+      <div
+        hidden={
+          page !== "status" &&
+          page !== "input" &&
+          page !== "output" &&
+          page !== "validation"
+        }
+      >
+        <AppPage>
+          {editor.configurationGeneration !== null ? (
+            <ProfileApply
+              profile={editor.profile}
+              valid={editor.valid}
+              showOutputs={page === "output"}
+              configurationGeneration={editor.configurationGeneration}
+              configurationSaved={editor.configurationSaved}
+              reloadConfiguration={editor.reloadConfiguration}
             />
-            <Button type="submit" disabled={busy}>
-              {busy ? "Working…" : "Log in"}
-            </Button>
-          </form>
-          {message && <p role="status">{message}</p>}
-        </CardContent>
-      </Card>
-    </AppPage>
+          ) : editor.configurationProblem ? (
+            <>
+              <p role="status">Saved configuration unavailable.</p>
+              <Button variant="outline" onClick={editor.reloadConfiguration}>
+                Retry
+              </Button>
+            </>
+          ) : (
+            <p role="status">Loading saved configuration…</p>
+          )}
+        </AppPage>
+      </div>
+    </AppDashboardShell>
   )
 }

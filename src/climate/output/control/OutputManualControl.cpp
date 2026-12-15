@@ -198,14 +198,12 @@ OwnerOutputResult OutputManualControl::applyOwnerCommand(const OwnerOutputComman
   const auto result = [&](OwnerOutputStatus status) {
     return OwnerOutputResult{status, ownerMode(command.role)};
   };
-  if (!live.output_admitted || !live.boot_id || !live.configuration_generation ||
-      !live.session_epoch)
+  if (!live.output_admitted || !live.boot_id || !live.configuration_generation)
     return result(OwnerOutputStatus::NotAdmitted);
   if (live.now_ms >= command.deadline_ms || command.deadline_ms - live.now_ms > 5000U)
     return result(OwnerOutputStatus::Expired);
   if (command.boot_id != live.boot_id ||
       command.configuration_generation != live.configuration_generation ||
-      command.session_epoch != live.session_epoch ||
       command.lifecycle_generation != lifecycle_.generation())
     return result(OwnerOutputStatus::StaleContext);
   if (!valid_)

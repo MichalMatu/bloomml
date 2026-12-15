@@ -64,6 +64,10 @@ export function useIpoEditor(showResearchLinks: boolean) {
     setProfile,
     reset: resetDraft,
     storageLabel,
+    configurationGeneration,
+    configurationProblem,
+    configurationSaved,
+    reloadConfiguration,
   } = useIpoDraft(!showResearchLinks)
   const [newDriver, setNewDriver] = useState<DriverId>("rf433.binary_socket")
   const [newOutputRole, setNewOutputRole] = useState<OutputRole>("exhaust_fan")
@@ -290,7 +294,7 @@ export function useIpoEditor(showResearchLinks: boolean) {
   function resetProfile() {
     resetDraft()
     setImportErrors([])
-    setMessage("Mint draft restored.")
+    setMessage("Draft reset.")
   }
   function updateControl(patch: Partial<IpoProfileV2["control"]>) {
     setProfile((previous) => ({
@@ -316,18 +320,12 @@ export function useIpoEditor(showResearchLinks: boolean) {
     })
     if (!imported.success) {
       setImportErrors(imported.errors)
-      setMessage(
-        "Import rejected. Only v2 and explicit v1 migration are supported."
-      )
+      setMessage("Import rejected. Choose a current configuration file.")
       return
     }
     setProfile(imported.profile)
     setImportErrors([])
-    setMessage(
-      imported.migrated
-        ? "V1 imported and migrated to a v2 draft. Review the links."
-        : "V2 draft imported. Nothing was sent to the controller."
-    )
+    setMessage("Configuration loaded into the draft. Select Save to send it to the controller.")
   }
   function downloadDraft() {
     if (!valid) {
@@ -419,6 +417,10 @@ export function useIpoEditor(showResearchLinks: boolean) {
   return {
     profile,
     storageLabel,
+    configurationGeneration,
+    configurationProblem,
+    configurationSaved,
+    reloadConfiguration,
     newDriver,
     setNewDriver,
     newOutputRole,

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "climate/output/control/OutputManualControl.h"
-#include "climate/runtime/admin/SessionAdmissionMailbox.h"
+#include <string_view>
 
 #include <atomic>
 
@@ -9,17 +9,43 @@ namespace growbox::app::climate_io::runtime::admin {
 
 enum class OwnerOutputCollect : std::uint8_t { Pending, Ready, Rejected };
 
-// One authenticated serialized request producer and one existing control-cycle
-// owner. This is not a listener, authentication mechanism or physical admission.
-// The producer must have authenticated the particular request, not merely
-// observed that some other client's session is active.
+inline constexpr std::size_t kOutputRequestBytes = 36U;
+
+inline bool decodeOutputRequest(std::string_view wire,
+                                output::OwnerOutputCommand& command) noexcept {
+  if (wire.size() != kOutputRequestBytes)
+    return false;
+  std::size_t offset{};
+  const auto read = [&](std::size_t bytes) {
+    std::uint64_t value{};
+    for (std::size_t i = 0; i < bytes; ++i)
+      value = (value << 8U) | static_cast<unsigned char>(wire[offset++]);
+    return value;
+  };
+  command = {};
+  command.boot_id = read(8U);
+  command.configuration_generation = read(8U);
+  command.lifecycle_generation = read(8U);
+  command.expected_revision = read(8U);
+  command.endpoint = static_cast<output::OutputEndpointId>(read(2U));
+  const auto role = read(1U);
+  const auto action = read(1U);
+  if (!command.boot_id || !command.configuration_generation || !command.lifecycle_generation ||
+      !output::isValidOutputEndpoint(command.endpoint) ||
+      role > static_cast<unsigned>(output::OutputEndpointRole::Co2Doser) ||
+      action > static_cast<unsigned>(output::OwnerOutputAction::ManualOn))
+    return false;
+  command.role = static_cast<output::OutputEndpointRole>(role);
+  command.action = static_cast<output::OwnerOutputAction>(action);
+  return true;
+}
+
+// One serialized HTTP producer and the existing control-cycle owner.
 class OwnerOutputMailbox final {
 public:
-  bool submit(const output::OwnerOutputCommand& command, const SessionAdmissionMailbox& sessions,
-              std::uint64_t service, std::uint64_t now_ms) noexcept {
-    const auto epoch = sessions.read(service, now_ms);
-    if (!epoch || command.session_epoch != epoch || now_ms >= command.deadline_ms ||
-        command.deadline_ms - now_ms > 5000U ||
+  bool submit(const output::OwnerOutputCommand& command, std::uint64_t service,
+              std::uint64_t now_ms) noexcept {
+    if (!service || now_ms >= command.deadline_ms || command.deadline_ms - now_ms > 5000U ||
         state_.load(std::memory_order_acquire) != State::Idle)
       return false;
     command_ = command;
@@ -28,41 +54,35 @@ public:
     return true;
   }
 
-  // The runtime supplies live boot/configuration/admission truth. Session
-  // epoch is always read again from the authentication publisher.
-  bool service(output::OutputManualControl& owner, const SessionAdmissionMailbox& sessions,
-               std::uint64_t service, output::OwnerOutputContext live) noexcept {
-    return serviceQualified(owner, sessions, service, live, [](auto, auto) { return true; });
+  // The runtime supplies live boot, configuration and endpoint state.
+  bool service(output::OutputManualControl& owner, std::uint64_t service,
+               output::OwnerOutputContext live) noexcept {
+    return serviceQualified(owner, service, live, [](auto, auto) { return true; });
   }
 
   // Existing runtime owner checks the actual endpoint after claiming the
   // queued request. A globally ready transport is not endpoint admission.
   template <typename Qualified>
-  bool serviceQualified(output::OutputManualControl& owner, const SessionAdmissionMailbox& sessions,
-                        std::uint64_t service, output::OwnerOutputContext live,
-                        const Qualified& qualified) noexcept {
+  bool serviceQualified(output::OutputManualControl& owner, std::uint64_t service,
+                        output::OwnerOutputContext live, const Qualified& qualified) noexcept {
     auto expected = State::Queued;
     if (!state_.compare_exchange_strong(expected, State::Running, std::memory_order_acq_rel))
       return false;
-    live.session_epoch = service == service_ ? sessions.read(service, live.now_ms) : 0U;
-    authorized_ = live.session_epoch != 0U && live.session_epoch == command_.session_epoch &&
-                  live.now_ms < command_.deadline_ms;
+    current_ = service == service_ && live.now_ms < command_.deadline_ms;
     live.output_admitted = live.output_admitted && qualified(command_.endpoint, command_.action);
-    result_ = authorized_ ? owner.applyOwnerCommand(command_, live) : output::OwnerOutputResult{};
+    result_ = current_ ? owner.applyOwnerCommand(command_, live) : output::OwnerOutputResult{};
     state_.store(State::Done, std::memory_order_release);
     return true;
   }
 
   // Ready means a typed owner decision, not a physical readback. A lost
   // response never permits automatic retry; reload current owner state.
-  OwnerOutputCollect collect(const SessionAdmissionMailbox& sessions, std::uint64_t service,
-                             std::uint64_t now_ms, output::OwnerOutputResult& result) noexcept {
+  OwnerOutputCollect collect(std::uint64_t service, std::uint64_t now_ms,
+                             output::OwnerOutputResult& result) noexcept {
     result = {};
     if (state_.load(std::memory_order_acquire) != State::Done)
       return OwnerOutputCollect::Pending;
-    const auto epoch = sessions.read(service, now_ms);
-    const bool ready = authorized_ && service == service_ && epoch != 0U &&
-                       epoch == command_.session_epoch && now_ms < command_.deadline_ms;
+    const bool ready = current_ && service == service_ && now_ms < command_.deadline_ms;
     if (ready)
       result = result_;
     state_.store(State::Idle, std::memory_order_release);
@@ -85,7 +105,7 @@ private:
   output::OwnerOutputCommand command_{};
   output::OwnerOutputResult result_{};
   std::uint64_t service_{};
-  bool authorized_{};
+  bool current_{};
 };
 
 } // namespace growbox::app::climate_io::runtime::admin

@@ -74,8 +74,6 @@ def test_registered_target_is_not_arbitrary(monkeypatch):
         "GROWBOX_EINK_DISPLAY_ENABLED": "1",
         "BLOOMML_LAB_SHELLY_READONLY": "0",
         "BLOOMML_LAB_NATIVE_HTTP_COMPILE": "0",
-        "BLOOMML_LAB_NATIVE_HTTPS_COMPILE": "0",
-        "BLOOMML_LAB_NATIVE_COMMISSIONING": "0",
     }.items():
         monkeypatch.setenv(key, value)
     args = SimpleNamespace(target_mac=REGISTERED_MAC, idf_python="/usr/bin/python3")

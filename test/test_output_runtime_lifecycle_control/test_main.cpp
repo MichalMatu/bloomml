@@ -156,6 +156,20 @@ void testBootPlanOwnsSafeInitialization() {
   }
 }
 
+void testBootStartsQualifiedEndpointsIndependently() {
+  Harness h;
+  output::OutputEndpointEligibility eligibility{{kFan, kHumidifier}, 2U, true};
+  h.executor->setEndpointEligibility(eligibility);
+  h.transport.fail_endpoint = kLamp;
+  h.transport.fail_always = true;
+  assert(h.control->beginBoot(100U, {}));
+  h.tickUntilDone();
+  assert(h.lifecycle->mode() == output::SupervisorMode::Automatic);
+  assert(h.transport.count == 2U && h.transport.commands[0].endpoint == kFan &&
+         h.transport.commands[1].endpoint == kHumidifier);
+  assert(!h.store.find(kLamp)->has_successful_command);
+}
+
 void testFailedBootFaultLocks() {
   Harness h;
   h.transport.fail_endpoint = kLamp;
@@ -236,6 +250,7 @@ void testHardSafetyDefersLifecycleButRemainsResolvable() {
 
 int main() {
   testBootPlanOwnsSafeInitialization();
+  testBootStartsQualifiedEndpointsIndependently();
   testFailedBootFaultLocks();
   testRecoveryPartialFailureFailsClosed();
   testFaultSupersedesPendingBootPlan();

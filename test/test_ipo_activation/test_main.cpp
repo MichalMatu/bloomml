@@ -1,6 +1,8 @@
 #include "IpoBoardAdmission.h"
 #include "climate/output/control/OutputAutomationControl.h"
 #include "climate/output/lifecycle/OutputRuntimeLifecycleControl.h"
+#include "climate/runtime/admin/IpoAdminApi.h"
+#include "climate/runtime/admin/OwnerProfileMailbox.h"
 #include "climate/runtime/profile/IpoProfileActivationTransaction.h"
 #include <iostream>
 #include <memory>
@@ -178,7 +180,8 @@ void reset() {
 struct NeutralGate final : profile::IpoActivationSafetyGate {
   profile::DurableIpoProfile active{}, previous{};
   bool begun{}, fail_readback{}, fail_restore{}, locked{}, paused{true};
-  bool boot_admitted{true}, boot_restored{}, identity_matches{true}, seal_allowed{true};
+  bool boot_admitted{true}, identity_matches{true}, seal_allowed{true};
+  bool pause_requested{};
   bool storedIdentityMatches(const profile::DurableIpoProfile&) const noexcept override {
     return identity_matches;
   }
@@ -187,11 +190,12 @@ struct NeutralGate final : profile::IpoActivationSafetyGate {
       identity_matches = true;
     return seal_allowed;
   }
-  void restoredAtBoot() noexcept override {
-    boot_restored = true;
-  }
   bool quiesced() const noexcept override {
     return paused && !locked;
+  }
+  bool requestQuiesce(bool pause) noexcept override {
+    pause_requested = pause;
+    return true;
   }
   bool neutralRamSupported() const noexcept override {
     return true;
@@ -288,20 +292,20 @@ void testStoredBootRestoreUsesLiveGateAndIsSuperseded() {
   auto cold_store = journal.load();
   NeutralGate cold_gate;
   cold_gate.boot_admitted = false;
-  profile::IpoProfileActivationTransaction restored(journal, cold, cold_store, cold_gate);
+  profile::IpoProfileActivationTransaction restored(journal, cold, cold_store, cold_gate, false);
   cold_gate.identity_matches = false;
   assert(!restored.previewStoredNeutral().valid_candidate);
   cold_gate.identity_matches = true;
   assert(restored.armStoredBootRestore(100U));
   assert(!restored.serviceStoredBootRestore(100U));
-  assert(!restored.readback().active_is_neutral_ram && !cold_gate.boot_restored);
+  assert(!restored.readback().active_is_neutral_ram && !restored.readback().active_is_builtin_mint);
   cold_gate.boot_admitted = true;
   cold_gate.identity_matches = false;
   assert(!restored.serviceStoredBootRestore(101U));
   assert(!restored.serviceStoredBootRestore(2100U));
   cold_gate.identity_matches = true;
   assert(restored.serviceStoredBootRestore(4100U));
-  assert(restored.readback().active_is_neutral_ram && cold_gate.boot_restored);
+  assert(restored.readback().active_is_neutral_ram);
   assert(!restored.serviceStoredBootRestore(6100U) && profile::fake.commits == 1U);
   runtime::RuntimeScheduleProfileOwner second;
   auto second_store = journal.load();
@@ -313,15 +317,90 @@ void testStoredBootRestoreUsesLiveGateAndIsSuperseded() {
   assert(!superseded.serviceStoredBootRestore(2010U));
   assert(superseded.activate(manual.base_generation, manual.candidate_crc32) ==
          Result::AppliedVerified);
-  assert(!second_gate.boot_restored);
   runtime::RuntimeScheduleProfileOwner expired;
   auto expired_store = journal.load();
   NeutralGate expired_gate;
   profile::IpoProfileActivationTransaction bounded(journal, expired, expired_store, expired_gate);
   assert(bounded.armStoredBootRestore(100U));
   assert(!bounded.serviceStoredBootRestore(120100U));
-  assert(!bounded.armStoredBootRestore(120101U) && !expired_gate.boot_restored);
+  assert(!bounded.armStoredBootRestore(120101U) && !bounded.readback().active_is_neutral_ram);
   assert(profile::fake.commits == 1U);
+}
+
+void testPanelApplyAndSave() {
+  namespace admin = runtime::admin;
+  using Operation = admin::IpoAdminOperation;
+  using Result = profile::IpoActivationResult;
+  reset();
+  profile::IpoProfileNvsJournal journal;
+  auto observed = journal.load();
+  runtime::RuntimeScheduleProfileOwner ram;
+  NeutralGate gate;
+  profile::IpoProfileActivationTransaction txn(journal, ram, observed, gate, false);
+  const admin::LocalRequestWindow live{100U, 17U};
+  const auto read = [](const void* ctx) noexcept {
+    return *static_cast<const admin::LocalRequestWindow*>(ctx);
+  };
+  admin::IpoAdminApi api(txn, read, &live);
+  const auto preview = [&]() {
+    const auto response = api.handle({Operation::Preview, "ok", 0U, 0U, 17U, 500U});
+    assert(response.preview.valid_candidate);
+    return admin::IpoAdminRequest{
+        Operation::ActivateAndSave,       {},  response.preview.base_generation,
+        response.preview.candidate_crc32, 17U, 500U};
+  };
+  gate.seal_allowed = false;
+  const auto failed = api.handle(preview());
+  assert(failed.operation_accepted && failed.result == Result::StorageFailed);
+  assert(failed.readback.active_is_neutral_ram && failed.readback.stored_generation == 0U);
+  assert(gate.pause_requested && profile::fake.commits == 0U);
+
+  gate.seal_allowed = true;
+  const auto request = preview();
+  const auto saved = api.handle(request);
+  assert(saved.operation_accepted && saved.result == Result::SavedVerified);
+  assert(saved.readback.active_is_neutral_ram && saved.readback.stored_generation == 1U);
+  assert(journal.load().profile.kind == profile::IpoStoredProfileKind::NeutralDraft);
+  profile::EncodedIpoProfile record{};
+  const auto current = api.handle({Operation::ReadSaved, {}, 0U, 0U, 17U, 500U}, &record);
+  profile::DurableIpoProfile restored{};
+  assert(current.operation_accepted);
+  assert(profile::decodeIpoProfile(record.bytes.data(), record.size, restored) ==
+         profile::IpoProfileCodecStatus::Ok);
+  assert(restored.generation == 1U);
+  const auto stale = api.handle({Operation::Preview, "ok", 0U, 0U, 17U, 500U});
+  assert(stale.result == Result::GenerationConflict && !stale.preview.valid_candidate);
+  assert(api.handle(request).status == admin::IpoAdminStatus::PreviewRequired);
+  assert(profile::fake.commits == 1U);
+}
+
+void testProfileMailboxKeepsRequestBodyUntilOwnerReturns() {
+  namespace admin = runtime::admin;
+  std::array<char, admin::kProfileHeaderBytes + 2U> wire{};
+  wire[0] = static_cast<char>(admin::IpoAdminOperation::Preview);
+  wire[9] = 'o';
+  wire[10] = 'k';
+  admin::IpoAdminRequest request{};
+  assert(admin::decodeProfileRequest({wire.data(), wire.size()}, request));
+  assert(request.body == "ok");
+  assert(!admin::decodeProfileRequest({wire.data(), 8U}, request));
+  request.service = 17U;
+  request.deadline_ms = 300U;
+  admin::OwnerProfileMailbox mailbox;
+  const admin::LocalRequestWindow live{100U, 17U};
+  assert(mailbox.idle() && mailbox.submit(request, live));
+  assert(mailbox.queued());
+  assert(mailbox.service([&] { return live; },
+                         [&](const admin::IpoAdminRequest& current) {
+                           mailbox.abandon();
+                           assert(!mailbox.idle());
+                           assert(!mailbox.submit(request, live));
+                           assert(current.body == "ok");
+                           return admin::IpoAdminResponse{admin::IpoAdminStatus::Handled};
+                         }));
+  admin::IpoAdminResponse response{};
+  assert(mailbox.collect({100U, 18U}, response) == admin::OwnerOutputCollect::Rejected);
+  assert(mailbox.idle());
 }
 
 void testNeutralDurableSaveAndQualifiedRestore() {
@@ -714,6 +793,8 @@ void testLabLifecycleActivationBoundary() {
 
 int main() {
   testNeutralRamApply();
+  testPanelApplyAndSave();
+  testProfileMailboxKeepsRequestBodyUntilOwnerReturns();
   testNeutralDurableSaveAndQualifiedRestore();
   testStoredBootRestoreUsesLiveGateAndIsSuperseded();
   testClosedGateAndNoStoredEqualsActive();

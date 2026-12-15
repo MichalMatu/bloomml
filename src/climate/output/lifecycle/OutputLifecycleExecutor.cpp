@@ -156,6 +156,8 @@ bool OutputLifecycleExecutor::buildPlan(OutputLifecycleEvent event, std::uint64_
   }
   for (std::size_t index = 0U; index < policy_.count; ++index) {
     const auto& endpoint = policy_.endpoints[index];
+    if (!lifecycle_.maintenanceOnly() && !eligibility_.allows(endpoint.endpoint))
+      continue;
     const auto& action = endpoint.lifecycle[outputLifecycleEventIndex(event)];
     if (action.order >= steps_.size()) {
       return false;

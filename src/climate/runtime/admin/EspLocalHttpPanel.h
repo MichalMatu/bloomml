@@ -1,8 +1,9 @@
 #pragma once
 
 #include "climate/input/ble/BleClimateScanner.h"
-#include "climate/runtime/admin/LocalOwnerProofService.h"
 #include "climate/runtime/admin/NativeAdminAssets.h"
+#include "climate/runtime/admin/OwnerProfileMailbox.h"
+#include "climate/runtime/core/RuntimeOutputAdmission.h"
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
 #include "climate/runtime/admin/LocalRfCommandAdmission.h"
 #include "climate/runtime/admin/LocalRfSocketService.h"
@@ -19,8 +20,7 @@
 
 namespace growbox::app::climate_io::runtime::admin {
 
-// Local read-only panel. One server lifecycle, one existing cycle snapshot.
-// No login, credential ingress, output requests or network I/O on the control tick.
+// The HTTP task owns ingress and the cycle owner handles typed requests.
 class EspLocalHttpPanel final {
 public:
   EspLocalHttpPanel(RuntimeWifiProvisioningTask& wifi, const CycleSnapshotMailbox& status,
@@ -47,36 +47,28 @@ public:
   void beforeMaintenanceTick(bool rf_ready) noexcept;
   void afterMaintenanceTick(bool rf_ready) noexcept;
 #endif
-  bool issueOwnerProof(LocalSessionToken& secret, SessionAdmission& admission,
-                       std::uint64_t& now) noexcept {
-    return owner_proof_.issuePhysical(secret, admission, now);
-  }
-  void revokeOwnerProof() noexcept {
-    owner_proof_.revoke();
-  }
-  void clearOwnerProof(LocalSessionToken& token) const noexcept {
-    owner_proof_.clear(token);
-  }
   const RuntimeOwnerCommandIngress& ownerIngress() const noexcept {
-    return owner_proof_.ingress();
+    return ingress_;
   }
   bool bindProfileOwner(profile::IpoProfileActivationTransaction& transaction) noexcept {
     if (task_ || profile_api_)
       return false;
-    profile_api_.emplace(transaction, owner_proof_.sessions(), ownerObservation, this);
+    profile_api_.emplace(transaction, requestWindow, this);
     return true;
   }
   bool profileWorkPending() const noexcept {
-    return owner_proof_.profileWorkPending();
+    return profile_mailbox_.queued();
   }
   bool profilePausePending() const noexcept {
-    return owner_proof_.profilePausePending();
+    return profile_mailbox_.pauseQueued();
   }
   void serviceProfileOwner(bool transport_drained = true, bool pause_only_drain = false) noexcept {
     if (profile_api_)
-      (void)owner_proof_.serviceProfile(
-          [&](const IpoAdminRequest& r) { return profile_api_->handle(r); }, transport_drained,
-          pause_only_drain);
+      (void)profile_mailbox_.service([&] { return requestWindow(this); },
+                                     [&](const IpoAdminRequest& r) {
+                                       return profile_api_->handle(r, configuration_readback_);
+                                     },
+                                     transport_drained, pause_only_drain);
   }
   bool begin() noexcept;
   ServerStartResult start() noexcept;
@@ -92,12 +84,12 @@ private:
   LocalRfSocketService* rf_service_{};
   LocalRfCommandAdmission rf_admission_{};
 #endif
-  static bool ownerEntropy(LocalSessionToken& token) noexcept;
-  static LoginObservation ownerObservation(const void* panel) noexcept;
+  static LocalRequestWindow requestWindow(const void* panel) noexcept;
+  static std::uint64_t outputService(const void* panel) noexcept;
   esp_err_t ownerOutputRequest(httpd_req_t& request, std::uint64_t service) noexcept;
   esp_err_t ownerProfileRequest(httpd_req_t& request, std::uint64_t service) noexcept;
   bool hostMatches(httpd_req_t& request) const noexcept;
-  bool setupClient(httpd_req_t& request, bool require_origin) const noexcept;
+  static bool sameOrigin(httpd_req_t& request) noexcept;
   const NativeAdminAsset* findAsset(std::string_view target) const noexcept;
 
   RuntimeWifiProvisioningTask& wifi_;
@@ -106,7 +98,9 @@ private:
   const native::BleClimateScanner* const discovery_;
   storage::Stage27TelemetryLogger* const history_;
   ServerOwner owner_{};
-  LocalOwnerProofService owner_proof_{ownerEntropy, ownerObservation, this};
+  OwnerOutputMailbox output_mailbox_{};
+  OwnerProfileMailbox profile_mailbox_{};
+  RuntimeOwnerCommandIngress ingress_{&output_mailbox_, outputService, this};
   httpd_handle_t handle_{};
   TaskHandle_t task_{};
   const NativeAdminAsset* assets_{};
@@ -114,6 +108,7 @@ private:
   static constexpr std::size_t kResponseBytes = 16384U;
   char* response_{};
   char* profile_wire_{};
+  profile::EncodedIpoProfile* configuration_readback_{};
   std::optional<IpoAdminApi> profile_api_{};
 };
 

@@ -214,6 +214,7 @@ export function emptyNativeInputDraft(profile: IpoProfileV2): IpoProfileV2 {
   // of saved drafts, a firmware profile, or an activation operation.
   return {
     ...profile,
+    profile_id: "controller",
     devices: [],
     signals: profile.signals.map((s) => ({ ...s, sources: [] })),
     actuators: [],

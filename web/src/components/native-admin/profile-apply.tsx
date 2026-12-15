@@ -1,5 +1,6 @@
 import type { OwnerEndpoint, OwnerAction } from "@/domain/native-owner-profile"
 import { useEffect, useRef, useState } from "react"
+import type { MouseEvent } from "react"
 import { AppActionRow, AppStack } from "@/components/app-chrome"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -7,8 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import type { IpoProfileV2 } from "@/domain/ipo-profile"
 import { readShellyMeters } from "@/domain/native-shelly-meters"
 import {
-  NativeOwnerProfile,
-  localOwnerOrigin,
+  requestConfiguration,
+  requestOutput,
   shellyIdentityRecord,
 } from "@/domain/native-owner-profile"
 import type {
@@ -19,84 +20,64 @@ import type {
 export function ProfileApply({
   profile,
   valid,
+  showOutputs,
+  configurationGeneration,
+  configurationSaved,
+  reloadConfiguration,
 }: {
   profile: IpoProfileV2
   valid: boolean
+  showOutputs: boolean
+  configurationGeneration: number
+  configurationSaved: (generation: number) => void
+  reloadConfiguration: () => void
 }) {
-  const [available, setAvailable] = useState(false)
-  const [connected, setConnected] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
   const [reply, setReply] = useState<ProfileReply | null>(null)
-  const client = useRef<NativeOwnerProfile | null>(null)
   const active = useRef(false)
   const draft = JSON.stringify(profile)
   useEffect(() => {
-    if (!localOwnerOrigin(window.location)) return
     const controller = new AbortController()
-    void fetch("/api/v1/owner/client", {
-      cache: "no-store",
-      signal: controller.signal,
-      credentials: "omit",
-      redirect: "error",
-    })
-      .then(async (r) => r.ok && (await r.json()).enabled === true)
-      .then((v) => {
-        if (!controller.signal.aborted) setAvailable(v)
+    void requestConfiguration("status", "", undefined, controller.signal)
+      .then((status) => {
+        if (!controller.signal.aborted && !active.current) setReply(status)
       })
-      .catch(() => {})
-    return () => {
-      controller.abort()
-      client.current?.dispose()
-      client.current = null
-    }
+      .catch(() => {
+        if (!controller.signal.aborted && !active.current)
+          setMessage("Controller configuration unavailable.")
+      })
+    return () => controller.abort()
   }, [])
-  async function connect(line: string) {
+  async function run(
+    op: ProfileOperation,
+    pins: { locator: string; mac: string; generation: string }[] = []
+  ) {
     if (active.current) return
     active.current = true
     setBusy(true)
     setMessage("")
     try {
-      client.current = NativeOwnerProfile.connect(line)
-      const r = await client.current.request("status")
-      setReply(r)
-      setConnected(true)
-    } catch {
-      client.current?.dispose()
-      client.current = null
-      setConnected(false)
-      setMessage("Owner proof rejected or expired.")
-    } finally {
-      active.current = false
-      setBusy(false)
-    }
-  }
-  async function run(
-    op: ProfileOperation,
-    pins: { locator: string; mac: string; generation: string }[] = []
-  ) {
-    if (active.current || !client.current) return
-    const owner = client.current
-    active.current = true
-    setBusy(true)
-    setMessage("")
-    try {
-      if (op === "apply" || op === "restore") {
-        const preview = await owner.request(
-          op === "apply" ? "preview" : "restore",
-          op === "apply" ? draft : ""
-        )
+      if (op === "applyAndSave") {
+        const preview = await requestConfiguration("preview", draft, {
+          base_generation: configurationGeneration,
+          candidate_crc32: 0,
+        })
         setReply(preview)
         if (!preview.preview.valid || preview.result !== 1) {
-          setMessage("Validation rejected (" + preview.preview.status + ")")
+          setMessage(
+            preview.result === 4
+              ? "Saved configuration changed. Reload it before saving."
+              : "Validation rejected (" + preview.preview.status + ")"
+          )
           return
         }
         if (!preview.runtime_quiesced) {
-          setMessage("Preparing outputs for Apply…")
-          const pause = await owner.request("quiesce")
+          setMessage("Preparing outputs for Save…")
+          const pause = await requestConfiguration("quiesce")
           setReply(pause)
           if (!pause.operation_accepted) {
-            setMessage("Controller could not prepare outputs for Apply.")
+            setMessage("Controller could not prepare outputs for Save.")
             return
           }
           // Await the existing serialized transition; read status only.
@@ -105,21 +86,21 @@ export function ProfileApply({
           const deadline = performance.now() + 15000
           while (!status.runtime_quiesced && performance.now() < deadline) {
             await new Promise((resolve) => setTimeout(resolve, 350))
-            status = await owner.request("status")
+            status = await requestConfiguration("status")
             setReply(status)
           }
           if (!status.runtime_quiesced) {
-            setMessage("Outputs not confirmed safe for Apply.")
+            setMessage("Outputs not confirmed safe for Save.")
             return
           }
         }
-        // Warm the existing observation path before one authenticated Apply.
+        // Warm the existing observation path before one save request.
         // This is read-only orchestration, not a second admission authority.
         async function waitForOff(locators: string[], timeout: number) {
           if (!locators.length) return true
           const deadline = performance.now() + timeout
           while (performance.now() < deadline) {
-            const status = await owner.request("status")
+            const status = await requestConfiguration("status")
             setReply(status)
             const meters = await readShellyMeters(
               AbortSignal.timeout(4000),
@@ -149,7 +130,7 @@ export function ProfileApply({
             pin.generation
           )
           setMessage("Verifying new Shelly identity…")
-          const observed = await owner.request("observeShelly", record)
+          const observed = await requestConfiguration("observeShelly", record)
           if (!observed.operation_accepted) {
             setMessage("Shelly identity or binding rejected.")
             return
@@ -158,54 +139,45 @@ export function ProfileApply({
             setMessage("New Shelly identity or OFF readback not confirmed.")
             return
           }
-          const enrolled = await owner.request("enrollShelly", record)
+          const enrolled = await requestConfiguration("enrollShelly", record)
           if (!enrolled.operation_accepted) {
             setMessage("Shelly identity not registered.")
             return
           }
         }
-        if (op === "apply") {
-          const selected = profile.devices
-            .filter(
-              (device) =>
-                device.enabled &&
-                device.driver === "shelly.switch_meter" &&
-                profile.actuators.some((a) => a.device_id === device.id)
-            )
-            .map((device) => device.locator)
-          if (selected.length) {
-            setMessage("Preparing outputs for Apply…")
-            // Give already-enrolled channels time to obtain real readback.
-            // A presentation timeout must not veto an authoritative Apply.
-            // The firmware still decides once; never retry an ambiguous write.
-            await waitForOff(selected, 15000)
-          }
+        const selected = profile.devices
+          .filter(
+            (device) =>
+              device.enabled &&
+              device.driver === "shelly.switch_meter" &&
+              profile.actuators.some((a) => a.device_id === device.id)
+          )
+          .map((device) => device.locator)
+        if (selected.length) {
+          setMessage("Preparing outputs for Save…")
+          // Give already-enrolled channels time to obtain real readback.
+          // The firmware still decides once; never retry an ambiguous write.
+          await waitForOff(selected, 15000)
         }
-        const result = await owner.request("apply", "", preview.preview)
+        const result = await requestConfiguration(op, "", preview.preview)
         setReply(result)
-        if (result.result !== 13 || !result.active.neutral_ram) {
+        if (result.result === 14 && result.active.neutral_ram) {
+          configurationSaved(result.active.stored_generation)
+          setMessage("Configuration saved")
+        } else if (result.operation_accepted && result.active.neutral_ram) {
+          setMessage("Configuration in memory · permanent save failed")
+        } else {
           setMessage(
-            "Apply rejected or rolled back (" +
+            "Configuration rejected or rolled back (" +
               (result.failure || result.result) +
               ")"
           )
-          return
-        }
-        setMessage("Configuration applied · RAM")
-        try {
-          setReply(await owner.request("status"))
-        } catch {
-          setMessage("Configuration applied · refresh status")
         }
         return
       }
-      const result = await owner.request(op)
+      const result = await requestConfiguration(op)
       setReply(result)
-      if (op === "save")
-        setMessage(
-          result.result === 14 ? "Configuration saved" : "Save not confirmed"
-        )
-      else if (op === "quiesce" || op === "resume")
+      if (op === "quiesce" || op === "resume")
         setMessage(
           result.operation_accepted
             ? "Request accepted"
@@ -218,40 +190,36 @@ export function ProfileApply({
       setBusy(false)
     }
   }
+  async function confirmRfOff(event: MouseEvent<HTMLButtonElement>) {
+    const slot = event.currentTarget.dataset.slot
+    if (!slot || active.current) return
+    active.current = true
+    setBusy(true)
+    try {
+      const result = await requestConfiguration("confirmRfOff", slot)
+      setReply(result)
+      setMessage(
+        result.operation_accepted
+          ? "Operator observation recorded: RF433 socket " + slot + " is OFF."
+          : "OFF observation was not recorded. Pause the controller and check the socket."
+      )
+    } catch {
+      setMessage("OFF observation unavailable. Refresh before retrying.")
+    } finally {
+      active.current = false
+      setBusy(false)
+    }
+  }
   async function command(endpoint: OwnerEndpoint, action: OwnerAction) {
-    if (active.current || !client.current || !reply?.owner) return
-    const owner = client.current
-    const previous = reply.owner
+    if (active.current || !reply?.owner) return
+    const context = reply.owner
     active.current = true
     setBusy(true)
     setMessage("")
     try {
-      // Read the actual current binding instead of freezing a transient
-      // admission bit into a disabled button. Never act on a changed binding,
-      // lifecycle or revision, and never retry an ambiguous physical request.
-      const current = await owner.request("status")
-      setReply(current)
-      const context = current.owner
-      const fresh = context?.endpoints.find(
-        (row) => row.endpoint === endpoint.endpoint
-      )
-      if (
-        !context ||
-        !fresh ||
-        context.boot_id !== previous.boot_id ||
-        context.configuration_generation !==
-          previous.configuration_generation ||
-        fresh.role !== endpoint.role ||
-        fresh.lifecycle_generation !== endpoint.lifecycle_generation ||
-        fresh.revision !== endpoint.revision
-      ) {
-        setMessage("Output changed · choose again")
-        return
-      }
-      setReply(null)
-      await owner.output(context, fresh, action)
-      setMessage("Intent accepted · physical confirmation is separate")
-      setReply(await owner.request("status"))
+      await requestOutput(context, endpoint, action)
+      setMessage("Command accepted. Check output status for physical state.")
+      setReply(await requestConfiguration("status"))
     } catch {
       setMessage("Result unknown or rejected. Refresh status before retrying.")
     } finally {
@@ -259,17 +227,6 @@ export function ProfileApply({
       setBusy(false)
     }
   }
-  if (!available)
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Controller configuration</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p>Controller owner control unavailable.</p>
-        </CardContent>
-      </Card>
-    )
   return (
     <Card>
       <CardHeader>
@@ -277,206 +234,179 @@ export function ProfileApply({
       </CardHeader>
       <CardContent>
         <AppStack>
-          {!connected ? (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault()
-                const form = event.currentTarget
-                const value = String(new FormData(form).get("proof") ?? "")
-                form.reset()
-                void connect(value)
-              }}
-            >
-              <AppStack>
-                <p>Use only on a trusted local network (HTTP).</p>
-                <Input
-                  name="proof"
-                  type="password"
-                  autoComplete="off"
-                  aria-label="Owner proof"
-                  placeholder="Physical owner proof"
-                  required
-                  disabled={busy}
-                />
-                <Button type="submit" disabled={busy}>
-                  Connect owner
-                </Button>
-              </AppStack>
-            </form>
-          ) : (
-            <>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  const fields = new FormData(event.currentTarget)
-                  const pins = profile.devices
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              const fields = new FormData(event.currentTarget)
+              const pins = profile.devices
+                .filter((d) => d.enabled && d.driver === "shelly.switch_meter")
+                .map((d) => ({
+                  locator: d.locator,
+                  mac: String(fields.get(d.id + "-mac") ?? "").trim(),
+                  generation: String(fields.get(d.id + "-gen") ?? "4"),
+                }))
+                .filter((d) => d.mac)
+              try {
+                pins.forEach((p) =>
+                  shellyIdentityRecord(p.locator, p.mac, p.generation)
+                )
+                void run("applyAndSave", pins)
+              } catch {
+                setMessage("Invalid new Shelly identity.")
+              }
+            }}
+          >
+            <AppStack>
+              {profile.devices.some(
+                (d) => d.enabled && d.driver === "shelly.switch_meter"
+              ) && (
+                <details>
+                  <summary>New Shelly identity</summary>
+                  {profile.devices
                     .filter(
                       (d) => d.enabled && d.driver === "shelly.switch_meter"
                     )
-                    .map((d) => ({
-                      locator: d.locator,
-                      mac: String(fields.get(d.id + "-mac") ?? "").trim(),
-                      generation: String(fields.get(d.id + "-gen") ?? "4"),
-                    }))
-                    .filter((d) => d.mac)
-                  try {
-                    pins.forEach((p) =>
-                      shellyIdentityRecord(p.locator, p.mac, p.generation)
-                    )
-                    void run("apply", pins)
-                  } catch {
-                    setMessage("Invalid new Shelly identity.")
-                  }
-                }}
-              >
-                <AppStack>
-                  {profile.devices.some(
-                    (d) => d.enabled && d.driver === "shelly.switch_meter"
-                  ) && (
-                    <details>
-                      <summary>New Shelly identity (first Apply only)</summary>
-                      {profile.devices
-                        .filter(
-                          (d) => d.enabled && d.driver === "shelly.switch_meter"
-                        )
-                        .map((d) => (
-                          <AppStack key={d.id} gap="sm">
-                            <p>
-                              {d.label} · {d.locator}
-                            </p>
-                            <Input
-                              name={d.id + "-mac"}
-                              aria-label={d.label + " MAC address"}
-                              placeholder="MAC address (new device only)"
-                              disabled={busy}
-                            />
-                            <Input
-                              name={d.id + "-gen"}
-                              aria-label={d.label + " generation"}
-                              defaultValue="4"
-                              type="number"
-                              min={3}
-                              max={4}
-                              disabled={busy}
-                            />
-                          </AppStack>
-                        ))}
-                    </details>
-                  )}
-                  <Button type="submit" disabled={busy || !valid}>
-                    Apply
-                  </Button>
-                </AppStack>
-              </form>
-              <AppActionRow>
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void run("status")}
-                >
-                  Refresh status
-                </Button>
-              </AppActionRow>
-              <AppActionRow>
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void run("quiesce")}
-                >
-                  Pause automation
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void run("resume")}
-                >
-                  Resume
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={
-                    busy ||
-                    !reply?.active.neutral_ram ||
-                    !reply.runtime_quiesced
-                  }
-                  onClick={() => void run("save")}
-                >
-                  Save
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={busy || !reply?.active.stored_generation}
-                  onClick={() => void run("restore")}
-                >
-                  Apply stored
-                </Button>
-                <Button
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => {
-                    client.current?.dispose()
-                    client.current = null
-                    setConnected(false)
-                    setReply(null)
-                    setMessage("")
-                  }}
-                >
-                  Disconnect
-                </Button>
-              </AppActionRow>
-              {reply?.owner?.endpoints.map((endpoint) => (
-                <AppStack key={endpoint.endpoint} gap="sm">
-                  <p>
-                    {
-                      [
-                        "Exhaust",
-                        "Light",
-                        "Humidifier",
-                        "Heater",
-                        "Cooler",
-                        "Dehumidifier",
-                        "CO₂ dosing",
-                      ][endpoint.role]
-                    }{" "}
-                    ·{" "}
-                    {endpoint.manual
-                      ? "Manual intent " +
-                        (endpoint.requested_on ? "ON" : "OFF")
-                      : "AUTO"}
-                  </p>
-                  <AppActionRow>
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => void command(endpoint, "auto")}
-                    >
-                      AUTO
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => void command(endpoint, "off")}
-                    >
-                      OFF
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => void command(endpoint, "on")}
-                    >
-                      ON
-                    </Button>
-                  </AppActionRow>
-                </AppStack>
-              ))}
-              {reply && (
-                <p>
-                  Active generation: {reply.active.generation} · Stored:{" "}
-                  {reply.active.stored_generation} ·{" "}
-                  {reply.runtime_quiesced ? "Quiesced" : "Not quiesced"}
-                </p>
+                    .map((d) => (
+                      <AppStack key={d.id} gap="sm">
+                        <p>
+                          {d.label} · {d.locator}
+                        </p>
+                        <Input
+                          name={d.id + "-mac"}
+                          aria-label={d.label + " MAC address"}
+                          placeholder="MAC address (new device only)"
+                          disabled={busy}
+                        />
+                        <Input
+                          name={d.id + "-gen"}
+                          aria-label={d.label + " generation"}
+                          defaultValue="4"
+                          type="number"
+                          min={3}
+                          max={4}
+                          disabled={busy}
+                        />
+                      </AppStack>
+                    ))}
+                </details>
               )}
-            </>
+              <Button type="submit" disabled={busy || !valid || !reply}>
+                Save
+              </Button>
+            </AppStack>
+          </form>
+          <AppActionRow>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => void run("status")}
+            >
+              Refresh status
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={reloadConfiguration}
+            >
+              Reload saved configuration
+            </Button>
+          </AppActionRow>
+          {showOutputs &&
+            Array.from(
+              new Set(
+                profile.devices
+                  .filter(
+                    (device) =>
+                      device.enabled &&
+                      device.driver === "rf433.binary_socket" &&
+                      /^socket:[1-3]$/.test(device.locator) &&
+                      profile.actuators.some(
+                        (output) => output.device_id === device.id
+                      )
+                  )
+                  .map((device) => device.locator.slice(-1))
+              )
+            ).map((slot) => (
+              <Button
+                variant="outline"
+                key={slot}
+                disabled={busy}
+                data-slot={slot}
+                onClick={confirmRfOff}
+              >
+                Confirm I saw RF433 socket {slot} OFF
+              </Button>
+            ))}
+          <AppActionRow>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => void run("quiesce")}
+            >
+              Pause automation
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => void run("resume")}
+            >
+              Resume
+            </Button>
+          </AppActionRow>
+          {showOutputs &&
+            reply?.owner?.endpoints.map((endpoint) => (
+              <AppStack key={endpoint.endpoint} gap="sm">
+                <p>
+                  {
+                    [
+                      "Exhaust",
+                      "Light",
+                      "Humidifier",
+                      "Heater",
+                      "Cooler",
+                      "Dehumidifier",
+                      "CO₂ dosing",
+                    ][endpoint.role]
+                  }{" "}
+                  ·{" "}
+                  {endpoint.manual
+                    ? "Manual intent " + (endpoint.requested_on ? "ON" : "OFF")
+                    : "AUTO"}
+                </p>
+                {endpoint.operator_off_observed && (
+                  <p>OFF observed by operator</p>
+                )}
+                <AppActionRow>
+                  <Button
+                    variant="outline"
+                    disabled={busy || !endpoint.admitted}
+                    onClick={() => void command(endpoint, "auto")}
+                  >
+                    AUTO
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={busy || !endpoint.admitted}
+                    onClick={() => void command(endpoint, "off")}
+                  >
+                    OFF
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={busy || !endpoint.admitted}
+                    onClick={() => void command(endpoint, "on")}
+                  >
+                    ON
+                  </Button>
+                </AppActionRow>
+              </AppStack>
+            ))}
+          {reply && (
+            <p>
+              Active generation: {reply.active.generation} · Stored:{" "}
+              {reply.active.stored_generation} ·{" "}
+              {reply.runtime_quiesced ? "Quiesced" : "Not quiesced"}
+            </p>
           )}
           {busy && <p role="status">Working…</p>}
           {message && <p role="status">{message}</p>}

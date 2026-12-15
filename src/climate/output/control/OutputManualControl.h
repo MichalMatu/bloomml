@@ -26,7 +26,7 @@ struct OutputManualRequestReport {
   std::uint64_t sequence = 0U;
 };
 
-// Typed command from the future authenticated owner ingress. The live context
+// Typed command from the local panel. The live context
 // is supplied independently by the serialized runtime owner, never by the wire.
 enum class OwnerOutputAction : std::uint8_t { Auto, ManualOff, ManualOn };
 enum class OwnerOutputStatus : std::uint8_t {
@@ -44,7 +44,6 @@ enum class OwnerOutputStatus : std::uint8_t {
 struct OwnerOutputCommand {
   std::uint64_t boot_id{};
   std::uint64_t configuration_generation{};
-  std::uint64_t session_epoch{};
   std::uint64_t lifecycle_generation{};
   std::uint64_t expected_revision{};
   std::uint64_t deadline_ms{};
@@ -56,7 +55,6 @@ struct OwnerOutputCommand {
 struct OwnerOutputContext {
   std::uint64_t boot_id{};
   std::uint64_t configuration_generation{};
-  std::uint64_t session_epoch{};
   std::uint64_t now_ms{};
   // Set only by the actual owner after independent hardware/role admission.
   bool output_admitted{};

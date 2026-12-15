@@ -23,7 +23,7 @@ if [[ "${GROWBOX_RF433_LOOPBACK_ENABLED:-0}" == "1" ]]; then
   SDKCONFIG_DEFAULTS+=";config/idf/sdkconfig.defaults.stage28rf"
 fi
 
-# Independent local HTTP candidate: protected network setup, no physical output authority.
+# Local panel build using runtime-configured outputs and the existing supervisor.
 if [[ "${BLOOMML_LOCAL_HTTP:-0}" == "1" ]]; then
   if [[ "$COMMAND" != "build" && "$COMMAND" != "configure" ]]; then
     if [[ ( "$COMMAND" != "flash" && "$COMMAND" != "rf-lab-install" ) ||
@@ -53,29 +53,26 @@ if [[ "${BLOOMML_LOCAL_HTTP:-0}" == "1" ]]; then
   if [[ -z "${STAGE27C_BUILD_DIR:-}" || "$BUILD_DIR" == "build/idf-stage27c-crowpanel" ||
         "${BLOOMML_LAB_SHELLY_READONLY:-0}" != "0" ||
         "${BLOOMML_LAB_NATIVE_HTTP_COMPILE:-0}" != "0" ||
-        "${BLOOMML_LAB_NATIVE_HTTPS_COMPILE:-0}" != "0" ||
-        "${BLOOMML_LAB_NATIVE_COMMISSIONING:-0}" != "0" ||
         "${GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED:-0}" != "0" ||
         "${GROWBOX_STAGE28_THERMAL_TEST_SEQUENCE_ENABLED:-0}" != "0" ||
-        "${GROWBOX_RF433_REMOTE_CAPTURE_ENABLED:-0}" != "0" ||
-        "${GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED:-1}" != "1" ]]; then
-    echo "Local HTTP candidate requires an isolated locked build directory" >&2
+        "${GROWBOX_RF433_REMOTE_CAPTURE_ENABLED:-0}" != "0" ]]; then
+    echo "Use a dedicated local HTTP build directory without legacy output or commissioning modes" >&2
     exit 2
   fi
-  # First boot exposes a unique AP key only on the physical display.
-  # Explicitly set this profile's values instead of inheriting stale cache.
-  if [[ "${GROWBOX_EINK_DISPLAY_ENABLED:-1}" != "1" ]]; then
-    echo "Local HTTP network setup requires the physical e-ink display" >&2
+  # The production panel defaults to e-ink. Lab display approval needs it.
+  if [[ "${BLOOMML_LOCAL_RF_MAINTENANCE:-0}" == "1" &&
+        "${GROWBOX_EINK_DISPLAY_ENABLED:-1}" != "1" ]]; then
+    echo "RF maintenance display approval requires e-ink" >&2
     exit 2
   fi
-  export GROWBOX_EINK_DISPLAY_ENABLED=1
+  export GROWBOX_EINK_DISPLAY_ENABLED="${GROWBOX_EINK_DISPLAY_ENABLED:-1}"
   export GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED=0
   export GROWBOX_STAGE28_THERMAL_TEST_SEQUENCE_ENABLED=0
   if [[ "${BLOOMML_LOCAL_RF_MAINTENANCE:-0}" != "1" ]]; then
     export GROWBOX_RF433_LOOPBACK_ENABLED=0
   fi
   export GROWBOX_RF433_REMOTE_CAPTURE_ENABLED=0
-  export GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED=1
+  export GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED="${GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED:-1}"
   SDKCONFIG_DEFAULTS+=";config/idf/sdkconfig.defaults.shelly_readonly;config/idf/sdkconfig.defaults.local_http_psram"
 fi
 
@@ -85,36 +82,6 @@ if [[ "${BLOOMML_LAB_SHELLY_READONLY:-0}" == "1" ]]; then
     exit 2
   fi
   SDKCONFIG_DEFAULTS+=";config/idf/sdkconfig.defaults.shelly_readonly"
-fi
-
-if [[ "${BLOOMML_LAB_NATIVE_HTTPS_COMPILE:-0}" == "1" ]]; then
-  if [[ "${BLOOMML_LAB_SHELLY_READONLY:-0}" != "1" || ( "$COMMAND" != "build" && "$COMMAND" != "configure" ) ]]; then
-    echo "Native HTTPS profile is compile-only and requires locked networking" >&2
-    exit 2
-  fi
-  if [[ -z "${STAGE27C_BUILD_DIR:-}" || "$BUILD_DIR" == "build/idf-stage27c-crowpanel" ]]; then
-    echo "Native HTTPS profile requires a dedicated build directory" >&2
-    exit 2
-  fi
-  SDKCONFIG_DEFAULTS+=";config/idf/sdkconfig.defaults.native_https_compile"
-fi
-
-if [[ "${BLOOMML_LAB_NATIVE_COMMISSIONING:-0}" == "1" ]]; then
-  if [[ "${BLOOMML_LAB_NATIVE_HTTPS_COMPILE:-0}" != "1" ||
-        "${BLOOMML_LAB_SHELLY_READONLY:-0}" != "1" ||
-        "${BLOOMML_LAB_RF_SERVICE:-0}" == "1" ||
-        ( "$COMMAND" != "build" && "$COMMAND" != "configure" ) ]]; then
-    echo "Native commissioning is compile-only and requires isolated HTTPS" >&2
-    exit 2
-  fi
-  if [[ "${GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED:-0}" != "0" ||
-        "${GROWBOX_STAGE28_THERMAL_TEST_SEQUENCE_ENABLED:-0}" != "0" ||
-        "${GROWBOX_RF433_LOOPBACK_ENABLED:-0}" != "0" ||
-        "${GROWBOX_RF433_REMOTE_CAPTURE_ENABLED:-0}" != "0" ||
-        "${GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED:-1}" != "1" ]]; then
-    echo "Native commissioning requires RF and automatic outputs disabled" >&2
-    exit 2
-  fi
 fi
 
 idf_args=(

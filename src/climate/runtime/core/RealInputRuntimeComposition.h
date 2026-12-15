@@ -99,7 +99,7 @@ private:
 };
 
 output::ConfiguredOutputEquipment::Bindings
-makeMintOutputAdapters(output::OutputTransport& transport) noexcept;
+makeBoardRfOutputAdapters(output::OutputTransport& transport) noexcept;
 
 class RuntimePersistenceOwner final {
 public:

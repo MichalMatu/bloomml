@@ -1067,14 +1067,6 @@ target_compile_options(native_admin_status_read_tests PRIVATE -Wall -Wextra -Wpe
 target_link_libraries(native_admin_status_read_tests PRIVATE Threads::Threads)
 add_test(NAME native_admin_status_read_tests COMMAND native_admin_status_read_tests)
 
-add_executable(native_admin_clock_trust_tests
-  "${PROJECT_ROOT}/test/test_native_admin_clock_trust/test_main.cpp")
-target_include_directories(native_admin_clock_trust_tests PRIVATE
-  "${PROJECT_ROOT}/src" "${PROJECT_ROOT}/lib/environment_control/src")
-target_compile_features(native_admin_clock_trust_tests PRIVATE cxx_std_17)
-target_compile_options(native_admin_clock_trust_tests PRIVATE -Wall -Wextra -Wpedantic)
-add_test(NAME native_admin_clock_trust_tests COMMAND native_admin_clock_trust_tests)
-
 add_executable(network_clock_sample_tests
   "${PROJECT_ROOT}/test/test_network_clock_sample/test_main.cpp")
 target_include_directories(network_clock_sample_tests PRIVATE "${PROJECT_ROOT}/src")
@@ -1093,72 +1085,12 @@ target_compile_features(ds3231_recovery_tests PRIVATE cxx_std_17)
 target_compile_options(ds3231_recovery_tests PRIVATE -Wall -Wextra -Wpedantic)
 add_test(NAME ds3231_recovery_tests COMMAND ds3231_recovery_tests)
 
-add_executable(native_admin_clock_evidence_tests
-  "${PROJECT_ROOT}/test/test_native_admin_clock_evidence/test_main.cpp")
-target_include_directories(native_admin_clock_evidence_tests PRIVATE
-  "${PROJECT_ROOT}/src" "${PROJECT_ROOT}/lib/environment_control/src"
-  "${PROJECT_ROOT}/lib/ipo_profile/src")
-target_compile_features(native_admin_clock_evidence_tests PRIVATE cxx_std_17)
-target_compile_options(native_admin_clock_evidence_tests PRIVATE -Wall -Wextra -Wpedantic)
-target_link_libraries(native_admin_clock_evidence_tests PRIVATE Threads::Threads)
-add_test(NAME native_admin_clock_evidence_tests COMMAND native_admin_clock_evidence_tests)
-
 add_executable(shelly_diagnostic_pass_tests
   "${PROJECT_ROOT}/test/test_shelly_diagnostic_pass/test_main.cpp")
 target_include_directories(shelly_diagnostic_pass_tests PRIVATE "${PROJECT_ROOT}/src")
 target_compile_features(shelly_diagnostic_pass_tests PRIVATE cxx_std_17)
 target_compile_options(shelly_diagnostic_pass_tests PRIVATE -Wall -Wextra -Wpedantic)
 add_test(NAME shelly_diagnostic_pass_tests COMMAND shelly_diagnostic_pass_tests)
-
-add_executable(native_admin_local_login_tests
-  "${PROJECT_ROOT}/test/test_native_admin_local_login/test_main.cpp")
-target_include_directories(native_admin_local_login_tests PRIVATE "${PROJECT_ROOT}/src")
-target_compile_features(native_admin_local_login_tests PRIVATE cxx_std_17)
-target_compile_options(native_admin_local_login_tests PRIVATE -Wall -Wextra -Wpedantic)
-add_test(NAME native_admin_local_login_tests COMMAND native_admin_local_login_tests)
-
-# Optional native SDK crypto regression. The supplied archive must be built
-# for the host, not the ESP32-S3. Default portable tests stay independent.
-set(BLOOMML_HOST_MBEDTLS_INCLUDE "" CACHE PATH "Host mbedTLS include directory")
-set(BLOOMML_HOST_MBEDCRYPTO_LIBRARY "" CACHE FILEPATH "Host mbedcrypto archive")
-if(BLOOMML_HOST_MBEDTLS_INCLUDE OR BLOOMML_HOST_MBEDCRYPTO_LIBRARY)
-  if(NOT EXISTS "${BLOOMML_HOST_MBEDTLS_INCLUDE}/mbedtls/pkcs5.h"
-      OR NOT EXISTS "${BLOOMML_HOST_MBEDCRYPTO_LIBRARY}")
-    message(FATAL_ERROR "Host mbedTLS regression requires both include directory and archive")
-  endif()
-  add_executable(native_admin_local_password_tests
-    "${PROJECT_ROOT}/test/test_native_admin_local_password/test_main.cpp"
-    "${PROJECT_ROOT}/src/climate/runtime/admin/LocalPasswordVerifier.cpp"
-    "${PROJECT_ROOT}/src/climate/runtime/admin/LocalSessionCrypto.cpp")
-  target_include_directories(native_admin_local_password_tests PRIVATE
-    "${PROJECT_ROOT}/src" "${PROJECT_ROOT}/lib/ipo_profile/src"
-    "${PROJECT_ROOT}/lib/environment_control/src" "${BLOOMML_HOST_MBEDTLS_INCLUDE}")
-  target_compile_features(native_admin_local_password_tests PRIVATE cxx_std_17)
-  target_compile_options(native_admin_local_password_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
-  target_link_libraries(native_admin_local_password_tests PRIVATE "${BLOOMML_HOST_MBEDCRYPTO_LIBRARY}")
-  add_test(NAME native_admin_local_password_tests COMMAND native_admin_local_password_tests)
-endif()
-
-add_executable(native_admin_local_session_tests
-  "${PROJECT_ROOT}/test/test_native_admin_local_session/test_main.cpp")
-target_include_directories(native_admin_local_session_tests PRIVATE "${PROJECT_ROOT}/src")
-target_compile_features(native_admin_local_session_tests PRIVATE cxx_std_17)
-target_compile_options(native_admin_local_session_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
-add_test(NAME native_admin_local_session_tests COMMAND native_admin_local_session_tests)
-
-add_executable(native_admin_protected_routes_tests
-  "${PROJECT_ROOT}/test/test_native_admin_protected_routes/test_main.cpp")
-target_include_directories(native_admin_protected_routes_tests PRIVATE "${PROJECT_ROOT}/src")
-target_compile_features(native_admin_protected_routes_tests PRIVATE cxx_std_17)
-target_compile_options(native_admin_protected_routes_tests PRIVATE -Wall -Wextra -Wpedantic -UNDEBUG)
-add_test(NAME native_admin_protected_routes_tests COMMAND native_admin_protected_routes_tests)
-
-add_executable(native_private_material_tests
-  "${PROJECT_ROOT}/test/test_native_private_material/test_main.cpp")
-target_include_directories(native_private_material_tests PRIVATE "${PROJECT_ROOT}/src")
-target_compile_features(native_private_material_tests PRIVATE cxx_std_17)
-target_compile_options(native_private_material_tests PRIVATE -Wall -Wextra -Wpedantic)
-add_test(NAME native_private_material_tests COMMAND native_private_material_tests)
 
 add_executable(complete_log_tail_tests
   "${PROJECT_ROOT}/test/test_complete_log_tail/test_main.cpp")

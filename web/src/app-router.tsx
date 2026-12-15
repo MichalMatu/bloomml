@@ -4,12 +4,6 @@ import { IpoSetupPage } from "@/pages/ipo-setup-page"
 import { AppPageLoading } from "@/components/app-chrome"
 import { ROUTES, usePathname } from "@/lib/routing"
 
-/** Keep legacy v1/v5 and 3D out of the operator IPO editor bundle. */
-const LegacyV1Page = lazy(async () => {
-  const module = await import("@/pages/setup-page")
-  return { default: module.SetupPage }
-})
-
 const ResearchV5Page = lazy(async () => {
   const module = await import("@/App")
   return { default: module.App }
@@ -43,18 +37,6 @@ export function AppRouter() {
         fallback={<AppPageLoading>Ładowanie laboratorium v5…</AppPageLoading>}
       >
         <ResearchV5Page />
-      </Suspense>
-    )
-  }
-
-  if (pathname === ROUTES.profileV1) {
-    return (
-      <Suspense
-        fallback={
-          <AppPageLoading>Ładowanie archiwalnego profilu v1…</AppPageLoading>
-        }
-      >
-        <LegacyV1Page />
       </Suspense>
     )
   }
