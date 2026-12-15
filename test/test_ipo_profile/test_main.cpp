@@ -399,7 +399,7 @@ void testScheduleBoundariesAndOwner() {
   assert(owner.generation() == 0U);
 }
 
-void testCo2ScheduleAndLegacyWire() {
+void testCo2ScheduleAndRejectV1Wire() {
   auto schedule = runtime::makeMintRuntimeScheduleProfile();
   const auto original_hash = runtime::runtimeScheduleFingerprint(schedule);
   schedule.day.co2_enabled = true;
@@ -437,9 +437,7 @@ void testCo2ScheduleAndLegacyWire() {
   for (unsigned i = 0; i < 4; ++i)
     legacy.bytes[legacy.size - 4U + i] = static_cast<std::uint8_t>(crc >> (8U * i));
   assert(profile::decodeIpoProfile(legacy.bytes.data(), legacy.size, decoded) ==
-         profile::IpoProfileCodecStatus::Ok);
-  assert(!decoded.schedule.day.co2_enabled && decoded.schedule.day.co2_ppm == 0.0F);
-  assert(!decoded.schedule.night.co2_enabled && decoded.schedule.night.co2_ppm == 0.0F);
+         profile::IpoProfileCodecStatus::UnsupportedVersion);
   source.schedule.day.co2_ppm = 1800.0F;
   assert(profile::encodeIpoProfile(source, blob) ==
          profile::IpoProfileCodecStatus::InvalidSchedule);
@@ -587,7 +585,7 @@ void testStoredProfileIsNotActiveProfileEvidence() {
 int main() {
   bloomml::neutral_tests::run();
   testMvpOutputPlans();
-  testCo2ScheduleAndLegacyWire();
+  testCo2ScheduleAndRejectV1Wire();
   testReferenceHardwareAdmission();
   testDisabledDeviceAdmissionMatchesJsonBoundary();
   testCo2BindingCannotBeDeleted();

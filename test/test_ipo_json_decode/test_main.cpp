@@ -94,17 +94,19 @@ static void testResourceBudget(const std::string& fixture) {
   cJSON_InitHooks(nullptr);
 }
 
-static profile::NeutralJsonMigration migrateTree(cJSON* root) {
+static profile::NeutralCompilation compileTree(cJSON* root) {
   char* bytes = cJSON_PrintUnformatted(root);
   assert(bytes);
   const std::string json(bytes);
   cJSON_free(bytes);
-  return profile::migrateLegacyIpoDeviceProfileJson(json.data(), json.size(), 1U);
+  profile::NeutralCompilation compiled{};
+  profile::decodeIpoDeviceProfileJson(json.data(), json.size(), 1U, &compiled);
+  return compiled;
 }
 
-static void testNeutralMigration(const std::string& fixture) {
-  const auto original =
-      profile::migrateLegacyIpoDeviceProfileJson(fixture.data(), fixture.size(), 1U);
+static void testNeutralCompilation(const std::string& fixture) {
+  profile::NeutralCompilation original{};
+  profile::decodeIpoDeviceProfileJson(fixture.data(), fixture.size(), 1U, &original);
   assert(original.valid());
   auto root = parse(fixture);
   // A v2 profile may intentionally retain T-only and exhaust with no lamp
@@ -122,20 +124,20 @@ static void testNeutralMigration(const std::string& fixture) {
   rows = member(root.get(), "signals");
   for (int i = 5; i >= 1; --i)
     cJSON_DeleteItemFromArray(rows, i);
-  const auto migrated = migrateTree(root.get());
+  const auto migrated = compileTree(root.get());
   assert(migrated.valid());
-  assert(migrated.migration.profile.temperature_enabled);
-  assert(!migrated.migration.profile.humidity_enabled);
-  assert(migrated.migration.profile.inventory.signal_count == 1U);
-  assert(migrated.migration.profile.inventory.actuator_count == 1U);
+  assert(migrated.profile.temperature_enabled);
+  assert(!migrated.profile.humidity_enabled);
+  assert(migrated.profile.inventory.signal_count == 1U);
+  assert(migrated.profile.inventory.actuator_count == 1U);
   assertRejected(decodeTree(root.get()));
   cJSON_DeleteItemFromArray(member(root.get(), "links"), 1);
-  const auto missingSafety = migrateTree(root.get());
+  const auto missingSafety = compileTree(root.get());
   assert(!missingSafety.valid());
-  assert(missingSafety.migration.status == profile::NeutralProfileStatus::AmbiguousRoute);
+  assert(missingSafety.status == profile::NeutralProfileStatus::AmbiguousRoute);
   root = parse(fixture);
   cJSON_DeleteItemFromArray(member(root.get(), "links"), 0);
-  assert(!migrateTree(root.get()).valid());
+  assert(!compileTree(root.get()).valid());
   assertRejected(decodeTree(root.get()));
 }
 
@@ -173,11 +175,11 @@ static void testShellyProfileBindings(const std::string& fixture) {
     ++changed;
   }
   assert(changed == 2U);
-  const auto migrated = migrateTree(root.get());
+  const auto migrated = compileTree(root.get());
   assert(migrated.valid());
   // Legacy physical execution remains locked even with a valid neutral draft.
   assertRejected(decodeTree(root.get()));
-  const auto compiled = profile::compileNeutralProfile(migrated.migration.profile);
+  const auto compiled = profile::compileNeutralProfile(migrated.profile);
   assert(compiled.valid() && compiled.output_plan.count == 3U);
   class NoSend final : public out::OutputTransport {
     out::TxResult send(const out::OutputCommand&) noexcept override {
@@ -315,7 +317,7 @@ int main(int argc, char** argv) {
   assert(input);
   const std::string fixture((std::istreambuf_iterator<char>(input)), {});
   testResourceBudget(fixture);
-  testNeutralMigration(fixture);
+  testNeutralCompilation(fixture);
   testShellyProfileBindings(fixture);
   const auto decoded = decode(fixture);
   assert(decoded.admitted && decoded.status == profile::IpoJsonStatus::Ok);

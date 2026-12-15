@@ -26,7 +26,7 @@ static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& dec
   output::ConfiguredOutputEquipment::Bindings bindings{};
   for (std::uint16_t i = 1U; i <= 3U; ++i)
     bindings[i - 1U] = {ipo::Driver::Rf433BinarySocket, i, i, i, &fake};
-  const auto migration = profile::migrateLegacyClimateProfile(decoded);
+  const auto migration = profile::compileLegacyClimateProfile(decoded);
   assert(migration.valid());
   output::ConfiguredOutputEquipment equipment(migration.profile.inventory, bindings, 3U);
   assert(equipment.valid());

@@ -5,14 +5,6 @@
 
 namespace growbox::app::climate_io::runtime::profile {
 
-struct NeutralMigration {
-  NeutralProfileStatus status{NeutralProfileStatus::InvalidLegacyGraph};
-  NeutralClimateProfile profile{};
-  bool valid() const noexcept {
-    return status == NeutralProfileStatus::Ok;
-  }
-};
-
 namespace detail {
 inline const ::growbox::ipo::Process* findProcessKind(const ::growbox::ipo::Graph& graph,
                                                       ::growbox::ipo::ProcessKind kind) noexcept {
@@ -102,11 +94,6 @@ inline NeutralCompilation compileLegacyClimateProfile(const DurableIpoProfile& l
     return reject(NeutralProfileStatus::ConflictingGoal);
   compiled.profile = profile;
   return compiled;
-}
-
-inline NeutralMigration migrateLegacyClimateProfile(const DurableIpoProfile& legacy) noexcept {
-  const auto compiled = compileLegacyClimateProfile(legacy);
-  return {compiled.status, compiled.profile};
 }
 
 // Only caller-supplied configured/available capabilities can reach the

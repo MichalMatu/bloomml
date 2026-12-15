@@ -587,17 +587,4 @@ IpoJsonDecodeResult decodeIpoDeviceProfileJson(const char* bytes, std::size_t by
   return result;
 }
 
-NeutralJsonMigration migrateLegacyIpoDeviceProfileJson(const char* bytes, std::size_t byte_count,
-                                                       std::uint32_t source_generation) noexcept {
-  IpoJsonDecodeResult draft{};
-  parseIpoDeviceProfileJson(bytes, byte_count, source_generation, draft);
-  if (draft.status != IpoJsonStatus::Ok)
-    return {draft.status, {}};
-  // Legacy JSON has no availability flags. Derive them from its declared
-  // inventory rather than the Mint-only schedule defaults. The typed wire
-  // migration separately rejects contradictory explicit availability flags.
-  const auto compiled = compileParsedNeutral(draft.profile);
-  return {IpoJsonStatus::Ok, {compiled.status, compiled.profile}};
-}
-
 } // namespace growbox::app::climate_io::runtime::profile

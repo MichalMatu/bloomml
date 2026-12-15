@@ -178,7 +178,7 @@ inline IpoProfileCodecStatus validateDurableIpoProfile(const DurableIpoProfile& 
 
 // Storage validity is distinct from execution admission. V3 stores only
 // the existing neutral inventory and independent targets, never process links
-// or activation authority. V1/V2 execution admission remains unchanged.
+// or activation authority. V2 execution records remain temporarily for host fixtures.
 inline IpoProfileCodecStatus validateIpoStoredRecord(const DurableIpoProfile& snapshot) noexcept {
   if (snapshot.kind == IpoStoredProfileKind::LegacyExecution)
     return validateDurableIpoProfile(snapshot);
@@ -331,8 +331,7 @@ inline IpoProfileCodecStatus decodeIpoProfile(const std::uint8_t* data, std::siz
   if (r.u32() != kProfileMagic)
     return IpoProfileCodecStatus::InvalidMagic;
   const auto wire_version = r.u16();
-  if (wire_version != 1U && wire_version != kProfileWireVersion &&
-      wire_version != kNeutralDraftWireVersion)
+  if (wire_version != kProfileWireVersion && wire_version != kNeutralDraftWireVersion)
     return IpoProfileCodecStatus::UnsupportedVersion;
   DurableIpoProfile incoming{};
   const bool neutral = wire_version == kNeutralDraftWireVersion;
@@ -362,14 +361,12 @@ inline IpoProfileCodecStatus decodeIpoProfile(const std::uint8_t* data, std::siz
   p.night.temperature_c = r.f32();
   p.night.relative_humidity_pct = r.f32();
   p.night.air_vpd_kpa = r.f32();
-  if (wire_version != 1U) {
-    for (auto* t : {&p.day, &p.night}) {
-      const auto enabled = r.u8();
-      if (enabled > 1U)
-        return IpoProfileCodecStatus::InvalidSchedule;
-      t->co2_enabled = enabled == 1U;
-      t->co2_ppm = r.f32();
-    }
+  for (auto* t : {&p.day, &p.night}) {
+    const auto enabled = r.u8();
+    if (enabled > 1U)
+      return IpoProfileCodecStatus::InvalidSchedule;
+    t->co2_enabled = enabled == 1U;
+    t->co2_ppm = r.f32();
   }
   const auto exhaust_available = r.u8();
   const auto humidifier_available = r.u8();

@@ -77,7 +77,7 @@ public:
 
 private:
   static profile::NeutralCompilation compile(const profile::DurableIpoProfile& p) {
-    const auto migration = profile::migrateLegacyClimateProfile(p);
+    const auto migration = profile::compileLegacyClimateProfile(p);
     assert(migration.valid());
     const auto compiled = profile::compileNeutralProfile(migration.profile);
     assert(compiled.valid());

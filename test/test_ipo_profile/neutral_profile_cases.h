@@ -68,7 +68,7 @@ inline void run() {
   profile::DurableIpoProfile decoded{};
   assert(profile::decodeIpoProfile(wire.bytes.data(), wire.size, decoded) ==
          profile::IpoProfileCodecStatus::Ok);
-  const auto migrated = profile::migrateLegacyClimateProfile(decoded);
+  const auto migrated = profile::compileLegacyClimateProfile(decoded);
   assert(migrated.valid() && migrated.profile.source_generation == 17U);
   assert(migrated.profile.temperature_enabled && migrated.profile.humidity_enabled);
   assert(migrated.profile.schedule.day.co2_enabled && !migrated.profile.schedule.night.co2_enabled);
@@ -78,16 +78,16 @@ inline void run() {
   assert(!ipo::assessCrowPanelReference(decoded.graph).apply_authorized);
   auto bad = legacy;
   --bad.graph.link_count; // missing scheduled light edge
-  assert(profile::migrateLegacyClimateProfile(bad).status == Status::AmbiguousRoute);
+  assert(profile::compileLegacyClimateProfile(bad).status == Status::AmbiguousRoute);
   bad = legacy;
   bad.graph.processes[bad.graph.process_count++] = {800U, ipo::ProcessKind::Temperature, true};
-  assert(profile::migrateLegacyClimateProfile(bad).status == Status::DuplicateProcess);
+  assert(profile::compileLegacyClimateProfile(bad).status == Status::DuplicateProcess);
   bad = legacy;
   bad.schedule.humidifier_available = false;
-  assert(profile::migrateLegacyClimateProfile(bad).status == Status::ConflictingAvailability);
+  assert(profile::compileLegacyClimateProfile(bad).status == Status::ConflictingAvailability);
   bad = legacy;
   bad.graph.processes[0].enabled = false;
-  const auto partial = profile::migrateLegacyClimateProfile(bad);
+  const auto partial = profile::compileLegacyClimateProfile(bad);
   assert(partial.valid() && !partial.profile.temperature_enabled &&
          partial.profile.humidity_enabled);
   assert(!ipo::assessCrowPanelReference(bad.graph).matches_compiled_board);

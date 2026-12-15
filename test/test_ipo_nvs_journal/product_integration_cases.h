@@ -198,36 +198,87 @@ void testScheduleOnlyOwnerRejectsUnappliedBindings(const std::string& full) {
 
 void testLocalConfigurationApi(const std::string& full) {
   namespace admin = growbox::app::climate_io::runtime::admin;
+  using Operation = admin::IpoAdminOperation;
+  using Status = admin::IpoAdminStatus;
+  using Result = profile::IpoActivationResult;
   reset();
   profile::IpoProfileNvsJournal journal;
   seededGeneration1(journal);
-  const auto original = persistent;
-  const auto commits = commit_counter;
   runtime::RuntimeScheduleProfileOwner ram;
   auto stored = journal.load();
-  profile::ClosedIpoActivationGate closed;
-  profile::IpoProfileActivationTransaction transaction(journal, ram, stored, closed);
   admin::LocalRequestWindow live{100U, 17U};
   const auto read = [](const void* ctx) noexcept {
     return *static_cast<const admin::LocalRequestWindow*>(ctx);
   };
+  // Exercise the current neutral API using the real parser and NVS journal.
+  // The gate is a host-only fault seam; no output owner or hardware is touched.
+  struct CurrentGate final : profile::IpoActivationSafetyGate {
+    admin::LocalRequestWindow& live;
+    bool allow{}, revoke{}, applied{}, restored{};
+    explicit CurrentGate(admin::LocalRequestWindow& window) : live(window) {}
+    bool neutralRamSupported() const noexcept override {
+      return true;
+    }
+    bool begin(const profile::DurableIpoProfile& candidate) noexcept override {
+      return allow && candidate.kind == profile::IpoStoredProfileKind::NeutralDraft;
+    }
+    bool stillSafe() noexcept override {
+      return true;
+    }
+    bool applyNeutral(const profile::DurableIpoProfile&) noexcept override {
+      applied = true;
+      if (revoke)
+        live.service = 0U;
+      return true;
+    }
+    bool restoreNeutral() noexcept override {
+      applied = false;
+      restored = true;
+      return true;
+    }
+    void emergencyLock() noexcept override {
+      assert(false);
+    }
+    void end() noexcept override {}
+  } gate(live);
+  profile::IpoProfileActivationTransaction transaction(journal, ram, stored, gate, false);
   admin::IpoAdminApi api(transaction, read, &live);
-  using Operation = admin::IpoAdminOperation;
-  using Status = admin::IpoAdminStatus;
   admin::IpoAdminRequest req{Operation::Preview, full, 1U, 0U, 17U, 500U};
+  const auto legacy_bytes = persistent;
+  const auto legacy_commits = commit_counter;
+  profile::EncodedIpoProfile saved{};
+  assert(!api.handle({Operation::ReadSaved, {}, 0U, 0U, 17U, 500U}, &saved).operation_accepted);
+  const auto rejected = api.handle(req);
+  assert(rejected.status == Status::Handled && rejected.result == Result::StorageFailed &&
+         !rejected.preview.valid_candidate);
+  assert(api.handle({Operation::ActivateAndSave, {}, 1U, 0U, 17U, 500U}).result ==
+         Result::StorageFailed);
+  assert(persistent == legacy_bytes && commit_counter == legacy_commits && ram.generation() == 0U);
+
+  // Start with a current-format saved configuration, not a migrated record.
+  reset();
+  profile::NeutralClimateProfile draft{};
+  draft.temperature_enabled = true;
+  assert(journal.commitNeutralDraft(draft, 0U) == profile::IpoJournalStatus::Ok);
+  stored = journal.load();
+  const auto original = persistent;
+  const auto commits = commit_counter;
+  const auto original_hash = runtime::runtimeScheduleFingerprint(ram.active());
+  const auto original_crc = stored.stored_record_fingerprint;
+  assert(api.handle({Operation::ReadSaved, {}, 0U, 0U, 17U, 500U}, &saved).operation_accepted);
+  assert(saved.size > 0U && saved.bytes[4] == 3U);
   live.service = 0U;
   assert(api.handle(req).status == Status::Denied);
   live.service = 17U;
   auto preview = api.handle(req);
   assert(preview.status == Status::Handled && preview.preview.valid_candidate);
-  assert(preview.readback.active_is_builtin_mint && !preview.readback.active_is_operator_v2);
-  assert(preview.readback.stored_generation == 1U);
+  assert(!preview.readback.active_is_builtin_mint && !preview.readback.active_is_operator_v2);
+  assert(preview.readback.stored_is_neutral_draft && preview.readback.stored_generation == 1U);
   const auto token = preview.preview;
   auto activate = admin::IpoAdminRequest{Operation::ActivateAndSave, {},  token.base_generation,
                                          token.candidate_crc32,      17U, 500U};
   auto denied = api.handle(activate);
-  assert(denied.status == Status::Handled &&
-         denied.result == profile::IpoActivationResult::QualificationMissing);
+  assert(denied.status == Status::Handled && denied.result == Result::QualificationMissing);
   assert(api.handle(activate).status == Status::PreviewRequired);
   assert(api.handle(req).preview.valid_candidate);
   live.service = 18U;
@@ -250,71 +301,33 @@ void testLocalConfigurationApi(const std::string& full) {
   auto status = admin::IpoAdminRequest{Operation::Status, {}, 0U, 0U, 19U, 500U};
   assert(api.handle(status).readback.stored_generation == 1U);
   assert(persistent == original && commit_counter == commits && ram.generation() == 0U);
-  assert(!transaction.readback().active_is_operator_v2);
 
-  // The listener disappears while the existing transaction is in progress.
-  // This uses real cJSON/journal with the existing fake NVS, never a device.
-  struct RevokingGate final : profile::IpoActivationSafetyGate {
-    admin::LocalRequestWindow& live;
-    unsigned checks{};
-    explicit RevokingGate(admin::LocalRequestWindow& window) : live(window) {}
-    bool begin(const profile::DurableIpoProfile&) noexcept override {
-      checks = 0;
-      return true;
-    }
-    bool stillSafe() noexcept override {
-      if (++checks == 3U)
-        live.service = 0U;
-      return true;
-    }
-    void emergencyLock() noexcept override {
-      assert(false);
-    }
-    void end() noexcept override {}
-  } gate(live);
-  profile::IpoProfileActivationTransaction qualified(journal, ram, stored, gate);
-  admin::IpoAdminApi qualified_api(qualified, read, &live);
-  preview = qualified_api.handle(req);
+  // The listener disappears after neutral RAM apply but before durable save.
+  // Restore actual current runtime state, never a historical firmware image.
+  gate.allow = gate.revoke = true;
+  preview = api.handle(req);
   assert(preview.preview.valid_candidate);
   activate.base_generation = preview.preview.base_generation;
   activate.candidate_crc32 = preview.preview.candidate_crc32;
-  assert(qualified_api.handle(activate).status == Status::Denied);
-  // A denied response must not erase the actual rollback outcome.
-  assert(qualified.lastResult() == profile::IpoActivationResult::RolledBack);
-  assert(qualified.lastFailure() == profile::IpoActivationResult::SafetyChanged);
+  assert(api.handle(activate).status == Status::Denied);
+  assert(gate.restored && !gate.applied);
+  assert(transaction.lastResult() == Result::RolledBack);
+  assert(transaction.lastFailure() == Result::SafetyChanged);
   live.service = 20U;
   status.service = 20U;
-  const auto after_revocation = qualified_api.handle(status);
+  const auto after_revocation = api.handle(status);
   assert(after_revocation.status == Status::Handled);
-  assert(after_revocation.result == profile::IpoActivationResult::RolledBack);
-  assert(after_revocation.failure == profile::IpoActivationResult::SafetyChanged);
+  assert(after_revocation.result == Result::RolledBack);
+  assert(after_revocation.failure == Result::SafetyChanged);
+  assert(after_revocation.readback.stored_is_neutral_draft);
   assert(journal.load().profile.generation == 1U);
-  assert(!qualified.readback().active_is_operator_v2);
-  assert(qualified.readback().active_is_builtin_mint);
-  assert(runtime::runtimeScheduleFingerprint(ram.active()) ==
-         runtime::runtimeScheduleFingerprint(runtime::makeMintRuntimeScheduleProfile()));
-  // Typed draft persistence shares the same journal. A later closed-gate
-  // execution preview can report its base but cannot apply or overwrite it.
-  reset();
-  profile::NeutralClimateProfile draft{};
-  draft.temperature_enabled = true;
-  assert(journal.commitNeutralDraft(draft, 0U) == profile::IpoJournalStatus::Ok);
-  auto draft_store = journal.load();
-  runtime::RuntimeScheduleProfileOwner draft_ram;
-  profile::IpoProfileActivationTransaction draft_txn(journal, draft_ram, draft_store, closed);
-  admin::IpoAdminApi draft_api(draft_txn, read, &live);
-  req.service = 20U;
-  const auto draft_preview = draft_api.handle(req);
-  assert(draft_preview.preview.valid_candidate && draft_preview.preview.base_generation == 1U);
-  assert(draft_preview.readback.stored_is_neutral_draft);
-  assert(!draft_preview.readback.active_is_operator_v2);
-  activate.service = 20U;
-  activate.base_generation = draft_preview.preview.base_generation;
-  activate.candidate_crc32 = draft_preview.preview.candidate_crc32;
-  assert(draft_api.handle(activate).result == profile::IpoActivationResult::QualificationMissing);
-  assert(journal.load().profile.kind == profile::IpoStoredProfileKind::NeutralDraft);
-  assert(draft_ram.generation() == 0U);
-  std::cout << "IPO_LOCAL_CONFIGURATION_LISTENER_LIFECYCLE_PASS\n";
+  assert(journal.load().stored_record_fingerprint == original_crc);
+  assert(!transaction.readback().active_is_neutral_ram);
+  assert(!transaction.readback().active_is_builtin_mint);
+  assert(ram.generation() == 0U &&
+         runtime::runtimeScheduleFingerprint(ram.active()) == original_hash);
+  assert(persistent == original && commit_counter == commits);
+  std::cout << "IPO_LOCAL_CONFIGURATION_CURRENT_CONTRACT_PASS\n";
 }
 
 void testProductIntegration(const char* fixture_path) {
