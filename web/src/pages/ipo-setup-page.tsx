@@ -57,7 +57,6 @@ export function IpoSetupContent({
 }: IpoSetupProps & { editor: ReturnType<typeof useIpoEditor> }) {
   const {
     profile,
-    storageLabel,
     newDriver,
     setNewDriver,
     newOutputRole,
@@ -202,7 +201,6 @@ export function IpoSetupContent({
         resetProfile={resetProfile}
         navbar={!showResearchLinks}
         activeProfileEvidence={activeProfileEvidence}
-        storageLabel={storageLabel}
       />
     ),
   }

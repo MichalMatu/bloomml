@@ -481,10 +481,17 @@ public:
     const auto& stored = observed_store_.profile;
     if (!observed_store_.stored || !observed_store_.stored_fingerprint_valid)
       return false;
-    // The generation still fences an explicit replacement of an old record.
-    // Its unsupported contents never become an editable or active profile.
-    return stored.kind != IpoStoredProfileKind::NeutralDraft ||
+    return stored.kind == IpoStoredProfileKind::NeutralDraft &&
            encodeIpoProfile(stored, record) == IpoProfileCodecStatus::Ok;
+  }
+
+  // Native product admits only an empty journal or its current durable format.
+  // Recovery of a damaged journal is not a migration or a normal save.
+  bool currentConfigurationWritable() const noexcept {
+    return observed_store_.status == IpoJournalStatus::NotFound ||
+           (observed_store_.status == IpoJournalStatus::Ok && observed_store_.stored &&
+            observed_store_.stored_fingerprint_valid &&
+            observed_store_.profile.kind == IpoStoredProfileKind::NeutralDraft);
   }
 
   bool recordRfOffObservation(std::uint32_t slot, std::uint64_t now) noexcept {

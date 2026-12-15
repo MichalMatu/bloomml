@@ -374,6 +374,35 @@ void testPanelApplyAndSave() {
   assert(profile::fake.commits == 1U);
 }
 
+void testNativeRejectsHistoricalStoredFormat() {
+  namespace admin = runtime::admin;
+  using Operation = admin::IpoAdminOperation;
+  using Result = profile::IpoActivationResult;
+  reset();
+  profile::fake.has_record = true;
+  profile::fake.record.graph = ipo::makeCrowPanelMintReferenceGraph();
+  profile::fake.record.schedule = runtime::makeMintRuntimeScheduleProfile();
+  profile::fake.record.generation = 7U;
+  profile::IpoProfileNvsJournal journal;
+  auto observed = journal.load();
+  runtime::RuntimeScheduleProfileOwner ram;
+  NeutralGate gate;
+  profile::IpoProfileActivationTransaction txn(journal, ram, observed, gate, false);
+  const admin::LocalRequestWindow live{100U, 17U};
+  const auto read = [](const void* ctx) noexcept {
+    return *static_cast<const admin::LocalRequestWindow*>(ctx);
+  };
+  admin::IpoAdminApi api(txn, read, &live);
+  profile::EncodedIpoProfile record{};
+  assert(!api.handle({Operation::ReadSaved, {}, 0U, 0U, 17U, 500U}, &record).operation_accepted);
+  const auto preview = api.handle({Operation::Preview, "ok", 7U, 0U, 17U, 500U});
+  assert(preview.result == Result::StorageFailed && !preview.preview.valid_candidate);
+  const auto save = api.handle({Operation::ActivateAndSave, {}, 7U, 0U, 17U, 500U});
+  assert(save.result == Result::StorageFailed && !save.operation_accepted);
+  assert(!txn.armStoredBootRestore(100U));
+  assert(profile::fake.commits == 0U && ram.generation() == 0U);
+}
+
 void testProfileMailboxKeepsRequestBodyUntilOwnerReturns() {
   namespace admin = runtime::admin;
   std::array<char, admin::kProfileHeaderBytes + 2U> wire{};
@@ -794,6 +823,7 @@ void testLabLifecycleActivationBoundary() {
 int main() {
   testNeutralRamApply();
   testPanelApplyAndSave();
+  testNativeRejectsHistoricalStoredFormat();
   testProfileMailboxKeepsRequestBodyUntilOwnerReturns();
   testNeutralDurableSaveAndQualifiedRestore();
   testStoredBootRestoreUsesLiveGateAndIsSuperseded();

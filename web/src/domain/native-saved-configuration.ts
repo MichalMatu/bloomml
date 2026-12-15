@@ -18,7 +18,7 @@ export type SavedConfiguration = { profile: IpoProfileV2; generation: number }
 export function decodeConfirmedSavedConfiguration(
   buffer: ArrayBuffer,
   generationHeader: string | null
-): SavedConfiguration & { olderRecord: boolean } {
+): SavedConfiguration {
   if (
     generationHeader === null ||
     !/^(0|[1-9][0-9]{0,9})$/.test(generationHeader)
@@ -27,12 +27,8 @@ export function decodeConfirmedSavedConfiguration(
   const generation = Number(generationHeader)
   if (generation > 0xffffffff) return invalid()
   const saved = decodeSavedConfiguration(buffer)
-  if (buffer.byteLength && generation !== saved.generation) return invalid()
-  return {
-    profile: saved.profile,
-    generation,
-    olderRecord: buffer.byteLength === 0 && generation !== 0,
-  }
+  if (generation !== saved.generation) return invalid()
+  return saved
 }
 
 const channels = [

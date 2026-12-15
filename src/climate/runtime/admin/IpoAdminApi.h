@@ -72,6 +72,12 @@ public:
           static_cast<std::uint32_t>(request.body.front() - '0'), read_(context_).now_ms);
       break;
     case IpoAdminOperation::Preview:
+      if (!transaction_.currentConfigurationWritable()) {
+        discard();
+        response.status = IpoAdminStatus::Handled;
+        response.result = profile::IpoActivationResult::StorageFailed;
+        return response;
+      }
       if (request.base_generation != transaction_.readback().stored_generation) {
         response.status = IpoAdminStatus::Handled;
         response.result = profile::IpoActivationResult::GenerationConflict;
@@ -84,6 +90,12 @@ public:
         preview_service_ = request.service;
       break;
     case IpoAdminOperation::ActivateAndSave: {
+      if (!transaction_.currentConfigurationWritable()) {
+        discard();
+        response.status = IpoAdminStatus::Handled;
+        response.result = profile::IpoActivationResult::StorageFailed;
+        return response;
+      }
       if (!preview_service_)
         return {IpoAdminStatus::PreviewRequired};
       const auto applied = transaction_.activate(request.base_generation, request.candidate_crc32,

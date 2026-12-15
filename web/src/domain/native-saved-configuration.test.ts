@@ -49,30 +49,21 @@ describe("configuration read from the ESP journal", () => {
 })
 
 describe("confirmed saved configuration generation", () => {
-  it("uses the authoritative generation for empty and older records", () => {
+  it("accepts only a confirmed empty current journal", () => {
     expect(
       decodeConfirmedSavedConfiguration(new ArrayBuffer(0), "0")
-    ).toMatchObject({
-      generation: 0,
-      olderRecord: false,
-    })
-    expect(
-      decodeConfirmedSavedConfiguration(new ArrayBuffer(0), "42")
-    ).toMatchObject({
-      generation: 42,
-      olderRecord: true,
-    })
-    expect(
-      decodeConfirmedSavedConfiguration(new ArrayBuffer(0), "4294967295")
-        .generation
-    ).toBe(4294967295)
+    ).toMatchObject({ generation: 0 })
+    for (const header of ["42", "4294967295"]) {
+      expect(() =>
+        decodeConfirmedSavedConfiguration(new ArrayBuffer(0), header)
+      ).toThrow()
+    }
   })
   it("requires the nonempty record and the generation header to agree", () => {
     expect(
       decodeConfirmedSavedConfiguration(record().buffer, "7")
     ).toMatchObject({
       generation: 7,
-      olderRecord: false,
     })
     for (const header of ["0", "6", "8", null]) {
       expect(() =>

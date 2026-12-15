@@ -63,7 +63,6 @@ export function useIpoEditor(showResearchLinks: boolean) {
     profile,
     setProfile,
     reset: resetDraft,
-    storageLabel,
     configurationGeneration,
     configurationProblem,
     configurationSaved,
@@ -416,7 +415,6 @@ export function useIpoEditor(showResearchLinks: boolean) {
 
   return {
     profile,
-    storageLabel,
     configurationGeneration,
     configurationProblem,
     configurationSaved,

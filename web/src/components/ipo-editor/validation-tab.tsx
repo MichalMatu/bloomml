@@ -33,11 +33,9 @@ export function IpoValidationTab({
   resetProfile,
   navbar = false,
   activeProfileEvidence,
-  storageLabel,
 }: {
   navbar?: boolean
   activeProfileEvidence?: string
-  storageLabel?: string
 
   profile: Pick<
     IpoProfileV2,
@@ -63,16 +61,11 @@ export function IpoValidationTab({
           </CardTitle>
           {!navbar && (
             <CardDescription>
-              Export v2 or import and migrate v1. This editor prepares a draft.
+              Import or export the current configuration draft.
             </CardDescription>
           )}
         </CardHeader>
         <AppStyled as="CardContent" layout="spaceY4">
-          {navbar && storageLabel && (
-            <AppStyled as="p" role="status" layout="textXsTextMutedForeground">
-              {storageLabel}
-            </AppStyled>
-          )}
           <AppFormField label="Profile ID" htmlFor="ipo_profile_id">
             <Input
               id="ipo_profile_id"
@@ -188,7 +181,7 @@ export function IpoValidationTab({
                 variant="outline"
                 onClick={() => inputFile.current?.click()}
               >
-                Import v2 or migrate v1
+                Import configuration
               </Button>
             </AppActionRow>
           )}

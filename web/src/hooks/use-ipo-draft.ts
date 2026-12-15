@@ -11,7 +11,6 @@ export function useIpoDraft(native: boolean) {
   const [profile, setProfile] = useState(defaults)
   const [generation, setGeneration] = useState<number | null>(null)
   const [problem, setProblem] = useState(false)
-  const [olderRecord, setOlderRecord] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -41,7 +40,6 @@ export function useIpoDraft(native: boolean) {
         if (!controller.signal.aborted) {
           setProfile(saved.profile)
           setGeneration(saved.generation)
-          setOlderRecord(saved.olderRecord)
         }
       } catch {
         if (!controller.signal.aborted) setProblem(true)
@@ -58,15 +56,11 @@ export function useIpoDraft(native: boolean) {
     configurationProblem: problem,
     configurationSaved: (value: number) => {
       setGeneration(value)
-      setOlderRecord(false)
     },
     reloadConfiguration: () => {
       setGeneration(null)
       setProblem(false)
       setAttempt((previous) => previous + 1)
     },
-    storageLabel: olderRecord
-      ? "Older configuration format · save to replace"
-      : undefined,
   }
 }

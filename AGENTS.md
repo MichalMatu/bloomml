@@ -17,6 +17,10 @@ Do not infer or substitute another repository. A different repository requires a
 
 Read [product direction](docs/PRODUCT_DIRECTION.md), [ML contract](docs/ML_FIRST_CONTRACT.md), [single roadmap](docs/PROJECT_ROADMAP.md) and [current status](docs/CURRENT_STATUS.md) before product work. [Documentation map](docs/README.md) locates technical references; read relevant subsystems only. Historical research and checkpoints never override the owner-confirmed target. Refresh GitHub main and daemon before writes. The [owner directive](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/handoffs/BLOOMML_2026-12-13_PRODUCTION_UNLOCK.md) records the hardware scope. Historical evidence is not an active work order. Do not mix research v4/v5 with production climate-v6 or treat merged research as hardware authority.
 
+## Current product format policy
+
+Owner decision (2026-12-15): zero backward compatibility in the product. Admit only the current configuration, API and firmware contracts. Do not introduce migration or compatibility adapters. Incompatible historical device data may be cleared when necessary under the registered device scope; preserve working Wi-Fi and unrelated state where possible. Current-format integrity checks, two-slot recovery, safe activation and rollback are not backward compatibility. Keep historical fixtures and offline research isolated from product admission.
+
 ## Work mode
 
 Use direct GitHub for bounded source/config/documentation changes when the exact diff and manual exact-source gates can verify the result. Do not execute GitHub Actions in this work mode.
