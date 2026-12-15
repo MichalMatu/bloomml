@@ -194,9 +194,26 @@ The broader v4 `schemas/environment-controller.json` / 128-feature / 15-output c
 
 ## Legacy isolation
 
-Legacy controller/demo code remains available only through explicit `legacy` app mode. Production V6 targets do not compile the legacy controller ownership path by default.
+The legacy controller and scenario simulator are selected only by explicit `legacy` app mode. The `climate-v6-fake` profile also uses the demo JSON-line writer, and common `demo/protocol/HeapDiagnostics.cpp` is compiled in all app modes. The real-input runtime uses that diagnostic helper, not the legacy controller. Source-directory placement alone does not establish build isolation; `src/CMakeLists.txt` defines the actual selection.
 
 `src/main.cpp` is an app-mode dispatcher; it does not own production control orchestration.
+
+## Module separation audit (2026-12-15)
+
+The existing six architecture guards and five frontend module-boundary tests passed on the unchanged implementation at `9c55481b`. A directory-level include scan found 107 directed pairs, including six reciprocal pairs. A subsequent file-level scan at `7cb27d9a` resolved 699 C/C++ include edges across 362 files and found no cyclic strongly connected components, no direct portable-controller includes into application source, and no ambiguous internal matches. The 728 unresolved/external/generated occurrences and unevaluated preprocessor conditions limit the claim to the resolved static graph. The native UI entrypoint scan reached 92 local files and did not reach the research v5 application or chamber-3D modules; it is not a bundler proof.
+
+| Reciprocal directory pair | Boundary worth reviewing |
+| --- | --- |
+| Application / Output | Endpoint identity and semantic roles |
+| Output / RF433 | Binding registry and transport interface |
+| Admin / Runtime Core | Admission and observation mailbox |
+| Admin / Network | Meter snapshot and provisioning interface |
+| Runtime Core / Profile | Composition and activation transaction |
+| Storage / Telemetry | Shared record and storage types |
+
+These are review candidates, not proven defects or mandatory refactors. Preserve existing single ownership and do not infer a need for a second abstraction from directory-level reciprocity. The real-input bootstrap, HTTP panel and neutral activation gate are size hotspots, not automatic refactoring orders. Product direction and any structural changes remain separate owner discussion.
+
+Evidence: [baseline guards](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-repository-organization-inventory-20261215-v1.json), [directory scan](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-repository-organization-residue-audit-20261215-v1.json), [file graph and UI scan](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-module-contract-audit-20261215-v1.json).
 
 ## Verification layers
 

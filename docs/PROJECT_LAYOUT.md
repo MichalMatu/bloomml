@@ -28,6 +28,7 @@ Use `docs/README.md` for documentation navigation and `CURRENT_STATUS.md` for ac
 ├── components/                 # ESP-IDF components, including growbox_clay_ui wrapper
 ├── src/
 │   ├── main.cpp                # app-mode dispatcher
+│   ├── demo/                   # legacy/fake helpers; shared heap diagnostics also built in real-input
 │   ├── legacy/                 # explicit legacy mode only
 │   └── climate/
 │       ├── application/
@@ -55,8 +56,8 @@ Use `docs/README.md` for documentation navigation and `CURRENT_STATUS.md` for ac
 
 | Domain | Existing roots | Responsibility |
 | --- | --- | --- |
-| Product | src/, lib/, components/, web/, config/, schemas/ | Runtime, portable contracts, firmware and product UI; shared research schemas retain their declared generation. |
-| Research Lab | tools/ml/, notebooks/, docs/simulator/, reports/ (research evidence) | Offline physics, simulation, model development and reproducible experiments; no output authority. |
+| Product | src/climate/, lib/, components/, native web entry, config/, production schemas | Runtime, portable contracts, firmware and product UI. Classify shared helpers and research/legacy profiles by their actual build and entrypoint, not by parent directory alone. |
+| Research Lab | tools/ml/, notebooks/, docs/simulator/, reports/ (research evidence), web research v5 and chamber preview | Offline physics, simulation, model development and reproducible experiments; no output authority. |
 | Test Lab | test/, tests/, test/lab/ | Host, simulation, replay and separately admitted hardware verification; tests may consume Product and Research Lab contracts. |
 | Quality & Tooling | scripts/, Makefile, tools/sandbox/, docs/ | Environment, gates, diagnostics, evidence and work protocol; no runtime dependency. |
 
