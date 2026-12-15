@@ -244,4 +244,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(
+        "Historical cache tool; use scripts/build_product.sh. Retained for host regression tests."
+    )

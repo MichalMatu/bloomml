@@ -5,8 +5,7 @@ RUN_IDF := bash scripts/run_idf.sh
 IDF_CCACHE_ENABLE ?= 1
 export IDF_CCACHE_ENABLE
 
-IDF_BUILD_DIR ?= build/idf
-IDF_GATE_BUILD_DIR ?= build/idf-gate
+PRODUCT_BUILD_DIR := build/idf-gate-production-http
 HOST_BUILD_DIR ?= build/host-tests
 HOST_BUILD_JOBS ?= 4
 LAB_BUILD_DIR ?= build/host-lab
@@ -19,17 +18,8 @@ space := $(empty) $(empty)
 LAB_HOST_REGEX := ^($(subst $(space),|,$(strip $(LAB_HOST_TARGETS))))$$
 LAB_STAGE13_REGEX := ^($(subst $(space),|,$(strip $(LAB_STAGE13_TARGETS))))$$
 LAB_NATIVE_REGEX := ^($(subst $(space),|,$(strip $(LAB_NATIVE_TARGETS))))$$
-N8_BUILD_DIR ?= build/idf-n8
-N32R16V_BUILD_DIR ?= build/idf-n32r16v
-CROWPANEL_BUILD_DIR ?= build/idf-stage27c-crowpanel
-# ESP-IDF defaults live under config/idf/ (local sdkconfig stays at repo root).
-SDKCONFIG_DEFAULTS ?= config/idf/sdkconfig.defaults;config/idf/sdkconfig.defaults.n16r8
-IDF_BUILD_ARGS := -D "SDKCONFIG_DEFAULTS=$(SDKCONFIG_DEFAULTS)" -D GROWBOX_BOARD_PROFILE=esp32s3-devkitc1-n16r8
 BOARD_TEST_PORT = $(strip $(or $(GROWBOX_BOARD_PORT),$(PORT)))
 
-ifdef PORT
-IDF_PORT_ARGS := -p $(PORT)
-endif
 
 .DEFAULT_GOAL := help
 
@@ -48,18 +38,18 @@ help: ## Lista komend make (domyślny cel)
 	@printf '    make build          — produkcja CrowPanel HTTP + panel, bez konsoli\n'
 	@printf '    make flash          — wyłączone; wymagany zweryfikowany obraz i procedura instalacji\n'
 	@printf '    make flash-monitor  — wyłączone; instalacja i monitor osobno\n'
-	@printf '    make monitor        — monitor serial bez resetu przy podłączeniu\n'
-	@printf '    make monitor-reset  — monitor serial z jawnym resetem przy podłączeniu\n'
+	@printf '    make monitor PORT=... — monitor serial bez żądanego resetu\n'
+	@printf '    make monitor-reset PORT=... — jawny reset przy podłączeniu\n'
 	@printf '                         W otwartym monitorze Ctrl+R = jawny restart płytki\n'
 	@printf '    Historyczne firmware: archive/pre-skeleton-cleanup\n\n'
-	@printf '  Panel i serial:\n'
+	@printf '  Historyczny panel v4 (nie sterownik produkcyjny):\n'
 	@printf '    make panel          — serwer panelu http://127.0.0.1:8765\n'
 	@printf '    make ports          — lista portów USB (do Połącz w panelu)\n\n'
 	@printf '  Testy i jakość:\n'
 	@printf '    make test           — pytest + testy host C++\n'
 	@printf '    make test-lab       — host Test Lab + parser/replay regression (bez sprzętu)\n'
 	@printf '    make test-lab-stage13 — testy prawdziwego modelu Stage13 na hoście\n'
-	@printf '    make test-lab-native-admin — native HTTPS/Shelly host + Python (bez sprzętu)\n'
+	@printf '    make test-lab-native-admin — native HTTP/Shelly host + Python (bez sprzętu)\n'
 	@printf '    make test-panel     — testy panelu (API + E2E)\n'
 	@printf '    make test-layout    — regresja układu UI panelu\n'
 	@printf '    make test-visual    — screenshot diff panelu (wymaga setup-dev)\n'
@@ -81,7 +71,7 @@ help: ## Lista komend make (domyślny cel)
 	@printf '    make build-crowpanel — alias produkcyjnego make build\n'
 	@printf '    make idf-gate-build — alias produkcyjnego make build\n\n'
 	@printf '  Sprzątanie:\n'
-	@printf '    make clean-idf      — usuń tylko build/idf\n'
+	@printf '    make clean-idf      — wyłączone; zachowaj obrazy kwalifikowane\n'
 	@printf '    make clean          — usuń build/, sdkconfig, managed_components\n\n'
 
 ensure-venv:
@@ -261,22 +251,30 @@ build-crowpanel: build
 rebuild: build
 
 clean-idf:
-	rm -rf $(IDF_BUILD_DIR)
+	@echo "Historical clean target retired; preserve qualified images and use a deliberate cache-maintenance procedure." >&2
+	@exit 2
 
 flash:
 	@echo 'Use the existing explicit qualified-image installation workflow; generic flash is disabled.' >&2
 	@exit 2
 
-monitor: ensure-idf
-	ESP_IDF_MONITOR_NO_RESET=1 $(RUN_IDF) -B $(IDF_BUILD_DIR) $(IDF_PORT_ARGS) monitor
+# Manual observation only. Never infer a serial port or build/flash implicitly.
+.PHONY: ensure-monitor-inputs
+ensure-monitor-inputs:
+	@test -n "$(BOARD_TEST_PORT)" || { echo 'Specify the authorized PORT or GROWBOX_BOARD_PORT.' >&2; exit 2; }
+	@test -f "$(PRODUCT_BUILD_DIR)/growbox_ml_controller.elf" || { echo 'Missing product ELF; build explicitly first.' >&2; exit 2; }
 
-monitor-reset: ensure-idf
-	$(RUN_IDF) -B $(IDF_BUILD_DIR) $(IDF_PORT_ARGS) monitor
+monitor: ensure-monitor-inputs ensure-idf
+	ESP_IDF_MONITOR_NO_RESET=1 $(RUN_IDF) -B $(PRODUCT_BUILD_DIR) -p "$(BOARD_TEST_PORT)" monitor
+
+monitor-reset: ensure-monitor-inputs ensure-idf
+	ESP_IDF_MONITOR_NO_RESET=0 $(RUN_IDF) -B $(PRODUCT_BUILD_DIR) -p "$(BOARD_TEST_PORT)" monitor
 
 flash-monitor: flash
 
-menuconfig: ensure-idf
-	$(RUN_IDF) -B $(IDF_BUILD_DIR) menuconfig
+menuconfig:
+	@echo "Edit versioned config/idf defaults; use make build to verify the production profile." >&2
+	@exit 2
 
 clean:
 	rm -rf build sdkconfig sdkconfig.old managed_components dependencies.lock

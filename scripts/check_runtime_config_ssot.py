@@ -13,7 +13,6 @@ IDF_GATE = ROOT / "scripts/idf_gate_build.sh"
 BUILD_CONFIG = ROOT / "src/climate/runtime/RuntimeBuildConfig.h.in"
 
 PREPROCESSOR_ONLY_MACROS = {
-    "GROWBOX_APP_CLIMATE_V6_FAKE",
     "GROWBOX_APP_CLIMATE_V6_REAL_INPUTS",
     "GROWBOX_STAGE28E_LOG_COMPILE_LEVEL",
     "GROWBOX_STAGE28E_BREADCRUMB_RESTART_SELFTEST",
@@ -92,13 +91,11 @@ for token in RUNTIME_VALUE_MACROS:
     if f"{token}=" in cmake_text:
         fail(f"src/CMakeLists.txt re-exports typed runtime value as compile definition: {token}")
 
-# Generic gate forwards explicit overrides only. Defaults belong to canonical CMake.
-if 'PROFILE="${IDF_GATE_PROFILE:-}"' not in idf_gate_text:
-    fail("generic IDF gate does not defer the board default to canonical CMake")
-if 'APP_MODE="${IDF_GATE_APP_MODE:-}"' not in idf_gate_text:
-    fail("generic IDF gate does not defer the app-mode default to the project root")
-if "esp32s3-devkitc1-n16r8" in idf_gate_text:
-    fail("generic IDF gate duplicates the canonical board-profile default")
+# Compatibility gate must delegate to the canonical production build.
+if 'exec bash "$ROOT/scripts/build_product.sh"' not in idf_gate_text:
+    fail("generic IDF gate does not delegate to the canonical product build")
+if "idf_gate_cache.py" in idf_gate_text or "idf.py" in idf_gate_text:
+    fail("generic IDF gate contains a second build path")
 
 # The CrowPanel launcher may select profiles and forward explicit user overrides,
 # but board pin values belong only to config/boards/*.cmake.

@@ -27,7 +27,7 @@ Use `docs/README.md` for documentation navigation and `CURRENT_STATUS.md` for ac
 │   └── growbox_clay_ui/        # isolated C++20 Clay layout/raster component
 ├── components/                 # ESP-IDF components, including growbox_clay_ui wrapper
 ├── src/
-│   ├── main.cpp                # app-mode dispatcher
+│   ├── main.cpp                # single production boot entry
 │   └── climate/
 │       ├── application/
 │       ├── display/            # presenter/async transaction/SSD1680/service
@@ -151,7 +151,7 @@ second poll at the same timestamp. No new measurement buffer or task.
 
 Board/runtime defaults live under `config/` and are resolved by CMake. Production C++ consumes generated typed `RuntimeBuildConfig.h`; do not add duplicate fallback tables in source files.
 
-The canonical production build is `make build` (alias `make build-crowpanel`). The shared `scripts/build_product.sh` generates verified native admin assets, invokes the existing CrowPanel HTTP launcher and checks that no service-console sources are compiled. Publication uses the same entrypoint. Historical firmware entrypoints are archived; host research/test code remains. Generic flash is disabled.
+The canonical production build is `make build` (aliases `make build-crowpanel`, `make idf-gate-build`, and the compatibility script `scripts/idf_gate_build.sh`). Product ELF and binary reside in `build/idf-gate-production-http`. Manual serial monitoring requires an explicit authorized port and an existing product ELF; it does not install firmware. The historical generic cache tool is retained only for regression tests. The shared `scripts/build_product.sh` generates verified native admin assets, invokes the existing CrowPanel HTTP launcher and checks that no service-console sources are compiled. Publication uses the same entrypoint. Historical firmware entrypoints are archived; host research/test code remains. Generic flash is disabled.
 
 ## Clay/display-port placement
 

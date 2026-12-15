@@ -124,7 +124,12 @@ def diagnose(root, run=capture, which=locate):
     )
     for name in ("test/host/CMakeLists.txt", "test/lab", "tests", "web/pnpm-lock.yaml"):
         add(name, classify(True, "present" if (root / name).exists() else None))
-    for name in ("build/host-tests", "build/host-lab", "build/idf-gate", "web/node_modules"):
+    for name in (
+        "build/host-tests",
+        "build/host-lab",
+        "build/idf-gate-production-http",
+        "web/node_modules",
+    ):
         add(
             name,
             classify(False, "present" if (root / name).exists() else None),
