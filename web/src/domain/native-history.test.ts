@@ -1,6 +1,6 @@
 import { historySeries } from "./native-history"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { collectNativeHistory, readNativeHistory, validHistoryCursor } from "./native-history-client"
+import { collectNativeHistory, readNativeHistory, readReadyNativeHistory, validHistoryCursor } from "./native-history-client"
 import {
   HISTORY_MAX_PAGE_BYTES,
   parseHistoryPage,
@@ -368,5 +368,52 @@ describe("complete bounded SD export", () => {
         "X-BloomML-History-Older": "end",
       }}))
     await expect(collectNativeHistory(new AbortController().signal, { session: id })).rejects.toThrow("byte range")
+  })
+})
+
+
+describe("shared bounded SD readiness wait", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+  it("keeps the selected catalog request pending beyond the old 20-attempt limit", async () => {
+    vi.useFakeTimers()
+    let calls = 0
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      expect(new Headers(init?.headers).get("X-BloomML-History-Cursor")).toBe("catalog:start")
+      if (++calls <= 25) return new Response(null, { status: 503 })
+      return new Response('{"id":"12345678"}\n', { headers: {
+        "Content-Type": "application/x-ndjson",
+        "X-BloomML-History-Page": "catalog:start",
+        "X-BloomML-History-Older": "end",
+      }})
+    })
+    vi.stubGlobal("fetch", fetchMock)
+    const result = readReadyNativeHistory(new AbortController().signal, "catalog:start")
+    const assertion = expect(result).resolves.toMatchObject({ sessions: ["12345678"], reachedStart: true })
+    await vi.advanceTimersByTimeAsync(25000)
+    await assertion
+    expect(calls).toBe(26)
+  })
+  it("stops a pending wait on cancellation and bounds unsuccessful requests", async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi.fn(async () => new Response(null, { status: 503 }))
+    vi.stubGlobal("fetch", fetchMock)
+    const controller = new AbortController()
+    const cancelled = readReadyNativeHistory(controller.signal, "catalog:start")
+    const cancellation = expect(cancelled).rejects.toThrow("cancelled")
+    await vi.advanceTimersByTimeAsync(1000)
+    controller.abort()
+    await cancellation
+    const calls = fetchMock.mock.calls.length
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(fetchMock).toHaveBeenCalledTimes(calls)
+    fetchMock.mockClear()
+    const pending = readReadyNativeHistory(new AbortController().signal, "catalog:start")
+    const exhaustion = expect(pending).rejects.toThrow("SD history page unavailable")
+    await vi.advanceTimersByTimeAsync(60000)
+    await exhaustion
+    expect(fetchMock).toHaveBeenCalledTimes(60)
   })
 })

@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/select"
 import {
   collectNativeHistory,
-  readNativeHistory,
+  readReadyNativeHistory,
 } from "@/domain/native-history-client"
 import type {
   HistoryExportProgress,
@@ -65,22 +65,16 @@ export function NativeDataloggerPage({
     const controller = new AbortController()
     readAbort.current = controller
     let timer: ReturnType<typeof setTimeout>
-    async function read(attempt = 0) {
+    async function read() {
       setUpdating(true)
       try {
-        const page = await readNativeHistory(controller.signal, cursor)
+        const page = await readReadyNativeHistory(controller.signal, cursor)
         if (controller.signal.aborted) return
-        if (page) {
-          setResult(page)
-          setState("ready")
-          setUpdating(false)
-          if (!cursor) timer = setTimeout(() => void read(), 10000)
-          return
-        }
-        if (attempt < 19) {
-          timer = setTimeout(() => void read(attempt + 1), 1000)
-          return
-        }
+        setResult(page)
+        setState("ready")
+        setUpdating(false)
+        if (!cursor) timer = setTimeout(() => void read(), 10000)
+        return
       } catch {
         if (controller.signal.aborted) return
       }

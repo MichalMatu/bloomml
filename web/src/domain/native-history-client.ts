@@ -156,7 +156,9 @@ function retryDelay(signal: AbortSignal) {
   })
 }
 
-async function exportPage(signal: AbortSignal, cursor?: string) {
+// The logger has one asynchronous SD mailbox; a retained catalog can take
+// longer than a recent page. Browsing and export share the same bounded wait.
+export async function readReadyNativeHistory(signal: AbortSignal, cursor?: string) {
   for (let attempt = 0; attempt < 60; ++attempt) {
     checkCancelled(signal)
     const page = await readNativeHistory(signal, cursor)
@@ -185,7 +187,7 @@ export async function collectNativeHistory(
   const limit = Math.min(maxBytes, HISTORY_EXPORT_MAX_BYTES)
   async function read(cursor?: string) {
     if (++reads > 8192) throw new Error("Archive page limit reached")
-    return exportPage(signal, cursor)
+    return readReadyNativeHistory(signal, cursor)
   }
   async function appendSession(session?: string) {
     if (session !== undefined && !sessionId(session))
