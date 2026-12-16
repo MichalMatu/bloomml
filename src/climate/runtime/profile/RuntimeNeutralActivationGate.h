@@ -395,7 +395,6 @@ private:
     pending_ = prepared;
     // Retain unselected enrolled channels as meter-only observations.
     // They never appear as an executable equipment endpoint.
-    pending_.shelly = prepared.shelly;
     for (std::size_t i = 0; i < catalog.targets.count; ++i) {
       const auto& item = catalog.targets.locations[i];
       if (item.channel.actuator)
@@ -476,7 +475,6 @@ public:
     const auto plan = ::growbox::ipo::buildOutputPlan(actual);
     if (!plan.valid() || plan.count != equipment_.policy().count)
       return false;
-    const auto& worker = shelly_.configuration();
     for (std::size_t i = 0U; i < plan.count; ++i) {
       const auto& entry = plan.entries[i];
       bool found = false;
@@ -496,15 +494,10 @@ public:
             break;
           continue;
         }
-        ::growbox::ipo::ShellyLocator locator{};
-        if (!::growbox::ipo::decodeShellyLocator(entry.physical_locator, locator))
-          return false;
-        for (std::size_t k = 0U; k < worker.targets.count; ++k)
-          if (worker.endpoints[k] == ep && worker.targets.locations[k].channel.actuator &&
-              worker.targets.locations[k].ipv4 == locator.ipv4 &&
-              worker.targets.locations[k].channel.component == locator.component &&
-              ShellyIdentityStore::contains(enrolled_shelly_, worker.targets.locations[k]))
-            found = true;
+        const auto* route = equipment_.route(ep);
+        found = route && route->locator == entry.physical_locator && pinnedShellyRoute(ep);
+        if (found)
+          break;
       }
       if (!found)
         return false;

@@ -113,6 +113,19 @@ public:
     const auto authorized = [&]() noexcept { return !admitted || admitted(admission_context); };
     if (!authorized())
       return finish(IpoActivationResult::QualificationMissing);
+    if (observed_store_.status != IpoJournalStatus::NotFound &&
+        (observed_store_.status != IpoJournalStatus::Ok || !observed_store_.stored ||
+         !observed_store_.stored_fingerprint_valid ||
+         observed_store_.profile.kind != IpoStoredProfileKind::NeutralDraft)) {
+      last_failure_ = IpoActivationResult::Idle;
+      return finish(IpoActivationResult::StorageFailed);
+    }
+    const auto stored_generation =
+        observed_store_.status == IpoJournalStatus::Ok ? observed_store_.profile.generation : 0U;
+    if (expected_generation != stored_generation) {
+      last_failure_ = IpoActivationResult::Idle;
+      return finish(IpoActivationResult::GenerationConflict);
+    }
     if (neutral)
       *neutral = {};
     const auto generation = runtime_.generation();
@@ -211,15 +224,6 @@ public:
       return false;
     return stored.kind == IpoStoredProfileKind::NeutralDraft &&
            encodeIpoProfile(stored, record) == IpoProfileCodecStatus::Ok;
-  }
-
-  // Native product admits only an empty journal or its current durable format.
-  // Recovery of a damaged journal is not a migration or a normal save.
-  bool currentConfigurationWritable() const noexcept {
-    return observed_store_.status == IpoJournalStatus::NotFound ||
-           (observed_store_.status == IpoJournalStatus::Ok && observed_store_.stored &&
-            observed_store_.stored_fingerprint_valid &&
-            observed_store_.profile.kind == IpoStoredProfileKind::NeutralDraft);
   }
 
 private:

@@ -60,25 +60,12 @@ public:
     case IpoAdminOperation::ReadSaved:
       response.operation_accepted = saved && transaction_.readStoredNeutral(*saved);
       break;
-    case IpoAdminOperation::ActivateAndSave: {
-      if (!transaction_.currentConfigurationWritable()) {
-        response.result = profile::IpoActivationResult::StorageFailed;
-        response.status = IpoAdminStatus::Handled;
-        response.readback = transaction_.readback();
-        return response;
-      }
-      if (request.base_generation != transaction_.readback().stored_generation) {
-        response.result = profile::IpoActivationResult::GenerationConflict;
-        response.status = IpoAdminStatus::Handled;
-        response.readback = transaction_.readback();
-        return response;
-      }
+    case IpoAdminOperation::ActivateAndSave:
       response.operation_accepted =
           transaction_.applyAndSave(request.body.data(), request.body.size(),
                                     request.base_generation, isAdmitted,
                                     &admission) == profile::IpoActivationResult::SavedVerified;
       break;
-    }
     case IpoAdminOperation::EnrollShelly:
       response.operation_accepted = transaction_.configureShellyIdentity(request.body);
       break;

@@ -216,6 +216,11 @@ void testNeutralRamApply() {
   assert(first.active_neutral_fingerprint != 0U && first.active_ram_generation == 1U &&
          gate.active.graph.devices[0].id == 91U);
   assert(profile::fake.commits == 1U && profile::fake.rollbacks == 0U);
+  const auto before_stale = ram.generation();
+  const auto before_stale_safety_calls = gate.safe_calls;
+  assert(txn.applyAndSave("ok", 2U, 0U) == profile::IpoActivationResult::GenerationConflict);
+  assert(ram.generation() == before_stale && gate.safe_calls == before_stale_safety_calls &&
+         profile::fake.commits == 1U && profile::fake.rollbacks == 0U);
   assert(txn.applyAndSave("xx", 2U, txn.readback().stored_generation) ==
          profile::IpoActivationResult::InvalidCandidate);
   assert(ram.generation() == 1U);
