@@ -45,7 +45,7 @@ public:
            request_pending_ || arming_completion_pending_;
   }
   bool reconfigure() noexcept {
-    if (transitionActive() || executor_.active() || lifecycle_.mode() != SupervisorMode::BootLocked)
+    if (transitionActive() || lifecycle_.mode() != SupervisorMode::BootLocked)
       return false;
     boot_completed_ = requested_enabled_ = request_pending_ = arming_completion_pending_ = false;
     valid_ = lifecycle_.valid() && executor_.valid();

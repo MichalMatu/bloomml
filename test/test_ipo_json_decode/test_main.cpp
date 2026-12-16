@@ -228,10 +228,9 @@ static void testShellyProfileBindings(const std::string& fixture) {
   assert(rf_count == 1U);
   profile::RfOutputCatalog rf;
   assert(rf.bind(rf_catalog, rf_count, true));
-  std::size_t registered_count{};
-  const auto& registered = rf.registeredCatalog(registered_count);
-  assert(registered_count == rf_count && rf.ready(registered[0]));
-  auto wrong = registered[0];
+  const auto& registered = rf.selection();
+  assert(registered.count == rf_count && rf.ready(registered.bindings[0]));
+  auto wrong = registered.bindings[0];
   ++wrong.endpoint;
   assert(!rf.ready(wrong));
   profile::RfOutputCatalog unavailable;
@@ -242,6 +241,14 @@ static void testShellyProfileBindings(const std::string& fixture) {
   auto prepared = profile::prepareRuntimeEquipment(compiled.profile, rf_catalog, rf_count,
                                                    provisioned, async_route);
   assert(prepared.valid() && prepared.shelly.targets.count == 2U);
+  assert(prepared.equipment->policy().count == compiled.output_plan.count);
+  for (std::size_t i = 0; i < compiled.output_plan.count; ++i) {
+    const auto& expected = compiled.output_plan.entries[i];
+    const auto ep = prepared.equipment->policy().endpoints[i].endpoint;
+    const auto* actual = prepared.equipment->configured(ep);
+    assert(actual && actual->physical_locator == expected.physical_locator &&
+           actual->role == expected.role && actual->driver == expected.driver);
+  }
   for (std::size_t i = 0U; i < prepared.shelly.targets.count; ++i) {
     const auto endpoint = prepared.shelly.endpoints[i];
     const auto* route = prepared.equipment->route(endpoint);

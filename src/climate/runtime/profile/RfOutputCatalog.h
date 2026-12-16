@@ -121,10 +121,6 @@ public:
   bool ready(const output::OutputAdapterBinding& route) const noexcept {
     return radio_ready_ && registered(route);
   }
-  const Bindings& registeredCatalog(std::size_t& count) const noexcept {
-    count = active_.count;
-    return active_.bindings;
-  }
   bool registered(const output::OutputAdapterBinding& route) const noexcept {
     const auto* a = byLocator(active_, route.locator);
     if (!a || a->driver != route.driver || a->endpoint != route.endpoint ||

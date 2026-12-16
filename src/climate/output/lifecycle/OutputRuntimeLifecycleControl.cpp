@@ -12,7 +12,7 @@ bool OutputRuntimeLifecycleControl::start(OutputLifecycleCommand command,
                                           OutputRuntimeLifecycleOperation operation,
                                           std::uint64_t monotonic_ms,
                                           const ScheduleIntent& schedule) noexcept {
-  if (!valid_ || transitionActive() || executor_.active()) {
+  if (!valid_ || transitionActive()) {
     return false;
   }
   const auto transition = lifecycle_.apply(command);

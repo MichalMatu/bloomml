@@ -41,7 +41,7 @@ public:
     owner_.transport().bindDispatchAdmission(admitSync, this);
   }
   void restoreShellyIdentities() noexcept {
-    if (!enabled_ || active_ || execution_.transport_available)
+    if (!enabled_ || previous_equipment_.has_value() || execution_.transport_available)
       return;
     ShellyReadOnlyTargets stored{};
     if (identity_store_.load(stored) == ShellyIdentityStore::Result::Ok &&
@@ -164,7 +164,7 @@ public:
                         bool safe_start) noexcept {
     last_safe_start_ = safe_start;
     last_safety_check_ = now;
-    if (!enabled_ || !admission_.boot_id || quarantined_ || active_ ||
+    if (!enabled_ || !admission_.boot_id || quarantined_ || previous_equipment_.has_value() ||
         !readback.active_is_neutral_ram || !readback.active_ram_generation || !equipment_.valid() ||
         !owner_.valid()) {
       admission_.configuration_generation = 0U;
@@ -225,8 +225,8 @@ public:
     return enabled_ && identity_store_.profileMatches(candidate, enrolled_shelly_);
   }
   bool sealStoredIdentity(const DurableIpoProfile& candidate) noexcept override {
-    return enabled_ && (active_ ? stillSafe() : quiesced()) && matchesNeutral(candidate) &&
-           identity_store_.sealProfile(candidate, enrolled_shelly_);
+    return enabled_ && (previous_equipment_.has_value() ? stillSafe() : quiesced()) &&
+           matchesNeutral(candidate) && identity_store_.sealProfile(candidate, enrolled_shelly_);
   }
   bool automationRequested() const noexcept override {
     const auto mode = owner_.lifecycle().mode();
@@ -238,7 +238,7 @@ public:
     return quarantined_ || owner_.lifecycle().mode() == output::SupervisorMode::FaultLocked;
   }
   bool requestQuiesce(bool pause) noexcept override {
-    if (!enabled_ || active_ || quarantined_ || !application_ ||
+    if (!enabled_ || previous_equipment_.has_value() || quarantined_ || !application_ ||
         owner_.lifecycle().maintenanceOnly() || !owner_.valid())
       return false;
     const auto now = nowMs();
@@ -252,8 +252,7 @@ public:
     }
     if (!execution_.transport_available || !safeToChange(now) ||
         owner_.runtimeLifecycle().transitionActive() || owner_.maintenancePending() ||
-        owner_.lifecycleExecutor().active() || owner_.supervisorSink().asynchronousPending() ||
-        !shelly_.drained())
+        owner_.supervisorSink().asynchronousPending() || !shelly_.drained())
       return false;
     if (pause && mode == output::SupervisorMode::Disabled)
       return true;
@@ -267,8 +266,8 @@ public:
   }
   ProfileOwnerContext ownerContext() const noexcept override {
     ProfileOwnerContext result{};
-    if (!enabled_ || active_ || quarantined_ || !owner_.valid() || !admission_.boot_id ||
-        !admission_.configuration_generation)
+    if (!enabled_ || previous_equipment_.has_value() || quarantined_ || !owner_.valid() ||
+        !admission_.boot_id || !admission_.configuration_generation)
       return result;
     result.boot_id = admission_.boot_id;
     result.configuration_generation = admission_.configuration_generation;
@@ -294,7 +293,8 @@ public:
     return result;
   }
   bool quiesced() const noexcept override {
-    if (!enabled_ || active_ || quarantined_ || !owner_.canReconfigure(false) || !shelly_.drained())
+    if (!enabled_ || previous_equipment_.has_value() || quarantined_ ||
+        !owner_.canReconfigure(false) || !shelly_.drained())
       return false;
     if (equipment_.policy().configured_empty && !execution_.transport_available)
       return owner_.lifecycle().mode() == output::SupervisorMode::BootLocked;
@@ -320,7 +320,8 @@ public:
 
 private:
   bool prepare(const DurableIpoProfile& candidate, bool stored_boot) noexcept {
-    if (!enabled_ || active_ || quarantined_ || !application_ || !quiesced())
+    if (!enabled_ || previous_equipment_.has_value() || quarantined_ || !application_ ||
+        !quiesced())
       return false;
     NeutralClimateProfile draft{};
     if (!restoreNeutralDraft(candidate, draft) || !supportedInputs(draft.inventory))
@@ -418,7 +419,6 @@ private:
     previous_transport_ = execution_.transport_available;
     execution_.transport_available = false;
     execution_.output_ready = false;
-    active_ = true;
     equipment_changed_ = worker_changed_ = inputs_changed_ = false;
     return true;
   }
@@ -426,9 +426,10 @@ private:
 public:
   bool stillSafe() noexcept override {
     const auto wifi = wifi_.readiness();
-    return active_ && !quarantined_ && (!station_ || (wifi.ready && wifi.generation == station_)) &&
+    return previous_equipment_.has_value() && !quarantined_ &&
+           (!station_ || (wifi.ready && wifi.generation == station_)) &&
            !execution_.transport_available && !execution_.output_ready && owner_.canReconfigure() &&
-           shelly_.drained() && previous_equipment_ &&
+           shelly_.drained() &&
            (previous_equipment_->policy().configured_empty || safeToChange(nowMs()));
   }
 
@@ -477,30 +478,21 @@ public:
       return false;
     for (std::size_t i = 0U; i < plan.count; ++i) {
       const auto& entry = plan.entries[i];
-      bool found = false;
-      for (std::size_t j = 0U; j < equipment_.policy().count; ++j) {
-        const auto ep = equipment_.policy().endpoints[j].endpoint;
-        const auto* installed = equipment_.configured(ep);
-        if (!installed || installed->role != entry.role ||
-            installed->physical_locator != entry.physical_locator ||
-            installed->driver != entry.driver || installed->min_on_ms != entry.min_on_ms ||
-            installed->min_off_ms != entry.min_off_ms)
-          continue;
-        if (entry.driver == ::growbox::ipo::Driver::Rf433BinarySocket) {
-          const auto* route = equipment_.route(ep);
-          const auto* device = ::growbox::ipo::findDevice(actual, entry.device_id);
-          found = route && device && rf_.matches(*route, *device);
-          if (found)
-            break;
-          continue;
-        }
-        const auto* route = equipment_.route(ep);
-        found = route && route->locator == entry.physical_locator && pinnedShellyRoute(ep);
-        if (found)
-          break;
-      }
-      if (!found)
+      const auto ep = equipment_.policy().endpoints[i].endpoint;
+      const auto* installed = equipment_.configured(ep);
+      const auto* route = equipment_.route(ep);
+      if (!installed || !route || installed->role != entry.role ||
+          installed->physical_locator != entry.physical_locator ||
+          installed->driver != entry.driver || installed->min_on_ms != entry.min_on_ms ||
+          installed->min_off_ms != entry.min_off_ms)
         return false;
+      if (entry.driver == ::growbox::ipo::Driver::Rf433BinarySocket) {
+        const auto* device = ::growbox::ipo::findDevice(actual, entry.device_id);
+        if (!device || !rf_.matches(*route, *device))
+          return false;
+      } else if (route->locator != entry.physical_locator || !pinnedShellyRoute(ep)) {
+        return false;
+      }
     }
     const auto& a_cap = equipment_.capabilities();
     const auto& b_cap = schedule_.capabilities();
@@ -511,7 +503,7 @@ public:
 
   bool restoreNeutral() noexcept override {
     freshly_rebound_ = false;
-    if (!active_ || !previous_equipment_ || !stillSafe())
+    if (!stillSafe())
       return false;
     if (worker_changed_ && !shelly_.replaceConfiguration(previous_worker_))
       return false;
@@ -527,7 +519,7 @@ public:
     schedule_.replaceGoals(previous_temperature_, previous_humidity_);
     // A rollback may restore the old configuration without changing the
     // schedule generation. Invalidate prior startup authorization anyway.
-    if (equipment_changed_ || worker_changed_ || inputs_changed_) {
+    if (equipment_changed_) {
       started_generation_ = 0U;
       clearStartupEligibility();
       resume_required_ = true;
@@ -544,14 +536,13 @@ public:
   void end() noexcept override {
     // If the transaction ended before mutation, restore the previous
     // disabled graph's safety authority. Never silently rearm automation.
-    if (active_ && previous_transport_ && !equipment_changed_ && !worker_changed_ &&
-        !inputs_changed_ && !quarantined_ && owner_.valid() &&
+    if (previous_equipment_.has_value() && previous_transport_ && !equipment_changed_ &&
+        !quarantined_ && owner_.valid() &&
         owner_.lifecycle().mode() == output::SupervisorMode::Disabled) {
       execution_.transport_available = true;
       execution_.output_ready = false;
     }
     previous_transport_ = false;
-    active_ = false;
     pending_ = {};
     previous_equipment_.reset();
   }
@@ -612,7 +603,7 @@ private:
   static bool qualifies(const void* context, output::OutputEndpointId endpoint,
                         std::uint64_t generation, std::uint64_t) noexcept {
     const auto& self = *static_cast<const RuntimeNeutralActivationGate*>(context);
-    if (!self.enabled_ || self.quarantined_ || self.active_ ||
+    if (!self.enabled_ || self.quarantined_ || self.previous_equipment_.has_value() ||
         self.started_generation_ != generation ||
         self.admission_.configuration_generation != generation ||
         !self.admission_.eligible.allows(endpoint) || !self.execution_.transport_available ||
@@ -704,7 +695,7 @@ private:
   bool last_safe_start_{}, previous_transport_{}, resume_required_{};
   std::array<std::uint32_t, output::kOutputEndpointCapacity> admitted_station_{};
   std::uint32_t station_{};
-  bool active_{}, quarantined_{};
+  bool quarantined_{};
   bool previous_temperature_{}, previous_humidity_{};
   bool equipment_changed_{}, worker_changed_{}, inputs_changed_{};
   bool pending_is_new_{}, freshly_rebound_{};
