@@ -28,7 +28,7 @@ Reviewed 2026-12-16. Rule controls the device and ML runs in Shadow. The [produc
 - HTTP status uses reusable scratch rather than a large task-stack snapshot. Host status tests pass, but the suspected cause of connection resets is not established on hardware.
 - Single stored-profile preview read and single automation desired-state value. Targeted host regressions pass; independent Safety and configuration identity/persistence checks retained.
 - [Candidate build evidence](https://github.com/MichalMatu/bloomml/blob/agent-control/.agent/results/bloomml-radical-candidate-build-20261216-v1.json): 1,824,864 B versus 1,828,976 B previous qualified image, 56% partition free, 31.4 s elapsed. Candidate not installed. Exact-source publication gate and physical acceptance remain open.
-- Explicit qualified-image install command uses the existing quality report, not a second release system. Offline tests only; independently verify actual safe output state before installation.
+- Explicit qualified-image install command uses the existing quality report, not a second release system. Installation prerequisites and the standing unloaded-bench scope are defined in [AGENTS.md](../AGENTS.md); physical output qualification is separate.
 
 ## Remaining acceptance
 

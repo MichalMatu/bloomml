@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Before invoking, independently verify authorized unloaded hardware,
-# actual endpoint identities and safe output state. No raw output commands.
+# Follow AGENTS.md: registered board, qualified image, exclusive access,
+# standing unloaded-bench scope and applicable safe-start behavior.
+# Physical output qualification is separate. No raw output commands.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 port="${1:-}"
