@@ -237,8 +237,29 @@ clean-idf:
 	@echo "Historical clean target retired; preserve qualified images and use a deliberate cache-maintenance procedure." >&2
 	@exit 2
 
+flash: SHELL := /bin/bash
 flash:
-	bash scripts/flash_product.sh "$(BOARD_TEST_PORT)" "$(REPORT)"
+	@set -euo pipefail; \
+	port="$(BOARD_TEST_PORT)"; receipt="$(REPORT)"; \
+	[[ "$$port" == /dev/cu.usbserial-110 && -n "$$receipt" ]] || { echo "Specify registered PORT and current PASS REPORT." >&2; exit 2; }; \
+	sha="$$(python3 scripts/quality_report.py verify-product "$$receipt")"; \
+	[[ "$$(git ls-remote origin refs/heads/main | cut -f1)" == "$$sha" && -c "$$port" ]]; \
+	source scripts/source_idf.sh; \
+	serial() { \
+	  local rc=0 opened; \
+	  opened="$$(lsof "$$port" /dev/tty.usbserial-110 2>&1)" || rc=$$?; \
+	  [[ "$$rc" == 1 && -z "$$opened" ]] || { echo "Serial port busy or unavailable." >&2; return 1; }; \
+	  python -m esptool --chip esp32s3 --port "$$port" "$$@"; \
+	}; \
+	identity="$$(serial --baud 115200 chip_id)"; printf '%s\n' "$$identity"; \
+	grep -Fq 'MAC: a0:85:e3:f9:fc:14' <<<"$$identity"; \
+	image="$(PRODUCT_BUILD_DIR)/growbox_ml_controller.bin"; \
+	partition="$(PRODUCT_BUILD_DIR)/partition_table/partition-table.bin"; \
+	serial --baud 460800 verify_flash 0x8000 "$$partition"; \
+	[[ "$$(python3 scripts/quality_report.py verify-product "$$receipt")" == "$$sha" ]]; \
+	serial --baud 460800 write_flash --flash_mode dio --flash_freq 80m --flash_size 8MB 0x10000 "$$image"; \
+	serial --baud 460800 verify_flash 0x10000 "$$image" 0x8000 "$$partition"; \
+	echo "Installed $$sha; live qualification is separate."
 
 # Manual observation only. Never infer a serial port or build/flash implicitly.
 .PHONY: ensure-monitor-inputs
