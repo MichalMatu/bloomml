@@ -1,7 +1,7 @@
 #include "climate/output/LampSafety.h"
 #include "climate/output/control/OutputManualControl.h"
 #include "climate/output/supervisor/OutputSupervisorResolver.h"
-#include "climate/runtime/admin/OwnerOutputMailbox.h"
+#include "climate/runtime/admin/OwnerMailbox.h"
 #include "climate/runtime/core/RuntimeOutputAdmission.h"
 
 #include <cassert>
@@ -341,7 +341,7 @@ void testAdmittedOwnerMailbox() {
   const auto config = policy();
   auto lifecycle = automaticLifecycle(config);
   output::OutputManualControl control(config, lifecycle);
-  admin::OwnerOutputMailbox mailbox;
+  admin::OwnerMailbox mailbox;
   std::array<char, admin::kOutputRequestBytes> wire{};
   wire[7] = 11;
   wire[15] = 22;

@@ -5,13 +5,12 @@
 #include "climate/output/ConfiguredOutputPolicies.h"
 #include "climate/output/LampSafety.h"
 #include "climate/output/OutputStateStore.h"
-#include "climate/output/control/OutputAutomationControl.h"
+#include "climate/output/lifecycle/OutputRuntimeLifecycleControl.h"
 #ifdef BLOOMML_SERVICE_CONSOLE
 #include "climate/output/control/OutputMaintenanceControl.h"
 #endif
 #include "climate/output/control/OutputManualControl.h"
 #include "climate/output/lifecycle/OutputLifecycleExecutor.h"
-#include "climate/output/lifecycle/OutputRuntimeLifecycleControl.h"
 #include "climate/output/lifecycle/OutputSupervisorLifecycle.h"
 #include "climate/output/policy/BinaryActuatorPolicy.h"
 #include "climate/output/supervisor/ClimateOutputSupervisorSink.h"
@@ -154,10 +153,6 @@ public:
     return runtime_lifecycle_;
   }
 
-  output::OutputAutomationControl& automationControl() noexcept {
-    return automation_control_;
-  }
-
   output::OutputManualControl& manualControl() noexcept {
     return manual_control_;
   }
@@ -185,7 +180,6 @@ private:
   output::OutputSupervisorLifecycle output_lifecycle_;
   output::OutputLifecycleExecutor lifecycle_executor_;
   output::OutputRuntimeLifecycleControl runtime_lifecycle_;
-  output::OutputAutomationControl automation_control_;
   output::OutputManualControl manual_control_;
 #ifdef BLOOMML_SERVICE_CONSOLE
   MaintenanceRfTransport maintenance_rf_transport_;

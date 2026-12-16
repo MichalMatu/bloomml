@@ -72,7 +72,7 @@ struct Fixture {
   output::OutputSupervisorLifecycle lifecycle;
   FakeTransport lifecycle_transport{};
   output::OutputLifecycleExecutor executor;
-  output::OutputAutomationControl automation;
+  output::OutputRuntimeLifecycleControl automation;
   FakeTransport raw_transport{};
   FakeAsync async_transport{};
   output::OutputMaintenanceControl maintenance;

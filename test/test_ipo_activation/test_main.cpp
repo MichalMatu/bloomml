@@ -1,8 +1,7 @@
 #include "IpoBoardAdmission.h"
-#include "climate/output/control/OutputAutomationControl.h"
 #include "climate/output/lifecycle/OutputRuntimeLifecycleControl.h"
 #include "climate/runtime/admin/IpoAdminApi.h"
-#include "climate/runtime/admin/OwnerProfileMailbox.h"
+#include "climate/runtime/admin/OwnerMailbox.h"
 #include "climate/runtime/profile/IpoProfileActivationTransaction.h"
 #include <iostream>
 #include <memory>
@@ -165,7 +164,8 @@ struct NeutralGate final : profile::IpoActivationSafetyGate {
   bool begin(const profile::DurableIpoProfile& candidate) noexcept override {
     previous = active;
     safe_calls = 0U;
-    begun = boot_admitted && candidate.kind == profile::IpoStoredProfileKind::NeutralDraft;
+    begun =
+        paused && boot_admitted && candidate.kind == profile::IpoStoredProfileKind::NeutralDraft;
     return begun;
   }
   bool stillSafe() noexcept override {
@@ -207,36 +207,28 @@ void testNeutralRamApply() {
   auto stored = journal.load();
   NeutralGate gate;
   profile::IpoProfileActivationTransaction txn(journal, ram, stored, gate);
-  const auto p = txn.preview("dy", 2U);
-  assert(p.valid_candidate && p.neutral_compiled);
-  assert(p.base_generation == 0U && p.candidate_generation == 1U);
-  assert(txn.activate(p.base_generation, p.candidate_crc32 ^ 1U) ==
-         profile::IpoActivationResult::TokenConflict);
-  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
-         profile::IpoActivationResult::AppliedVerified);
+  assert(txn.applyAndSave("xx", 2U, txn.readback().stored_generation) ==
+         profile::IpoActivationResult::InvalidCandidate);
+  assert(ram.generation() == 0U && !gate.begun);
+  assert(txn.applyAndSave("dy", 2U, 0U) == profile::IpoActivationResult::SavedVerified);
   const auto first = txn.readback();
-  assert(first.active_is_neutral_ram && !first.active_is_builtin_mint &&
-         !first.stored_record_valid);
-  assert(first.active_neutral_fingerprint == p.candidate_crc32 &&
-         first.active_ram_generation == 1U && gate.active.graph.devices[0].id == 91U);
-  assert(profile::fake.commits == 0U && profile::fake.rollbacks == 0U);
-  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
-         profile::IpoActivationResult::NotPrepared);
-  const auto next = txn.preview("ok", 2U);
-  assert(next.valid_candidate && next.base_generation == 1U);
+  assert(first.active_is_neutral_ram && !first.active_is_builtin_mint && first.stored_record_valid);
+  assert(first.active_neutral_fingerprint != 0U && first.active_ram_generation == 1U &&
+         gate.active.graph.devices[0].id == 91U);
+  assert(profile::fake.commits == 1U && profile::fake.rollbacks == 0U);
+  assert(txn.applyAndSave("xx", 2U, txn.readback().stored_generation) ==
+         profile::IpoActivationResult::InvalidCandidate);
+  assert(ram.generation() == 1U);
   gate.fail_readback = true;
-  assert(txn.activate(next.base_generation, next.candidate_crc32) ==
-         profile::IpoActivationResult::RolledBack);
+  assert(txn.applyAndSave("ok", 2U, 1U) == profile::IpoActivationResult::RolledBack);
   assert(txn.readback().active_is_neutral_ram &&
          txn.readback().active_neutral_fingerprint == first.active_neutral_fingerprint);
   assert(ram.generation() == 3U && gate.active.graph.devices[0].id == 91U);
-  assert(profile::fake.commits == 0U);
-  const auto broken = txn.preview("ok", 2U);
+  assert(profile::fake.commits == 1U);
   gate.fail_readback = gate.fail_restore = true;
-  assert(txn.activate(broken.base_generation, broken.candidate_crc32) ==
-         profile::IpoActivationResult::Quarantined);
+  assert(txn.applyAndSave("ok", 2U, 1U) == profile::IpoActivationResult::Quarantined);
   assert(gate.locked && !txn.readback().active_is_neutral_ram);
-  assert(profile::fake.commits == 0U);
+  assert(profile::fake.commits == 1U);
 }
 
 void testStoredBootRestoreUsesLiveGateAndIsSuperseded() {
@@ -247,17 +239,13 @@ void testStoredBootRestoreUsesLiveGateAndIsSuperseded() {
   auto stored = journal.load();
   NeutralGate gate;
   profile::IpoProfileActivationTransaction txn(journal, ram, stored, gate);
-  auto token = txn.preview("dy", 2U);
-  assert(txn.activate(token.base_generation, token.candidate_crc32) == Result::AppliedVerified);
-  assert(txn.saveActiveNeutral() == Result::SavedVerified);
+  assert(txn.applyAndSave("dy", 2U, 0U) == Result::SavedVerified);
   assert(profile::fake.commits == 1U);
   runtime::RuntimeScheduleProfileOwner cold;
   auto cold_store = journal.load();
   NeutralGate cold_gate;
   cold_gate.boot_admitted = false;
   profile::IpoProfileActivationTransaction restored(journal, cold, cold_store, cold_gate, false);
-  cold_gate.identity_matches = false;
-  assert(!restored.previewStoredNeutral().valid_candidate);
   cold_gate.identity_matches = true;
   assert(restored.armStoredBootRestore(100U));
   assert(!restored.serviceStoredBootRestore(100U));
@@ -276,10 +264,8 @@ void testStoredBootRestoreUsesLiveGateAndIsSuperseded() {
   profile::IpoProfileActivationTransaction superseded(journal, second, second_store, second_gate);
   assert(superseded.armStoredBootRestore(10U));
   superseded.cancelStoredBootRestore();
-  const auto manual = superseded.preview("ok", 2U);
   assert(!superseded.serviceStoredBootRestore(2010U));
-  assert(superseded.activate(manual.base_generation, manual.candidate_crc32) ==
-         Result::AppliedVerified);
+  assert(superseded.applyAndSave("ok", 2U, 1U) == Result::SavedVerified);
   runtime::RuntimeScheduleProfileOwner expired;
   auto expired_store = journal.load();
   NeutralGate expired_gate;
@@ -287,7 +273,7 @@ void testStoredBootRestoreUsesLiveGateAndIsSuperseded() {
   assert(bounded.armStoredBootRestore(100U));
   assert(!bounded.serviceStoredBootRestore(120100U));
   assert(!bounded.armStoredBootRestore(120101U) && !bounded.readback().active_is_neutral_ram);
-  assert(profile::fake.commits == 1U);
+  assert(profile::fake.commits == 2U);
 }
 
 void testPanelApplyAndSave() {
@@ -305,36 +291,43 @@ void testPanelApplyAndSave() {
     return *static_cast<const admin::LocalRequestWindow*>(ctx);
   };
   admin::IpoAdminApi api(txn, read, &live);
-  const auto preview = [&]() {
-    const auto response = api.handle({Operation::Preview, "ok", 0U, 0U, 17U, 500U});
-    assert(response.preview.valid_candidate);
-    return admin::IpoAdminRequest{
-        Operation::ActivateAndSave,       {},  response.preview.base_generation,
-        response.preview.candidate_crc32, 17U, 500U};
-  };
+  const admin::IpoAdminRequest request{Operation::ActivateAndSave, "ok", 0U, 17U, 500U};
   gate.seal_allowed = false;
-  const auto failed = api.handle(preview());
-  assert(failed.operation_accepted && failed.result == Result::StorageFailed);
-  assert(failed.readback.active_is_neutral_ram && failed.readback.stored_generation == 0U);
-  assert(gate.pause_requested && profile::fake.commits == 0U);
+  const auto failed = api.handle(request);
+  assert(!failed.operation_accepted && failed.result == Result::RolledBack);
+  assert(failed.failure == Result::StorageFailed);
+  assert(!failed.readback.active_is_neutral_ram && failed.readback.stored_generation == 0U);
+  assert(profile::fake.commits == 0U);
 
   gate.seal_allowed = true;
-  const auto request = preview();
   const auto saved = api.handle(request);
   assert(saved.operation_accepted && saved.result == Result::SavedVerified);
   assert(saved.readback.active_is_neutral_ram && saved.readback.stored_generation == 1U);
   assert(journal.load().profile.kind == profile::IpoStoredProfileKind::NeutralDraft);
   profile::EncodedIpoProfile record{};
-  const auto current = api.handle({Operation::ReadSaved, {}, 0U, 0U, 17U, 500U}, &record);
+  const auto current = api.handle({Operation::ReadSaved, {}, 0U, 17U, 500U}, &record);
   profile::DurableIpoProfile restored{};
   assert(current.operation_accepted);
   assert(profile::decodeIpoProfile(record.bytes.data(), record.size, restored) ==
          profile::IpoProfileCodecStatus::Ok);
   assert(restored.generation == 1U);
-  const auto stale = api.handle({Operation::Preview, "ok", 0U, 0U, 17U, 500U});
-  assert(stale.result == Result::GenerationConflict && !stale.preview.valid_candidate);
-  assert(api.handle(request).status == admin::IpoAdminStatus::PreviewRequired);
+  const auto stale = api.handle({Operation::ActivateAndSave, "ok", 0U, 17U, 500U});
+  assert(stale.result == Result::GenerationConflict && !stale.operation_accepted);
+  assert(api.handle(request).result == Result::GenerationConflict);
   assert(profile::fake.commits == 1U);
+  const auto original = txn.readback();
+  const admin::IpoAdminRequest change{Operation::ActivateAndSave, "dy", 1U, 17U, 500U};
+  profile::fake.fail_after_switch = true;
+  const auto rolled = api.handle(change);
+  assert(!rolled.operation_accepted && rolled.result == Result::RolledBack);
+  assert(rolled.readback.active_is_neutral_ram &&
+         rolled.readback.active_neutral_fingerprint == original.active_neutral_fingerprint &&
+         rolled.readback.stored_record_fingerprint == original.stored_record_fingerprint);
+  assert(journal.load().profile.generation == 1U);
+  profile::fake.fail_rollback = true;
+  const auto uncertain = api.handle(change);
+  assert(!uncertain.operation_accepted && uncertain.result == Result::Quarantined);
+  assert(gate.locked && !uncertain.readback.active_is_neutral_ram);
 }
 
 void testNativeRejectsHistoricalStoredFormat() {
@@ -357,10 +350,10 @@ void testNativeRejectsHistoricalStoredFormat() {
   };
   admin::IpoAdminApi api(txn, read, &live);
   profile::EncodedIpoProfile record{};
-  assert(!api.handle({Operation::ReadSaved, {}, 0U, 0U, 17U, 500U}, &record).operation_accepted);
-  const auto preview = api.handle({Operation::Preview, "ok", 7U, 0U, 17U, 500U});
-  assert(preview.result == Result::StorageFailed && !preview.preview.valid_candidate);
-  const auto save = api.handle({Operation::ActivateAndSave, {}, 7U, 0U, 17U, 500U});
+  assert(!api.handle({Operation::ReadSaved, {}, 0U, 17U, 500U}, &record).operation_accepted);
+  const auto preview = api.handle({Operation::ActivateAndSave, "ok", 7U, 17U, 500U});
+  assert(preview.result == Result::StorageFailed && !preview.operation_accepted);
+  const auto save = api.handle({Operation::ActivateAndSave, "ok", 7U, 17U, 500U});
   assert(save.result == Result::StorageFailed && !save.operation_accepted);
   assert(!txn.armStoredBootRestore(100U));
   assert(profile::fake.commits == 0U && ram.generation() == 0U);
@@ -369,30 +362,41 @@ void testNativeRejectsHistoricalStoredFormat() {
 void testProfileMailboxKeepsRequestBodyUntilOwnerReturns() {
   namespace admin = runtime::admin;
   std::array<char, admin::kProfileHeaderBytes + 2U> wire{};
-  wire[0] = static_cast<char>(admin::IpoAdminOperation::Preview);
-  wire[9] = 'o';
-  wire[10] = 'k';
+  wire[0] = static_cast<char>(admin::IpoAdminOperation::ActivateAndSave);
+  wire[admin::kProfileHeaderBytes] = 'o';
+  wire[admin::kProfileHeaderBytes + 1U] = 'k';
   admin::IpoAdminRequest request{};
   assert(admin::decodeProfileRequest({wire.data(), wire.size()}, request));
   assert(request.body == "ok");
-  assert(!admin::decodeProfileRequest({wire.data(), 8U}, request));
+  assert(!admin::decodeProfileRequest({wire.data(), admin::kProfileHeaderBytes - 1U}, request));
+  wire[0] = 1; // Removed preview operation must be rejected.
+  assert(!admin::decodeProfileRequest({wire.data(), wire.size()}, request));
+  wire[0] = static_cast<char>(admin::IpoAdminOperation::ActivateAndSave);
+  assert(admin::decodeProfileRequest({wire.data(), wire.size()}, request));
   request.service = 17U;
   request.deadline_ms = 300U;
-  admin::OwnerProfileMailbox mailbox;
+  admin::OwnerMailbox mailbox;
   const admin::LocalRequestWindow live{100U, 17U};
   assert(mailbox.idle() && mailbox.submit(request, live));
   assert(mailbox.queued());
+  growbox::app::output::OwnerOutputCommand output_command{};
+  output_command.deadline_ms = 300U;
+  assert(!mailbox.submit(output_command, 17U, 100U));
   assert(mailbox.service([&] { return live; },
                          [&](const admin::IpoAdminRequest& current) {
                            mailbox.abandon();
                            assert(!mailbox.idle());
                            assert(!mailbox.submit(request, live));
+                           assert(!mailbox.submit(output_command, 17U, 100U));
                            assert(current.body == "ok");
                            return admin::IpoAdminResponse{admin::IpoAdminStatus::Handled};
                          }));
   admin::IpoAdminResponse response{};
   assert(mailbox.collect({100U, 18U}, response) == admin::OwnerOutputCollect::Rejected);
   assert(mailbox.idle());
+  assert(mailbox.submit(output_command, 17U, 100U));
+  assert(!mailbox.submit(request, live));
+  assert(mailbox.cancelQueued() && mailbox.idle());
 }
 
 void testNeutralDurableSaveAndQualifiedRestore() {
@@ -403,49 +407,48 @@ void testNeutralDurableSaveAndQualifiedRestore() {
   auto stored = journal.load();
   NeutralGate gate;
   profile::IpoProfileActivationTransaction txn(journal, ram, stored, gate);
-  assert(txn.saveActiveNeutral() == Result::QualificationMissing);
-  const auto p = txn.preview("dy", 2U);
-  assert(txn.activate(p.base_generation, p.candidate_crc32) == Result::AppliedVerified);
   gate.paused = false;
-  assert(txn.saveActiveNeutral() == Result::QualificationMissing && profile::fake.commits == 0U);
+  assert(txn.applyAndSave("dy", 2U, 0U) == Result::QualificationMissing);
+  assert(profile::fake.commits == 0U);
   gate.paused = true;
   gate.seal_allowed = false;
-  assert(txn.saveActiveNeutral() == Result::StorageFailed && profile::fake.commits == 0U);
+  assert(txn.applyAndSave("dy", 2U, 0U) == Result::RolledBack);
+  assert(profile::fake.commits == 0U && !txn.readback().active_is_neutral_ram);
   gate.seal_allowed = true;
-  assert(txn.saveActiveNeutral() == Result::SavedVerified);
+  assert(txn.applyAndSave("dy", 2U, 0U) == Result::SavedVerified);
   assert(txn.readback().stored_is_neutral_draft && txn.readback().stored_generation == 1U);
-  assert(txn.saveActiveNeutral() == Result::SavedVerified && profile::fake.commits == 1U);
+  assert(txn.applyAndSave("dy", 2U, 1U) == Result::SavedVerified && profile::fake.commits == 1U);
   const auto first = txn.readback();
-  // Stored bytes alone do not activate the new boot or claim physical truth.
   runtime::RuntimeScheduleProfileOwner cold;
   auto cold_store = journal.load();
   NeutralGate cold_gate;
   profile::IpoProfileActivationTransaction restored(journal, cold, cold_store, cold_gate);
   assert(!restored.readback().active_is_neutral_ram && restored.readback().stored_generation == 1U);
-  const auto token = restored.previewStoredNeutral();
-  assert(token.valid_candidate && token.base_generation == 0U && token.candidate_generation == 1U);
-  assert(restored.activate(token.base_generation, token.candidate_crc32) ==
-         Result::AppliedVerified);
+  assert(restored.armStoredBootRestore(100U));
+  assert(restored.serviceStoredBootRestore(100U));
+  assert(restored.readback().active_ram_generation == 1U);
   assert(restored.readback().active_is_neutral_ram && cold_gate.active.graph.devices[0].id == 91U);
   assert(profile::fake.commits == 1U);
-  const auto next = txn.preview("ok", 2U);
-  assert(txn.activate(next.base_generation, next.candidate_crc32) == Result::AppliedVerified);
   profile::fake.fail_after_switch = true;
-  assert(txn.saveActiveNeutral() == Result::RolledBack);
+  assert(txn.applyAndSave("ok", 2U, 1U) == Result::RolledBack);
   assert(txn.readback().stored_record_fingerprint == first.stored_record_fingerprint &&
-         txn.readback().active_is_neutral_ram && txn.readback().active_ram_generation == 2U);
+         txn.readback().active_is_neutral_ram &&
+         txn.readback().active_neutral_fingerprint == first.active_neutral_fingerprint);
   profile::fake.fail_after_switch = false;
-  assert(txn.saveActiveNeutral() == Result::SavedVerified);
+  assert(txn.applyAndSave("ok", 2U, 1U) == Result::SavedVerified);
   assert(txn.readback().stored_generation == 2U);
+  const auto second = txn.readback();
   gate.identity_matches = false;
   gate.seal_allowed = false;
-  assert(txn.saveActiveNeutral() == Result::StorageFailed);
-  assert(txn.readback().stored_generation == 2U);
+  assert(txn.applyAndSave("ok", 2U, 2U) == Result::RolledBack);
+  assert(txn.readback().stored_generation == 2U &&
+         txn.readback().active_neutral_fingerprint == second.active_neutral_fingerprint);
   gate.seal_allowed = true;
-  assert(txn.saveActiveNeutral() == Result::SavedVerified);
+  assert(txn.applyAndSave("ok", 2U, 2U) == Result::SavedVerified);
   assert(txn.readback().stored_generation == 3U);
   const auto commits = profile::fake.commits;
-  assert(txn.saveActiveNeutral() == Result::SavedVerified && profile::fake.commits == commits);
+  assert(txn.applyAndSave("ok", 2U, 3U) == Result::SavedVerified &&
+         profile::fake.commits == commits);
 }
 
 void testClosedGateAndNoStoredEqualsActive() {
@@ -455,10 +458,7 @@ void testClosedGateAndNoStoredEqualsActive() {
   auto observed = journal.load();
   profile::ClosedIpoActivationGate gate;
   profile::IpoProfileActivationTransaction txn(journal, ram, observed, gate);
-  const auto p = txn.preview("ok", 2U);
-  assert(p.valid_candidate && p.status == profile::IpoStagingStatus::Prepared);
-  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
-         profile::IpoActivationResult::QualificationMissing);
+  assert(txn.applyAndSave("ok", 2U, 0U) == profile::IpoActivationResult::QualificationMissing);
   assert(profile::fake.commits == 0U && ram.generation() == 0U);
   const auto status = txn.readback();
   assert(status.active_is_builtin_mint && !status.active_is_neutral_ram);
@@ -473,16 +473,14 @@ void testCurrentGenerationConflictAndFinalSafety() {
   auto stored = journal.load();
   NeutralGate gate;
   profile::IpoProfileActivationTransaction txn(journal, ram, stored, gate, false);
-  auto p = txn.preview("ok", 2U);
   auto edited = ram.active();
   edited.day.temperature_c = 25.0F;
   assert(ram.replaceValidated(edited, 0U));
-  assert(txn.activate(p.base_generation, p.candidate_crc32) == Result::GenerationConflict);
+  assert(!ram.replaceValidated(edited, 0U));
   assert(!gate.begun && profile::fake.commits == 0U);
-  p = txn.preview("ok", 2U);
   gate.fail_safe_at = 3U;
   const auto before_hash = runtime::runtimeScheduleFingerprint(ram.active());
-  assert(txn.activate(p.base_generation, p.candidate_crc32) == Result::RolledBack);
+  assert(txn.applyAndSave("ok", 2U, 0U) == Result::RolledBack);
   assert(txn.lastFailure() == Result::SafetyChanged);
   assert(runtime::runtimeScheduleFingerprint(ram.active()) == before_hash);
   assert(!txn.readback().active_is_neutral_ram && profile::fake.commits == 0U);
@@ -508,7 +506,6 @@ struct LabLifecycleGate final : profile::IpoActivationSafetyGate {
   output::OutputSupervisorLifecycle lifecycle{policy};
   std::unique_ptr<output::OutputLifecycleExecutor> executor;
   std::unique_ptr<output::OutputRuntimeLifecycleControl> control;
-  std::unique_ptr<output::OutputAutomationControl> automation;
   std::uint64_t now{100U};
   bool synthetic_isolation{false};
   bool active{false};
@@ -530,25 +527,23 @@ struct LabLifecycleGate final : profile::IpoActivationSafetyGate {
     control = std::make_unique<output::OutputRuntimeLifecycleControl>(lifecycle, *executor);
     assert(control->valid() && control->beginBoot(now, {}));
     for (unsigned i = 0; i < 32U && control->transitionActive(); ++i)
-      (void)control->tick(++now, {});
+      (void)control->tick(++now, {}, {});
     assert(control->bootCompleted() && lifecycle.normalExecutionEnabled());
-    automation = std::make_unique<output::OutputAutomationControl>(lifecycle, *executor);
-    assert(automation->valid());
   }
 
   void disable(bool lamp_scheduled_on) {
     output::ScheduleIntent schedule{};
     assert(output::setEndpointIntent(schedule.endpoints[0], 2U, lamp_scheduled_on ? 1.0F : 0.0F));
-    assert(automation->requestEnabled(false));
-    for (unsigned i = 0; i < 32U && automation->transitionActive(); ++i)
-      (void)automation->tick(++now, schedule, {});
-    assert(!automation->transitionActive());
+    assert(control->requestEnabled(false));
+    for (unsigned i = 0; i < 32U && control->transitionActive(); ++i)
+      (void)control->tick(++now, schedule, {});
+    assert(!control->transitionActive());
     assert(lifecycle.mode() == output::SupervisorMode::Disabled);
   }
 
   bool quiesced() const noexcept override {
     if (!synthetic_isolation || lifecycle.mode() != output::SupervisorMode::Disabled ||
-        automation->transitionActive() || executor->active() ||
+        control->transitionActive() || executor->active() ||
         executor->status() != output::OutputLifecycleExecutionStatus::Completed)
       return false;
     for (auto ep : {1U, 2U, 3U}) {
@@ -581,7 +576,7 @@ struct LabLifecycleGate final : profile::IpoActivationSafetyGate {
     ++locks;
     assert(control->requestFault(++now, {}));
     for (unsigned i = 0; i < 32U && control->transitionActive(); ++i)
-      (void)control->tick(++now, {});
+      (void)control->tick(++now, {}, {});
     assert(lifecycle.mode() == output::SupervisorMode::FaultLocked);
   }
   void end() noexcept override {
@@ -597,34 +592,28 @@ void testLabLifecycleActivationBoundary() {
   auto observed = journal.load();
   LabLifecycleGate gate;
   profile::IpoProfileActivationTransaction txn(journal, ram, observed, gate);
-  const auto p = txn.preview("ok", 2U);
   gate.synthetic_isolation = true;
-  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
-         profile::IpoActivationResult::QualificationMissing);
+  assert(txn.applyAndSave("ok", 2U, 0U) == profile::IpoActivationResult::QualificationMissing);
   assert(profile::fake.commits == 0U);
   // AutomationOff may preserve the scheduled lamp; Disabled alone is not safe.
   gate.disable(true);
   assert(gate.store.find(2U)->last_successful_command.state == output::BinaryOutputState::On);
-  assert(txn.activate(p.base_generation, p.candidate_crc32) ==
-         profile::IpoActivationResult::QualificationMissing);
+  assert(txn.applyAndSave("ok", 2U, 0U) == profile::IpoActivationResult::QualificationMissing);
   assert(profile::fake.commits == 0U && ram.generation() == 0U);
 
   // A separate fresh test fixture with a completed all-OFF plan.
   LabLifecycleGate safe;
   safe.disable(false);
   profile::IpoProfileActivationTransaction next(journal, ram, observed, safe);
-  const auto q = next.preview("ok", 2U);
-  assert(next.activate(q.base_generation, q.candidate_crc32) ==
-         profile::IpoActivationResult::QualificationMissing);
+  assert(next.applyAndSave("ok", 2U, 0U) == profile::IpoActivationResult::QualificationMissing);
   assert(profile::fake.commits == 0U); // missing simulated isolation
   safe.synthetic_isolation = true;
   assert(safe.quiesced());
   safe.fail_at = 2U; // after current inventory apply; recovery fails
-  assert(next.activate(q.base_generation, q.candidate_crc32) ==
-         profile::IpoActivationResult::Quarantined);
+  assert(next.applyAndSave("ok", 2U, 0U) == profile::IpoActivationResult::Quarantined);
   assert(safe.locks == 1U && safe.ends == 1U && !safe.active);
   assert(!safe.lifecycle.normalExecutionEnabled());
-  assert(!safe.automation->requestEnabled(true));
+  assert(!safe.control->requestEnabled(true));
   assert(!next.readback().active_is_neutral_ram);
   assert(ram.generation() == 0U);
   output::OutputSupervisorResolver resolver(safe.bindings);

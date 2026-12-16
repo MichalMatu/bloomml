@@ -5,7 +5,6 @@ import type { SavedConfiguration } from "@/domain/native-saved-configuration"
 import { validateIpoProfile } from "@/domain/ipo-profile"
 
 import type { IpoProfileV2 } from "@/domain/ipo-profile"
-import { readShellyMeters } from "@/domain/native-shelly-meters"
 import {
   requestConfiguration,
   requestOutput,
@@ -76,25 +75,18 @@ export function useProfileApply({
     setMessage("")
     try {
       if (op === "applyAndSave" && candidate) {
-        const preview = await requestConfiguration(
-          "preview",
-          JSON.stringify(candidate),
-          {
-            base_generation: configurationGeneration,
-            candidate_crc32: 0,
-          }
-        )
-        setReply(preview)
-        if (!preview.preview.valid || preview.result !== 1) {
-          if (preview.result === 4) reloadConfiguration()
-          setMessage(
-            preview.result === 4
-              ? "Configuration changed. Reloading current configuration."
-              : "Validation rejected (" + preview.preview.status + ")"
-          )
+        const before = await requestConfiguration("status")
+        setReply(before)
+        if (before.active.stored_generation !== configurationGeneration) {
+          reloadConfiguration()
+          setMessage("Configuration changed. Reloading current configuration.")
           return false
         }
-        if (!preview.runtime_quiesced) {
+        if (before.fault_locked) {
+          setMessage("Output fault. Check Safety and Diagnostics.")
+          return false
+        }
+        if (!before.runtime_quiesced) {
           setMessage("Preparing outputs for Save…")
           const pause = await requestConfiguration("quiesce")
           setReply(pause)
@@ -116,35 +108,6 @@ export function useProfileApply({
             return false
           }
         }
-        // Warm the existing observation path before one save request.
-        // This is read-only orchestration, not a second admission authority.
-        async function waitForOff(locators: string[], timeout: number) {
-          if (!locators.length) return true
-          const deadline = performance.now() + timeout
-          while (performance.now() < deadline) {
-            const status = await requestConfiguration("status")
-            setReply(status)
-            const meters = await readShellyMeters(
-              AbortSignal.timeout(4000),
-              locators.join(",")
-            ).catch(() => [])
-            if (
-              status.runtime_quiesced &&
-              locators.every((locator) =>
-                meters.some(
-                  (section) =>
-                    section.shellyLocator === locator &&
-                    section.rows.some(
-                      (row) => row.label === "Relay" && row.value === "OFF"
-                    )
-                )
-              )
-            )
-              return true
-            await new Promise((resolve) => setTimeout(resolve, 750))
-          }
-          return false
-        }
         const selected = candidate.devices
           .filter(
             (device) =>
@@ -154,22 +117,10 @@ export function useProfileApply({
           )
           .map((device) => device.locator)
         for (const locator of selected) {
-          setMessage("Identifying Shelly…")
-          const deadline = performance.now() + 30000
-          let observed = await requestConfiguration("observeShelly", locator)
-          while (!observed.operation_accepted && performance.now() < deadline) {
-            await new Promise((resolve) => setTimeout(resolve, 750))
-            observed = await requestConfiguration("observeShelly", locator)
-          }
-          if (
-            !observed.operation_accepted ||
-            !(await waitForOff([locator], 30000))
-          ) {
-            setMessage("Shelly identity or OFF readback unavailable.")
-            return false
-          }
+          // One firmware operation identifies, observes and pins the device.
+          setMessage("Identifying and qualifying Shelly…")
           let enrolled = await requestConfiguration("enrollShelly", locator)
-          const enrollDeadline = performance.now() + 10000
+          const enrollDeadline = performance.now() + 70000
           while (
             !enrolled.operation_accepted &&
             performance.now() < enrollDeadline
@@ -178,13 +129,13 @@ export function useProfileApply({
             enrolled = await requestConfiguration("enrollShelly", locator)
           }
           if (!enrolled.operation_accepted) {
-            setMessage("Shelly identity rejected.")
+            setMessage("Shelly identity or OFF qualification unavailable.")
             return false
           }
         }
-        const result = await requestConfiguration(op, "", preview.preview)
+        const result = await requestConfiguration(op, JSON.stringify(candidate), configurationGeneration)
         setReply(result)
-        if (result.result === 14 && result.active.neutral_ram) {
+        if (result.operation_accepted && result.result === 14 && result.active.neutral_ram) {
           const saved = await readSavedConfiguration()
           if (saved.generation !== result.active.stored_generation) {
             reloadConfiguration()
@@ -194,12 +145,24 @@ export function useProfileApply({
             return false
           }
           configurationSaved(saved)
+          // Save is complete before a separate normal automation request.
+          let resumed = result.automation_requested
+          if (!resumed && before.automation_requested) {
+            const resume = await requestConfiguration("resume").catch(() => null)
+            if (resume) {
+              setReply(resume)
+              resumed = resume.operation_accepted
+            }
+          }
           setMessage(
-            result.automation_requested || !preview.automation_requested
+            resumed || !before.automation_requested
               ? "Configuration saved"
               : "Saved. Automation remains paused."
           )
           return true
+        } else if (result.result === 4) {
+          reloadConfiguration()
+          setMessage("Configuration changed. Reloading current configuration.")
         } else if (result.operation_accepted && result.active.neutral_ram) {
           reloadConfiguration()
           setMessage(

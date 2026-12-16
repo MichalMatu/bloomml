@@ -144,16 +144,15 @@ bool EspLocalHttpPanel::stop() noexcept {
   if (httpd_stop(handle_) != ESP_OK)
     return false;
   handle_ = nullptr;
-  (void)output_mailbox_.cancelQueued();
-  (void)output_mailbox_.discardDone();
-  profile_mailbox_.abandon();
+  (void)owner_mailbox_.cancelQueued();
+  (void)owner_mailbox_.discardDone();
+  owner_mailbox_.abandon();
   return true;
 }
 
 LocalRequestWindow EspLocalHttpPanel::requestWindow(const void* panel) noexcept {
   const auto& self = *static_cast<const EspLocalHttpPanel*>(panel);
-  return {nowMs(),
-          self.owner_.healthGate().admission([&] { return self.wifi_.listenerReadiness(); })};
+  return {nowMs(), self.owner_.admission([&] { return self.wifi_.listenerReadiness(); })};
 }
 
 std::uint64_t EspLocalHttpPanel::outputService(const void* panel) noexcept {
@@ -188,13 +187,13 @@ esp_err_t EspLocalHttpPanel::ownerOutputRequest(httpd_req_t& request,
   if (!decodeOutputRequest(std::string_view(bytes.data(), bytes.size()), command))
     return fail("400 Bad Request");
   command.deadline_ms = expires;
-  (void)output_mailbox_.discardDone();
+  (void)owner_mailbox_.discardDone();
   const auto live = requestWindow(this);
-  if (live.service != service || !output_mailbox_.submit(command, service, live.now_ms))
+  if (live.service != service || !owner_mailbox_.submit(command, service, live.now_ms))
     return fail("503 Service Unavailable");
   while (nowMs() < expires && outputService(this) == service) {
     output::OwnerOutputResult result{};
-    const auto collected = output_mailbox_.collect(service, nowMs(), result);
+    const auto collected = owner_mailbox_.collect(service, nowMs(), result);
     if (collected == OwnerOutputCollect::Ready) {
       const bool accepted = result.status == output::OwnerOutputStatus::Accepted;
       // This response is an owner decision, never relay confirmation.
@@ -217,8 +216,8 @@ esp_err_t EspLocalHttpPanel::ownerOutputRequest(httpd_req_t& request,
     const auto ticks = pdMS_TO_TICKS(20U);
     vTaskDelay(ticks ? ticks : 1U);
   }
-  (void)output_mailbox_.cancelQueued();
-  (void)output_mailbox_.discardDone();
+  (void)owner_mailbox_.cancelQueued();
+  (void)owner_mailbox_.discardDone();
   return fail("503 Service Unavailable");
 }
 
@@ -239,8 +238,8 @@ esp_err_t EspLocalHttpPanel::ownerProfileRequest(httpd_req_t& request,
                                                   sizeof(content_type)) != ESP_OK ||
                       std::string_view(content_type) != "application/octet-stream"))
     return fail("400 Bad Request");
-  profile_mailbox_.discardDone();
-  if (!profile_mailbox_.idle())
+  owner_mailbox_.discardDone();
+  if (!owner_mailbox_.idle())
     return fail("503 Service Unavailable");
   // The HTTP producer can reuse the body buffer only after the previous
   // cycle releases it. Timed-out work may still be Running.
@@ -260,11 +259,11 @@ esp_err_t EspLocalHttpPanel::ownerProfileRequest(httpd_req_t& request,
     return fail("400 Bad Request");
   command.service = service;
   command.deadline_ms = expires;
-  if (!profile_mailbox_.submit(command, requestWindow(this)))
+  if (!owner_mailbox_.submit(command, requestWindow(this)))
     return fail("503 Service Unavailable");
   while (nowMs() < expires && outputService(this) == service) {
     IpoAdminResponse r{};
-    const auto collected = profile_mailbox_.collect(requestWindow(this), r);
+    const auto collected = owner_mailbox_.collect(requestWindow(this), r);
     if (collected == OwnerOutputCollect::Ready) {
       if (r.status == IpoAdminStatus::Denied)
         return fail("403 Forbidden");
@@ -282,27 +281,18 @@ esp_err_t EspLocalHttpPanel::ownerProfileRequest(httpd_req_t& request,
                                reinterpret_cast<const char*>(configuration_readback_->bytes.data()),
                                configuration_readback_->size);
       }
-      const auto& p = r.preview;
       const auto& a = r.readback;
       int size = std::snprintf(
           scratch_->response, kResponseBytes,
           "{\"operation_accepted\":%s,\"runtime_quiesced\":%s,\"automation_requested\":%s,"
           "\"fault_locked\":%s,\"status\":%u,\"result\":%u,"
-          "\"failure\":%u,\"preview\":{"
-          "\"valid\":%s,\"base_generation\":%lu,\"candidate_generation\":%lu,"
-          "\"candidate_crc32\":%lu,"
-          "\"status\":%u,\"neutral_status\":%u},\"active\":{\"generation\":%lu,"
+          "\"failure\":%u,\"active\":{\"generation\":%lu,"
           "\"neutral_ram\":%s,\"fingerprint\":%lu,\"stored_generation\":%lu},"
           "\"physical_confirmed\":false",
           r.operation_accepted ? "true" : "false", a.runtime_quiesced ? "true" : "false",
           a.automation_requested ? "true" : "false", a.fault_locked ? "true" : "false",
           static_cast<unsigned>(r.status), static_cast<unsigned>(r.result),
-          static_cast<unsigned>(r.failure), p.valid_candidate ? "true" : "false",
-          static_cast<unsigned long>(p.base_generation),
-          static_cast<unsigned long>(p.candidate_generation),
-          static_cast<unsigned long>(p.candidate_crc32), static_cast<unsigned>(p.status),
-          static_cast<unsigned>(p.neutral_status),
-          static_cast<unsigned long>(a.active_ram_generation),
+          static_cast<unsigned>(r.failure), static_cast<unsigned long>(a.active_ram_generation),
           a.active_is_neutral_ram ? "true" : "false",
           static_cast<unsigned long>(a.active_neutral_fingerprint),
           static_cast<unsigned long>(a.stored_generation));
@@ -356,7 +346,7 @@ esp_err_t EspLocalHttpPanel::ownerProfileRequest(httpd_req_t& request,
     const auto ticks = pdMS_TO_TICKS(20U);
     vTaskDelay(ticks ? ticks : 1U);
   }
-  profile_mailbox_.abandon();
+  owner_mailbox_.abandon();
   return fail("503 Service Unavailable");
 }
 
@@ -417,7 +407,7 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
     return ESP_FAIL;
   auto& self = *static_cast<EspLocalHttpPanel*>(request->user_ctx);
   const auto admitted = [&] {
-    return self.owner_.healthGate().admission([&] { return self.wifi_.listenerReadiness(); });
+    return self.owner_.admission([&] { return self.wifi_.listenerReadiness(); });
   };
   const auto service = admitted();
   if (service == 0U || !self.hostMatches(*request) ||

@@ -46,24 +46,24 @@ void testOwner() {
   const auto read = [&] { return wifi.read(); };
   const auto enable = [&] { return enabled; };
   const auto service = [&] { owner.service(enable, read, backend); };
-  const auto health = [&] { return owner.healthGate().classify(read, "GET", "/healthz"); };
+  const auto health = [&] { return owner.admission(read); };
 
   wifi.observe(true);
   service();
-  check(backend.starts == 0U && health() == HealthRoute::Reject);
+  check(backend.starts == 0U && health() == 0U);
   enabled = true;
   backend.change_network = true;
   service();
-  check(backend.starts == 1U && health() == HealthRoute::Reject);
+  check(backend.starts == 1U && health() == 0U);
   service();
-  check(backend.stops == 1U && health() == HealthRoute::Reject);
+  check(backend.stops == 1U && health() == 0U);
   backend.change_network = false;
   service();
-  check(backend.starts == 2U && health() == HealthRoute::Liveness);
+  check(backend.starts == 2U && health() != 0U);
   enabled = false;
   backend.stop_success = false;
   service();
-  check(backend.stops == 2U && health() == HealthRoute::Reject);
+  check(backend.stops == 2U && health() == 0U);
   service();
   check(backend.stops == 2U);
   owner.retry();
@@ -73,7 +73,7 @@ void testOwner() {
   enabled = true;
   backend.disable_during_start = true;
   service();
-  check(backend.starts == 3U && health() == HealthRoute::Reject);
+  check(backend.starts == 3U && health() == 0U);
   service();
   check(backend.stops == 4U && owner.phase() == ServerPhase::Disabled);
 }

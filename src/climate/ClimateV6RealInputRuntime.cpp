@@ -234,7 +234,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   runtime::Stage28ServiceConsole service_console(
       {runtime_config::kServiceConsoleEnabled, runtime_config::kFirmwareGitSha,
        &execution_status.output_ready, &storage_logger, &runtime_timing,
-       &output_owner.automationControl(), &output_owner.manualControl(),
+       &output_owner.runtimeLifecycle(), &output_owner.manualControl(),
        &output_owner.maintenanceControl(), &profile_owner, &ipo_boot_store, &inside, &outside,
        &ipo_activation
 #ifdef BLOOMML_WIFI_PROVISIONING
@@ -429,7 +429,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
       application,
       {control_owner.lampSafety(), execution_status, output_owner.transport(),
        output_owner.lifecycle(), output_owner.lifecycleExecutor(), output_owner.runtimeLifecycle(),
-       output_owner.automationControl(), output_owner.manualControl(),
+       output_owner.manualControl(),
 #ifdef BLOOMML_SERVICE_CONSOLE
        output_owner.maintenanceControl(),
 #endif

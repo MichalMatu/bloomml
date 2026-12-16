@@ -1,4 +1,4 @@
-#include "climate/output/control/OutputAutomationControl.h"
+#include "climate/output/lifecycle/OutputRuntimeLifecycleControl.h"
 #include "climate/output/policy/BinaryActuatorPolicy.h"
 #include "climate/output/supervisor/OutputSupervisorResolver.h"
 
@@ -87,7 +87,7 @@ output::SafetyEnvelope fanSafety(output::SafetyConstraint constraint) {
   return safety;
 }
 
-void runUntilIdle(output::OutputAutomationControl& control, std::uint64_t& now,
+void runUntilIdle(output::OutputRuntimeLifecycleControl& control, std::uint64_t& now,
                   const output::ScheduleIntent& schedule) {
   for (unsigned index = 0U; index < 8U && control.transitionActive(); ++index) {
     ++now;
@@ -133,7 +133,7 @@ void testAllAutomationOffActionsExecuteThroughHighLevelRequest() {
     FakeTransport transport;
     output::OutputLifecycleExecutor executor(policy, lifecycle, transport, store, resolver_config);
     arm(lifecycle);
-    output::OutputAutomationControl control(lifecycle, executor);
+    output::OutputRuntimeLifecycleControl control(lifecycle, executor);
     assert(control.valid());
     assert(control.requestEnabled(false));
 
@@ -181,7 +181,7 @@ void testHardSafetyDefersLifecycleAndResolverStillExecutesSafety() {
   FakeTransport transport;
   output::OutputLifecycleExecutor executor(policy, lifecycle, transport, store, resolver_config);
   arm(lifecycle);
-  output::OutputAutomationControl control(lifecycle, executor);
+  output::OutputRuntimeLifecycleControl control(lifecycle, executor);
   assert(control.requestEnabled(false));
 
   const auto safety = fanSafety(output::SafetyConstraint::ForceOn);
@@ -221,7 +221,7 @@ void testDisabledKeepsControlIntentObservableButSuppressesNormalExecution() {
   FakeTransport transport;
   output::OutputLifecycleExecutor executor(policy, lifecycle, transport, store, resolver_config);
   arm(lifecycle);
-  output::OutputAutomationControl control(lifecycle, executor);
+  output::OutputRuntimeLifecycleControl control(lifecycle, executor);
   assert(control.requestEnabled(false));
   (void)control.tick(3'000U, lampSchedule(false), {});
   assert(control.mode() == output::SupervisorMode::Disabled);
@@ -256,7 +256,7 @@ void testReenableSpendsOneCycleInArmingBeforeAutomatic() {
   FakeTransport transport;
   output::OutputLifecycleExecutor executor(policy, lifecycle, transport, store, resolver_config);
   arm(lifecycle);
-  output::OutputAutomationControl control(lifecycle, executor);
+  output::OutputRuntimeLifecycleControl control(lifecycle, executor);
 
   assert(control.requestEnabled(false));
   (void)control.tick(4'000U, lampSchedule(false), {});

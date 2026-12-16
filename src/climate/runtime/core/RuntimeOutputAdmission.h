@@ -2,7 +2,7 @@
 
 #include "climate/output/control/OutputManualControl.h"
 #include "climate/output/transport/AsyncMaintenanceTransport.h"
-#include "climate/runtime/admin/OwnerOutputMailbox.h"
+#include "climate/runtime/admin/OwnerMailbox.h"
 
 namespace growbox::app::climate_io::runtime {
 
@@ -26,7 +26,7 @@ struct RuntimeOutputAdmission {
 };
 
 struct RuntimeOwnerCommandIngress {
-  admin::OwnerOutputMailbox* mailbox{};
+  admin::OwnerMailbox* mailbox{};
   std::uint64_t (*live_service)(const void*) noexcept = nullptr;
   const void* context{};
 };

@@ -131,7 +131,7 @@ struct Harness {
   void tickUntilDone(std::uint64_t now = 100U) {
     output::SafetyEnvelope safety{};
     for (unsigned i = 0U; i < 32U && control->transitionActive(); ++i) {
-      (void)control->tick(now + i, safety);
+      (void)control->tick(now + i, {}, safety);
     }
     assert(!control->transitionActive());
   }
@@ -209,7 +209,7 @@ void testHardSafetyDefersLifecycleButRemainsResolvable() {
   assert(output::setSafetyConstraint(safety.endpoints[0], kFan, output::SafetyConstraint::ForceOn,
                                      output::OutputReason::ThermalSafety));
 
-  const auto report = h.control->tick(500U, safety);
+  const auto report = h.control->tick(500U, {}, safety);
   assert(report.status == output::OutputRuntimeLifecycleStatus::SafetyDeferred);
   assert(report.safety_deferred);
   assert(h.transport.count == 0U);

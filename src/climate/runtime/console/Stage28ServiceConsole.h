@@ -19,7 +19,7 @@ namespace growbox::app::climate_io::storage {
 class Stage27TelemetryLogger;
 }
 namespace growbox::app::output {
-class OutputAutomationControl;
+class OutputRuntimeLifecycleControl;
 class OutputManualControl;
 class OutputMaintenanceControl;
 } // namespace growbox::app::output
@@ -51,7 +51,7 @@ public:
     const bool* real_outputs_active{nullptr};
     const storage::Stage27TelemetryLogger* storage_logger{nullptr};
     const RuntimeTimingMetrics* timing_metrics{nullptr};
-    ::growbox::app::output::OutputAutomationControl* automation_control{nullptr};
+    ::growbox::app::output::OutputRuntimeLifecycleControl* automation_control{nullptr};
     ::growbox::app::output::OutputManualControl* manual_control{nullptr};
     ::growbox::app::output::OutputMaintenanceControl* maintenance_control{nullptr};
     const RuntimeScheduleProfileOwner* schedule_profile{nullptr};

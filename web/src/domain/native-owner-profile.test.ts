@@ -30,19 +30,13 @@ const context = {
 afterEach(() => vi.unstubAllGlobals())
 
 describe("local controller requests", () => {
-  it("encodes only the operation, preview token and UTF-8 body", () => {
-    const save = profileRequest("applyAndSave", "", {
-      base_generation: 3,
-      candidate_crc32: 7,
-    })
-    expect([...save]).toEqual([10, 0, 0, 0, 3, 0, 0, 0, 7])
-    const preview = profileRequest("preview", '{"name":"ą"}', {
-      base_generation: 2,
-      candidate_crc32: 0,
-    })
-    expect(preview[0]).toBe(1)
-    expect(new DataView(preview.buffer).getUint32(1)).toBe(2)
-    expect(new TextDecoder().decode(preview.slice(9))).toBe('{"name":"ą"}')
+  it("encodes the operation, base generation and UTF-8 body", () => {
+    const save = profileRequest("applyAndSave", "{}", 3)
+    expect([...save]).toEqual([10, 0, 0, 0, 3, 123, 125])
+    const update = profileRequest("applyAndSave", '{"name":"ą"}', 2)
+    expect(update[0]).toBe(10)
+    expect(new DataView(update.buffer).getUint32(1)).toBe(2)
+    expect(new TextDecoder().decode(update.slice(5))).toBe('{"name":"ą"}')
     expect(() => profileRequest("applyAndSave")).toThrow()
     expect(() => profileRequest("status", "{}")).toThrow()
   })
@@ -72,13 +66,13 @@ describe("local controller requests", () => {
   it("requests automatic identity only for an exact private Shelly locator", () => {
     const locator = "shelly:192.168.1.20:0"
     expect(
-      new TextDecoder().decode(profileRequest("enrollShelly", locator).slice(9))
+      new TextDecoder().decode(profileRequest("enrollShelly", locator).slice(5))
     ).toBe(locator)
-    expect(() => profileRequest("observeShelly", "clear")).toThrow()
+    expect(() => profileRequest("enrollShelly", "clear")).toThrow()
     expect(() =>
-      profileRequest("observeShelly", "c0a801140211223344550400")
+      profileRequest("enrollShelly", "c0a801140211223344550400")
     ).toThrow()
-    expect(() => profileRequest("observeShelly", "shelly:8.8.8.8:0")).toThrow()
+    expect(() => profileRequest("enrollShelly", "shelly:8.8.8.8:0")).toThrow()
   })
 
   it("uses the configuration and output routes without credentials", async () => {
@@ -90,13 +84,6 @@ describe("local controller requests", () => {
       runtime_quiesced: true,
       automation_requested: false,
       fault_locked: false,
-      preview: {
-        valid: false,
-        base_generation: 0,
-        candidate_generation: 0,
-        candidate_crc32: 0,
-        status: 0,
-      },
       active: {
         generation: 0,
         neutral_ram: false,

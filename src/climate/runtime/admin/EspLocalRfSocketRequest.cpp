@@ -40,7 +40,7 @@ bool EspLocalHttpPanel::bindRfService(LocalRfSocketService& service) noexcept {
 }
 
 std::uint64_t EspLocalHttpPanel::liveService() const noexcept {
-  return owner_.healthGate().admission([&] { return wifi_.listenerReadiness(); });
+  return owner_.admission([&] { return wifi_.listenerReadiness(); });
 }
 
 std::uint64_t EspLocalHttpPanel::liveRfEpoch() const noexcept {

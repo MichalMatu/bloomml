@@ -50,7 +50,7 @@ public:
     // This restores only read-only observations. No Apply, no transport
     // authority, no session and no physical state is reconstructed.
   }
-  bool configureShellyIdentity(std::string_view body, bool enroll) noexcept override {
+  bool configureShellyIdentity(std::string_view body) noexcept override {
     std::uint32_t encoded{};
     ::growbox::ipo::ShellyLocator locator{};
     if (!enabled_ || !quiesced() || !::growbox::ipo::parseShellyLocator(body, encoded) ||
@@ -69,23 +69,20 @@ public:
       return false;
     };
     if (!find(enrolled_shelly_) && !find(shelly_.configuration().targets)) {
-      if (enroll ||
-          !shelly_.identify(locator.ipv4, locator.component, nowMs(), wifi_.readiness(), target))
+      if (!shelly_.identify(locator.ipv4, locator.component, nowMs(), wifi_.readiness(), target))
         return false;
     }
-    if (enroll) {
+    auto catalog = shelly_.configuration();
+    if (ShellyIdentityStore::contains(catalog.targets, target)) {
       if (ShellyIdentityStore::contains(enrolled_shelly_, target))
         return true;
       auto pins = enrolled_shelly_;
       if (pins.count >= pins.locations.size())
         return false;
       pins.locations[pins.count++] = target;
-      // Existing pin validation rejects conflicting MAC/IP or channel.
+      // The durable pin still requires fresh actual OFF evidence.
       return pins.valid() && enrollShelly(pins, nowMs());
     }
-    auto catalog = shelly_.configuration();
-    if (ShellyIdentityStore::contains(catalog.targets, target))
-      return true;
     if (catalog.targets.count >= catalog.targets.locations.size())
       return false;
     // Preserve all actual actuator bindings; append only a meter-only
@@ -102,7 +99,10 @@ public:
         break;
       }
     }
-    return catalog.valid() && shelly_.replaceConfiguration(catalog);
+    if (catalog.valid())
+      (void)shelly_.replaceConfiguration(catalog);
+    // Let the normal read-only worker collect evidence before the next request.
+    return false;
   }
   bool enrollShelly(const ShellyReadOnlyTargets& requested, std::uint64_t now) noexcept {
     if (!enabled_ || !quiesced() || !shelly_.drained() || (requested.count && !requested.valid()))
@@ -225,7 +225,7 @@ public:
     return enabled_ && identity_store_.profileMatches(candidate, enrolled_shelly_);
   }
   bool sealStoredIdentity(const DurableIpoProfile& candidate) noexcept override {
-    return enabled_ && quiesced() && matchesNeutral(candidate) &&
+    return enabled_ && (active_ ? stillSafe() : quiesced()) && matchesNeutral(candidate) &&
            identity_store_.sealProfile(candidate, enrolled_shelly_);
   }
   bool automationRequested() const noexcept override {
@@ -251,8 +251,7 @@ public:
       return true;
     }
     if (!execution_.transport_available || !safeToChange(now) ||
-        owner_.runtimeLifecycle().transitionActive() ||
-        owner_.automationControl().transitionActive() || owner_.maintenancePending() ||
+        owner_.runtimeLifecycle().transitionActive() || owner_.maintenancePending() ||
         owner_.lifecycleExecutor().active() || owner_.supervisorSink().asynchronousPending() ||
         !shelly_.drained())
       return false;
@@ -264,7 +263,7 @@ public:
       return false;
     if (pause && mode != output::SupervisorMode::Automatic)
       return false;
-    return owner_.automationControl().requestEnabled(!pause);
+    return owner_.runtimeLifecycle().requestEnabled(!pause);
   }
   ProfileOwnerContext ownerContext() const noexcept override {
     ProfileOwnerContext result{};

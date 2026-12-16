@@ -154,36 +154,31 @@ struct ProductHostGate final : profile::IpoActivationSafetyGate {
   }
 };
 
-// Same active generation, different current draft. Stale tokens cannot
-// authorize a replacement, and an apply does not persist implicitly.
-void testDistinctPreviewFingerprints(const std::string& full) {
+// Distinct submitted configurations retain distinct canonical fingerprints.
+// A malformed submission must not replay the previously validated candidate.
+void testDistinctConfigurationFingerprints(const std::string& full) {
   reset();
   profile::IpoProfileNvsJournal journal;
   runtime::RuntimeScheduleProfileOwner ram;
   auto stored = journal.load();
   ProductHostGate gate;
   profile::IpoProfileActivationTransaction txn(journal, ram, stored, gate, false);
-  const auto first = txn.preview(full.data(), full.size());
+  assert(txn.applyAndSave(full.data(), full.size(), 0U) ==
+         profile::IpoActivationResult::SavedVerified);
+  const auto first = txn.readback().active_neutral_fingerprint;
+  assert(txn.applyAndSave("not json", 8U, 1U) == profile::IpoActivationResult::InvalidCandidate);
+  assert(txn.readback().active_neutral_fingerprint == first && ram.generation() == 1U);
   auto changed = full;
   const auto pos = changed.find("24.5");
   assert(pos != std::string::npos);
   changed.replace(pos, 4U, "26.0");
-  const auto second = txn.preview(changed.data(), changed.size());
-  assert(first.valid_candidate && second.valid_candidate);
-  assert(first.base_generation == second.base_generation);
-  assert(first.candidate_generation == second.candidate_generation);
-  assert(first.candidate_crc32 != second.candidate_crc32);
-  assert(txn.activate(first.base_generation, first.candidate_crc32) ==
-         profile::IpoActivationResult::TokenConflict);
-  assert(persistent.empty() && commit_counter == 0U && ram.generation() == 0U);
-  assert(txn.activate(second.base_generation, second.candidate_crc32) ==
-         profile::IpoActivationResult::AppliedVerified);
-  assert(txn.readback().active_neutral_fingerprint == second.candidate_crc32);
+  assert(txn.applyAndSave(changed.data(), changed.size(), 1U) ==
+         profile::IpoActivationResult::SavedVerified);
+  assert(txn.readback().active_neutral_fingerprint != first);
   assert(ram.active().day.temperature_c == 26.0F);
-  assert(persistent.empty() && commit_counter == 0U);
-  assert(txn.saveActiveNeutral() == profile::IpoActivationResult::SavedVerified);
+  assert(journal.load().profile.generation == 2U);
   assert(journal.load().profile.kind == profile::IpoStoredProfileKind::NeutralDraft);
-  assert(txn.readback().stored_record_fingerprint == second.candidate_crc32);
+  assert(txn.readback().stored_record_valid);
 }
 
 void testLocalConfigurationApi(const std::string& full) {
@@ -233,15 +228,15 @@ void testLocalConfigurationApi(const std::string& full) {
   } gate(live);
   profile::IpoProfileActivationTransaction transaction(journal, ram, stored, gate, false);
   admin::IpoAdminApi api(transaction, read, &live);
-  admin::IpoAdminRequest req{Operation::Preview, full, 1U, 0U, 17U, 500U};
+  admin::IpoAdminRequest req{Operation::ActivateAndSave, full, 1U, 17U, 500U};
   const auto legacy_bytes = persistent;
   const auto legacy_commits = commit_counter;
   profile::EncodedIpoProfile saved{};
-  assert(!api.handle({Operation::ReadSaved, {}, 0U, 0U, 17U, 500U}, &saved).operation_accepted);
+  assert(!api.handle({Operation::ReadSaved, {}, 0U, 17U, 500U}, &saved).operation_accepted);
   const auto rejected = api.handle(req);
   assert(rejected.status == Status::Handled && rejected.result == Result::StorageFailed &&
-         !rejected.preview.valid_candidate);
-  assert(api.handle({Operation::ActivateAndSave, {}, 1U, 0U, 17U, 500U}).result ==
+         !rejected.operation_accepted);
+  assert(api.handle({Operation::ActivateAndSave, full, 1U, 17U, 500U}).result ==
          Result::StorageFailed);
   assert(persistent == legacy_bytes && commit_counter == legacy_commits && ram.generation() == 0U);
 
@@ -255,50 +250,38 @@ void testLocalConfigurationApi(const std::string& full) {
   const auto commits = commit_counter;
   const auto original_hash = runtime::runtimeScheduleFingerprint(ram.active());
   const auto original_crc = stored.stored_record_fingerprint;
-  assert(api.handle({Operation::ReadSaved, {}, 0U, 0U, 17U, 500U}, &saved).operation_accepted);
+  assert(api.handle({Operation::ReadSaved, {}, 0U, 17U, 500U}, &saved).operation_accepted);
   assert(saved.size > 0U && saved.bytes[4] == 3U);
   live.service = 0U;
   assert(api.handle(req).status == Status::Denied);
   live.service = 17U;
-  auto preview = api.handle(req);
-  assert(preview.status == Status::Handled && preview.preview.valid_candidate);
-  assert(!preview.readback.active_is_builtin_mint && !preview.readback.active_is_neutral_ram);
-  assert(preview.readback.stored_is_neutral_draft && preview.readback.stored_generation == 1U);
-  const auto token = preview.preview;
-  auto activate = admin::IpoAdminRequest{Operation::ActivateAndSave, {},  token.base_generation,
-                                         token.candidate_crc32,      17U, 500U};
-  auto denied = api.handle(activate);
+  auto activate = req;
+  const auto denied = api.handle(activate);
   assert(denied.status == Status::Handled && denied.result == Result::QualificationMissing);
-  assert(api.handle(activate).status == Status::PreviewRequired);
-  assert(api.handle(req).preview.valid_candidate);
+  assert(!denied.readback.active_is_builtin_mint && !denied.readback.active_is_neutral_ram);
+  assert(denied.readback.stored_is_neutral_draft && denied.readback.stored_generation == 1U);
   live.service = 18U;
   assert(api.handle(activate).status == Status::Denied);
   activate.service = 18U;
-  assert(api.handle(activate).status == Status::PreviewRequired);
-  req.service = 18U;
-  assert(api.handle(req).preview.valid_candidate);
   live.now_ms = 500U;
   assert(api.handle(activate).status == Status::Denied);
   live.now_ms = 401U;
   live.service = req.service = activate.service = 19U;
   req.deadline_ms = activate.deadline_ms = 500U;
-  assert(api.handle(activate).status == Status::PreviewRequired);
   std::string too_large(profile::kMaximumIpoProfileJsonBytes + 1U, 'x');
-  req.body = too_large;
-  assert(api.handle(req).status == Status::InvalidRequest);
-  req.body = full;
-  assert(api.handle(activate).status == Status::PreviewRequired);
-  auto status = admin::IpoAdminRequest{Operation::Status, {}, 0U, 0U, 19U, 500U};
+  activate.body = too_large;
+  assert(api.handle(activate).status == Status::InvalidRequest);
+  activate.body = full;
+  activate.base_generation = 0U;
+  assert(api.handle(activate).result == Result::GenerationConflict);
+  activate.base_generation = 1U;
+  auto status = admin::IpoAdminRequest{Operation::Status, {}, 0U, 19U, 500U};
   assert(api.handle(status).readback.stored_generation == 1U);
   assert(persistent == original && commit_counter == commits && ram.generation() == 0U);
 
   // The listener disappears after neutral RAM apply but before durable save.
   // Restore actual current runtime state, never a historical firmware image.
   gate.allow = gate.revoke = true;
-  preview = api.handle(req);
-  assert(preview.preview.valid_candidate);
-  activate.base_generation = preview.preview.base_generation;
-  activate.candidate_crc32 = preview.preview.candidate_crc32;
   assert(api.handle(activate).status == Status::Denied);
   assert(gate.restored && !gate.applied);
   assert(transaction.lastResult() == Result::RolledBack);
@@ -320,13 +303,69 @@ void testLocalConfigurationApi(const std::string& full) {
   std::cout << "IPO_LOCAL_CONFIGURATION_CURRENT_CONTRACT_PASS\n";
 }
 
+// Exercise the actual two-slot journal and the public single-save API together.
+// NVS is simulated; the production journal, decoder and transaction are real.
+void testAtomicConfigurationJournal(const std::string& full) {
+  namespace admin = growbox::app::climate_io::runtime::admin;
+  using Result = profile::IpoActivationResult;
+  reset();
+  profile::IpoProfileNvsJournal journal;
+  runtime::RuntimeScheduleProfileOwner ram;
+  auto stored = journal.load();
+  ProductHostGate gate;
+  profile::IpoProfileActivationTransaction txn(journal, ram, stored, gate, false);
+  admin::LocalRequestWindow live{100U, 17U};
+  const auto read = [](const void* ctx) noexcept {
+    return *static_cast<const admin::LocalRequestWindow*>(ctx);
+  };
+  admin::IpoAdminApi api(txn, read, &live);
+  admin::IpoAdminRequest req{admin::IpoAdminOperation::ActivateAndSave, full, 0U, 17U, 500U};
+  const auto initial = api.handle(req);
+  assert(initial.operation_accepted && initial.result == Result::SavedVerified);
+  assert(initial.readback.active_is_neutral_ram && initial.readback.stored_generation == 1U);
+  const auto initial_hash = runtime::runtimeScheduleFingerprint(ram.active());
+  auto changed = full;
+  const auto pos = changed.find("24.5");
+  assert(pos != std::string::npos);
+  changed.replace(pos, 4U, "26.0");
+  req.body = changed;
+  req.base_generation = 1U;
+  for (const bool after_persist : {false, true}) {
+    failCommit(2U, after_persist);
+    const auto rejected = api.handle(req);
+    assert(!rejected.operation_accepted && rejected.result == Result::RolledBack);
+    assert(rejected.failure == Result::StorageFailed && !gate.begun);
+    assert(rejected.readback.active_is_neutral_ram);
+    assert(rejected.readback.active_neutral_fingerprint ==
+           initial.readback.active_neutral_fingerprint);
+    assert(journal.load().stored_record_fingerprint == initial.readback.stored_record_fingerprint);
+    assert(runtime::runtimeScheduleFingerprint(ram.active()) == initial_hash);
+  }
+  failCommit(0U, false);
+  const auto saved = api.handle(req);
+  assert(saved.operation_accepted && saved.result == Result::SavedVerified);
+  assert(saved.readback.stored_generation == 2U && ram.active().day.temperature_c == 26.0F);
+  req.base_generation = 2U;
+  const auto commits = commit_counter;
+  assert(api.handle(req).result == Result::SavedVerified && commit_counter == commits);
+  reboot();
+  runtime::RuntimeScheduleProfileOwner cold;
+  auto cold_store = journal.load();
+  ProductHostGate cold_gate;
+  profile::IpoProfileActivationTransaction restored(journal, cold, cold_store, cold_gate, false);
+  assert(restored.armStoredBootRestore(100U) && restored.serviceStoredBootRestore(100U));
+  assert(restored.readback().active_is_neutral_ram && cold.active().day.temperature_c == 26.0F);
+  assert(restored.readback().stored_generation == 2U && commit_counter == 0U);
+}
+
 void testProductIntegration(const char* fixture_path) {
   using growbox::ipo::OutputRole;
   using Result = profile::IpoActivationResult;
   std::ifstream input(fixture_path);
   assert(input);
   const std::string full((std::istreambuf_iterator<char>(input)), {});
-  testDistinctPreviewFingerprints(full);
+  testDistinctConfigurationFingerprints(full);
+  testAtomicConfigurationJournal(full);
   testLocalConfigurationApi(full);
   reset();
   profile::IpoProfileNvsJournal journal;
@@ -349,73 +388,55 @@ void testProductIntegration(const char* fixture_path) {
     assert(!truth.active_is_builtin_mint && !truth.active_is_neutral_ram);
     assert(truth.stored_generation == 1U && truth.stored_record_fingerprint == original_crc);
   };
-  const auto prepare = [&](const std::string& json) {
-    return txn.preview(json.data(), json.size(), &compiled);
+  const auto apply = [&](const std::string& json) {
+    return txn.applyAndSave(json.data(), json.size(), 1U, nullptr, nullptr, &compiled);
   };
-  auto preview = prepare(full);
-  assert(preview.neutral_compiled && compiled.valid() && preview.valid_candidate);
-  assert(preview.status == profile::IpoStagingStatus::Prepared);
-  assert(preview.base_generation == 0U && preview.candidate_generation == 1U);
+  assert(apply(full) == Result::QualificationMissing && compiled.valid());
   assert(compiled.output_plan.find(OutputRole::Exhaust));
   assert(compiled.output_plan.find(OutputRole::Humidifier));
   assert(compiled.output_plan.find(OutputRole::Light));
   unchanged();
-  assert(txn.activate(preview.base_generation, preview.candidate_crc32) ==
-         Result::QualificationMissing);
-  unchanged();
 
   for (const bool minimal : {true, false}) {
-    preview = prepare(productSubset(full, minimal));
-    assert(preview.neutral_compiled && compiled.valid() && preview.valid_candidate);
+    assert(apply(productSubset(full, minimal)) == Result::QualificationMissing && compiled.valid());
     testGoalEvidence(compiled, minimal);
     assert(compiled.profile.temperature_enabled);
     assert(compiled.profile.humidity_enabled == !minimal);
     assert(compiled.output_plan.find(OutputRole::Exhaust));
     assert(!compiled.output_plan.find(OutputRole::Light));
     assert((compiled.output_plan.find(OutputRole::Humidifier) != nullptr) == !minimal);
-    assert(txn.activate(preview.base_generation, preview.candidate_crc32) ==
-           Result::QualificationMissing);
     unchanged();
   }
-  const auto prior = prepare(full);
-  assert(prior.valid_candidate);
-  preview = prepare("not json");
-  assert(!preview.neutral_compiled && !compiled.valid() && !preview.valid_candidate);
-  assert(txn.activate(prior.base_generation, prior.candidate_crc32) == Result::NotPrepared);
+  assert(apply("not json") == Result::InvalidCandidate && !compiled.valid());
   unchanged();
 
-  // Current activation and durable save are independently verified.
+  // Current configuration is committed atomically.
   ProductHostGate host;
   profile::IpoProfileActivationTransaction qualified(journal, ram, observed, host, false);
   auto changed = full;
   const auto pos = changed.find("24.5");
   assert(pos != std::string::npos);
   changed.replace(pos, 4U, "26.0");
-  preview = qualified.preview(changed.data(), changed.size(), &compiled);
-  assert(preview.valid_candidate && compiled.valid());
   host.fail_at = 3U;
-  assert(qualified.activate(preview.base_generation, preview.candidate_crc32) ==
+  assert(qualified.applyAndSave(changed.data(), changed.size(), 1U, nullptr, nullptr, &compiled) ==
          Result::RolledBack);
+  assert(compiled.valid());
   assert(qualified.lastFailure() == Result::SafetyChanged);
   assert(journal.load().stored_record_fingerprint == original_crc);
   assert(runtime::runtimeScheduleFingerprint(ram.active()) == original_ram_hash);
   assert(!qualified.readback().active_is_neutral_ram);
   assert(persistent == original_store && commit_counter == original_commits);
   host.fail_at = 0U;
-  preview = qualified.preview(changed.data(), changed.size(), &compiled);
-  assert(preview.valid_candidate);
-  assert(qualified.activate(preview.base_generation, preview.candidate_crc32) ==
-         Result::AppliedVerified);
-  assert(qualified.readback().active_is_neutral_ram &&
-         qualified.readback().stored_generation == 1U);
-  assert(ram.active().day.temperature_c == 26.0F);
-  assert(persistent == original_store && commit_counter == original_commits);
   failCommit(2U, true);
-  assert(qualified.saveActiveNeutral() == Result::RolledBack);
+  assert(qualified.applyAndSave(changed.data(), changed.size(), 1U) == Result::RolledBack);
   assert(journal.load().stored_record_fingerprint == original_crc);
-  assert(qualified.readback().active_is_neutral_ram);
+  assert(!qualified.readback().active_is_neutral_ram);
+  assert(runtime::runtimeScheduleFingerprint(ram.active()) == original_ram_hash);
   failCommit(0U, false);
-  assert(qualified.saveActiveNeutral() == Result::SavedVerified);
+  assert(qualified.applyAndSave(changed.data(), changed.size(), 1U) == Result::SavedVerified);
+  assert(qualified.readback().active_is_neutral_ram &&
+         qualified.readback().stored_generation == 2U);
+  assert(ram.active().day.temperature_c == 26.0F);
   assert(journal.load().profile.kind == profile::IpoStoredProfileKind::NeutralDraft);
   assert(journal.load().profile.generation == 2U);
   reboot();
@@ -425,10 +446,8 @@ void testProductIntegration(const char* fixture_path) {
   profile::IpoProfileActivationTransaction cold_txn(journal, cold, stored, cold_gate, false);
   assert(cold_txn.readback().stored_generation == 2U);
   assert(!cold_txn.readback().active_is_neutral_ram && cold.generation() == 0U);
-  const auto token = cold_txn.previewStoredNeutral();
-  assert(token.valid_candidate);
-  assert(cold_txn.activate(token.base_generation, token.candidate_crc32) ==
-         Result::AppliedVerified);
+  assert(cold_txn.armStoredBootRestore(100U));
+  assert(cold_txn.serviceStoredBootRestore(100U));
   assert(cold_txn.readback().active_is_neutral_ram && cold.active().day.temperature_c == 26.0F);
   assert(journal.load().profile.generation == 2U && commit_counter == 0U);
   std::cout << "P1_CURRENT_GOAL_EVIDENCE_AND_REAL_JOURNAL_PASS\n";

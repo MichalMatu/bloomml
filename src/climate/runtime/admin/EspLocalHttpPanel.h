@@ -2,7 +2,7 @@
 
 #include "climate/input/ble/BleClimateScanner.h"
 #include "climate/runtime/admin/NativeAdminAssets.h"
-#include "climate/runtime/admin/OwnerProfileMailbox.h"
+#include "climate/runtime/admin/OwnerMailbox.h"
 #include "climate/runtime/core/RuntimeOutputAdmission.h"
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
 #include "climate/runtime/admin/LocalRfCommandAdmission.h"
@@ -57,18 +57,18 @@ public:
     return true;
   }
   bool profileWorkPending() const noexcept {
-    return profile_mailbox_.queued();
+    return owner_mailbox_.queued();
   }
   bool profilePausePending() const noexcept {
-    return profile_mailbox_.pauseQueued();
+    return owner_mailbox_.pauseQueued();
   }
   void serviceProfileOwner(bool transport_drained = true, bool pause_only_drain = false) noexcept {
     if (profile_api_)
-      (void)profile_mailbox_.service([&] { return requestWindow(this); },
-                                     [&](const IpoAdminRequest& r) {
-                                       return profile_api_->handle(r, configuration_readback_);
-                                     },
-                                     transport_drained, pause_only_drain);
+      (void)owner_mailbox_.service([&] { return requestWindow(this); },
+                                   [&](const IpoAdminRequest& r) {
+                                     return profile_api_->handle(r, configuration_readback_);
+                                   },
+                                   transport_drained, pause_only_drain);
   }
   bool begin() noexcept;
   ServerStartResult start() noexcept;
@@ -98,9 +98,8 @@ private:
   const native::BleClimateScanner* const discovery_;
   storage::Stage27TelemetryLogger* const history_;
   ServerOwner owner_{};
-  OwnerOutputMailbox output_mailbox_{};
-  OwnerProfileMailbox profile_mailbox_{};
-  RuntimeOwnerCommandIngress ingress_{&output_mailbox_, outputService, this};
+  OwnerMailbox owner_mailbox_{};
+  RuntimeOwnerCommandIngress ingress_{&owner_mailbox_, outputService, this};
   httpd_handle_t handle_{};
   TaskHandle_t task_{};
   const NativeAdminAsset* assets_{};

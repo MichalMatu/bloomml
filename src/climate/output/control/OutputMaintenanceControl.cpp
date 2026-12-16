@@ -7,7 +7,7 @@ namespace growbox::app::output {
 
 OutputMaintenanceControl::OutputMaintenanceControl(
     const OutputPolicyConfig& policy, OutputSupervisorLifecycle& lifecycle,
-    OutputAutomationControl& automation_control, OutputLifecycleExecutor& lifecycle_executor,
+    OutputRuntimeLifecycleControl& automation_control, OutputLifecycleExecutor& lifecycle_executor,
     OutputStateStore& state_store, OutputSupervisorResolverConfig resolver_config,
     OutputTransport& raw_transport, AsyncMaintenanceTransport* async_transport) noexcept
     : policy_(policy), lifecycle_(lifecycle), automation_control_(automation_control),

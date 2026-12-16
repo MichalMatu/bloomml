@@ -7,13 +7,12 @@
 #include "climate/output/OutputBindings.h"
 #include "climate/output/OutputExecutionTelemetry.h"
 #include "climate/output/OutputStateStore.h"
-#include "climate/output/control/OutputAutomationControl.h"
+#include "climate/output/lifecycle/OutputRuntimeLifecycleControl.h"
 #ifdef BLOOMML_SERVICE_CONSOLE
 #include "climate/output/control/OutputMaintenanceControl.h"
 #endif
 #include "climate/output/control/OutputManualControl.h"
 #include "climate/output/lifecycle/OutputLifecycleExecutor.h"
-#include "climate/output/lifecycle/OutputRuntimeLifecycleControl.h"
 #include "climate/output/lifecycle/OutputSupervisorLifecycle.h"
 #include "climate/output/supervisor/ClimateOutputSupervisorSink.h"
 #include "climate/runtime/admin/CycleSnapshotMailbox.h"
@@ -170,7 +169,6 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
                                   !services_.outputs.lifecycle_executor.report().async_pending;
   if (!safety_reservation &&
       (!safety_envelope_ready || services_.outputs.runtime_lifecycle.transitionActive() ||
-       services_.outputs.automation_control.transitionActive() ||
        services_.outputs.lifecycle.mode() != output::SupervisorMode::Automatic)) {
     if (!services_.outputs.supervisor_sink.cancelPending(now_ms)) {
       services_.outputs.execution_status.output_ready = false;
@@ -219,13 +217,12 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   services_.outputs.lifecycle_executor.setAsyncContextReader(readAsync, &async_cycle);
   bool control_services_valid = true;
   const auto runtime_report =
-      services_.outputs.runtime_lifecycle.tick(now_ms, safety_snapshot.envelope);
+      services_.outputs.runtime_lifecycle.tick(now_ms, schedule_intent, safety_snapshot.envelope);
   if (runtime_report.status == output::OutputRuntimeLifecycleStatus::Invalid) {
     control_services_valid = false;
   }
-  if (!services_.outputs.runtime_lifecycle.transitionActive()) {
-    const auto automation_report = services_.outputs.automation_control.tick(
-        now_ms, schedule_intent, safety_snapshot.envelope);
+  if (services_.outputs.runtime_lifecycle.operation() ==
+      output::OutputRuntimeLifecycleOperation::None) {
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
     if (services_.support.local_rf_panel)
       services_.support.local_rf_panel->beforeMaintenanceTick(
@@ -242,9 +239,6 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       services_.support.local_rf_panel->afterMaintenanceTick(
           services_.support.rf_diagnostics.ready());
 #endif
-    if (automation_report.status == output::OutputAutomationControlStatus::Invalid) {
-      control_services_valid = false;
-    }
   }
   services_.outputs.lifecycle_executor.setAsyncContextReader(nullptr, nullptr);
   if (!control_services_valid) {
@@ -273,7 +267,7 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
                            safety_envelope_ready && o.execution_status.output_ready &&
                            o.lifecycle.mode() == output::SupervisorMode::Automatic &&
                            !o.lifecycle_executor.active() &&
-                           !o.automation_control.transitionActive();
+                           !o.runtime_lifecycle.transitionActive();
     const auto qualified = [&](output::OutputEndpointId endpoint,
                                output::OwnerOutputAction) noexcept {
       const auto* route = o.equipment->route(endpoint);
@@ -305,7 +299,7 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
         makeRuntimeAsyncContext(o.equipment->policy(), o.lifecycle, o.manual_control,
                                 o.normal_async, o.admission, o.execution_status.output_ready,
                                 safety_envelope_ready && !o.lifecycle_executor.active() &&
-                                    !o.automation_control.transitionActive(),
+                                    !o.runtime_lifecycle.transitionActive(),
                                 true, now_ms);
   if (o.admission && o.equipment && o.equipment->valid() && o.bindings_valid &&
       safety_envelope_ready && hard_safety_active && o.execution_status.transport_available &&
@@ -443,7 +437,7 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
         telemetry_cycle, services_.outputs.supervisor_sink.lastResolution(),
         services_.outputs.state_store, services_.outputs.execution_status.transport_available,
         lifecycle_report.active, lifecycle_report.event,
-        services_.outputs.automation_control.requestedEnabled(), output_telemetry);
+        services_.outputs.runtime_lifecycle.requestedEnabled(), output_telemetry);
     output_telemetry.safety_latched = lamp_decision.thermal_latched;
     output_telemetry.safety_reason_code = static_cast<std::uint32_t>(lamp_decision.reason);
     if (!output_telemetry_ready) {

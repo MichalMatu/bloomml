@@ -338,7 +338,7 @@ target_compile_options(output_runtime_lifecycle_control_tests PRIVATE -Wall -Wex
 add_executable(
   output_automation_control_tests
   "${PROJECT_ROOT}/test/test_output_automation_control/test_main.cpp"
-  "${PROJECT_ROOT}/src/climate/output/control/OutputAutomationControl.cpp"
+  "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputRuntimeLifecycleControl.cpp"
   "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputLifecycleExecutor.cpp"
   "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputSupervisorLifecycle.cpp"
   "${PROJECT_ROOT}/src/climate/output/supervisor/OutputSupervisorResolver.cpp"
@@ -361,7 +361,7 @@ add_executable(
   "${PROJECT_ROOT}/src/climate/output/policy/BinaryActuatorPolicy.cpp"
   "${PROJECT_ROOT}/src/climate/output/LampSafety.cpp"
 )
-target_include_directories(output_manual_control_tests PRIVATE "${PROJECT_ROOT}/src" "${PROJECT_ROOT}/lib/environment_control/src")
+target_include_directories(output_manual_control_tests PRIVATE "${PROJECT_ROOT}/src" "${PROJECT_ROOT}/lib/environment_control/src" "${PROJECT_ROOT}/lib/ipo_profile/src")
 target_compile_features(output_manual_control_tests PRIVATE cxx_std_17)
 target_compile_options(output_manual_control_tests PRIVATE -Wall -Wextra -Wpedantic)
 
@@ -369,7 +369,7 @@ add_executable(
   output_maintenance_control_tests
   "${PROJECT_ROOT}/test/test_output_maintenance_control/test_main.cpp"
   "${PROJECT_ROOT}/src/climate/output/control/OutputMaintenanceControl.cpp"
-  "${PROJECT_ROOT}/src/climate/output/control/OutputAutomationControl.cpp"
+  "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputRuntimeLifecycleControl.cpp"
   "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputLifecycleExecutor.cpp"
   "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputSupervisorLifecycle.cpp"
   "${PROJECT_ROOT}/src/climate/output/policy/OutputPolicyConfig.cpp"
@@ -579,7 +579,7 @@ add_executable(
   "${PROJECT_ROOT}/src/climate/runtime/console/Stage28ServiceConsoleOutputCommands.cpp"
   "${PROJECT_ROOT}/src/climate/runtime/console/ServiceConsoleTextSink.cpp"
   "${PROJECT_ROOT}/src/climate/output/control/OutputManualControl.cpp"
-  "${PROJECT_ROOT}/src/climate/output/control/OutputAutomationControl.cpp"
+  "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputRuntimeLifecycleControl.cpp"
   "${PROJECT_ROOT}/src/climate/output/control/OutputMaintenanceControl.cpp"
   "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputLifecycleExecutor.cpp"
   "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputSupervisorLifecycle.cpp"
@@ -757,7 +757,6 @@ add_test(NAME ipo_profile_tests COMMAND ipo_profile_tests)
 # fake storage/qualification gate and does NOT compile ESP-IDF or RF drivers.
 add_executable(ipo_activation_tests
   "${PROJECT_ROOT}/test/test_ipo_activation/test_main.cpp"
-  "${PROJECT_ROOT}/src/climate/output/control/OutputAutomationControl.cpp"
   "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputRuntimeLifecycleControl.cpp"
   "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputLifecycleExecutor.cpp"
   "${PROJECT_ROOT}/src/climate/output/lifecycle/OutputSupervisorLifecycle.cpp"

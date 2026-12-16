@@ -8,11 +8,10 @@
 namespace growbox::app::output {
 class ConfiguredOutputEquipment;
 class AsyncMaintenanceTransport;
-class OutputAutomationControl;
+class OutputRuntimeLifecycleControl;
 class OutputLifecycleExecutor;
 class OutputMaintenanceControl;
 class OutputManualControl;
-class OutputRuntimeLifecycleControl;
 class OutputStateStore;
 class OutputSupervisorLifecycle;
 } // namespace growbox::app::output
@@ -65,7 +64,6 @@ struct RealInputRuntimeOutputServices final {
   output::OutputSupervisorLifecycle& lifecycle;
   output::OutputLifecycleExecutor& lifecycle_executor;
   output::OutputRuntimeLifecycleControl& runtime_lifecycle;
-  output::OutputAutomationControl& automation_control;
   output::OutputManualControl& manual_control;
 #ifdef BLOOMML_SERVICE_CONSOLE
   output::OutputMaintenanceControl& maintenance_control;

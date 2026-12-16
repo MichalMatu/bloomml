@@ -45,7 +45,6 @@ for token in (
     "buildScheduleIntent",
     "buildLampSafetyEnvelope",
     "services_.outputs.runtime_lifecycle.tick",
-    "services_.outputs.automation_control.tick",
     "services_.outputs.maintenance_control.tick",
     "services_.outputs.supervisor_sink.setCycleContext",
     "services_.application.tick",
@@ -54,6 +53,18 @@ for token in (
 ):
     if token not in coordinator:
         errors.append(f"coordinator-cycle-step-missing:{token}")
+
+# Boot, fault and automation transitions share one runtime lifecycle owner.
+if coordinator.count("services_.outputs.runtime_lifecycle.tick(") != 1:
+    errors.append("runtime-lifecycle-must-tick-once")
+for name, content in (
+    ("bootstrap", bootstrap),
+    ("coordinator", coordinator),
+    ("coordinator-header", coordinator_header),
+    ("composition", composition),
+):
+    if "OutputAutomationControl" in content or "automation_control" in content:
+        errors.append(f"retired-automation-owner:{name}")
 
 for token in (
     "RealInputRuntimeInputServices",

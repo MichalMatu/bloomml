@@ -6,7 +6,7 @@
 #include <cstdint>
 
 namespace growbox::app::output {
-class OutputAutomationControl;
+class OutputRuntimeLifecycleControl;
 class OutputManualControl;
 class OutputMaintenanceControl;
 } // namespace growbox::app::output
@@ -17,7 +17,7 @@ class Stage28ServiceConsoleOutputCommands final : public ServiceConsoleStatusCon
 public:
   struct Config {
     const bool* real_outputs_active{nullptr};
-    ::growbox::app::output::OutputAutomationControl* automation_control{nullptr};
+    ::growbox::app::output::OutputRuntimeLifecycleControl* automation_control{nullptr};
     ::growbox::app::output::OutputManualControl* manual_control{nullptr};
     ::growbox::app::output::OutputMaintenanceControl* maintenance_control{nullptr};
   };

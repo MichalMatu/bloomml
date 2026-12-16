@@ -2,8 +2,8 @@
 
 #include "climate/output/OutputStateStore.h"
 #include "climate/output/OutputTransport.h"
-#include "climate/output/control/OutputAutomationControl.h"
 #include "climate/output/control/OutputIdentificationSequence.h"
+#include "climate/output/lifecycle/OutputRuntimeLifecycleControl.h"
 #include "climate/output/transport/AsyncMaintenanceTransport.h"
 
 #include <cstdint>
@@ -40,7 +40,7 @@ struct OutputMaintenanceReport {
 class OutputMaintenanceControl final {
 public:
   OutputMaintenanceControl(const OutputPolicyConfig& policy, OutputSupervisorLifecycle& lifecycle,
-                           OutputAutomationControl& automation_control,
+                           OutputRuntimeLifecycleControl& automation_control,
                            OutputLifecycleExecutor& lifecycle_executor,
                            OutputStateStore& state_store,
                            OutputSupervisorResolverConfig resolver_config,
@@ -131,7 +131,7 @@ private:
 
   OutputPolicyConfig policy_{};
   OutputSupervisorLifecycle& lifecycle_;
-  OutputAutomationControl& automation_control_;
+  OutputRuntimeLifecycleControl& automation_control_;
   OutputLifecycleExecutor& lifecycle_executor_;
   OutputStateStore& state_store_;
   OutputSupervisorResolverConfig resolver_config_{};

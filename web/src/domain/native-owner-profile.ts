@@ -7,15 +7,12 @@ import type { Device, Actuator } from "./ipo-profile"
 
 export const profileOps = {
   status: 0,
-  preview: 1,
   quiesce: 4,
   resume: 5,
-  observeShelly: 8,
   enrollShelly: 9,
   applyAndSave: 10,
 } as const
 export type ProfileOperation = keyof typeof profileOps
-export type PreviewToken = { base_generation: number; candidate_crc32: number }
 export type OwnerEndpoint = {
   endpoint: number
   role: number
@@ -43,11 +40,6 @@ export type ProfileReply = {
   runtime_quiesced: boolean
   automation_requested: boolean
   fault_locked: boolean
-  preview: PreviewToken & {
-    valid: boolean
-    candidate_generation: number
-    status: number
-  }
   active: {
     generation: number
     neutral_ram: boolean
@@ -60,29 +52,27 @@ const u64max = (1n << 64n) - 1n
 export function profileRequest(
   operation: ProfileOperation,
   json = "",
-  token?: PreviewToken
+  baseGeneration?: number
 ) {
   const body = encoder.encode(json)
-  const needsPreview = operation === "applyAndSave" || operation === "preview"
+  const needsGeneration = operation === "applyAndSave"
   if (
     body.length > 32768 ||
-    ["preview", "observeShelly", "enrollShelly"].includes(operation) !==
+    ["applyAndSave", "enrollShelly"].includes(operation) !==
       Boolean(body.length) ||
-    ((operation === "observeShelly" || operation === "enrollShelly") &&
+    (operation === "enrollShelly" &&
       !parseShellyAddress(json)) ||
-    needsPreview !== Boolean(token)
+    needsGeneration !== (baseGeneration !== undefined)
   )
     throw new Error("Invalid configuration request")
-  const base = token?.base_generation ?? 0
-  const crc = token?.candidate_crc32 ?? 0
-  if (!unsigned32(base) || !unsigned32(crc))
-    throw new Error("Invalid preview token")
-  const result = new Uint8Array(9 + body.length)
+  const base = baseGeneration ?? 0
+  if (!unsigned32(base))
+    throw new Error("Invalid configuration generation")
+  const result = new Uint8Array(5 + body.length)
   const view = new DataView(result.buffer)
   view.setUint8(0, profileOps[operation])
   view.setUint32(1, base)
-  view.setUint32(5, crc)
-  result.set(body, 9)
+  result.set(body, 5)
   return result
 }
 function unsigned32(value: unknown): value is number {
@@ -105,14 +95,6 @@ export function decodeProfileReply(value: unknown): ProfileReply {
     typeof r.runtime_quiesced !== "boolean" ||
     typeof r.automation_requested !== "boolean" ||
     typeof r.fault_locked !== "boolean" ||
-    !r.preview ||
-    typeof r.preview.valid !== "boolean" ||
-    ![
-      r.preview.base_generation,
-      r.preview.candidate_generation,
-      r.preview.candidate_crc32,
-      r.preview.status,
-    ].every(unsigned32) ||
     !r.active ||
     typeof r.active.neutral_ram !== "boolean" ||
     ![
@@ -224,13 +206,13 @@ async function send(
 export async function requestConfiguration(
   operation: ProfileOperation,
   json = "",
-  token?: PreviewToken,
+  baseGeneration?: number,
   signal?: AbortSignal
 ) {
   const reply = decodeProfileReply(
     await send(
       "/api/v1/configuration",
-      profileRequest(operation, json, token),
+      profileRequest(operation, json, baseGeneration),
       signal
     )
   )

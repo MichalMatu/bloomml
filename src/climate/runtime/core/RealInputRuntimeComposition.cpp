@@ -101,11 +101,10 @@ RuntimeOutputOwner::RuntimeOutputOwner(output::ConfiguredOutputEquipment& equipm
       lifecycle_executor_(policy_, output_lifecycle_, supervisor_transport_, state_store,
                           supervisor_config_, normal_async),
       runtime_lifecycle_(output_lifecycle_, lifecycle_executor_),
-      automation_control_(output_lifecycle_, lifecycle_executor_),
       manual_control_(policy_, output_lifecycle_),
 #ifdef BLOOMML_SERVICE_CONSOLE
       maintenance_rf_transport_(diagnostics),
-      maintenance_control_(policy_, output_lifecycle_, automation_control_, lifecycle_executor_,
+      maintenance_control_(policy_, output_lifecycle_, runtime_lifecycle_, lifecycle_executor_,
                            state_store, supervisor_config_, maintenance_rf_transport_,
                            async_transport),
 #endif
@@ -126,7 +125,7 @@ RuntimeOutputOwner::RuntimeOutputOwner(output::ConfiguredOutputEquipment& equipm
   valid_ = (!normal_async ||
             (!output_lifecycle_.maintenanceOnly() && normal_async != async_transport)) &&
            bindings_valid_ && output_lifecycle_.valid() && lifecycle_executor_.valid() &&
-           runtime_lifecycle_.valid() && automation_control_.valid() && manual_control_.valid() &&
+           runtime_lifecycle_.valid() && manual_control_.valid() &&
 #ifdef BLOOMML_SERVICE_CONSOLE
            maintenance_control_.valid() &&
 #endif
@@ -138,8 +137,8 @@ bool RuntimeOutputOwner::canReconfigure(bool require_transport_off) const noexce
          (!require_transport_off ||
           (!execution_status_.transport_available && !execution_status_.output_ready)) &&
          output_lifecycle_.canReconfigure() && lifecycle_executor_.canReconfigure() &&
-         !runtime_lifecycle_.transitionActive() && !automation_control_.transitionActive() &&
-         !maintenancePending() && supervisor_sink_.canReconfigure();
+         !runtime_lifecycle_.transitionActive() && !maintenancePending() &&
+         supervisor_sink_.canReconfigure();
 }
 
 bool RuntimeOutputOwner::replaceQuiesced(
@@ -169,8 +168,7 @@ bool RuntimeOutputOwner::replaceQuiesced(
       return false;
     supervisor_config_ = binary_policies_.config();
     return lifecycle_executor_.reconfigure(policy_, supervisor_config_) &&
-           runtime_lifecycle_.reconfigure() && automation_control_.reconfigure() &&
-           manual_control_.reconfigure(policy_) &&
+           runtime_lifecycle_.reconfigure() && manual_control_.reconfigure(policy_) &&
 #ifdef BLOOMML_SERVICE_CONSOLE
            maintenance_control_.reconfigure(policy_, supervisor_config_) &&
 #endif

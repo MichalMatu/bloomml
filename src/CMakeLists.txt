@@ -17,14 +17,6 @@ if("$ENV{BLOOMML_LOCAL_HTTP}" STREQUAL "1")
   list(APPEND BLOOMML_SHELLY_REQUIRES esp_wifi esp_event esp_netif esp_http_server esp_http_client)
 endif()
 
-# Compile-only HTTP adapter; no runtime owner is instantiated.
-if("$ENV{BLOOMML_LAB_NATIVE_HTTP_COMPILE}" STREQUAL "1")
-  if(NOT "$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")
-    message(FATAL_ERROR "Native health adapter requires locked network profile")
-  endif()
-  list(APPEND BLOOMML_SHELLY_REQUIRES esp_http_server)
-endif()
-
 idf_component_register(
   SRCS
     "main.cpp"
@@ -39,9 +31,8 @@ idf_component_register(
     "climate/output/policy/OutputPolicyConfig.cpp"
     "climate/output/lifecycle/OutputSupervisorLifecycle.cpp"
     "climate/output/lifecycle/OutputLifecycleExecutor.cpp"
-    "climate/output/control/OutputAutomationControl.cpp"
-    "climate/output/control/OutputManualControl.cpp"
     "climate/output/lifecycle/OutputRuntimeLifecycleControl.cpp"
+    "climate/output/control/OutputManualControl.cpp"
     "climate/output/OutputExecutionProjection.cpp"
     "climate/output/OutputExecutionTelemetry.cpp"
     "climate/output/policy/BinaryActuatorPolicy.cpp"
@@ -224,10 +215,6 @@ if("$ENV{BLOOMML_LAB_SHELLY_READONLY}" STREQUAL "1")
     "climate/runtime/network/ShellyReadOnlyWorker.cpp"
     "climate/output/transport/ShellyRpcCodec.cpp")
   target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOMML_LAB_SHELLY_READONLY=1)
-endif()
-
-if("$ENV{BLOOMML_LAB_NATIVE_HTTP_COMPILE}" STREQUAL "1")
-  target_sources(${COMPONENT_LIB} PRIVATE "climate/runtime/admin/EspHealthServer.cpp")
 endif()
 
 # Local network setup: independent of TLS commissioning and physical writes.

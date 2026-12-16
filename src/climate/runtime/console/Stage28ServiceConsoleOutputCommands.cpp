@@ -1,8 +1,8 @@
 #include "climate/runtime/console/Stage28ServiceConsoleOutputCommands.h"
 
-#include "climate/output/control/OutputAutomationControl.h"
 #include "climate/output/control/OutputMaintenanceControl.h"
 #include "climate/output/control/OutputManualControl.h"
+#include "climate/output/lifecycle/OutputRuntimeLifecycleControl.h"
 
 namespace growbox::app::climate_io::runtime {
 namespace {
