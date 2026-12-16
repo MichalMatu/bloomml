@@ -4,6 +4,7 @@
 // and OutputSupervisor before any future physical execution.
 #pragma once
 
+#include "IpoRf433Locator.h"
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -48,6 +49,7 @@ struct Device {
   Driver driver = Driver::Tp357;
   std::uint32_t physical_locator = 0;  // Parsed/normalized by a future vetted adapter.
   bool enabled = false;
+  Rf433Address rf433{}; // present only for a custom RF locator
 };
 struct SignalBinding {
   SignalRole role = SignalRole::InsideTemperature;
@@ -181,10 +183,18 @@ inline GraphStatus validateInventory(const Inventory& graph) noexcept {
   for (std::size_t i = 0; i < graph.device_count; ++i) {
     const auto& d = graph.devices[i];
     if (d.id == 0U) return GraphStatus::DuplicateId;
+    const bool custom = d.driver == Driver::Rf433BinarySocket && customRf433Locator(d.physical_locator);
+    if (custom ? (!validRf433Address(d.rf433) || rf433Locator(d.rf433) != d.physical_locator)
+               : !(d.rf433 == Rf433Address{}))
+      return GraphStatus::UnsafeOutput;
     if (static_cast<unsigned>(d.driver) > static_cast<unsigned>(Driver::ShellySwitchMeter))
       return GraphStatus::ChannelMismatch;
     for (std::size_t j = 0; j < i; ++j) {
       if (graph.devices[j].id == d.id) return GraphStatus::DuplicateId;
+      const auto& prior = graph.devices[j];
+      if (custom && prior.driver == Driver::Rf433BinarySocket && customRf433Locator(prior.physical_locator) &&
+          (prior.physical_locator == d.physical_locator || rf433Overlap(prior.rf433, d.rf433)))
+        return GraphStatus::DuplicatePhysicalEndpoint;
       const auto isShelly = [](Driver driver) {
         return driver == Driver::ShellyMeter || driver == Driver::ShellySwitchMeter;
       };

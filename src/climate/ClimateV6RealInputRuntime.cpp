@@ -279,7 +279,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   }
   if (production_neutral_apply) {
     ipo_activation_gate.bindRf(runtime::makeBoardRfOutputAdapters(io_owner.rfOutputTransport()), 3U,
-                               rf_ready);
+                               rf_ready, io_owner.rfOutputTransport());
   }
 #endif
 

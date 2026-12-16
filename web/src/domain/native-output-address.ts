@@ -45,6 +45,25 @@ export function encodeRfAddress(r: RfAddress): string {
   )
 }
 
+// Same driver-scoped fingerprint as IpoRf433Locator.h. Never substitutes
+// for the full configuration or generation-fenced owner context.
+export function rf433Locator(frame: RfAddress): number {
+  let hash = 2166136261
+  for (const value of [
+    frame.on,
+    frame.off,
+    frame.protocol,
+    frame.bits,
+    frame.pulseUs,
+    frame.repeat,
+  ]) {
+    const n = Number(value)
+    for (let i = 0; i < 4; i++)
+      hash = Math.imul(hash ^ ((n >>> (8 * i)) & 255), 16777619) >>> 0
+  }
+  return (hash | 0x80000000) >>> 0
+}
+
 export function parseRfAddress(locator: string): RfAddress | undefined {
   const [prefix, on, off, protocol, bits, pulseUs, repeat, ...extra] =
     locator.split(":")

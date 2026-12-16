@@ -1,4 +1,8 @@
-import { parseShellyAddress } from "./native-output-address"
+import {
+  parseShellyAddress,
+  parseRfAddress,
+  rf433Locator,
+} from "./native-output-address"
 import type { Device, Actuator } from "./ipo-profile"
 
 export const profileOps = {
@@ -280,6 +284,10 @@ export function matchOwnerEndpoint(
     /^socket:[1-3]$/.test(device.locator)
   )
     locator = Number(device.locator.slice(-1))
+  if (device.driver === "rf433.binary_socket") {
+    const frame = parseRfAddress(device.locator)
+    if (frame) locator = rf433Locator(frame)
+  }
   if (device.driver === "shelly.switch_meter") {
     const address = parseShellyAddress(device.locator)
     if (!address) return

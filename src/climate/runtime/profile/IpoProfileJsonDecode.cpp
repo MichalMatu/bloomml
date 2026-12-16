@@ -304,7 +304,11 @@ bool parseDevices(const cJSON* root, Graph& graph, DecodeTables& names) noexcept
     if (!enumValue(stringItem(row, "driver"), kDrivers, driver))
       return false;
     std::uint32_t locator = 0U;
-    if (!physicalLocator(driver, stringItem(row, "locator"), locator))
+    Rf433Address rf{};
+    const auto* address = stringItem(row, "locator");
+    if (driver == Driver::Rf433BinarySocket && address && parseRf433Address(address, rf))
+      locator = rf433Locator(rf);
+    else if (!physicalLocator(driver, address, locator))
       return false;
     bool enabled = false;
     if (!booleanItem(row, "enabled", enabled))
@@ -312,7 +316,7 @@ bool parseDevices(const cJSON* root, Graph& graph, DecodeTables& names) noexcept
     const auto id = static_cast<std::uint16_t>(i + 1);
     if (!names.devices.add(stringItem(row, "id"), id))
       return false;
-    graph.devices[i] = {id, driver, locator, enabled};
+    graph.devices[i] = {id, driver, locator, enabled, rf};
   }
   graph.device_count = static_cast<std::uint8_t>(count);
   return true;

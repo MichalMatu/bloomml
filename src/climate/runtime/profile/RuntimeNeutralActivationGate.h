@@ -34,10 +34,10 @@ public:
     application_ = &application;
   }
   void bindRf(const output::ConfiguredOutputEquipment::Bindings& catalog, std::size_t count,
-              bool ready) noexcept {
+              bool ready, rf433::Rf433OutputTransport& transport) noexcept {
     if (!enabled_)
       return;
-    (void)rf_.bind(catalog, count, ready);
+    (void)rf_.bind(catalog, count, ready, &transport);
     owner_.transport().bindDispatchAdmission(admitSync, this);
   }
   void restoreShellyIdentities() noexcept {
@@ -333,7 +333,7 @@ private:
       return false;
     // Only selected actuators with a verified physical binding can be prepared.
     const auto plan = ::growbox::ipo::buildOutputPlan(draft.inventory);
-    if (!plan.valid())
+    if (!plan.valid() || !rf_.prepare(draft.inventory, pending_rf_))
       return false;
     bool needs_station = false;
     for (std::size_t i = 0; i < plan.count; ++i)
@@ -347,8 +347,7 @@ private:
     for (std::size_t i = 0U; i < plan.count; ++i) {
       const auto& item = plan.entries[i];
       if (item.driver == ::growbox::ipo::Driver::Rf433BinarySocket) {
-        const auto* route = rf_.byLocator(item.physical_locator);
-        if (!route || (!stored_boot && !rf_.ready(*route)))
+        if (!stored_boot && !rf_.radioReady())
           return false;
         continue;
       }
@@ -389,10 +388,8 @@ private:
           observed.output)
         return false;
     }
-    std::size_t rf_count{};
-    const auto& rf_catalog = rf_.registeredCatalog(rf_count);
-    const auto prepared =
-        prepareRuntimeEquipment(draft, rf_catalog, rf_count, catalog, async_route_);
+    const auto prepared = prepareRuntimeEquipment(draft, pending_rf_.bindings, pending_rf_.count,
+                                                  catalog, async_route_);
     if (!prepared.valid())
       return false;
     pending_ = prepared;
@@ -413,6 +410,7 @@ private:
     if (pending_.shelly.targets.count && !pending_.shelly.valid())
       return false;
     previous_equipment_ = equipment_;
+    previous_rf_ = rf_.selection();
     previous_inventory_ = inputs_.inventory();
     previous_worker_ = old_worker;
     previous_temperature_ = schedule_.temperatureEnabled();
@@ -446,6 +444,8 @@ public:
     if (!owner_.replaceQuiesced(*pending_.equipment))
       return false;
     equipment_changed_ = true;
+    if (!rf_.activate(pending_rf_))
+      return false;
     if (!shelly_.replaceConfiguration(pending_.shelly))
       return false;
     worker_changed_ = true;
@@ -492,7 +492,8 @@ public:
           continue;
         if (entry.driver == ::growbox::ipo::Driver::Rf433BinarySocket) {
           const auto* route = equipment_.route(ep);
-          found = route && rf_.registered(*route);
+          const auto* device = ::growbox::ipo::findDevice(actual, entry.device_id);
+          found = route && device && rf_.matches(*route, *device);
           if (found)
             break;
           continue;
@@ -523,7 +524,8 @@ public:
       return false;
     if (worker_changed_ && !shelly_.replaceConfiguration(previous_worker_))
       return false;
-    if (equipment_changed_ && !owner_.replaceQuiesced(*previous_equipment_))
+    if (equipment_changed_ &&
+        (!owner_.replaceQuiesced(*previous_equipment_) || !rf_.activate(previous_rf_)))
       return false;
     if (inputs_changed_) {
       inventory_ = previous_inventory_;
@@ -700,6 +702,7 @@ private:
   ClimateApplication* application_{};
   AsyncOnlyOutputRoute async_route_{};
   RfOutputCatalog rf_{};
+  RfOutputCatalog::Selection pending_rf_{}, previous_rf_{};
   ShellyIdentityStore identity_store_{};
   ShellyReadOnlyTargets enrolled_shelly_{};
   ::growbox::ipo::Inventory inventory_{}, previous_inventory_{};

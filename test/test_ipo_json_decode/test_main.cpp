@@ -313,6 +313,35 @@ int main(int argc, char** argv) {
   const std::string fixture((std::istreambuf_iterator<char>(input)), {});
   testResourceBudget(fixture);
   testNeutralCompilation(fixture);
+  {
+    auto root = parse(fixture);
+    auto* rows = member(root.get(), "devices");
+    cJSON* first = nullptr;
+    for (int i = 0; i < cJSON_GetArraySize(rows); ++i) {
+      auto* d = cJSON_GetArrayItem(rows, i);
+      if (std::string(member(d, "driver")->valuestring) == "rf433.binary_socket") {
+        first = d;
+        break;
+      }
+    }
+    assert(first);
+    assert(cJSON_SetValuestring(member(first, "locator"), "rf433:12345:54321:2:16:560:10"));
+    auto candidate = compileTree(root.get());
+    assert(candidate.valid());
+    profile::DurableIpoProfile saved{}, restored{};
+    profile::EncodedIpoProfile bytes{};
+    assert(profile::makeNeutralDraftRecord(candidate.profile, 7U, saved));
+    assert(profile::encodeIpoProfile(saved, bytes) == profile::IpoProfileCodecStatus::Ok);
+    assert(profile::decodeIpoProfile(bytes.bytes.data(), bytes.size, restored) ==
+           profile::IpoProfileCodecStatus::Ok);
+    assert(profile::sameNeutralInventory(saved.graph, restored.graph));
+    for (const char* bad :
+         {"rf433:12345:12345:2:16:560:10", "rf433:65536:1:2:16:560:10", "rf433:1:2:256:16:560:10",
+          "rf433:1:2:2:16:560:0", "rf433:01:2:2:16:560:10"}) {
+      assert(cJSON_SetValuestring(member(first, "locator"), bad));
+      assertRejected(decodeTree(root.get()));
+    }
+  }
   testShellyProfileBindings(fixture);
   profile::NeutralCompilation compiled{};
   const auto decoded =

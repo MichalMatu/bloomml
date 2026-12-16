@@ -2,11 +2,16 @@ import { useState } from "react"
 import { AppFormField, AppStack, AppStyled } from "@/components/app-chrome"
 import { Input } from "@/components/ui/input"
 import type { Device } from "@/domain/ipo-profile"
-import { availableRfPresets } from "@/domain/native-rf-presets"
+import { availableRfPresets, RF_PRESETS } from "@/domain/native-rf-presets"
 import {
+  emptyRfAddress,
+  encodeRfAddress,
+  parseRfAddress,
+  rfAddressesOverlap,
   encodeShellyAddress,
   parseShellyAddress,
 } from "@/domain/native-output-address"
+import type { RfAddress } from "@/domain/native-output-address"
 import { SensorSelect } from "./sensor-select"
 
 type Props = {
@@ -17,15 +22,87 @@ type Props = {
   change: (locator: string) => void
 }
 
-export function RfAddressFields({ device, devices, locator, change }: Props) {
-  const presets = availableRfPresets(devices, device?.id)
+export function RfAddressFields({
+  id,
+  device,
+  devices,
+  locator,
+  change,
+}: Props) {
+  const initial = parseRfAddress(locator)
+  const [custom, setCustom] = useState(!!initial || !locator)
+  const [frame, setFrame] = useState<RfAddress>(initial ?? emptyRfAddress)
+  const preset = RF_PRESETS.find((p) => p.locator === locator)
+  const presets = availableRfPresets(devices, device?.id).filter(
+    (p) =>
+      !devices.some(
+        (d) =>
+          d.id !== device?.id &&
+          d.driver === "rf433.binary_socket" &&
+          rfAddressesOverlap(d.locator, p.locator)
+      )
+  )
+  const fields: [keyof RfAddress, string][] = [
+    ["on", "ON code"],
+    ["off", "OFF code"],
+    ["protocol", "Protocol"],
+    ["bits", "Bit length"],
+    ["pulseUs", "Pulse length (µs)"],
+    ["repeat", "Repeat"],
+  ]
+  function update(key: keyof RfAddress, value: string) {
+    const next = { ...frame, [key]: value }
+    setFrame(next)
+    change(encodeRfAddress(next))
+  }
   return (
-    <SensorSelect
-      label="RF433 socket"
-      value={locator}
-      options={presets.map((p) => ({ value: p.locator, label: p.label }))}
-      change={change}
-    />
+    <AppStack gap="sm">
+      <AppStyled as="p" layout="textSmFontMedium">
+        RF433 profile
+      </AppStyled>
+      <SensorSelect
+        label="RF433 profile"
+        value={custom ? "custom" : locator}
+        options={[
+          ...presets.map((p) => ({ value: p.locator, label: p.label })),
+          { value: "custom", label: "Custom" },
+        ]}
+        change={(v) => {
+          setCustom(v === "custom")
+          if (v !== "custom") {
+            change(v)
+            return
+          }
+          const next = preset
+            ? (Object.fromEntries(
+                fields.map(([key]) => [key, String(preset[key])])
+              ) as RfAddress)
+            : frame
+          setFrame(next)
+          change(encodeRfAddress(next))
+        }}
+      />
+      {(preset || custom) && (
+        <AppStyled layout="gridGap3SmGridCols2">
+          {fields.map(([key, label]) => (
+            <AppFormField key={key} label={label} htmlFor={id + "-rf-" + key}>
+              <Input
+                id={id + "-rf-" + key}
+                value={custom ? frame[key] : String(preset?.[key] ?? "")}
+                readOnly={!custom}
+                inputMode="numeric"
+                onChange={(e) => update(key, e.target.value)}
+              />
+            </AppFormField>
+          ))}
+        </AppStyled>
+      )}
+      {custom && !locator && (
+        <p role="status">
+          Enter valid, distinct ON and OFF codes and frame parameters.
+        </p>
+      )}
+    </AppStack>
   )
 }
 

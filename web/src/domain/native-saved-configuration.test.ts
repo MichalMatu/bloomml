@@ -13,6 +13,19 @@ const record = () =>
   )
 
 describe("configuration read from the ESP journal", () => {
+  it("restores every custom RF parameter from a CRC-verified journal record", () => {
+    const bytes = Uint8Array.from(
+      "49504f320300070000000202010000010006160030750000000000000000c441000068420000a03f0000ac41000082420000603f01000061440000000000010001010a000001000000010b000783e37fa9013930000031d40000021030020a000a000000010a0001000c000b00060001c0d40100c0d4010037bff9a6"
+        .match(/../g)!
+        .map((x) => Number.parseInt(x, 16))
+    )
+    const saved = decodeSavedConfiguration(bytes.buffer)
+    expect(saved.generation).toBe(7)
+    expect(saved.profile.devices[1].locator).toBe(
+      "rf433:12345:54321:2:16:560:10"
+    )
+  })
+
   it("restores device assignments, targets and output constraints", () => {
     const saved = decodeSavedConfiguration(record().buffer)
     expect(saved.generation).toBe(7)

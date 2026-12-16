@@ -66,7 +66,7 @@ describe("explicit output draft addresses", () => {
     })
     expect(saveNativeDraftOutput(p, null, conflicting)).toEqual({
       ok: false,
-      reason: "invalid_device",
+      reason: "duplicate_device",
     })
   })
   it("roundtrips private Shelly addresses without inventing identities", () => {
@@ -100,11 +100,7 @@ describe("explicit output draft addresses", () => {
   })
   it("persists both explicit addresses in the existing backup and stays unadmitted", () => {
     let p = emptyNativeInputDraft(createDefaultIpoProfile())
-    expect(saveNativeDraftOutput(p, null, settings)).toEqual({
-      ok: false,
-      reason: "invalid_device",
-    })
-    const r = saveDraftOutput(p, null, settings)
+    const r = saveNativeDraftOutput(p, null, settings)
     if (!r.ok) throw Error(r.reason)
     p = r.profile
     const s = saveNativeDraftOutput(p, null, {

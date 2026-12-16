@@ -719,12 +719,14 @@ add_executable(
   "${PROJECT_ROOT}/test/test_rf433_output_transport/test_main.cpp"
   "${PROJECT_ROOT}/src/climate/rf433/Rf433OutputTransport.cpp"
   "${PROJECT_ROOT}/src/climate/rf433/ClimateRf433EndpointRegistry.cpp"
+  "${PROJECT_ROOT}/src/climate/rf433/Rf433ProtocolCodec.cpp"
 )
 target_include_directories(
   rf433_output_transport_tests
   PRIVATE
     "${PROJECT_ROOT}/src"
     "${PROJECT_ROOT}/lib/environment_control/src"
+    "${PROJECT_ROOT}/lib/ipo_profile/src"
 )
 target_compile_features(rf433_output_transport_tests PRIVATE cxx_std_17)
 target_compile_options(rf433_output_transport_tests PRIVATE -Wall -Wextra -Wpedantic)
@@ -885,6 +887,9 @@ if(BLOOMML_CJSON_SOURCE_DIR)
     "${PROJECT_ROOT}/lib/environment_control/src"
     "${PROJECT_ROOT}/src")
   target_sources(ipo_json_decode_tests PRIVATE
+    "${PROJECT_ROOT}/src/climate/rf433/Rf433OutputTransport.cpp"
+    "${PROJECT_ROOT}/src/climate/rf433/ClimateRf433EndpointRegistry.cpp"
+    "${PROJECT_ROOT}/src/climate/rf433/Rf433ProtocolCodec.cpp"
     "${PROJECT_ROOT}/src/climate/output/LampSafety.cpp"
     "${PROJECT_ROOT}/src/climate/output/OutputExecutionTelemetry.cpp"
     "${PROJECT_ROOT}/test/test_ipo_json_decode/vertical_host.cpp"

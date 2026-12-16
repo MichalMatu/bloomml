@@ -10,6 +10,7 @@ import type { IpoProfileV2, Targets } from "./ipo-profile"
 import { validateIpoProfile } from "./ipo-profile"
 import { emptyNativeInputDraft } from "./native-ble-sensors"
 import { createDefaultIpoProfile } from "./ipo-profile-model"
+import { encodeRfAddress, rf433Locator } from "./native-output-address"
 
 export type SavedConfiguration = { profile: IpoProfileV2; generation: number }
 
@@ -167,15 +168,31 @@ export function decodeSavedConfiguration(
     const id = "device_" + u16()
     const driver = DRIVER_IDS[u8()]
     if (!driver) return invalid()
-    const address = locator(driver, u32())
+    const physical = u32()
+    const enabled = flag()
+    let address = locator(driver, physical)
+    if (driver === "rf433.binary_socket" && physical >= 0x80000000) {
+      const frame = {
+        on: String(u32()),
+        off: String(u32()),
+        protocol: String(u8()),
+        bits: String(u8()),
+        pulseUs: String(u16()),
+        repeat: String(u8()),
+      }
+      address = encodeRfAddress(frame)
+      if (!address || rf433Locator(frame) !== physical) return invalid()
+    }
     profile.devices.push({
       id,
       driver,
       locator: address,
-      enabled: flag(),
+      enabled,
       label:
         driver === "rf433.binary_socket"
-          ? "RF433 " + address.replace("socket:", "Socket ")
+          ? address.startsWith("socket:")
+            ? "RF433 " + address.replace("socket:", "Socket ")
+            : "RF433 Custom"
           : driver === "shelly.switch_meter"
             ? "Shelly " + address.slice("shelly:".length)
             : DRIVER_CATALOG[driver].label,

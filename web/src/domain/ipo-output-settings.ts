@@ -173,7 +173,8 @@ export function saveNativeDraftOutput(
     return { ok: false, reason: "invalid_device" }
   if (
     settings.driver === "rf433.binary_socket" &&
-    !/^socket:[1-3]$/.test(settings.locator)
+    !/^socket:[1-3]$/.test(settings.locator) &&
+    !settings.locator.startsWith("rf433:")
   )
     return { ok: false, reason: "invalid_device" }
   // Role-first product flow owns these edges. Drop only the changed

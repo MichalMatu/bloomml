@@ -252,6 +252,17 @@ inline IpoProfileCodecStatus encodeIpoProfile(const DurableIpoProfile& snapshot,
     w.u8(static_cast<std::uint8_t>(d.driver));
     w.u32(d.physical_locator);
     w.u8(d.enabled ? 1U : 0U);
+    // The previously reserved custom RF locator carries its exact payload.
+    // Existing sensor, preset and Shelly records remain byte-identical.
+    if (d.driver == ::growbox::ipo::Driver::Rf433BinarySocket &&
+        ::growbox::ipo::customRf433Locator(d.physical_locator)) {
+      w.u32(d.rf433.on);
+      w.u32(d.rf433.off);
+      w.u8(d.rf433.protocol);
+      w.u8(d.rf433.bits);
+      w.u16(d.rf433.pulse_us);
+      w.u8(d.rf433.repeat);
+    }
   }
   for (std::size_t i = 0; i < g.signal_count; ++i) {
     const auto& s = g.signals[i];
@@ -352,6 +363,15 @@ inline IpoProfileCodecStatus decodeIpoProfile(const std::uint8_t* data, std::siz
     if (enabled > 1U)
       return IpoProfileCodecStatus::InvalidGraph;
     d.enabled = enabled == 1U;
+    if (d.driver == ::growbox::ipo::Driver::Rf433BinarySocket &&
+        ::growbox::ipo::customRf433Locator(d.physical_locator)) {
+      d.rf433.on = r.u32();
+      d.rf433.off = r.u32();
+      d.rf433.protocol = r.u8();
+      d.rf433.bits = r.u8();
+      d.rf433.pulse_us = r.u16();
+      d.rf433.repeat = r.u8();
+    }
   }
   for (std::size_t i = 0; i < g.signal_count; ++i) {
     auto& s = g.signals[i];

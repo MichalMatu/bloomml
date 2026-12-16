@@ -74,7 +74,7 @@ inline bool sameNeutralInventory(const ::growbox::ipo::Inventory& a,
     const auto& x = a.devices[i];
     const auto& y = b.devices[i];
     if (x.id != y.id || x.driver != y.driver || x.physical_locator != y.physical_locator ||
-        x.enabled != y.enabled)
+        x.enabled != y.enabled || !(x.rf433 == y.rf433))
       return false;
   }
   for (std::size_t i = 0; i < a.signal_count; ++i) {
