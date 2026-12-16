@@ -78,7 +78,8 @@ void testShellyRpcTransaction() {
   assert(!rpc.start(binding, cmd, 7100U));
   assert(rpc.start(binding, cmd, 7100U, o::ShellyExecutionScope::Supervisor));
   step(Method::GetDeviceInfo, 7101U);
-  step(Method::GetStatus, 7102U);
+  // A verified relay already ON must accept a supervisor-owned OFF command.
+  step(Method::GetStatus, 7102U, true);
   step(Method::Set, 7103U);
   assert(!req.on);
   step(Method::GetStatus, 7104U, false);

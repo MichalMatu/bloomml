@@ -80,7 +80,7 @@ public:
       if (pins.count >= pins.locations.size())
         return false;
       pins.locations[pins.count++] = target;
-      // The durable pin still requires fresh actual OFF evidence.
+      // The durable pin requires fresh identity evidence, independent of relay state.
       return pins.valid() && enrollShelly(pins, nowMs());
     }
     if (catalog.targets.count >= catalog.targets.locations.size())
@@ -131,8 +131,7 @@ public:
         output::ShellySwitchReadback read{};
         std::uint64_t at{};
         if (!shelly_.readObservation(catalog.endpoints[j], now, wifi, read, at) ||
-            !read.available || read.output ||
-            !output::sameShellyChannel(read.channel, target.channel))
+            !read.available || !output::sameShellyChannel(read.channel, target.channel))
           return false;
         found = true;
       }
@@ -203,8 +202,7 @@ public:
         if (!wifi.ready || !wifi.generation ||
             route->driver != ::growbox::ipo::Driver::ShellySwitchMeter ||
             !shelly_.transport().admitsSupervisor(endpoint) || !pinnedShellyRoute(endpoint) ||
-            !shelly_.readObservation(endpoint, now, wifi, status, observed) || !status.available ||
-            status.output)
+            !shelly_.readObservation(endpoint, now, wifi, status, observed) || !status.available)
           continue;
         admitted_station_[i] = wifi.generation;
       }
@@ -369,7 +367,7 @@ private:
         if (!stored_boot &&
             (!shelly_.readObservation(catalog.endpoints[j], now, wifi, observation, observed) ||
              !observation.available ||
-             !output::sameShellyChannel(target.channel, observation.channel) || observation.output))
+             !output::sameShellyChannel(target.channel, observation.channel)))
           return false;
         target.channel.actuator = true;
         found = true;
