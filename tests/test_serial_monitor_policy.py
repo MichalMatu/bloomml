@@ -17,11 +17,15 @@ def test_default_monitor_is_no_reset_and_reset_mode_is_explicit() -> None:
     assert "PRODUCT_BUILD_DIR := build/idf-gate-production-http" in makefile
     assert 'test -n "$(BOARD_TEST_PORT)"' in makefile
     assert 'test -f "$(PRODUCT_BUILD_DIR)/growbox_ml_controller.elf"' in makefile
-    assert "flash-monitor: flash" in makefile
-    assert (
-        "flash:\n\t@echo 'Use the existing explicit qualified-image installation workflow"
-        in makefile
-    )
+    assert "flash-monitor:" not in makefile
+    assert "board-e2e: test-board" in makefile
+    assert 'bash scripts/flash_product.sh "$(BOARD_TEST_PORT)" "$(REPORT)"' in makefile
+    installer = (ROOT / "scripts/flash_product.sh").read_text()
+    assert "verify-product" in installer
+    assert "chip_id" in installer
+    assert "verify_flash 0x8000" in installer
+    assert "verify_flash 0x10000" in installer
+    assert "erase_flash" not in installer
     assert "flash: build" not in makefile
 
 
