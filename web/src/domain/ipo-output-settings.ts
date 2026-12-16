@@ -50,9 +50,6 @@ export const outputDrivers = DRIVER_IDS.filter(
 export function draftOutputDevices(profile: IpoProfileV2) {
   return profile.devices.filter((d) => outputChannels(d.driver).length > 0)
 }
-export function outputMinSeconds(_role: OutputRole) {
-  return 0
-}
 // One physical device and its mapping are changed together. Neither operation
 // contacts hardware or grants output authority. Preserve all unrelated graph edges.
 export function saveDraftOutput(

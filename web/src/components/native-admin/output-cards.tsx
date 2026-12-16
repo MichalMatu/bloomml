@@ -57,7 +57,6 @@ import type { Device, IpoProfileV2 } from "@/domain/ipo-profile"
 import {
   draftOutputDevices,
   outputDrivers,
-  outputMinSeconds,
 } from "@/domain/ipo-output-settings"
 import type { OutputSettings } from "@/domain/ipo-output-settings"
 import { SensorSelect } from "./sensor-select"
@@ -105,10 +104,10 @@ function OutputForm({
   const [enabled, setEnabled] = useState(device?.enabled ?? true)
   const [role, setRole] = useState<OutputRole>(mapping?.role ?? "exhaust_fan")
   const [minOn, setMinOn] = useState(
-    String(mapping ? mapping.min_on_ms / 1000 : outputMinSeconds(role))
+    String(mapping ? mapping.min_on_ms / 1000 : 0)
   )
   const [minOff, setMinOff] = useState(
-    String(mapping ? mapping.min_off_ms / 1000 : outputMinSeconds(role))
+    String(mapping ? mapping.min_off_ms / 1000 : 0)
   )
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -198,12 +197,7 @@ function OutputForm({
                 label,
               }))}
               change={(value) => {
-                const next = value as OutputRole
-                setRole(next)
-                if (!mapping) {
-                  setMinOn(String(outputMinSeconds(next)))
-                  setMinOff(String(outputMinSeconds(next)))
-                }
+                setRole(value as OutputRole)
               }}
             />
           </AppStack>
