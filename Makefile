@@ -29,15 +29,14 @@ BOARD_TEST_PORT = $(strip $(or $(GROWBOX_BOARD_PORT),$(PORT)))
         train-quick train-full probe-sim \
         test-board test-board-exhaustive test-board-validity-matrix board-e2e \
         test test-python test-host test-panel test-layout test-visual panel-screenshots \
-        panel ports idf-gate-build build build-n8 build-n32r16v build-crowpanel rebuild clean-idf \
-        flash monitor monitor-reset flash-monitor menuconfig clean
+        panel ports build clean-idf \
+        flash monitor monitor-reset menuconfig clean
 
 help: ## Lista komend make (domyślny cel)
 	@printf '\nBloomML — make targets\n\n'
 	@printf '  Firmware (wymaga ESP-IDF — scripts/source_idf.sh):\n'
 	@printf '    make build          — produkcja CrowPanel HTTP + panel, bez konsoli\n'
-	@printf '    make flash          — wyłączone; wymagany zweryfikowany obraz i procedura instalacji\n'
-	@printf '    make flash-monitor  — wyłączone; instalacja i monitor osobno\n'
+	@printf '    make flash PORT=... REPORT=... — instalacja zweryfikowanego obrazu\n'
 	@printf '    make monitor PORT=... — monitor serial bez żądanego resetu\n'
 	@printf '    make monitor-reset PORT=... — jawny reset przy podłączeniu\n'
 	@printf '                         W otwartym monitorze Ctrl+R = jawny restart płytki\n'
@@ -65,11 +64,6 @@ help: ## Lista komend make (domyślny cel)
 	@printf '    make schema-check   — zgodność schema z EnvironmentSchema.h\n'
 	@printf '    make test-board     — test E2E na płytce (GROWBOX_BOARD_PORT)\n'
 	@printf '    make test-board-validity-matrix — 2^15 masek validity na płytce (~3–5 h)\n\n'
-	@printf '  Inne profile firmware:\n'
-	@printf '    make build-n8       — wariant archiwalny (wyłączony)\n'
-	@printf '    make build-n32r16v  — wariant archiwalny (wyłączony)\n'
-	@printf '    make build-crowpanel — alias produkcyjnego make build\n'
-	@printf '    make idf-gate-build — alias produkcyjnego make build\n\n'
 	@printf '  Sprzątanie:\n'
 	@printf '    make clean-idf      — wyłączone; zachowaj obrazy kwalifikowane\n'
 	@printf '    make clean          — usuń build/, sdkconfig, managed_components\n\n'
@@ -119,8 +113,6 @@ check: check-fast
 check-push:
 	bash scripts/quality_gate_push.sh
 
-idf-gate-build: build
-
 clang-tidy-host:
 	bash scripts/run_clang_tidy_host.sh
 
@@ -158,7 +150,7 @@ test-board-validity-matrix: ensure-venv
 	@sleep 0.5
 	$(PY) -m tools.ml.validity_matrix_audit --port '$(BOARD_TEST_PORT)'
 
-board-e2e: flash test-board
+board-e2e: test-board
 
 test: test-python test-host
 
@@ -241,22 +233,12 @@ ports: ensure-venv
 build: ensure-idf
 	bash scripts/build_product.sh
 
-.PHONY: build-legacy
-build-legacy build-n8 build-n32r16v:
-	@echo 'Historical firmware variants are archived; use make build for BloomML.' >&2
-	@exit 2
-
-build-crowpanel: build
-
-rebuild: build
-
 clean-idf:
 	@echo "Historical clean target retired; preserve qualified images and use a deliberate cache-maintenance procedure." >&2
 	@exit 2
 
 flash:
-	@echo 'Use the existing explicit qualified-image installation workflow; generic flash is disabled.' >&2
-	@exit 2
+	bash scripts/flash_product.sh "$(BOARD_TEST_PORT)" "$(REPORT)"
 
 # Manual observation only. Never infer a serial port or build/flash implicitly.
 .PHONY: ensure-monitor-inputs
@@ -269,8 +251,6 @@ monitor: ensure-monitor-inputs ensure-idf
 
 monitor-reset: ensure-monitor-inputs ensure-idf
 	ESP_IDF_MONITOR_NO_RESET=0 $(RUN_IDF) -B $(PRODUCT_BUILD_DIR) -p "$(BOARD_TEST_PORT)" monitor
-
-flash-monitor: flash
 
 menuconfig:
 	@echo "Edit versioned config/idf defaults; use make build to verify the production profile." >&2

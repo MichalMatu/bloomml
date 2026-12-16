@@ -15,7 +15,7 @@ The [panel and API reference](docs/NATIVE_ADMIN.md) describes the published soft
 - `web/`: React/shadcn shared UI; `tools/`: development/research tooling; `test/`, `tests/`: verification; `schemas/`: versioned production/research contracts.
 - `vendor/litegraph_epd_port/`: read-only reference, excluded from builds.
 
-ESP32-S3 CrowPanel 2.9 N8R8. Hardware identity, allowed serial port and scope: [AGENTS.md](AGENTS.md). Use `make build` (alias `make build-crowpanel`) for the production CrowPanel HTTP firmware, including the native panel and excluding the service console. Build does not install firmware; installation requires the existing qualified-image procedure. See [hardware I/O](docs/IO_MAP.md), [display](docs/DISPLAY_UI_PORT.md), [layout](docs/PROJECT_LAYOUT.md).
+ESP32-S3 CrowPanel 2.9 N8R8. Hardware identity, allowed serial port and scope: [AGENTS.md](AGENTS.md). Use `make build` for the production CrowPanel HTTP firmware, including the native panel and excluding the service console. Build does not install firmware; installation requires the existing qualified-image procedure. See [hardware I/O](docs/IO_MAP.md), [display](docs/DISPLAY_UI_PORT.md), [layout](docs/PROJECT_LAYOUT.md).
 
 ## Development
 

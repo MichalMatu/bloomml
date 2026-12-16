@@ -149,17 +149,18 @@ esp_err_t EspLocalHttpPanel::rfSocketRequest(httpd_req_t& request, std::uint64_t
     const auto current = clockMs();
     const auto live = liveRfEpoch();
     SocketApiResult result{};
-    const auto state = mailbox.collect(live, current, response_, kResponseBytes, result);
+    const auto state = mailbox.collect(live, current, scratch_->response, kResponseBytes, result);
     if (state == SocketHttpResult::Ready && live == epoch && liveRfEpoch() == epoch) {
       if (result == SocketApiResult::Ok || result == SocketApiResult::Accepted) {
-        if (!rf_admission_.appendProjection(response_, kResponseBytes, service, clockMs(), epoch) ||
+        if (!rf_admission_.appendProjection(scratch_->response, kResponseBytes, service, clockMs(),
+                                            epoch) ||
             liveRfEpoch() != epoch)
           return failure(request, "503 Service Unavailable");
         if (httpd_resp_set_status(
                 &request, result == SocketApiResult::Ok ? "200 OK" : "202 Accepted") != ESP_OK ||
             httpd_resp_set_type(&request, "application/json") != ESP_OK)
           return ESP_FAIL;
-        return httpd_resp_sendstr(&request, response_);
+        return httpd_resp_sendstr(&request, scratch_->response);
       }
       return failure(request,
                      result == SocketApiResult::Invalid ? "400 Bad Request"

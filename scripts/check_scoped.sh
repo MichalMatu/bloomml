@@ -11,7 +11,7 @@ case "$scope" in
            bash scripts/check_architecture.sh; make check-docs ;;
   backend) make test-host ;;
   frontend) pnpm --dir web gate ;;
-  firmware) make build-crowpanel ;;
+  firmware) make build ;;
   research) shift
             [[ $# -gt 0 ]] || exit 2
             for p in "$@"; do [[ "$p" == tests/test_*.py && -f "$p" ]] || exit 2; done

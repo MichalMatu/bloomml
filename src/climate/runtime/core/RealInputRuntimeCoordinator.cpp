@@ -8,7 +8,9 @@
 #include "climate/output/OutputExecutionTelemetry.h"
 #include "climate/output/OutputStateStore.h"
 #include "climate/output/control/OutputAutomationControl.h"
+#ifdef BLOOMML_SERVICE_CONSOLE
 #include "climate/output/control/OutputMaintenanceControl.h"
+#endif
 #include "climate/output/control/OutputManualControl.h"
 #include "climate/output/lifecycle/OutputLifecycleExecutor.h"
 #include "climate/output/lifecycle/OutputRuntimeLifecycleControl.h"
@@ -229,10 +231,12 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       services_.support.local_rf_panel->beforeMaintenanceTick(
           services_.support.rf_diagnostics.ready());
 #endif
+#ifdef BLOOMML_SERVICE_CONSOLE
     if (services_.outputs.lifecycle.maintenanceOnly() &&
         services_.outputs.maintenance_control.tick(now_ms, safety_snapshot.envelope).status ==
             output::OutputMaintenanceStatus::Invalid)
       control_services_valid = false;
+#endif
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
     if (services_.support.local_rf_panel)
       services_.support.local_rf_panel->afterMaintenanceTick(

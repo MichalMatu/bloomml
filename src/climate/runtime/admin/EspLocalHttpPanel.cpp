@@ -34,13 +34,13 @@ bool EspLocalHttpPanel::begin() noexcept {
       !isHexIdentity(bloomml_native_admin_source_sha256(), 64U) ||
       !isHexIdentity(bloomml_native_admin_package_sha256(), 64U))
     return false;
-  // The HTTP handler owns this large CPU-only response buffer.
-  response_ =
-      static_cast<char*>(heap_caps_malloc(kResponseBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-  if (!response_) {
+  // One HTTP-owned PSRAM scratch allocation, reused for each request.
+  auto* const memory = heap_caps_malloc(sizeof(HttpScratch), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!memory) {
     ESP_LOGE(kTag, "PSRAM response allocation failed");
     return false;
   }
+  scratch_ = new (memory) HttpScratch;
   if (profile_api_) {
     profile_wire_ = static_cast<char*>(
         heap_caps_malloc(kProfileRequestBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
@@ -60,10 +60,10 @@ bool EspLocalHttpPanel::begin() noexcept {
       pdPASS) {
     heap_caps_free(profile_wire_);
     heap_caps_free(configuration_readback_);
-    heap_caps_free(response_);
+    heap_caps_free(scratch_);
     profile_wire_ = nullptr;
     configuration_readback_ = nullptr;
-    response_ = nullptr;
+    scratch_ = nullptr;
     return false;
   }
   ESP_LOGI(kTag, "HTTP response_psram_bytes=%u", static_cast<unsigned>(kResponseBytes));
@@ -199,7 +199,7 @@ esp_err_t EspLocalHttpPanel::ownerOutputRequest(httpd_req_t& request,
       const bool accepted = result.status == output::OwnerOutputStatus::Accepted;
       // This response is an owner decision, never relay confirmation.
       const int size =
-          std::snprintf(response_, kResponseBytes,
+          std::snprintf(scratch_->response, kResponseBytes,
                         "{\"owner_status\":%u,\"intent_accepted\":%s,\"physical_confirmed\":false,"
                         "\"endpoint\":%u,\"revision\":\"%llu\"}",
                         static_cast<unsigned>(result.status), accepted ? "true" : "false",
@@ -210,7 +210,7 @@ esp_err_t EspLocalHttpPanel::ownerOutputRequest(httpd_req_t& request,
           httpd_resp_set_status(&request, accepted ? "202 Accepted" : "409 Conflict") != ESP_OK ||
           httpd_resp_set_type(&request, "application/json") != ESP_OK)
         return ESP_FAIL;
-      return httpd_resp_send(&request, response_, size);
+      return httpd_resp_send(&request, scratch_->response, size);
     }
     if (collected == OwnerOutputCollect::Rejected)
       break;
@@ -285,7 +285,7 @@ esp_err_t EspLocalHttpPanel::ownerProfileRequest(httpd_req_t& request,
       const auto& p = r.preview;
       const auto& a = r.readback;
       int size = std::snprintf(
-          response_, kResponseBytes,
+          scratch_->response, kResponseBytes,
           "{\"operation_accepted\":%s,\"runtime_quiesced\":%s,\"automation_requested\":%s,"
           "\"fault_locked\":%s,\"status\":%u,\"result\":%u,"
           "\"failure\":%u,\"preview\":{"
@@ -311,7 +311,8 @@ esp_err_t EspLocalHttpPanel::ownerProfileRequest(httpd_req_t& request,
       auto append = [&](const char* format, auto... args) noexcept {
         if (size < 0 || static_cast<std::size_t>(size) >= kResponseBytes)
           return false;
-        const int n = std::snprintf(response_ + size, kResponseBytes - size, format, args...);
+        const int n =
+            std::snprintf(scratch_->response + size, kResponseBytes - size, format, args...);
         if (n < 0 || static_cast<std::size_t>(n) >= kResponseBytes - size)
           return false;
         size += n;
@@ -348,7 +349,7 @@ esp_err_t EspLocalHttpPanel::ownerProfileRequest(httpd_req_t& request,
       if (r.status != IpoAdminStatus::Handled &&
           httpd_resp_set_status(&request, "409 Conflict") != ESP_OK)
         return ESP_FAIL;
-      return httpd_resp_send(&request, response_, size);
+      return httpd_resp_send(&request, scratch_->response, size);
     }
     if (collected == OwnerOutputCollect::Rejected)
       break;
@@ -586,7 +587,8 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
       (void)httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Invalid meter lookup");
       return ESP_FAIL;
     }
-    const auto size = encodeShellyMeters(frame, now, self.response_, kResponseBytes, requested);
+    const auto size =
+        encodeShellyMeters(frame, now, self.scratch_->response, kResponseBytes, requested);
     const auto after = nowMs();
     const auto current = self.wifi_.readiness();
     bool fresh =
@@ -601,20 +603,20 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
       if (httpd_resp_set_status(request, "503 Service Unavailable") == ESP_OK)
         (void)httpd_resp_sendstr(request, "Meter data unavailable");
     } else if (httpd_resp_set_type(request, "application/json") == ESP_OK)
-      (void)httpd_resp_send(request, self.response_, size);
+      (void)httpd_resp_send(request, self.scratch_->response, size);
   } else if (target == "/api/v1/ble/discovery") {
     native::BleDiscoverySnapshot view{};
-    const auto size =
-        self.discovery_ && self.discovery_->readDiscovery(view)
-            ? encodeBleDiscovery(view, self.discovery_->scanning(), self.response_, kResponseBytes)
-            : 0U;
+    const auto size = self.discovery_ && self.discovery_->readDiscovery(view)
+                          ? encodeBleDiscovery(view, self.discovery_->scanning(),
+                                               self.scratch_->response, kResponseBytes)
+                          : 0U;
     if (admitted() != service)
       return ESP_FAIL;
     if (!size) {
       if (httpd_resp_set_status(request, "503 Service Unavailable") == ESP_OK)
         (void)httpd_resp_sendstr(request, "BLE discovery unavailable");
     } else if (httpd_resp_set_type(request, "application/json") == ESP_OK)
-      (void)httpd_resp_send(request, self.response_, size);
+      (void)httpd_resp_send(request, self.scratch_->response, size);
   } else if (target == "/api/v1/history/recent") {
     storage::HistoryCursor cursor{};
     char requested[20]{};
@@ -626,9 +628,9 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
       (void)httpd_resp_send_err(request, HTTPD_400_BAD_REQUEST, "Invalid history cursor");
       return ESP_FAIL;
     }
-    const auto page =
-        self.history_ ? self.history_->readHistory(self.response_, kResponseBytes, nowMs(), cursor)
-                      : storage::HistoryReadResult{};
+    const auto page = self.history_ ? self.history_->readHistory(self.scratch_->response,
+                                                                 kResponseBytes, nowMs(), cursor)
+                                    : storage::HistoryReadResult{};
     if (admitted() != service)
       return ESP_FAIL;
     if (!page.ok) {
@@ -651,31 +653,31 @@ esp_err_t EspLocalHttpPanel::dispatch(httpd_req_t* request) noexcept {
       if (httpd_resp_set_hdr(request, "X-BloomML-History-Older", older) == ESP_OK &&
           (!length || httpd_resp_set_hdr(request, "X-BloomML-History-Page", requested) == ESP_OK) &&
           httpd_resp_set_type(request, "application/x-ndjson") == ESP_OK)
-        (void)httpd_resp_send(request, self.response_, page.size);
+        (void)httpd_resp_send(request, self.scratch_->response, page.size);
     }
   } else if (target == "/api/v1/release") {
     const auto* firmware = runtime_config::kFirmwareGitSha;
     if (!isHexIdentity(firmware, 40U))
       firmware = "unavailable";
     const auto size = std::snprintf(
-        self.response_, kResponseBytes,
+        self.scratch_->response, kResponseBytes,
         "{\"firmware_git_sha\":\"%s\",\"frontend_source_sha256\":\"%s\",\"package_sha256\":\"%s\"}",
         firmware, bloomml_native_admin_source_sha256(), bloomml_native_admin_package_sha256());
     if (admitted() != service)
       return ESP_FAIL;
     if (size > 0 && static_cast<std::size_t>(size) < kResponseBytes &&
         httpd_resp_set_type(request, "application/json") == ESP_OK)
-      (void)httpd_resp_send(request, self.response_, size);
+      (void)httpd_resp_send(request, self.scratch_->response, size);
   } else if (target == "/api/v1/status") {
-    const auto result =
-        readNativeStatus(self.status_, nowMs, 5000U, self.response_, kResponseBytes);
+    const auto result = readNativeStatus(self.status_, nowMs, 5000U, self.scratch_->response,
+                                         kResponseBytes, self.scratch_->status);
     if (admitted() != service)
       return ESP_FAIL;
     if (result.result != StatusReadResult::Ready) {
       if (httpd_resp_set_status(request, "503 Service Unavailable") == ESP_OK)
         (void)httpd_resp_sendstr(request, "Status unavailable");
     } else if (httpd_resp_set_type(request, "application/json") == ESP_OK)
-      (void)httpd_resp_send(request, self.response_, result.size);
+      (void)httpd_resp_send(request, self.scratch_->response, result.size);
   } else if (const auto* asset = self.findAsset(target)) {
     if (httpd_resp_set_type(request, asset->content_type) != ESP_OK)
       return ESP_FAIL;

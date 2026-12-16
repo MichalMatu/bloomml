@@ -101,7 +101,7 @@ public:
                                   IpoActivationSafetyGate& gate,
                                   bool starts_with_mint = true) noexcept
       : journal_(journal), runtime_(runtime), observed_store_(observed_store), gate_(gate),
-        staging_(journal), origin_mint_(starts_with_mint) {}
+        origin_mint_(starts_with_mint) {}
 
   // The preview token is the exact wire CRC32 + stored base generation.
   // Preview never changes NVS, active RAM, RF or other physical outputs.
@@ -169,7 +169,7 @@ public:
       last_ = IpoActivationResult::QualificationMissing;
       return {};
     }
-    preview_ = staging_.prepareStoredNeutral(runtime_.generation());
+    preview_ = staging_.prepareStoredNeutral(observed_store_, runtime_.generation());
     stored_preview_ = preview_.valid_candidate;
     expected_runtime_generation_ = runtime_.generation();
     expected_runtime_hash_ = runtimeScheduleFingerprint(runtime_.active());

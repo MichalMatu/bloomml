@@ -93,17 +93,13 @@ The real-input runtime is split by responsibility:
 - `output/*` — configured-output ownership/policy/execution;
 - `rf433/*` — RF protocol and transport.
 
-Invalid lifecycle/automation/maintenance reports fail closed by disabling physical transport readiness for the cycle rather than being silently discarded.
+Invalid lifecycle/automation reports (and maintenance reports in the isolated console profile) fail closed by disabling physical transport readiness for the cycle rather than being silently discarded.
 
-### NVS and durable-output ownership
+### NVS configuration ownership
 
-Global ESP-IDF NVS lifecycle is owned by `RuntimeNvsOwner` in the runtime composition layer. It initializes NVS once before BLE and output persistence are started. Recovery erase for `ESP_ERR_NVS_NO_FREE_PAGES` / `ESP_ERR_NVS_NEW_VERSION_FOUND` is centralized there and is reported at boot because it resets durable state to safe defaults.
+`RuntimeNvsOwner` initializes global ESP-IDF NVS once before BLE and profile storage. Initialization failure preserves stored data; no automatic recovery erase. BLE consumes NVS through NimBLE without owning its lifecycle.
 
-`BleClimateScanner` is an NVS consumer through NimBLE only. It must not initialize, erase or otherwise own the global NVS partition.
-
-`RuntimePersistenceOwner` owns the durable output-policy/last-successful-command snapshot through `OutputNvsBackend`. When NVS is unavailable, the runtime keeps the configured shadow state store and safe output policy but leaves persistence disabled. A backend read error also keeps persistence disabled: safe defaults may be used for runtime policy, but an unreadable/unknown durable blob must not be treated as successfully loaded and later overwritten. A genuinely missing entry may initialize from safe defaults, while a decoded corrupt payload follows the explicit safe-default recovery path.
-
-A failed persistence write does not mark the candidate snapshot as durable. The same snapshot remains eligible for retry. The real-input coordinator applies bounded exponential retry backoff (1 s, 2 s, 4 s ... capped at 60 s), rate-limits persistent-error logging and reports recovery after a later successful/unchanged synchronization.
+The current IPO profile journal owns durable configuration and the Shelly identity store retains device identity evidence. Output command and observation state lives in the runtime OutputStateStore only. Boot and profile changes require fresh supervisor-owned transitions and observations; old commands are not restored as physical evidence.
 
 ## Output truth model
 
@@ -111,7 +107,7 @@ Requested, resolved, attempted/executed transport state and independently observ
 
 When physical transport is unavailable, `RuntimeOutputTransport` returns `NotAttempted`/`Unavailable`. It must not manufacture a completed execution state.
 
-Raw RF remains an explicit maintenance capability behind the maintenance boundary; it is not a hidden normal-output path.
+Raw RF maintenance is compiled only in the explicit service-console profile; normal RF output uses the supervisor-owned transport.
 
 ## Policy and safety ownership
 
@@ -168,7 +164,7 @@ Phase 4 narrowed partial refreshes to the mapped dirty SSD1680 RAM window while 
 
 Native button input remains a semantic observer-side input path. Phase 6 adds only a read-only four-page chooser: temporary menu selection is owned by `DisplayMenuState`, while committed page ownership remains `DisplayNavigation` / `DisplayRuntimeController`. No menu path owns control policy, outputs, persistence, RF transport or safety state.
 
-Production display changes must be verified with `make build` (alias `make build-crowpanel`), which composes the CrowPanel N8R8 real-input HTTP profile, e-ink and verified native admin assets without the service console. The publication gate uses the same build-only entrypoint.
+Production display changes must be verified with `make build`, which composes the CrowPanel N8R8 real-input HTTP profile, e-ink and verified native admin assets without the service console. The publication gate uses the same build-only entrypoint.
 
 ## Configuration source of truth
 
@@ -222,7 +218,7 @@ Evidence: [baseline guards](https://github.com/MichalMatu/bloomml/blob/agent-con
 - host C++ suites;
 - Python scientific/replay tests where relevant;
 - simulator/golden checks for UI work;
-- canonical `make build-crowpanel` for production CrowPanel display work;
+- canonical `make build` for production CrowPanel display work;
 - other ESP-IDF profile builds/static analysis as appropriate;
 - targeted Mac Local Agent or Linux Sandbox verification; GitHub Actions must not be invoked under current operator policy;
 - hardware qualification only when a fresh physical executable claim is required.

@@ -49,45 +49,10 @@ run_stage host_ctest ctest --test-dir build/host-tests --no-tests=error --output
 
 run_stage display bash "$ROOT/scripts/test_display_host.sh"
 
-echo "==> Stage28D bounded-output regression tests"
-HOST_CXX="${CXX:-c++}"
-run_stage stage28d_rf_build "$HOST_CXX" -std=c++17 -Wall -Wextra -Wpedantic \
-  -Isrc -Ilib/environment_control/src \
-  test/test_stage28d_rf_output_endpoint/test_main.cpp \
-  src/climate/compatibility/stage28d/Stage28dRfOutputEndpoint.cpp \
-  src/climate/output/OutputBindings.cpp \
-  src/climate/application/ClimateSemanticOutput.cpp \
-  src/climate/output/policy/OutputPolicyConfig.cpp \
-  src/climate/output/OutputStateStore.cpp \
-  src/climate/rf433/ClimateRf433EndpointRegistry.cpp \
-  -o /tmp/stage28d_rf_output_endpoint_tests
-run_stage stage28d_rf /tmp/stage28d_rf_output_endpoint_tests
-run_stage stage28d_binary_build "$HOST_CXX" -std=c++17 -Wall -Wextra -Wpedantic \
-  -Isrc -Ilib/environment_control/src \
-  test/test_stage28d_binary_role_arbiter/test_main.cpp \
-  src/climate/compatibility/stage28d/Stage28dBinaryRoleArbiter.cpp \
-  src/climate/output/policy/BinaryActuatorPolicy.cpp \
-  -o /tmp/stage28d_binary_role_arbiter_tests
-run_stage stage28d_binary /tmp/stage28d_binary_role_arbiter_tests
-
 run_stage clang_tidy bash "$ROOT/scripts/run_clang_tidy_host.sh"
 
-  while IFS= read -r name; do
-    case "$name" in
-      BLOOMML_*|GROWBOX_*|STAGE27C_*|IDF_GATE_*) unset "$name" ;;
-    esac
-  done < <(compgen -e)
-
-  # The real-input runtime requires the Stage27C BLE/NimBLE sdkconfig and actual
-  # CrowPanel board profile. A generic legacy sdkconfig does not expose NimBLE headers.
-  STAGE27C_BUILD_DIR="build/idf-gate-real-inputs-crowpanel" \
-    GROWBOX_RF433_LOOPBACK_ENABLED=0 \
-    GROWBOX_STAGE28_REAL_OUTPUTS_ENABLED=0 \
-    GROWBOX_STAGE28_THERMAL_TEST_SEQUENCE_ENABLED=0 \
-    run_stage idf_crowpanel bash "$ROOT/scripts/stage27c_crowpanel.sh" build
-
-  # Same fail-closed product build as make build.
-  run_stage idf_production_http bash "$ROOT/scripts/build_product.sh"
+# The canonical product build sanitizes its own environment.
+run_stage idf_production_http bash "$ROOT/scripts/build_product.sh"
 trap - EXIT
 "$PY" "$ROOT/scripts/quality_report.py" finish "$REPORT_DIR" 0
 echo "quality gate (pre-push): OK"

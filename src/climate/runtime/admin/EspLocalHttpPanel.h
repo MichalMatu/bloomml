@@ -106,7 +106,11 @@ private:
   const NativeAdminAsset* assets_{};
   std::size_t count_{};
   static constexpr std::size_t kResponseBytes = 16384U;
-  char* response_{};
+  struct HttpScratch {
+    char response[kResponseBytes];
+    CycleSnapshot status;
+  };
+  HttpScratch* scratch_{};
   char* profile_wire_{};
   profile::EncodedIpoProfile* configuration_readback_{};
   std::optional<IpoAdminApi> profile_api_{};

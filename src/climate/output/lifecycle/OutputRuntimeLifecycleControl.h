@@ -63,7 +63,6 @@ public:
   OutputRuntimeLifecycleReport report() const noexcept;
 
 private:
-  static bool hardSafetyActive(const SafetyEnvelope& safety) noexcept;
   bool start(OutputLifecycleCommand command, OutputRuntimeLifecycleOperation operation,
              std::uint64_t monotonic_ms, const ScheduleIntent& schedule) noexcept;
   void finalizeCompletedOperation() noexcept;

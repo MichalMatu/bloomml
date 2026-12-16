@@ -41,7 +41,6 @@ idf_component_register(
     "climate/output/lifecycle/OutputLifecycleExecutor.cpp"
     "climate/output/control/OutputAutomationControl.cpp"
     "climate/output/control/OutputManualControl.cpp"
-    "climate/output/control/OutputMaintenanceControl.cpp"
     "climate/output/lifecycle/OutputRuntimeLifecycleControl.cpp"
     "climate/output/OutputExecutionProjection.cpp"
     "climate/output/OutputExecutionTelemetry.cpp"
@@ -111,7 +110,6 @@ set(GROWBOX_APP_CLIMATE_V6_REAL_INPUTS 1)
       "climate/runtime/RuntimeAdapters.cpp"
       "climate/runtime/telemetry/TelemetryReporter.cpp"
       "climate/runtime/diagnostics/RfDiagnostics.cpp"
-      "climate/runtime/MaintenanceRfTransport.cpp"
       "climate/runtime/diagnostics/Stage28eLog.cpp"
       "climate/telemetry/Stage27LogFormat.cpp"
       "climate/storage/Stage27TelemetryLogger.cpp"
@@ -139,6 +137,8 @@ include("${GROWBOX_PROJECT_ROOT}/config/runtime/GrowboxRuntimeConfig.cmake")
 # The normal controller has no UART service command implementation when disabled.
 if(GROWBOX_APP_MODE STREQUAL "climate-v6-real-inputs" AND GROWBOX_STAGE28_SERVICE_CONSOLE_ENABLED)
   target_sources(${COMPONENT_LIB} PRIVATE
+      "climate/output/control/OutputMaintenanceControl.cpp"
+      "climate/runtime/MaintenanceRfTransport.cpp"
       "climate/runtime/console/Stage28ServiceConsole.cpp"
       "climate/runtime/console/ServiceConsoleTextSink.cpp"
       "climate/runtime/console/Stage28ServiceConsoleOutputCommands.cpp"

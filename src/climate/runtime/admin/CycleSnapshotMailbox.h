@@ -115,20 +115,19 @@ public:
 
   SnapshotReadStatus read(std::uint64_t now_ms, std::uint64_t max_age_ms,
                           CycleSnapshot& output) const noexcept {
-    output = {};
-    if (now_ms > kMaxWireInteger || max_age_ms > kMaxWireInteger)
-      return SnapshotReadStatus::Unavailable;
-    CycleSnapshot copy{};
-    {
+    auto result = SnapshotReadStatus::Unavailable;
+    if (now_ms <= kMaxWireInteger && max_age_ms <= kMaxWireInteger) {
       Guard guard(lock_);
-      copy = snapshot_;
+      if (snapshot_.generation != 0U && now_ms >= snapshot_.captured_ms) {
+        if (now_ms - snapshot_.captured_ms <= max_age_ms) {
+          output = snapshot_;
+          return SnapshotReadStatus::Fresh;
+        }
+        result = SnapshotReadStatus::Stale;
+      }
     }
-    if (copy.generation == 0U || now_ms < copy.captured_ms)
-      return SnapshotReadStatus::Unavailable;
-    if (now_ms - copy.captured_ms > max_age_ms)
-      return SnapshotReadStatus::Stale;
-    output = copy;
-    return SnapshotReadStatus::Fresh;
+    output = {};
+    return result;
   }
 
 private:

@@ -170,7 +170,7 @@ Use the smallest relevant gate first, then widen only as needed.
 - portable/runtime C++: focused regression first, then `make test-host` for affected runtime/display boundaries;
 - Python/ML tooling: focused pytest first, then the relevant broader Python suite;
 - panel UI: `make test-layout`, and `make test-panel` when behavior/API changed;
-- Clay/display: component/simulator tests and display host suite, then `make build` (alias `make build-crowpanel`) before production firmware integration claims; both select the actual HTTP product with the native display;
+- Clay/display: component/simulator tests and display host suite, then `make build` before production firmware integration claims; this selects the actual HTTP product with the native display;
 - production firmware boundary/config changes: ESP-IDF build for the affected profile;
 - hardware claims: exact-SHA Local Agent evidence on the authorized device.
 

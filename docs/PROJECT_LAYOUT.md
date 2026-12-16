@@ -102,9 +102,9 @@ Do not move climate policy into transport, direct configured-output writes into 
   never the telemetry log or LAN API. The web Network page composes the
   existing shadcn controls and app-chrome; no page-local styling.
 
-- SocketHttpMailbox transfers bounded requests to the existing maintenance
+- In the isolated service-console profile, SocketHttpMailbox transfers bounded requests to the existing maintenance
   owner; SocketMaintenanceBridge calls before/after its single existing tick.
-- OutputMaintenanceControl owns maintenance lifecycle, request state and raw
+- Lab-only OutputMaintenanceControl owns maintenance lifecycle, request state and raw
   dispatch. serviceRaw separates dispatch/polling from cycle orchestration;
   socketBindingMatches is the one transport-admission predicate reused at
   request and dispatch. No second owner, task, queue or allocation.
@@ -151,7 +151,7 @@ second poll at the same timestamp. No new measurement buffer or task.
 
 Board/runtime defaults live under `config/` and are resolved by CMake. Production C++ consumes generated typed `RuntimeBuildConfig.h`; do not add duplicate fallback tables in source files.
 
-The canonical production build is `make build` (aliases `make build-crowpanel`, `make idf-gate-build`, and the compatibility script `scripts/idf_gate_build.sh`). Product ELF and binary reside in `build/idf-gate-production-http`. Manual serial monitoring requires an explicit authorized port and an existing product ELF; it does not install firmware. The historical generic cache tool is retained only for regression tests. The shared `scripts/build_product.sh` generates verified native admin assets, invokes the existing CrowPanel HTTP launcher and checks that no service-console sources are compiled. Publication uses the same entrypoint. Historical firmware entrypoints are archived; host research/test code remains. Generic flash is disabled.
+The canonical production build is `make build`. Product ELF and binary reside in `build/idf-gate-production-http`. Manual serial monitoring requires an explicit authorized port and an existing product ELF; it does not install firmware. The shared `scripts/build_product.sh` generates verified native admin assets, invokes the existing CrowPanel HTTP launcher and checks that no service-console sources are compiled. Publication uses the same entrypoint. Historical firmware entrypoints are archived; host research/test code remains. For explicit installation, first independently verify authorized unloaded hardware, endpoint identity and safe output state. Run `make flash PORT=/dev/cu.usbserial-110 REPORT=build/quality-<run-id>` with the actual current PASS report directory. It verifies clean source, image, installed partition layout and board identity; it writes only the application and verifies readback. Live acceptance is separate. Board tests never implicitly flash.
 
 ## Clay/display-port placement
 

@@ -6,7 +6,9 @@
 #include "climate/output/LampSafety.h"
 #include "climate/output/OutputStateStore.h"
 #include "climate/output/control/OutputAutomationControl.h"
+#ifdef BLOOMML_SERVICE_CONSOLE
 #include "climate/output/control/OutputMaintenanceControl.h"
+#endif
 #include "climate/output/control/OutputManualControl.h"
 #include "climate/output/lifecycle/OutputLifecycleExecutor.h"
 #include "climate/output/lifecycle/OutputRuntimeLifecycleControl.h"
@@ -18,7 +20,9 @@
 #include "climate/rf433/Rf433OutputTransport.h"
 #include "climate/rf433/Rf433RmtFrameSender.h"
 #include "climate/rf433/Rf433RmtLoopback.h"
+#ifdef BLOOMML_SERVICE_CONSOLE
 #include "climate/runtime/MaintenanceRfTransport.h"
+#endif
 #include "climate/runtime/RuntimeAdapters.h"
 #include "climate/runtime/core/RuntimeOutputTransport.h"
 #include "climate/runtime/diagnostics/RfDiagnostics.h"
@@ -118,6 +122,13 @@ public:
   // safe transition of old outputs, revoke admission and drain the worker.
   // RF transmission is not physical isolation; Shelly requires relay readback.
   bool canReconfigure(bool require_transport_off = true) const noexcept;
+  bool maintenancePending() const noexcept {
+#ifdef BLOOMML_SERVICE_CONSOLE
+    return !maintenance_control_.canReconfigure();
+#else
+    return false;
+#endif
+  }
   bool replaceQuiesced(const output::ConfiguredOutputEquipment& candidate) noexcept;
   bool bindingsValid() const noexcept {
     return bindings_valid_;
@@ -151,9 +162,11 @@ public:
     return manual_control_;
   }
 
+#ifdef BLOOMML_SERVICE_CONSOLE
   output::OutputMaintenanceControl& maintenanceControl() noexcept {
     return maintenance_control_;
   }
+#endif
 
   ClimateOutputSupervisorSink& supervisorSink() noexcept {
     return supervisor_sink_;
@@ -174,8 +187,10 @@ private:
   output::OutputRuntimeLifecycleControl runtime_lifecycle_;
   output::OutputAutomationControl automation_control_;
   output::OutputManualControl manual_control_;
+#ifdef BLOOMML_SERVICE_CONSOLE
   MaintenanceRfTransport maintenance_rf_transport_;
   output::OutputMaintenanceControl maintenance_control_;
+#endif
   output::OutputSupervisorResolver supervisor_resolver_;
   output::OutputSupervisorExecutor supervisor_executor_;
   ClimateOutputSupervisorSink supervisor_sink_;

@@ -40,9 +40,6 @@ struct IpoStagePreview {
 
 class IpoProfileStagingCoordinator final {
 public:
-  explicit IpoProfileStagingCoordinator(IpoProfileNvsJournal& journal) noexcept
-      : journal_(journal) {}
-
   IpoStagePreview prepareNeutralRam(const char* json, std::size_t length,
                                     std::uint32_t active_generation,
                                     NeutralCompilation* neutral = nullptr) noexcept {
@@ -65,26 +62,13 @@ public:
       preview.status = IpoStagingStatus::InvalidNeutralProfile;
       return preview;
     }
-    if (!makeNeutralDraftRecord(compilation.profile, active_generation + 1U, prepared_) ||
-        encodeIpoProfile(prepared_, prepared_encoding_) != IpoProfileCodecStatus::Ok) {
-      preview.status = IpoStagingStatus::InvalidNeutralProfile;
-      return preview;
-    }
-    base_generation_ = active_generation;
-    prepared_crc32_ = profileRecordFingerprint(prepared_encoding_);
-    ready_ = true;
-    preview.status = IpoStagingStatus::Prepared;
-    preview.base_generation = base_generation_;
-    preview.candidate_generation = prepared_.generation;
-    preview.candidate_crc32 = prepared_crc32_;
-    preview.valid_candidate = true;
-    return preview;
+    return prepareRecord(compilation.profile, active_generation, preview);
   }
 
-  IpoStagePreview prepareStoredNeutral(std::uint32_t active_generation) noexcept {
+  IpoStagePreview prepareStoredNeutral(const IpoJournalReadResult& stored,
+                                       std::uint32_t active_generation) noexcept {
     cancel();
     IpoStagePreview preview{};
-    const auto stored = journal_.load();
     if (stored.status != IpoJournalStatus::Ok || !stored.stored ||
         !stored.stored_fingerprint_valid ||
         stored.profile.kind != IpoStoredProfileKind::NeutralDraft) {
@@ -98,29 +82,21 @@ public:
       return preview;
     }
     auto& draft = compilation_scratch_.profile;
-    if (!restoreNeutralDraft(stored.profile, draft) ||
-        !makeNeutralDraftRecord(draft, active_generation + 1U, prepared_) ||
-        encodeIpoProfile(prepared_, prepared_encoding_) != IpoProfileCodecStatus::Ok) {
+    if (!restoreNeutralDraft(stored.profile, draft)) {
       preview.status = IpoStagingStatus::InvalidNeutralProfile;
       return preview;
     }
-    base_generation_ = active_generation;
-    prepared_crc32_ = profileRecordFingerprint(prepared_encoding_);
-    ready_ = true;
-    preview.status = IpoStagingStatus::Prepared;
-    preview.base_generation = base_generation_;
-    preview.candidate_generation = prepared_.generation;
-    preview.candidate_crc32 = prepared_crc32_;
-    preview.valid_candidate = preview.neutral_compiled = true;
-    preview.neutral_status = NeutralProfileStatus::Ok;
+    preview = prepareRecord(draft, active_generation, preview);
+    if (preview.valid_candidate) {
+      preview.neutral_compiled = true;
+      preview.neutral_status = NeutralProfileStatus::Ok;
+    }
     return preview;
   }
 
   void cancel() noexcept {
     prepared_ = {};
     prepared_encoding_ = {};
-    prepared_crc32_ = 0U;
-    base_generation_ = 0U;
     ready_ = false;
   }
 
@@ -133,14 +109,27 @@ public:
   }
 
 private:
-  IpoProfileNvsJournal& journal_;
+  IpoStagePreview prepareRecord(const NeutralClimateProfile& draft, std::uint32_t generation,
+                                IpoStagePreview preview) noexcept {
+    if (!makeNeutralDraftRecord(draft, generation + 1U, prepared_) ||
+        encodeIpoProfile(prepared_, prepared_encoding_) != IpoProfileCodecStatus::Ok) {
+      preview.status = IpoStagingStatus::InvalidNeutralProfile;
+      return preview;
+    }
+    ready_ = true;
+    preview.status = IpoStagingStatus::Prepared;
+    preview.base_generation = generation;
+    preview.candidate_generation = prepared_.generation;
+    preview.candidate_crc32 = profileRecordFingerprint(prepared_encoding_);
+    preview.valid_candidate = true;
+    return preview;
+  }
+
   DurableIpoProfile prepared_{};
   EncodedIpoProfile prepared_encoding_{};
   // Scratch belongs to the single serialized owner, not to the control stack.
   NeutralCompilation compilation_scratch_{};
   IpoJsonDecodeResult decoded_scratch_{};
-  std::uint32_t prepared_crc32_{0U};
-  std::uint32_t base_generation_{0U};
   bool ready_{false};
 };
 

@@ -35,7 +35,7 @@ public:
   bool reconfigure() noexcept {
     if (transitionActive() || lifecycle_.mode() != SupervisorMode::BootLocked)
       return false;
-    requested_enabled_ = pending_enabled_ = request_pending_ = arming_completion_pending_ = false;
+    requested_enabled_ = request_pending_ = arming_completion_pending_ = false;
     valid_ = lifecycle_.valid() && lifecycle_executor_.valid();
     return valid_;
   }
@@ -57,7 +57,6 @@ public:
                                      const SafetyEnvelope& safety) noexcept;
 
 private:
-  static bool hardSafetyActive(const SafetyEnvelope& safety) noexcept;
   bool completeArming() noexcept;
   bool applyPendingRequest(std::uint64_t monotonic_ms, const ScheduleIntent& schedule) noexcept;
   OutputAutomationControlReport makeReport(bool safety_deferred) const noexcept;
@@ -67,7 +66,6 @@ private:
   bool valid_{false};
   bool requested_enabled_{false};
   bool request_pending_{false};
-  bool pending_enabled_{false};
   bool arming_completion_pending_{false};
 };
 

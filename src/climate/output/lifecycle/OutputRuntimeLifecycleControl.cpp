@@ -6,20 +6,6 @@ OutputRuntimeLifecycleControl::OutputRuntimeLifecycleControl(
     OutputSupervisorLifecycle& lifecycle, OutputLifecycleExecutor& executor) noexcept
     : lifecycle_(lifecycle), executor_(executor), valid_(lifecycle_.valid() && executor_.valid()) {}
 
-bool OutputRuntimeLifecycleControl::hardSafetyActive(const SafetyEnvelope& safety) noexcept {
-  for (const auto& constraint : safety.endpoints) {
-    if (!safetyConstraintActive(constraint)) {
-      continue;
-    }
-    if (constraint.constraint == SafetyConstraint::ForceOff ||
-        constraint.constraint == SafetyConstraint::ForceOn ||
-        constraint.constraint == SafetyConstraint::Inhibit) {
-      return true;
-    }
-  }
-  return false;
-}
-
 bool OutputRuntimeLifecycleControl::start(OutputLifecycleCommand command,
                                           OutputRuntimeLifecycleOperation operation,
                                           std::uint64_t monotonic_ms,

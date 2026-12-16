@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / "src/climate/ClimateV6RealInputRuntime.cpp"
 CMAKE = ROOT / "src/CMakeLists.txt"
 CROWPANEL = ROOT / "scripts/stage27c_crowpanel.sh"
-IDF_GATE = ROOT / "scripts/idf_gate_build.sh"
+PRODUCT_BUILD = ROOT / "scripts/build_product.sh"
 BUILD_CONFIG = ROOT / "src/climate/runtime/RuntimeBuildConfig.h.in"
 
 PREPROCESSOR_ONLY_MACROS = {
@@ -59,7 +59,7 @@ def fail(message: str) -> None:
 runtime_text = RUNTIME.read_text(encoding="utf-8")
 cmake_text = CMAKE.read_text(encoding="utf-8")
 crowpanel_text = CROWPANEL.read_text(encoding="utf-8")
-idf_gate_text = IDF_GATE.read_text(encoding="utf-8")
+product_build_text = PRODUCT_BUILD.read_text(encoding="utf-8")
 build_config_text = BUILD_CONFIG.read_text(encoding="utf-8")
 
 for path in sorted((ROOT / "src").rglob("*")):
@@ -91,11 +91,13 @@ for token in RUNTIME_VALUE_MACROS:
     if f"{token}=" in cmake_text:
         fail(f"src/CMakeLists.txt re-exports typed runtime value as compile definition: {token}")
 
-# Compatibility gate must delegate to the canonical production build.
-if 'exec bash "$ROOT/scripts/build_product.sh"' not in idf_gate_text:
-    fail("generic IDF gate does not delegate to the canonical product build")
-if "idf_gate_cache.py" in idf_gate_text or "idf.py" in idf_gate_text:
-    fail("generic IDF gate contains a second build path")
+# Production uses the one CrowPanel launcher and shared build directory.
+if "STAGE27C_BUILD_DIR=build/idf-gate-production-http" not in product_build_text:
+    fail("product build does not use the canonical directory")
+if 'bash "$ROOT/scripts/stage27c_crowpanel.sh" build' not in product_build_text:
+    fail("product build does not use the canonical CrowPanel launcher")
+if "idf_gate_cache.py" in product_build_text or "idf.py" in product_build_text:
+    fail("product build contains a second build path")
 
 # The CrowPanel launcher may select profiles and forward explicit user overrides,
 # but board pin values belong only to config/boards/*.cmake.

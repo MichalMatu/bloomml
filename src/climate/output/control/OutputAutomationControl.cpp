@@ -18,23 +18,8 @@ bool OutputAutomationControl::requestEnabled(bool enabled) noexcept {
     return false;
   }
   requested_enabled_ = enabled;
-  pending_enabled_ = enabled;
   request_pending_ = true;
   return true;
-}
-
-bool OutputAutomationControl::hardSafetyActive(const SafetyEnvelope& safety) noexcept {
-  for (const auto& constraint : safety.endpoints) {
-    if (!safetyConstraintActive(constraint)) {
-      continue;
-    }
-    if (constraint.constraint == SafetyConstraint::ForceOff ||
-        constraint.constraint == SafetyConstraint::ForceOn ||
-        constraint.constraint == SafetyConstraint::Inhibit) {
-      return true;
-    }
-  }
-  return false;
 }
 
 bool OutputAutomationControl::completeArming() noexcept {
@@ -63,7 +48,7 @@ bool OutputAutomationControl::applyPendingRequest(std::uint64_t monotonic_ms,
     return true;
   }
 
-  if (pending_enabled_) {
+  if (requested_enabled_) {
     if (lifecycle_.mode() == SupervisorMode::Automatic) {
       request_pending_ = false;
       return true;

@@ -16,13 +16,12 @@ struct StatusReadResponse {
 // No serialization occurs while the mailbox lock is held.
 template <typename Clock>
 StatusReadResponse readNativeStatus(const CycleSnapshotMailbox& mailbox, const Clock& now,
-                                    std::uint64_t max_age_ms, char* buffer,
-                                    std::size_t capacity) noexcept {
+                                    std::uint64_t max_age_ms, char* buffer, std::size_t capacity,
+                                    CycleSnapshot& snapshot) noexcept {
   if (buffer == nullptr || capacity == 0U)
     return {StatusReadResult::EncodingFailed, 0U};
   buffer[0] = '\0';
   const auto before = now();
-  CycleSnapshot snapshot{};
   const auto status = mailbox.read(before, max_age_ms, snapshot);
   if (status != SnapshotReadStatus::Fresh)
     return {status == SnapshotReadStatus::Stale ? StatusReadResult::Stale

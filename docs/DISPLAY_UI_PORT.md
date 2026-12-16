@@ -195,7 +195,7 @@ Verification:
 - Local Agent `20260920-clay-phase3-polarity-goldens-v1`: production-polarity hashes and unchanged black-pixel counts captured;
 - Local Agent `20260920-clay-phase3-crowpanel-build-v4` on exact source `76447b963bb1e3f4d9290bfb26380ac30a0a41ab`: canonical `stage27c_crowpanel.sh` real-input/N8R8/e-ink build PASS, including `CrowPanelDisplayService.cpp` and `ClimateV6RealInputRuntime.cpp`; image binary `0xcc970`, smallest app partition `0x400000`, 80% free; `idf.py size` total image size 837885 bytes; clean tree and `git diff --check` PASS.
 
-`make build` and its alias `make build-crowpanel` are the canonical production HTTP/display build gate.
+`make build` is the canonical production HTTP/display build gate.
 
 This remains software/build evidence only. No new physical CrowPanel qualification is claimed by Phase 3.
 
@@ -339,7 +339,7 @@ Use the smallest gate first:
 1. host renderer/controller tests;
 2. simulator/golden checks;
 3. normal host/quality gates affected by the change;
-4. `make build-crowpanel` for production display integration;
+4. `make build` for production display integration;
 5. GitHub CI;
 6. physical board qualification only for hardware claims.
 

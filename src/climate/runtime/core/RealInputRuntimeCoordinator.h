@@ -67,7 +67,9 @@ struct RealInputRuntimeOutputServices final {
   output::OutputRuntimeLifecycleControl& runtime_lifecycle;
   output::OutputAutomationControl& automation_control;
   output::OutputManualControl& manual_control;
+#ifdef BLOOMML_SERVICE_CONSOLE
   output::OutputMaintenanceControl& maintenance_control;
+#endif
   ClimateOutputSupervisorSink& supervisor_sink;
   output::OutputStateStore& state_store;
   bool bindings_valid{false};

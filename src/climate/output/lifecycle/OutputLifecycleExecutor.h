@@ -12,6 +12,20 @@
 
 namespace growbox::app::output {
 
+inline bool hardSafetyActive(const SafetyEnvelope& safety) noexcept {
+  for (const auto& constraint : safety.endpoints) {
+    if (!safetyConstraintActive(constraint)) {
+      continue;
+    }
+    if (constraint.constraint == SafetyConstraint::ForceOff ||
+        constraint.constraint == SafetyConstraint::ForceOn ||
+        constraint.constraint == SafetyConstraint::Inhibit) {
+      return true;
+    }
+  }
+  return false;
+}
+
 enum class OutputLifecycleExecutionStatus : std::uint8_t {
   Idle = 0U,
   Pending,

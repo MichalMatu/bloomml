@@ -252,9 +252,9 @@ public:
     }
     if (!execution_.transport_available || !safeToChange(now) ||
         owner_.runtimeLifecycle().transitionActive() ||
-        owner_.automationControl().transitionActive() ||
-        owner_.maintenanceControl().transitionActive() || owner_.lifecycleExecutor().active() ||
-        owner_.supervisorSink().asynchronousPending() || !shelly_.drained())
+        owner_.automationControl().transitionActive() || owner_.maintenancePending() ||
+        owner_.lifecycleExecutor().active() || owner_.supervisorSink().asynchronousPending() ||
+        !shelly_.drained())
       return false;
     if (pause && mode == output::SupervisorMode::Disabled)
       return true;

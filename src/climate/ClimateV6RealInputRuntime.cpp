@@ -430,8 +430,11 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
       {control_owner.lampSafety(), execution_status, output_owner.transport(),
        output_owner.lifecycle(), output_owner.lifecycleExecutor(), output_owner.runtimeLifecycle(),
        output_owner.automationControl(), output_owner.manualControl(),
-       output_owner.maintenanceControl(), output_owner.supervisorSink(), output_state,
-       output_bindings_valid, endpointFor(output::OutputEndpointRole::ScheduledLight),
+#ifdef BLOOMML_SERVICE_CONSOLE
+       output_owner.maintenanceControl(),
+#endif
+       output_owner.supervisorSink(), output_state, output_bindings_valid,
+       endpointFor(output::OutputEndpointRole::ScheduledLight),
        endpointFor(output::OutputEndpointRole::ExhaustFan), &equipment},
       {active_service_console, rf_diagnostics, telemetry_reporter, runtime_timing, &cycle_observer,
        storage_logger_ready ? &storage_logger : nullptr, &ipo_activation,

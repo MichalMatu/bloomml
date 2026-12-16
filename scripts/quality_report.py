@@ -22,12 +22,7 @@ REQUIRED = {
     "host_build": "build",
     "host_ctest": "junit",
     "display": "display_ctest",
-    "stage28d_rf_build": "build",
-    "stage28d_rf": "suite",
-    "stage28d_binary_build": "build",
-    "stage28d_binary": "suite",
     "clang_tidy": "check",
-    "idf_crowpanel": "build",
     "idf_production_http": "build",
 }
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
@@ -102,8 +97,6 @@ def counts(kind, output, directory, name):
             "failed": sum(int(f) for f, _ in summaries),
             "skipped": 0,
         }
-    elif kind == "suite":
-        return {"executed_suites": 1, "individual_tests": None}
     else:
         return None
     if result["total"] <= result["skipped"] or result["failed"] or result["skipped"] < 0:
@@ -127,8 +120,6 @@ def verdict(report):
                 or c.get("failed") != 0
             ):
                 return "BLOCKED"
-        if kind == "suite" and (row.get("counts") or {}).get("executed_suites") != 1:
-            return "BLOCKED"
         if (
             not isinstance(row.get("seconds"), int | float)
             or row["seconds"] < 0
@@ -232,6 +223,18 @@ def step(directory, name, command):
     return code
 
 
+def product_artifacts(root, sha):
+    directory = root / "build/idf-gate-production-http"
+    paths = ("growbox_ml_controller.bin", "partition_table/partition-table.bin")
+    result = {}
+    for name in paths:
+        data = (directory / name).read_bytes()
+        if not data or (name == paths[0] and sha.encode() not in data):
+            raise ValueError("missing or stale product artifact: " + name)
+        result[name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+    return result
+
+
 def finish(directory, exit_code):
     report = load(directory)
     for name, kind in REQUIRED.items():
@@ -247,10 +250,31 @@ def finish(directory, exit_code):
         report["reason"] = "dirty source is not exact publication evidence"
     elif exit_code != 0 and decision == "PASS":
         decision = "FAIL"
+    if decision == "PASS":
+        try:
+            report["product_artifacts"] = product_artifacts(ROOT, report["source"]["sha"])
+        except (OSError, ValueError) as exc:
+            decision = "BLOCKED"
+            report["reason"] = str(exc)
     report["decision"] = decision
     save(directory, report)
     print(f"QUALITY_REPORT {decision}: {directory / 'report.json'}", flush=True)
     return int(decision != "PASS")
+
+
+def verify_product(directory):
+    report = load(directory)
+    source = identity()
+    if (
+        source["dirty"]
+        or report.get("decision") != "PASS"
+        or report.get("source") != source
+        or report.get("source_after") != source
+        or verdict(report) != "PASS"
+        or report.get("product_artifacts") != product_artifacts(ROOT, source["sha"])
+    ):
+        raise ValueError("current clean source and product artifacts require matching PASS receipt")
+    return source["sha"]
 
 
 def main():
@@ -261,6 +285,8 @@ def main():
     stage.add_argument("directory", type=Path)
     stage.add_argument("name")
     stage.add_argument("command", nargs=argparse.REMAINDER)
+    verify = sub.add_parser("verify-product")
+    verify.add_argument("directory", type=Path)
     end = sub.add_parser("finish")
     end.add_argument("directory", type=Path)
     end.add_argument("exit_code", type=int)
@@ -270,6 +296,9 @@ def main():
         return 0
     if args.action == "step":
         return step(args.directory, args.name, args.command)
+    if args.action == "verify-product":
+        print(verify_product(args.directory))
+        return 0
     return finish(args.directory, args.exit_code)
 
 
