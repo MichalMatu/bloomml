@@ -9,7 +9,6 @@ namespace growbox::app::output {
 enum class OutputRuntimeLifecycleOperation : std::uint8_t {
   None = 0U,
   Boot,
-  Recovery,
   Fault,
 };
 
@@ -57,7 +56,6 @@ public:
   }
 
   bool beginBoot(std::uint64_t monotonic_ms, const ScheduleIntent& schedule) noexcept;
-  bool requestRecovery(std::uint64_t monotonic_ms, const ScheduleIntent& schedule) noexcept;
   bool requestFault(std::uint64_t monotonic_ms, const ScheduleIntent& schedule) noexcept;
 
   OutputRuntimeLifecycleReport tick(std::uint64_t monotonic_ms,

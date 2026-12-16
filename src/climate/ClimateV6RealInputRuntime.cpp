@@ -115,17 +115,13 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   static output::ConfiguredOutputEquipment equipment(boot_inventory, {}, 0U);
 #endif
   const bool boot_inventory_valid = equipment.valid();
-  static runtime::RuntimePersistenceOwner persistence_owner(equipment);
-  persistence_owner.initialize(nvs_ready);
-  if (!persistence_owner.stateStoreReady()) {
-    ESP_LOGE(kTag, "Output state-store shadow configuration failed");
-  }
-  if (!persistence_owner.valid()) {
-    const auto& persistence_init = persistence_owner.initResult();
-    ESP_LOGW(kTag, "Output persistence unavailable status=%u store_status=%u; using safe policy",
-             static_cast<unsigned>(persistence_init.status),
-             static_cast<unsigned>(persistence_init.load.status));
-  }
+  static output::OutputStateStore output_state;
+  std::array<output::OutputEndpointId, output::kOutputEndpointCapacity> endpoints{};
+  for (std::size_t i = 0; i < equipment.policy().count; ++i)
+    endpoints[i] = equipment.policy().endpoints[i].endpoint;
+  const bool output_state_ready =
+      boot_inventory_valid && output_state.configure(endpoints, equipment.policy().count,
+                                                     equipment.policy().configured_empty);
 
   static runtime::RuntimeExecutionStatus execution_status;
   execution_status.transport_available = runtime_config::kRealOutputsEnabled && rf_ready;
@@ -146,12 +142,11 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   normal_async = &local_shelly.transport();
 #endif
 #endif
-  static runtime::RuntimeOutputOwner output_owner(
-      equipment, execution_status, rf_diagnostics, persistence_owner.policy(),
-      persistence_owner.stateStore(), nullptr, normal_async);
+  static runtime::RuntimeOutputOwner output_owner(equipment, execution_status, rf_diagnostics,
+                                                  equipment.policy(), output_state, nullptr,
+                                                  normal_async);
   const bool output_bindings_valid = output_owner.bindingsValid();
-  if (!output_bindings_valid || persistence_owner.initResult().status ==
-                                    output::OutputPersistenceCoordinatorStatus::InvalidPolicy) {
+  if (!output_bindings_valid || !output_state_ready) {
     execution_status.transport_available = false;
   }
   if (runtime_config::kRealOutputsEnabled && !execution_status.transport_available) {
@@ -197,9 +192,7 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
 
 #ifdef BLOOMML_LAB_RF_SERVICE
   if (!rf_ready || !nvs_ready || !output_owner.valid() || !output_bindings_valid ||
-      !schedule_profile_valid || !boot_inventory_valid ||
-      persistence_owner.initResult().status ==
-          output::OutputPersistenceCoordinatorStatus::InvalidPolicy) {
+      !schedule_profile_valid || !boot_inventory_valid || !output_state_ready) {
     (void)output_owner.lifecycle().apply(output::OutputLifecycleCommand::EnterFault);
   }
   ESP_LOGI(kTag, "rf_service_v=1 maintenance_only=1 automation_transport=0 mode=%u",
@@ -437,9 +430,8 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
       {control_owner.lampSafety(), execution_status, output_owner.transport(),
        output_owner.lifecycle(), output_owner.lifecycleExecutor(), output_owner.runtimeLifecycle(),
        output_owner.automationControl(), output_owner.manualControl(),
-       output_owner.maintenanceControl(), output_owner.supervisorSink(),
-       persistence_owner.persistence(), persistence_owner.stateStore(), output_bindings_valid,
-       endpointFor(output::OutputEndpointRole::ScheduledLight),
+       output_owner.maintenanceControl(), output_owner.supervisorSink(), output_state,
+       output_bindings_valid, endpointFor(output::OutputEndpointRole::ScheduledLight),
        endpointFor(output::OutputEndpointRole::ExhaustFan), &equipment},
       {active_service_console, rf_diagnostics, telemetry_reporter, runtime_timing, &cycle_observer,
        storage_logger_ready ? &storage_logger : nullptr, &ipo_activation,
@@ -458,7 +450,6 @@ constexpr std::uint64_t kTickIntervalMs = 1'000U;
   services.support.last_ntp_sync_unix_s = &last_ntp_sync_unix_s;
   services.outputs.command_ingress = &local_panel.ownerIngress();
   if (production_neutral_apply) {
-    services.outputs.persistence_suspended = &ipo_activation_gate.persistenceSuspended();
     services.outputs.admission = &ipo_activation_gate.admission();
     services.outputs.admission_owner = &ipo_activation_gate;
     services.outputs.refresh_admission = [](void* context, std::uint64_t now, bool safe) noexcept {

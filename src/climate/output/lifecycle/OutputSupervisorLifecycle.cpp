@@ -166,23 +166,7 @@ OutputSupervisorLifecycle::apply(OutputLifecycleCommand command) noexcept {
                       OutputLifecycleEvent::Fault);
 
   case OutputLifecycleCommand::EnterMaintenance:
-    if (mode_ == SupervisorMode::Disabled) {
-      return transition(SupervisorMode::MaintenanceLocked, OutputLifecycleFaultReason::None, false,
-                        OutputLifecycleEvent::AutomationOff);
-    }
-    if (mode_ == SupervisorMode::MaintenanceLocked) {
-      return noChange();
-    }
-    break;
-
   case OutputLifecycleCommand::ExitMaintenance:
-    if (mode_ == SupervisorMode::MaintenanceLocked) {
-      return transition(SupervisorMode::Disabled, OutputLifecycleFaultReason::None, false,
-                        OutputLifecycleEvent::AutomationOff);
-    }
-    if (mode_ == SupervisorMode::Disabled) {
-      return noChange();
-    }
     break;
   }
 

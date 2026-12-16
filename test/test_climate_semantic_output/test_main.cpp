@@ -156,10 +156,16 @@ void testBindingHelpersEnforceOneRolePerEndpoint() {
   assert(unmapped_rejected);
   assert(validateClimateSemanticOutputConfig(config) == ClimateSemanticOutputConfigStatus::Ok);
 
+  assert(bindClimateRole(config, ClimateActuatorRole::Heater, 43U));
+  RecordingEndpoint endpoint;
+  endpoint.rejected_endpoint = 42U;
+  MappedClimateRoleDriver driver(config, endpoint);
+  assert(!driver.apply(ClimateActuatorRole::Heater, 1.0F, 1U));
+  assert(endpoint.writes.size() == 2U && endpoint.writes[1].endpoint == 43U);
   const auto heater = config.roles[climateRoleIndex(ClimateActuatorRole::Heater)];
   const auto fan = config.roles[climateRoleIndex(ClimateActuatorRole::ExhaustFan)];
-  assert(heater.enabled && heater.endpoint == 42U);
-  assert(!fan.enabled && fan.endpoint == kUnmappedClimateEndpoint);
+  assert(heater.count == 2U && heater.endpoints[0] == 42U);
+  assert(fan.count == 0U);
 
   const bool heater_unbound = unbindClimateRole(config, ClimateActuatorRole::Heater);
   const bool fan_bound = bindClimateRole(config, ClimateActuatorRole::ExhaustFan, 42U);
@@ -197,8 +203,8 @@ void testStage28dBindingsFreezeFanHumidifierAndScheduledLightRoles() {
       config.roles[climateRoleIndex(ClimateActuatorRole::ExhaustFan)];
   const ClimateRoleEndpointMapping humidifier =
       config.roles[climateRoleIndex(ClimateActuatorRole::Humidifier)];
-  assert(fan.enabled && fan.endpoint == kExhaustFanEndpoint);
-  assert(humidifier.enabled && humidifier.endpoint == kHumidifierEndpoint);
+  assert(fan.count == 1U && fan.endpoints[0] == kExhaustFanEndpoint);
+  assert(humidifier.count == 1U && humidifier.endpoints[0] == kHumidifierEndpoint);
   assert(isScheduledLightEndpoint(kScheduledLightEndpoint));
   assert(!isScheduledLightEndpoint(kExhaustFanEndpoint));
   assert(!isScheduledLightEndpoint(kHumidifierEndpoint));
@@ -211,8 +217,7 @@ void testStage28dBindingsFreezeFanHumidifierAndScheduledLightRoles() {
   };
   for (ClimateActuatorRole role : disabled_roles) {
     const ClimateRoleEndpointMapping mapping = config.roles[climateRoleIndex(role)];
-    assert(!mapping.enabled);
-    assert(mapping.endpoint == kUnmappedClimateEndpoint);
+    assert(mapping.count == 0U);
   }
 }
 
@@ -224,37 +229,37 @@ void testStage28dBindingsFailClosedForMissingDuplicateUnknownAndLampCollision() 
   assert(validateOutputBindings(missing) == OutputBindingStatus::HumidifierMissingOrWrong);
 
   ClimateSemanticOutputConfig duplicate = makeClimateSemanticOutputConfig();
-  duplicate.roles[climateRoleIndex(ClimateActuatorRole::Humidifier)] = {true, kExhaustFanEndpoint};
+  duplicate.roles[climateRoleIndex(ClimateActuatorRole::Humidifier)] = {{kExhaustFanEndpoint}, 1U};
   assert(validateOutputBindings(duplicate) == OutputBindingStatus::ClimateConfigInvalid);
 
   ClimateSemanticOutputConfig unknown = makeClimateSemanticOutputConfig();
-  unknown.roles[climateRoleIndex(ClimateActuatorRole::ExhaustFan)] = {true, 99U};
+  unknown.roles[climateRoleIndex(ClimateActuatorRole::ExhaustFan)] = {{99U}, 1U};
   assert(validateOutputBindings(unknown) == OutputBindingStatus::ExhaustFanMissingOrWrong);
 
   ClimateSemanticOutputConfig lamp_collision = makeClimateSemanticOutputConfig();
   lamp_collision.roles[climateRoleIndex(ClimateActuatorRole::ExhaustFan)] = {
-      true, kScheduledLightEndpoint};
+      {kScheduledLightEndpoint}, 1U};
   assert(validateOutputBindings(lamp_collision) ==
          OutputBindingStatus::ScheduledLightRoutedToClimate);
 
   ClimateSemanticOutputConfig unexpected = makeClimateSemanticOutputConfig();
-  unexpected.roles[climateRoleIndex(ClimateActuatorRole::Heater)] = {true, 88U};
+  unexpected.roles[climateRoleIndex(ClimateActuatorRole::Heater)] = {{88U}, 1U};
   assert(validateOutputBindings(unexpected) == OutputBindingStatus::UnexpectedClimateRole);
 
   ClimateSemanticOutputConfig stale_disabled = makeClimateSemanticOutputConfig();
-  stale_disabled.roles[climateRoleIndex(ClimateActuatorRole::Cooler)] = {false, 77U};
-  assert(validateOutputBindings(stale_disabled) == OutputBindingStatus::UnexpectedClimateRole);
+  stale_disabled.roles[climateRoleIndex(ClimateActuatorRole::Cooler)] = {{77U}, 0U};
+  assert(validateOutputBindings(stale_disabled) == OutputBindingStatus::Ok);
 }
 
 void testInvalidSemanticConfigFailsClosedBeforeEndpointWrite() {
   ClimateSemanticOutputConfig unmapped{};
-  unmapped.roles[climateRoleIndex(ClimateActuatorRole::Heater)].enabled = true;
+  unmapped.roles[climateRoleIndex(ClimateActuatorRole::Heater)] = {{kUnmappedClimateEndpoint}, 1U};
   assert(validateClimateSemanticOutputConfig(unmapped) ==
          ClimateSemanticOutputConfigStatus::EnabledRoleUnmapped);
 
   ClimateSemanticOutputConfig duplicate{};
-  duplicate.roles[climateRoleIndex(ClimateActuatorRole::Heater)] = {true, 7U};
-  duplicate.roles[climateRoleIndex(ClimateActuatorRole::ExhaustFan)] = {true, 7U};
+  duplicate.roles[climateRoleIndex(ClimateActuatorRole::Heater)] = {{7U}, 1U};
+  duplicate.roles[climateRoleIndex(ClimateActuatorRole::ExhaustFan)] = {{7U}, 1U};
   assert(validateClimateSemanticOutputConfig(duplicate) ==
          ClimateSemanticOutputConfigStatus::DuplicateEndpoint);
 

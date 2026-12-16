@@ -26,7 +26,6 @@ bool validAction(OutputPolicyAction action) noexcept {
   case OutputPolicyAction::ForceOff:
   case OutputPolicyAction::ForceOn:
   case OutputPolicyAction::ApplySchedule:
-  case OutputPolicyAction::RestoreLastCommand:
     return true;
   }
   return false;
@@ -56,7 +55,6 @@ OutputPolicyConfigStatus validateOutputPolicyConfig(const OutputPolicyConfig& co
     return OutputPolicyConfigStatus::ContainmentOutOfRange;
   }
 
-  std::array<bool, kOutputEndpointCapacity> role_seen{};
   for (std::size_t index = 0U; index < config.count; ++index) {
     const auto& endpoint = config.endpoints[index];
     if (!isValidOutputEndpoint(endpoint.endpoint)) {
@@ -65,15 +63,6 @@ OutputPolicyConfigStatus validateOutputPolicyConfig(const OutputPolicyConfig& co
     if (!validRole(endpoint.role)) {
       return OutputPolicyConfigStatus::InvalidRole;
     }
-    const std::size_t role_index = static_cast<std::size_t>(endpoint.role);
-    if (role_index >= role_seen.size()) {
-      return OutputPolicyConfigStatus::InvalidRole;
-    }
-    if (role_seen[role_index]) {
-      return OutputPolicyConfigStatus::DuplicateRole;
-    }
-    role_seen[role_index] = true;
-
     for (std::size_t previous = 0U; previous < index; ++previous) {
       if (config.endpoints[previous].endpoint == endpoint.endpoint) {
         return OutputPolicyConfigStatus::DuplicateEndpoint;

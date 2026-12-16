@@ -134,7 +134,8 @@ function validateCycle(value: unknown): void {
       "ok",
       "input_unavailable",
       "actuator_apply_failed",
-      "actuator_fault_latched"
+      "actuator_fault_latched",
+      "partial_execution"
     )
   )
   if (cycle.input !== null) {

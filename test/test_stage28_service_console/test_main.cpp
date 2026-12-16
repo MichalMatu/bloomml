@@ -100,19 +100,19 @@ void testHeldHandlerAdmission() {
   lifecycle.apply(o::OutputLifecycleCommand::ArmingSucceeded);
   send("output fan hold on");
   assert(sink.value.find("accepted=0") != std::string::npos);
-  assert(!control.held(o::OutputEndpointRole::ExhaustFan));
+  assert(!control.endpointMode(1U).manual);
   real = true; // host-only fixture, no real transport or hardware.
   send("output fan hold on");
   assert(sink.value.find("accepted=1") != std::string::npos);
   assert(sink.value.find("physical_state=unconfirmed") != std::string::npos);
-  assert(control.held(o::OutputEndpointRole::ExhaustFan));
+  assert(control.endpointMode(1U).manual);
   send("output humidifier hold off");
-  assert(control.held(o::OutputEndpointRole::Humidifier));
+  assert(control.endpointMode(3U).manual);
   send("output fan status");
   assert(sink.value.find("mode=manual intent=on") != std::string::npos);
   send("output fan auto");
-  assert(!control.held(o::OutputEndpointRole::ExhaustFan));
-  assert(control.held(o::OutputEndpointRole::Humidifier));
+  assert(!control.endpointMode(1U).manual);
+  assert(control.endpointMode(3U).manual);
   lifecycle.apply(o::OutputLifecycleCommand::EnterFault);
   send("output fan hold on");
   assert(sink.value.find("accepted=0") != std::string::npos);

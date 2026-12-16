@@ -22,12 +22,6 @@ void testHistory() {
   check(!history.entries[0].has_attempt && !history.entries[0].has_success);
   check(history.entries[6].endpoint == 7U);
 
-  check(store.restoreLastSuccessfulCommand(1U, BinaryOutputState::On));
-  history = captureOutputHistory(store, 0U);
-  check(history.entries[0].restored && history.entries[0].has_success);
-  check(history.entries[0].successful_state == BinaryOutputState::On);
-  check(!history.entries[0].physical.has_independent_feedback);
-
   OutputCommand command{};
   command.endpoint = 1U;
   command.state = BinaryOutputState::Off;

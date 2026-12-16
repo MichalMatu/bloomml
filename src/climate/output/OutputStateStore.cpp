@@ -140,7 +140,6 @@ bool OutputStateStore::recordAttempt(const OutputCommand& command, std::uint64_t
   if (result.status == TransportStatus::Completed) {
     entry->last_successful_command = command;
     entry->last_successful_ms = attempted_ms;
-    entry->last_successful_restored = false;
     entry->has_successful_command = true;
   }
   return true;
@@ -153,27 +152,6 @@ bool OutputStateStore::invalidateCommandTruth(OutputEndpointId endpoint) noexcep
   entry->has_successful_command = false;
   entry->last_successful_command = {};
   entry->last_successful_ms = 0U;
-  entry->last_successful_restored = false;
-  return true;
-}
-
-bool OutputStateStore::restoreLastSuccessfulCommand(OutputEndpointId endpoint,
-                                                    BinaryOutputState state) noexcept {
-  if (state != BinaryOutputState::Off && state != BinaryOutputState::On) {
-    return false;
-  }
-  OutputStateEntry* entry = findMutable(endpoint);
-  if (entry == nullptr) {
-    return false;
-  }
-
-  OutputCommand restored{};
-  restored.endpoint = endpoint;
-  restored.state = state;
-  entry->last_successful_command = restored;
-  entry->last_successful_ms = 0U;
-  entry->last_successful_restored = true;
-  entry->has_successful_command = true;
   return true;
 }
 

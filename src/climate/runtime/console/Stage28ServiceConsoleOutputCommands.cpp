@@ -133,12 +133,11 @@ void Stage28ServiceConsoleOutputCommands::printMaintenanceStatus() noexcept {
   }
   const auto report = config_.maintenance_control->report();
   sink_.writeFormatted(
-      "maintenance mode=%s status=%u enter_pending=%d exit_pending=%d rearm_pending=%d "
+      "maintenance mode=%s status=%u enter_pending=%d "
       "raw_pending=%d raw_result=%d raw_endpoint=%u raw_state=%u tx_status=%u tx_error=%u "
       "physical_state=unknown\r\n",
       supervisorModeName(report.mode), static_cast<unsigned>(report.status), report.enter_pending,
-      report.exit_pending, report.rearm_pending, report.raw_pending, report.has_raw_result,
-      static_cast<unsigned>(report.raw_command.endpoint),
+      report.raw_pending, report.has_raw_result, static_cast<unsigned>(report.raw_command.endpoint),
       static_cast<unsigned>(report.raw_command.state),
       static_cast<unsigned>(report.raw_transport.status),
       static_cast<unsigned>(report.raw_transport.error));
@@ -153,8 +152,7 @@ void Stage28ServiceConsoleOutputCommands::handleMaintenanceRequest(bool enter) n
     sink_.writeText("error: maintenance control unavailable\r\n");
     return;
   }
-  const bool accepted = enter ? config_.maintenance_control->requestEnter()
-                              : config_.maintenance_control->requestExit();
+  const bool accepted = enter && config_.maintenance_control->requestEnter();
   sink_.writeFormatted("maintenance request=%s accepted=%d mode=%s\r\n", enter ? "enter" : "exit",
                        accepted, supervisorModeName(config_.maintenance_control->mode()));
 }
@@ -202,12 +200,12 @@ void Stage28ServiceConsoleOutputCommands::handleHeldMode(const ServiceConsoleCom
     accepted = control->ownerMode(role).valid;
   } else if (realOutputsActive()) {
     if (command.kind == ServiceConsoleCommandKind::ManualAuto)
-      accepted = control->returnToAuto(role);
+      accepted = control->returnToAuto(control->ownerMode(role).endpoint);
     else if (command.kind == ServiceConsoleCommandKind::ManualHold) {
       const auto state = command.state == ServiceConsoleRfState::On ? BinaryOutputState::On
                                                                     : BinaryOutputState::Off;
-      accepted =
-          control->requestHeld(role, state, now_ms).status == OutputManualRequestStatus::Accepted;
+      accepted = control->requestHeld(control->ownerMode(role).endpoint, state, now_ms).status ==
+                 OutputManualRequestStatus::Accepted;
     }
   }
   const auto mode = control->ownerMode(role);
@@ -233,15 +231,13 @@ void Stage28ServiceConsoleOutputCommands::handleManualOutput(const ServiceConsol
   const auto state = command.state == ServiceConsoleRfState::On
                          ? ::growbox::app::output::BinaryOutputState::On
                          : ::growbox::app::output::BinaryOutputState::Off;
-  const auto report = config_.manual_control->request(role, state, now_ms);
+  const auto report = config_.manual_control->requestHeld(
+      config_.manual_control->ownerMode(role).endpoint, state, now_ms);
   const char* status = "invalid-configuration";
   using ::growbox::app::output::OutputManualRequestStatus;
   switch (report.status) {
   case OutputManualRequestStatus::Accepted:
     status = "accepted";
-    break;
-  case OutputManualRequestStatus::Busy:
-    status = "busy";
     break;
   case OutputManualRequestStatus::ModeDenied:
     status = "mode-denied";

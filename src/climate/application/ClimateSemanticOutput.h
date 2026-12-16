@@ -16,8 +16,8 @@ inline constexpr ClimateEndpointId kUnmappedClimateEndpoint =
     ::growbox::app::output::kInvalidOutputEndpoint;
 
 struct ClimateRoleEndpointMapping {
-  bool enabled = false;
-  ClimateEndpointId endpoint = kUnmappedClimateEndpoint;
+  std::array<ClimateEndpointId, ::growbox::app::output::kOutputEndpointCapacity> endpoints{};
+  std::size_t count{};
 };
 
 struct ClimateSemanticOutputConfig {

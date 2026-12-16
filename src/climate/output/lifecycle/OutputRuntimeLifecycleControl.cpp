@@ -33,9 +33,6 @@ bool OutputRuntimeLifecycleControl::start(OutputLifecycleCommand command,
     if (operation == OutputRuntimeLifecycleOperation::Boot &&
         lifecycle_.mode() == SupervisorMode::Arming) {
       (void)lifecycle_.apply(OutputLifecycleCommand::ArmingFailed);
-    } else if (operation == OutputRuntimeLifecycleOperation::Recovery &&
-               lifecycle_.mode() == SupervisorMode::Recovering) {
-      (void)lifecycle_.apply(OutputLifecycleCommand::RecoveryFailed);
     }
     return false;
   }
@@ -49,16 +46,6 @@ bool OutputRuntimeLifecycleControl::beginBoot(std::uint64_t monotonic_ms,
     return false;
   }
   return start(OutputLifecycleCommand::BeginArming, OutputRuntimeLifecycleOperation::Boot,
-               monotonic_ms, schedule);
-}
-
-bool OutputRuntimeLifecycleControl::requestRecovery(std::uint64_t monotonic_ms,
-                                                    const ScheduleIntent& schedule) noexcept {
-  if (lifecycle_.mode() != SupervisorMode::FaultLocked &&
-      lifecycle_.mode() != SupervisorMode::Automatic) {
-    return false;
-  }
-  return start(OutputLifecycleCommand::BeginRecovery, OutputRuntimeLifecycleOperation::Recovery,
                monotonic_ms, schedule);
 }
 
@@ -86,7 +73,8 @@ void OutputRuntimeLifecycleControl::finalizeCompletedOperation() noexcept {
   operation_ = OutputRuntimeLifecycleOperation::None;
 
   if (completed == OutputRuntimeLifecycleOperation::Boot) {
-    if (executor_.status() == OutputLifecycleExecutionStatus::Completed &&
+    if ((executor_.status() == OutputLifecycleExecutionStatus::Completed ||
+         executor_.status() == OutputLifecycleExecutionStatus::CompletedWithFailures) &&
         lifecycle_.mode() == SupervisorMode::Arming) {
       const auto transition = lifecycle_.apply(OutputLifecycleCommand::ArmingSucceeded);
       boot_completed_ = transition.status == OutputLifecycleTransitionStatus::Applied ||
@@ -97,18 +85,6 @@ void OutputRuntimeLifecycleControl::finalizeCompletedOperation() noexcept {
     return;
   }
 
-  if (completed == OutputRuntimeLifecycleOperation::Recovery) {
-    if (executor_.status() == OutputLifecycleExecutionStatus::Completed &&
-        lifecycle_.mode() == SupervisorMode::Recovering) {
-      const auto transition = lifecycle_.apply(OutputLifecycleCommand::RecoverySucceeded);
-      if (transition.status == OutputLifecycleTransitionStatus::Applied ||
-          transition.status == OutputLifecycleTransitionStatus::NoChange) {
-        boot_completed_ = true;
-      }
-    } else if (lifecycle_.mode() == SupervisorMode::Recovering) {
-      (void)lifecycle_.apply(OutputLifecycleCommand::RecoveryFailed);
-    }
-  }
   // Fault execution intentionally leaves the lifecycle in FaultLocked.
 }
 

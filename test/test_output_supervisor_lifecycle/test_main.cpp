@@ -129,18 +129,19 @@ void testInvalidPolicyStartsFaultLockedAndCannotTransition() {
 }
 
 void testMaintenanceRequiresDisabledQuiescence() {
+  using Command = output::OutputLifecycleCommand;
+  using Mode = output::SupervisorMode;
   auto lifecycle = automaticLifecycle();
-  lifecycle.apply(output::OutputLifecycleCommand::DisableAutomation);
-  const auto entered = lifecycle.apply(output::OutputLifecycleCommand::EnterMaintenance);
-  assert(entered.after == output::SupervisorMode::MaintenanceLocked);
-  assert(!lifecycle.normalExecutionEnabled());
-  const auto exited = lifecycle.apply(output::OutputLifecycleCommand::ExitMaintenance);
-  assert(exited.after == output::SupervisorMode::Disabled);
-
+  lifecycle.apply(Command::DisableAutomation);
+  const auto denied = lifecycle.apply(Command::EnterMaintenance);
+  assert(denied.status == output::OutputLifecycleTransitionStatus::IllegalTransition);
+  assert(denied.after == Mode::FaultLocked);
   auto unsafe = automaticLifecycle();
-  const auto rejected = unsafe.apply(output::OutputLifecycleCommand::EnterMaintenance);
-  assert(rejected.status == output::OutputLifecycleTransitionStatus::IllegalTransition);
-  assert(rejected.after == output::SupervisorMode::FaultLocked);
+  assert(unsafe.apply(Command::EnterMaintenance).after == Mode::FaultLocked);
+  output::OutputSupervisorLifecycle service(output::makeSafeDefaultOutputPolicyConfig(1U, 2U, 3U),
+                                            output::OutputStartupMode::MaintenanceOnly);
+  assert(service.apply(Command::EnterMaintenance).after == Mode::MaintenanceLocked);
+  assert(!service.normalExecutionEnabled());
 }
 
 void testExplicitFaultIsAvailableFromNormalStates() {

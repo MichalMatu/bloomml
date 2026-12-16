@@ -87,7 +87,8 @@ inline void run() {
   p.inventory.devices[p.inventory.device_count++] = {4U, ipo::Driver::GpioRelay, 4U, true};
   p.inventory.actuators[p.inventory.actuator_count++] = {
       42U, 4U, ipo::Channel::Switch, ipo::OutputRole::Exhaust, true, 1U, 1U};
-  assert(profile::compileNeutralProfile(p).status == Status::UnsupportedEquipment);
+  const auto grouped = profile::compileNeutralProfile(p);
+  assert(grouped.valid() && grouped.output_plan.count == 2U);
   p.inventory.actuators[1].role = ipo::OutputRole::IrrigationPump;
   assert(profile::compileNeutralProfile(p).status == Status::UnsupportedEquipment);
 }

@@ -81,7 +81,8 @@
             "ok",
             "input_unavailable",
             "actuator_apply_failed",
-            "actuator_fault_latched"
+            "actuator_fault_latched",
+            "partial_execution"
           ]
         },
         "fail_safe_attempted": {

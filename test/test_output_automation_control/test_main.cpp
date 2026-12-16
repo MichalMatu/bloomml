@@ -97,10 +97,9 @@ void runUntilIdle(output::OutputAutomationControl& control, std::uint64_t& now,
 }
 
 void testAllAutomationOffActionsExecuteThroughHighLevelRequest() {
-  const std::array<output::OutputPolicyAction, 5U> actions{
+  const std::array<output::OutputPolicyAction, 4U> actions{
       output::OutputPolicyAction::NoCommand, output::OutputPolicyAction::ForceOff,
-      output::OutputPolicyAction::ForceOn, output::OutputPolicyAction::ApplySchedule,
-      output::OutputPolicyAction::RestoreLastCommand};
+      output::OutputPolicyAction::ForceOn, output::OutputPolicyAction::ApplySchedule};
 
   for (const auto action_kind : actions) {
     auto policy = basePolicy();
@@ -127,13 +126,6 @@ void testAllAutomationOffActionsExecuteThroughHighLevelRequest() {
     assert(output::validateOutputPolicyConfig(policy) == output::OutputPolicyConfigStatus::Ok);
 
     auto store = makeStore();
-    if (action_kind == output::OutputPolicyAction::RestoreLastCommand) {
-      output::OutputCommand previous{};
-      previous.endpoint = kFan;
-      previous.state = output::BinaryOutputState::On;
-      assert(store.recordAttempt(
-          previous, 50U, {output::TransportStatus::Completed, output::TransportError::None}));
-    }
     output::BinaryActuatorPolicy fan;
     output::BinaryActuatorPolicy humidifier;
     const auto resolver_config = makeResolverConfig(fan, humidifier);

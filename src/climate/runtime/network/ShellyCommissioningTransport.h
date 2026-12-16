@@ -48,10 +48,9 @@ public:
   }
 
   bool start(const output::AsyncMaintenanceRequest& request) noexcept override {
-    output::ShellySwitchReadback status{};
-    if (!probe_.read(request.command.endpoint, request.command.due_ms, wifi_, status) ||
-        !adapter_.start(request))
+    if (!wifi_.ready || !wifi_.generation || !adapter_.start(request))
       return false;
+    station_ = wifi_.generation;
     request_ = request;
     return true;
   }
@@ -60,9 +59,8 @@ public:
             output::AsyncMaintenanceCompletion& completion) noexcept override {
     if (!adapter_.active())
       return false;
-    output::ShellySwitchReadback status{};
-    if (!output::sameAsyncRequest(request_, request) ||
-        !probe_.read(request_.command.endpoint, now, wifi_, status)) {
+    if (!output::sameAsyncRequest(request_, request) || !wifi_.ready ||
+        wifi_.generation != station_) {
       adapter_.cancel(request_);
       completion = {request_, {output::TransportStatus::Failed, output::TransportError::IoFailure}};
     } else if (!adapter_.poll(request, now, completion)) {
@@ -87,6 +85,7 @@ private:
   ShellyCommissioningProbe& probe_;
   output::AsyncMaintenanceRequest request_{};
   WifiReadiness wifi_{};
+  std::uint32_t station_{};
 };
 
 } // namespace growbox::app::climate_io::runtime

@@ -33,7 +33,6 @@ struct OutputStateEntry {
   bool has_successful_command = false;
   OutputCommand last_successful_command{};
   std::uint64_t last_successful_ms = 0U;
-  bool last_successful_restored = false;
 
   PhysicalObservation physical{};
 };
@@ -62,7 +61,6 @@ public:
   bool recordResolved(const OutputCommand& command) noexcept;
   bool recordAttempt(const OutputCommand& command, std::uint64_t attempted_ms,
                      TxResult result) noexcept;
-  bool restoreLastSuccessfulCommand(OutputEndpointId endpoint, BinaryOutputState state) noexcept;
   bool invalidateCommandTruth(OutputEndpointId endpoint) noexcept;
   bool recordPhysicalObservation(OutputEndpointId endpoint, PhysicalOutputState state,
                                  std::uint64_t observed_ms, std::uint64_t sequence = 0U) noexcept;

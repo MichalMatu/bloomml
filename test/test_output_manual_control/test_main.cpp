@@ -28,45 +28,30 @@ void testRoleMappingAndConsumeOnce() {
   const auto config = policy();
   auto lifecycle = automaticLifecycle(config);
   output::OutputManualControl control(config, lifecycle);
-  assert(control.valid());
-
-  const auto report = control.request(output::OutputEndpointRole::ScheduledLight,
-                                      output::BinaryOutputState::On, 1234U);
-  assert(report.status == output::OutputManualRequestStatus::Accepted);
-  assert(report.endpoint == 2U);
-  assert(report.sequence != 0U);
-  assert(control.pending());
-
+  const auto report = control.requestHeld(2U, output::BinaryOutputState::On, 1234U);
+  assert(report.status == output::OutputManualRequestStatus::Accepted && report.endpoint == 2U);
   output::ManualIntent intent{};
-  assert(control.consume(intent));
-  assert(!control.pending());
-  assert(intent.metadata.source == output::OutputSource::Manual);
-  assert(intent.metadata.reason == output::OutputReason::ManualRequest);
-  assert(intent.metadata.monotonic_ms == 1234U);
-  assert(intent.metadata.sequence == report.sequence);
-  assert(output::endpointIntentActive(intent.endpoints[0]));
-  assert(intent.endpoints[0].endpoint == 2U);
-  assert(intent.endpoints[0].level == 1.0F);
-
-  assert(!control.consume(intent));
-  assert(!output::endpointIntentActive(intent.endpoints[0]));
+  for (int i = 0; i < 2; ++i) {
+    assert(control.consume(intent));
+    assert(intent.metadata.source == output::OutputSource::Manual);
+    assert(intent.endpoints[0].endpoint == 2U && intent.endpoints[0].level == 1.0F);
+  }
+  assert(control.returnToAuto(2U) && !control.consume(intent));
 }
 
 void testBusyDoesNotReplacePendingCommand() {
-  const auto config = policy();
+  auto config = policy();
+  config.endpoints[2].role = output::OutputEndpointRole::ExhaustFan;
   auto lifecycle = automaticLifecycle(config);
   output::OutputManualControl control(config, lifecycle);
-  const auto first =
-      control.request(output::OutputEndpointRole::ExhaustFan, output::BinaryOutputState::On, 10U);
-  assert(first.status == output::OutputManualRequestStatus::Accepted);
-  const auto second =
-      control.request(output::OutputEndpointRole::Humidifier, output::BinaryOutputState::Off, 20U);
-  assert(second.status == output::OutputManualRequestStatus::Busy);
-
-  output::ManualIntent intent{};
-  assert(control.consume(intent));
-  assert(intent.endpoints[0].endpoint == 1U);
-  assert(intent.endpoints[0].level == 1.0F);
+  using State = output::BinaryOutputState;
+  using Status = output::OutputManualRequestStatus;
+  assert(control.requestHeld(1U, State::On, 10U).status == Status::Accepted);
+  assert(control.requestHeld(3U, State::Off, 20U).status == Status::Accepted);
+  assert(control.endpointMode(1U).manual && control.endpointMode(1U).requested == State::On);
+  assert(control.endpointMode(3U).manual && control.endpointMode(3U).requested == State::Off);
+  assert(control.returnToAuto(1U));
+  assert(!control.endpointMode(1U).manual && control.endpointMode(3U).manual);
 }
 
 void testNonAutomaticModesDenyRequests() {
@@ -74,23 +59,19 @@ void testNonAutomaticModesDenyRequests() {
   output::OutputSupervisorLifecycle lifecycle(config);
   output::OutputManualControl control(config, lifecycle);
   assert(control.valid());
-  auto report = control.request(output::OutputEndpointRole::ScheduledLight,
-                                output::BinaryOutputState::On, 1U);
+  auto report = control.requestHeld(2U, output::BinaryOutputState::On, 1U);
   assert(report.status == output::OutputManualRequestStatus::ModeDenied);
-  assert(!control.pending());
 
   assert(lifecycle.apply(output::OutputLifecycleCommand::BeginArming).status ==
          output::OutputLifecycleTransitionStatus::Applied);
-  report = control.request(output::OutputEndpointRole::ScheduledLight,
-                           output::BinaryOutputState::On, 2U);
+  report = control.requestHeld(2U, output::BinaryOutputState::On, 2U);
   assert(report.status == output::OutputManualRequestStatus::ModeDenied);
 
   assert(lifecycle.apply(output::OutputLifecycleCommand::ArmingSucceeded).status ==
          output::OutputLifecycleTransitionStatus::Applied);
   assert(lifecycle.apply(output::OutputLifecycleCommand::DisableAutomation).status ==
          output::OutputLifecycleTransitionStatus::Applied);
-  report = control.request(output::OutputEndpointRole::ScheduledLight,
-                           output::BinaryOutputState::On, 3U);
+  report = control.requestHeld(2U, output::BinaryOutputState::On, 3U);
   assert(report.status == output::OutputManualRequestStatus::ModeDenied);
 }
 
@@ -99,8 +80,7 @@ void testInvalidConfigurationFailsClosed() {
   output::OutputSupervisorLifecycle lifecycle(invalid);
   output::OutputManualControl control(invalid, lifecycle);
   assert(!control.valid());
-  const auto report =
-      control.request(output::OutputEndpointRole::ExhaustFan, output::BinaryOutputState::On, 0U);
+  const auto report = control.requestHeld(1U, output::BinaryOutputState::On, 0U);
   assert(report.status == output::OutputManualRequestStatus::InvalidConfiguration);
 }
 
@@ -108,12 +88,10 @@ void testSequenceAdvancesAcrossConsumedRequests() {
   const auto config = policy();
   auto lifecycle = automaticLifecycle(config);
   output::OutputManualControl control(config, lifecycle);
-  const auto first =
-      control.request(output::OutputEndpointRole::Humidifier, output::BinaryOutputState::On, 1U);
+  const auto first = control.requestHeld(3U, output::BinaryOutputState::On, 1U);
   output::ManualIntent intent{};
   assert(control.consume(intent));
-  const auto second =
-      control.request(output::OutputEndpointRole::Humidifier, output::BinaryOutputState::Off, 2U);
+  const auto second = control.requestHeld(3U, output::BinaryOutputState::Off, 2U);
   assert(second.status == output::OutputManualRequestStatus::Accepted);
   assert(second.sequence > first.sequence);
   assert(control.consume(intent));
@@ -128,10 +106,10 @@ void testHeldModesAreIndependentAndExplicitlyReleased() {
   using Role = output::OutputEndpointRole;
   using State = output::BinaryOutputState;
   using Status = output::OutputManualRequestStatus;
-  assert(control.requestHeld(Role::ExhaustFan, State::On, 1U).status == Status::Accepted);
-  assert(control.requestHeld(Role::Humidifier, State::Off, 2U).status == Status::Accepted);
-  assert(control.held(Role::ExhaustFan) && control.held(Role::Humidifier));
-  assert(!control.held(Role::ScheduledLight));
+  assert(control.requestHeld(1U, State::On, 1U).status == Status::Accepted);
+  assert(control.requestHeld(3U, State::Off, 2U).status == Status::Accepted);
+  assert(control.endpointMode(1U).manual && control.endpointMode(3U).manual);
+  assert(!control.endpointMode(2U).manual);
   output::ManualIntent intent{};
   for (int i = 0; i < 3; ++i) {
     assert(control.consume(intent));
@@ -139,13 +117,13 @@ void testHeldModesAreIndependentAndExplicitlyReleased() {
     assert(intent.endpoints[1].endpoint == 3U && intent.endpoints[1].level == 0.0F);
     assert(!output::endpointIntentActive(intent.endpoints[2]));
   }
-  assert(control.request(Role::ExhaustFan, State::Off, 3U).status == Status::Busy);
-  assert(control.returnToAuto(Role::ExhaustFan));
-  assert(!control.held(Role::ExhaustFan) && control.held(Role::Humidifier));
+  assert(control.requestHeld(1U, State::Off, 3U).status == Status::Accepted);
+  assert(control.returnToAuto(1U));
+  assert(!control.endpointMode(1U).manual && control.endpointMode(3U).manual);
   assert(control.consume(intent));
   assert(intent.endpoints[0].endpoint == 3U);
   assert(!output::endpointIntentActive(intent.endpoints[1]));
-  assert(control.returnToAuto(Role::Humidifier));
+  assert(control.returnToAuto(3U));
   assert(!control.consume(intent));
 }
 
@@ -157,16 +135,16 @@ void testHeldAndPendingCannotSurviveLifecycleGeneration() {
   using State = output::BinaryOutputState;
   using Status = output::OutputManualRequestStatus;
   using Command = output::OutputLifecycleCommand;
-  assert(control.requestHeld(Role::ExhaustFan, State::On, 1U).status == Status::Accepted);
-  assert(control.request(Role::ScheduledLight, State::On, 2U).status == Status::Accepted);
+  assert(control.requestHeld(1U, State::On, 1U).status == Status::Accepted);
+  assert(control.requestHeld(2U, State::On, 2U).status == Status::Accepted);
   lifecycle.apply(Command::EnterFault);
-  assert(!control.held(Role::ExhaustFan) && !control.pending());
+  assert(!control.endpointMode(1U).manual);
   // Even if no cycle consumed the old state during the fault, it cannot replay.
   lifecycle.apply(Command::BeginRecovery);
   lifecycle.apply(Command::RecoverySucceeded);
   output::ManualIntent intent{};
   assert(!control.consume(intent));
-  assert(control.requestHeld(Role::Humidifier, State::Off, 3U).status == Status::Accepted);
+  assert(control.requestHeld(3U, State::Off, 3U).status == Status::Accepted);
   assert(control.consume(intent));
   assert(intent.endpoints[0].endpoint == 3U && intent.endpoints[0].level == 0.0F);
 }
@@ -175,18 +153,14 @@ void testAutoReleaseAndHeldRequestDiscardSupersededOneShot() {
   const auto config = policy();
   auto lifecycle = automaticLifecycle(config);
   output::OutputManualControl control(config, lifecycle);
-  using Role = output::OutputEndpointRole;
   using State = output::BinaryOutputState;
   using Status = output::OutputManualRequestStatus;
-  assert(control.request(Role::ScheduledLight, State::On, 1U).status == Status::Accepted);
-  assert(control.requestHeld(Role::ScheduledLight, State::Off, 2U).status == Status::Accepted);
+  assert(control.requestHeld(2U, State::On, 1U).status == Status::Accepted);
+  assert(control.requestHeld(2U, State::Off, 2U).status == Status::Accepted);
   output::ManualIntent intent{};
   assert(control.consume(intent));
   assert(intent.endpoints[0].endpoint == 2U && intent.endpoints[0].level == 0.0F);
-  assert(control.returnToAuto(Role::ScheduledLight));
-  assert(control.request(Role::ExhaustFan, State::On, 3U).status == Status::Accepted);
-  assert(control.returnToAuto(Role::ExhaustFan));
-  assert(!control.consume(intent));
+  assert(control.returnToAuto(2U) && !control.consume(intent));
 }
 
 // New integration scenario: use the real manual owner, lifecycle, resolver,
@@ -218,8 +192,8 @@ void testHeldManualSafetyAndAutoArbitration() {
   assert(output::setEndpointIntent(cycle.control.endpoints[0], 1U, 0.0F));
   assert(output::setEndpointIntent(cycle.control.endpoints[1], 3U, 1.0F));
   assert(output::setEndpointIntent(cycle.schedule.endpoints[0], 2U, 0.0F));
-  assert(manual.requestHeld(Role::ExhaustFan, State::On, 1000U).status == Status::Accepted);
-  assert(manual.requestHeld(Role::ScheduledLight, State::On, 1000U).status == Status::Accepted);
+  assert(manual.requestHeld(1U, State::On, 1000U).status == Status::Accepted);
+  assert(manual.requestHeld(2U, State::On, 1000U).status == Status::Accepted);
   assert(manual.consume(cycle.manual));
   output::OutputSupervisorResolution result{};
   assert(resolver.resolve(cycle, store, result));
@@ -229,7 +203,7 @@ void testHeldManualSafetyAndAutoArbitration() {
   assert(result.endpoints[1].resolved_state == State::On);
   assert(result.endpoints[2].source == Source::Climate);
   assert(fan.commit(result.endpoints[0].policy_proposal, true));
-  assert(manual.requestHeld(Role::ExhaustFan, State::Off, 1100U).status == Status::Accepted);
+  assert(manual.requestHeld(1U, State::Off, 1100U).status == Status::Accepted);
   cycle.monotonic_ms = 1100U;
   assert(manual.consume(cycle.manual));
   assert(resolver.resolve(cycle, store, result));
@@ -260,7 +234,7 @@ void testHeldManualSafetyAndAutoArbitration() {
          result.endpoints[1].resolved_state == State::Off);
   assert(result.endpoints[2].source == Source::Climate);
   // Explicit AUTO releases only the specified endpoint, not the other held mode.
-  assert(manual.returnToAuto(Role::ScheduledLight));
+  assert(manual.returnToAuto(2U));
   assert(manual.consume(cycle.manual));
   cycle.safety = {};
   cycle.monotonic_ms = 2500U;
@@ -269,14 +243,14 @@ void testHeldManualSafetyAndAutoArbitration() {
          result.endpoints[0].resolved_state == State::Off);
   assert(result.endpoints[1].source == Source::Schedule &&
          result.endpoints[1].resolved_state == State::Off);
-  assert(manual.returnToAuto(Role::ExhaustFan));
+  assert(manual.returnToAuto(1U));
   assert(!manual.consume(cycle.manual));
   assert(resolver.resolve(cycle, store, result));
   assert(result.endpoints[0].source == Source::Climate);
   // Do not admit ordinary manual action in a fault or replay after recovery.
-  assert(manual.requestHeld(Role::ScheduledLight, State::On, 2600U).status == Status::Accepted);
+  assert(manual.requestHeld(2U, State::On, 2600U).status == Status::Accepted);
   lifecycle.apply(output::OutputLifecycleCommand::EnterFault);
-  assert(manual.requestHeld(Role::ScheduledLight, State::On, 2700U).status == Status::ModeDenied);
+  assert(manual.requestHeld(2U, State::On, 2700U).status == Status::ModeDenied);
   lifecycle.apply(output::OutputLifecycleCommand::BeginRecovery);
   lifecycle.apply(output::OutputLifecycleCommand::RecoverySucceeded);
   assert(!manual.consume(cycle.manual));
@@ -436,7 +410,7 @@ void testAdmittedOwnerMailbox() {
   assert(mailbox.submit(command, 44U, 1000U));
   assert(mailbox.service(control, 45U, live));
   assert(mailbox.collect(44U, 1001U, result) == Collect::Rejected);
-  assert(control.held(Role::ExhaustFan));
+  assert(control.endpointMode(1U).manual);
   assert(mailbox.submit(command, 44U, 1000U));
   assert(mailbox.service(control, 44U, live));
   assert(mailbox.collect(45U, 1001U, result) == Collect::Rejected);
@@ -476,13 +450,13 @@ void testPerEndpointRevision() {
   auto lifecycle = automaticLifecycle(config);
   output::OutputManualControl control(config, lifecycle);
   const auto before = control.ownerMode(Role::ExhaustFan).revision;
-  assert(control.requestHeld(Role::Humidifier, State::On, 1U).status == Status::Accepted);
+  assert(control.requestHeld(3U, State::On, 1U).status == Status::Accepted);
   assert(control.ownerMode(Role::ExhaustFan).revision == before);
   const auto humidifier = control.ownerMode(Role::Humidifier).revision;
-  assert(control.requestHeld(Role::ExhaustFan, State::Off, 2U).status == Status::Accepted);
+  assert(control.requestHeld(1U, State::Off, 2U).status == Status::Accepted);
   assert(control.ownerMode(Role::ExhaustFan).revision != before);
   assert(control.ownerMode(Role::Humidifier).revision == humidifier);
-  assert(control.returnToAuto(Role::ExhaustFan));
+  assert(control.returnToAuto(1U));
   assert(control.ownerMode(Role::Humidifier).revision == humidifier);
 }
 
@@ -535,15 +509,14 @@ void testRuntimeOwnerAdmissionContext() {
   assert(context.configuration_generation == 22U && context.endpoints[0].admitted &&
          !context.endpoints[1].admitted && !context.endpoints[2].admitted);
   const auto revision = context.endpoints[0].revision;
-  assert(
-      manual.requestHeld(output::OutputEndpointRole::ExhaustFan, output::BinaryOutputState::On, 11U)
-          .status == output::OutputManualRequestStatus::Accepted);
+  assert(manual.requestHeld(1U, output::BinaryOutputState::On, 11U).status ==
+         output::OutputManualRequestStatus::Accepted);
   assert(read(&grant, true, true, true, 12U).endpoints[0].revision != revision);
   assert(!read(&grant, true, true, true, 100U).endpoints[0].admitted);
   assert(!read(&grant, false, true, true, 12U).endpoints[0].admitted);
   assert(!read(&grant, true, false, true, 12U).endpoints[0].admitted);
   port.fresh = false;
-  assert(!read(&grant, true, true, true, 12U).endpoints[0].admitted);
+  assert(read(&grant, true, true, true, 12U).endpoints[0].admitted);
   port.fresh = true;
   lifecycle.apply(output::OutputLifecycleCommand::DisableAutomation);
   assert(!read(&grant, true, true, true, 12U).endpoints[0].admitted);
@@ -555,9 +528,8 @@ void testConfigurationGenerationRebind() {
   const auto old = policy();
   auto lifecycle = automaticLifecycle(old);
   output::OutputManualControl manual(old, lifecycle);
-  assert(
-      manual.requestHeld(output::OutputEndpointRole::ExhaustFan, output::BinaryOutputState::On, 1U)
-          .status == output::OutputManualRequestStatus::Accepted);
+  assert(manual.requestHeld(1U, output::BinaryOutputState::On, 1U).status ==
+         output::OutputManualRequestStatus::Accepted);
   const auto generation = lifecycle.generation();
   const auto next = output::makeSafeDefaultOutputPolicyConfig(11U, 12U, 13U);
   assert(!lifecycle.reconfigure(next) && !manual.reconfigure(next));
@@ -573,7 +545,7 @@ void testConfigurationGenerationRebind() {
   assert(lifecycle.apply(output::OutputLifecycleCommand::ArmingSucceeded).status ==
          output::OutputLifecycleTransitionStatus::Applied);
   assert(manual.ownerMode(output::OutputEndpointRole::ExhaustFan).endpoint == 11U);
-  assert(!manual.held(output::OutputEndpointRole::ExhaustFan));
+  assert(!manual.endpointMode(11U).manual);
   (void)lifecycle.apply(output::OutputLifecycleCommand::EnterFault);
   assert(!lifecycle.reconfigure(old));
 }

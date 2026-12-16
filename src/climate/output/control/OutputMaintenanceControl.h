@@ -13,7 +13,6 @@ namespace growbox::app::output {
 enum class OutputMaintenanceStatus : std::uint8_t {
   Ready = 0U,
   EnterPending,
-  ExitPending,
   RawPending,
   SafetyVeto,
   TxFailed,
@@ -27,8 +26,6 @@ struct OutputMaintenanceReport {
   OutputMaintenanceStatus status = OutputMaintenanceStatus::Invalid;
   SupervisorMode mode = SupervisorMode::BootLocked;
   bool enter_pending = false;
-  bool exit_pending = false;
-  bool rearm_pending = false;
   bool raw_pending = false;
   bool has_raw_result = false;
   OutputCommand raw_command{};
@@ -60,9 +57,8 @@ public:
     return lifecycle_.maintenanceOnly();
   }
   bool transitionActive() const noexcept {
-    return enter_pending_ || exit_pending_ || rearm_pending_ || raw_pending_ ||
-           identification_.active() || automation_control_.transitionActive() ||
-           lifecycle_executor_.active();
+    return enter_pending_ || raw_pending_ || identification_.active() ||
+           automation_control_.transitionActive() || lifecycle_executor_.active();
   }
 
   bool canReconfigure() const noexcept {
@@ -93,7 +89,6 @@ public:
   }
 
   bool requestEnter() noexcept;
-  bool requestExit() noexcept;
   bool requestRaw(OutputEndpointRole role, BinaryOutputState state,
                   std::uint64_t monotonic_ms) noexcept;
   bool requestIdentify(OutputEndpointRole role, std::uint64_t monotonic_ms) noexcept;
@@ -149,8 +144,6 @@ private:
   bool commissioning_async_{false};
   bool valid_{false};
   bool enter_pending_{false};
-  bool exit_pending_{false};
-  bool rearm_pending_{false};
   bool raw_pending_{false};
   OutputIdentificationSequence identification_{};
   OutputCommand raw_command_{};

@@ -13,7 +13,6 @@
 #include "climate/output/lifecycle/OutputLifecycleExecutor.h"
 #include "climate/output/lifecycle/OutputRuntimeLifecycleControl.h"
 #include "climate/output/lifecycle/OutputSupervisorLifecycle.h"
-#include "climate/output/persistence/OutputPersistenceCoordinator.h"
 #include "climate/output/supervisor/ClimateOutputSupervisorSink.h"
 #include "climate/runtime/admin/CycleSnapshotMailbox.h"
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
@@ -50,11 +49,15 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   const std::uint64_t now_ms = loop_started_us / 1000U;
   if (services_.outputs.equipment && services_.outputs.equipment->valid()) {
     const auto& policy = services_.outputs.equipment->policy();
-    const auto* lamp =
-        output::findOutputPolicyRole(policy, output::OutputEndpointRole::ScheduledLight);
-    const auto* fan = output::findOutputPolicyRole(policy, output::OutputEndpointRole::ExhaustFan);
-    services_.outputs.lamp_endpoint = lamp ? lamp->endpoint : output::kInvalidOutputEndpoint;
-    services_.outputs.exhaust_endpoint = fan ? fan->endpoint : output::kInvalidOutputEndpoint;
+    services_.outputs.lamp_endpoint = services_.outputs.exhaust_endpoint =
+        output::kInvalidOutputEndpoint;
+    for (std::size_t i = 0; i < policy.count; ++i) {
+      const auto& ep = policy.endpoints[i];
+      if (ep.role == output::OutputEndpointRole::ScheduledLight)
+        services_.outputs.lamp_endpoint = ep.endpoint;
+      if (ep.role == output::OutputEndpointRole::ExhaustFan)
+        services_.outputs.exhaust_endpoint = ep.endpoint;
+    }
   }
 
 #ifdef BLOOMML_SERVICE_CONSOLE
@@ -76,7 +79,6 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   stage28d::LampSafetyDecision lamp_decision{};
 
   const std::uint64_t control_started_us = static_cast<std::uint64_t>(esp_timer_get_time());
-  bool real_transport_active_this_cycle = services_.outputs.execution_status.transport_available;
 
   ClimateWallClockSnapshot rtc_snapshot{};
   ::growbox::climate::MeasuredValue safety_temperature{};
@@ -106,6 +108,15 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   const float scheduled_light = output::endpointIntentActive(schedule_intent.endpoints[0])
                                     ? schedule_intent.endpoints[0].level
                                     : 0.0F;
+  if (services_.outputs.equipment && services_.outputs.equipment->valid()) {
+    schedule_intent.endpoints = {};
+    std::size_t n = 0;
+    const auto& policy = services_.outputs.equipment->policy();
+    for (std::size_t i = 0; i < policy.count; ++i)
+      if (policy.endpoints[i].role == output::OutputEndpointRole::ScheduledLight)
+        (void)output::setEndpointIntent(schedule_intent.endpoints[n++],
+                                        policy.endpoints[i].endpoint, scheduled_light);
+  }
   const stage28d::LampSafetyInput lamp_safety_input{
       scheduled_light, safety_temperature,
       services_.outputs.bindings_valid &&
@@ -117,6 +128,22 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   const bool safety_envelope_ready = stage28d::buildLampSafetyEnvelope(
       lamp_safety_input, lamp_decision, cycle_state_.nextOutputIntentSequence(),
       services_.outputs.lamp_endpoint, services_.outputs.exhaust_endpoint, safety_snapshot);
+  if (safety_envelope_ready && lamp_decision.thermal_latched && services_.outputs.equipment &&
+      services_.outputs.equipment->valid()) {
+    safety_snapshot.envelope.endpoints = {};
+    std::size_t n = 0;
+    const auto& policy = services_.outputs.equipment->policy();
+    for (std::size_t i = 0; i < policy.count; ++i) {
+      const auto& ep = policy.endpoints[i];
+      if (ep.role == output::OutputEndpointRole::ScheduledLight ||
+          (ep.role == output::OutputEndpointRole::ExhaustFan && lamp_decision.force_exhaust_on))
+        (void)output::setSafetyConstraint(safety_snapshot.envelope.endpoints[n++], ep.endpoint,
+                                          ep.role == output::OutputEndpointRole::ScheduledLight
+                                              ? output::SafetyConstraint::ForceOff
+                                              : output::SafetyConstraint::ForceOn,
+                                          output::OutputReason::ThermalSafety);
+    }
+  }
   if (services_.outputs.refresh_admission) {
     // At first admission require current temperature and no hard thermal
     // constraint; do not treat an unavailable sensor as a successful boot.
@@ -126,7 +153,6 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
     services_.outputs.refresh_admission(services_.outputs.admission_owner, now_ms,
                                         safety_envelope_ready && !lamp_decision.thermal_latched &&
                                             !hard_safety);
-    real_transport_active_this_cycle = services_.outputs.execution_status.transport_available;
   }
   const auto eligibility = services_.outputs.admission ? services_.outputs.admission->eligible
                                                        : output::OutputEndpointEligibility{};
@@ -143,7 +169,6 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   if (!safety_reservation &&
       (!safety_envelope_ready || services_.outputs.runtime_lifecycle.transitionActive() ||
        services_.outputs.automation_control.transitionActive() ||
-       services_.outputs.maintenance_control.transitionActive() ||
        services_.outputs.lifecycle.mode() != output::SupervisorMode::Automatic)) {
     if (!services_.outputs.supervisor_sink.cancelPending(now_ms)) {
       services_.outputs.execution_status.output_ready = false;
@@ -204,15 +229,16 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       services_.support.local_rf_panel->beforeMaintenanceTick(
           services_.support.rf_diagnostics.ready());
 #endif
-    const auto maintenance_report =
-        services_.outputs.maintenance_control.tick(now_ms, safety_snapshot.envelope);
+    if (services_.outputs.lifecycle.maintenanceOnly() &&
+        services_.outputs.maintenance_control.tick(now_ms, safety_snapshot.envelope).status ==
+            output::OutputMaintenanceStatus::Invalid)
+      control_services_valid = false;
 #ifdef BLOOMML_LOCAL_RF_MAINTENANCE
     if (services_.support.local_rf_panel)
       services_.support.local_rf_panel->afterMaintenanceTick(
           services_.support.rf_diagnostics.ready());
 #endif
-    if (automation_report.status == output::OutputAutomationControlStatus::Invalid ||
-        maintenance_report.status == output::OutputMaintenanceStatus::Invalid) {
+    if (automation_report.status == output::OutputAutomationControlStatus::Invalid) {
       control_services_valid = false;
     }
   }
@@ -239,11 +265,11 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       live.configuration_generation = o.admission->configuration_generation;
     }
     live.now_ms = now_ms;
-    live.output_admitted =
-        o.admission && o.equipment && o.equipment->valid() && o.bindings_valid &&
-        safety_envelope_ready && o.execution_status.output_ready &&
-        o.lifecycle.mode() == output::SupervisorMode::Automatic && !o.lifecycle_executor.active() &&
-        !o.automation_control.transitionActive() && !o.maintenance_control.transitionActive();
+    live.output_admitted = o.admission && o.equipment && o.equipment->valid() && o.bindings_valid &&
+                           safety_envelope_ready && o.execution_status.output_ready &&
+                           o.lifecycle.mode() == output::SupervisorMode::Automatic &&
+                           !o.lifecycle_executor.active() &&
+                           !o.automation_control.transitionActive();
     const auto qualified = [&](output::OutputEndpointId endpoint,
                                output::OwnerOutputAction) noexcept {
       const auto* route = o.equipment->route(endpoint);
@@ -271,12 +297,12 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
   supervisor_context.safety = safety_snapshot.envelope;
   supervisor_context.eligibility = eligibility;
   if (o.equipment && o.equipment->valid() && o.bindings_valid)
-    supervisor_context.async = makeRuntimeAsyncContext(
-        o.equipment->policy(), o.lifecycle, o.manual_control, o.normal_async, o.admission,
-        o.execution_status.output_ready,
-        safety_envelope_ready && !o.lifecycle_executor.active() &&
-            !o.automation_control.transitionActive() && !o.maintenance_control.transitionActive(),
-        true, now_ms);
+    supervisor_context.async =
+        makeRuntimeAsyncContext(o.equipment->policy(), o.lifecycle, o.manual_control,
+                                o.normal_async, o.admission, o.execution_status.output_ready,
+                                safety_envelope_ready && !o.lifecycle_executor.active() &&
+                                    !o.automation_control.transitionActive(),
+                                true, now_ms);
   if (o.admission && o.equipment && o.equipment->valid() && o.bindings_valid &&
       safety_envelope_ready && hard_safety_active && o.execution_status.transport_available &&
       !o.lifecycle.maintenanceOnly() && !o.lifecycle_executor.report().async_pending &&
@@ -314,7 +340,9 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       now_ms, decision, ::growbox::climate::ClimateFaultObservation::Disabled, captured_step);
 #endif
   if (services_.outputs.execution_status.transport_available && !loop_result.command_applied &&
-      !loop_result.command_pending && !services_.outputs.supervisor_sink.asynchronousPending() &&
+      !loop_result.command_pending &&
+      loop_result.io_status != ::growbox::climate::ClimateLoopIoStatus::PartialExecution &&
+      !services_.outputs.supervisor_sink.asynchronousPending() &&
       services_.outputs.lifecycle.mode() != output::SupervisorMode::FaultLocked) {
     ESP_LOGE(kTag, "Supervisor output apply failed; requesting lifecycle fault containment");
     if (!services_.outputs.runtime_lifecycle.requestFault(now_ms, schedule_intent)) {
@@ -324,32 +352,6 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
     services_.outputs.execution_status.output_ready = false;
   }
 
-  if ((!services_.outputs.persistence_suspended || !*services_.outputs.persistence_suspended) &&
-      services_.outputs.persistence.valid() && persistence_retry_state_.due(now_ms)) {
-    const auto persistence_status = services_.outputs.persistence.syncFromStateStore(
-        services_.outputs.state_store, real_transport_active_this_cycle);
-    if (persistence_status == output::OutputPersistenceCoordinatorStatus::StoreError) {
-      if (persistence_retry_state_.onFailure(now_ms)) {
-        ESP_LOGW(kTag,
-                 "Output persistence write failed attempts=%lu successes=%lu retry_in_ms=%llu",
-                 static_cast<unsigned long>(services_.outputs.persistence.writeAttemptCount()),
-                 static_cast<unsigned long>(services_.outputs.persistence.writeSuccessCount()),
-                 static_cast<unsigned long long>(persistence_retry_state_.delayMs()));
-      }
-    } else {
-      const bool recovered = persistence_retry_state_.errorActive();
-      if (persistence_status == output::OutputPersistenceCoordinatorStatus::InvalidPolicy ||
-          persistence_status == output::OutputPersistenceCoordinatorStatus::InvalidStateStore) {
-        ESP_LOGE(kTag, "Output persistence synchronization invalid status=%u",
-                 static_cast<unsigned>(persistence_status));
-      } else if (recovered) {
-        ESP_LOGI(kTag, "Output persistence recovered attempts=%lu successes=%lu",
-                 static_cast<unsigned long>(services_.outputs.persistence.writeAttemptCount()),
-                 static_cast<unsigned long>(services_.outputs.persistence.writeSuccessCount()));
-      }
-      persistence_retry_state_.onSuccess();
-    }
-  }
   if (observer != nullptr) {
     auto evidence = admin::makeCycleEvidence(step_observation, loop_result, decision);
     evidence.rtc = rtc_sampled ? rtc_snapshot : ClimateWallClockSnapshot{};
@@ -384,18 +386,21 @@ void RealInputRuntimeCoordinator::tick(std::uint64_t loop_started_us) noexcept {
       const auto mode = services_.outputs.manual_control.endpointMode(entry.endpoint);
       if (mode.endpoint != entry.endpoint)
         continue;
-      entry.control_mode =
-          mode.valid && evidence.supervisor.output_ready && evidence.supervisor.transport_available
-              ? (mode.manual ? Mode::Manual : Mode::Auto)
-              : Mode::Locked;
+      entry.control_mode = mode.valid && evidence.supervisor.output_ready &&
+                                   evidence.supervisor.transport_available &&
+                                   (!services_.outputs.admission ||
+                                    services_.outputs.admission->permits(entry.endpoint, now_ms))
+                               ? (mode.manual ? Mode::Manual : Mode::Auto)
+                               : Mode::Locked;
       if (entry.control_mode == Mode::Manual)
         entry.manual_requested = mode.requested;
     }
     // Failed or latched cycles may retain an earlier resolution. Keep their
     // command history but do not label it as a new requested/resolved state.
-    if ((loop_result.command_applied || loop_result.command_pending) &&
-        (loop_result.io_status == ::growbox::climate::ClimateLoopIoStatus::Ok ||
-         loop_result.io_status == ::growbox::climate::ClimateLoopIoStatus::InputUnavailable)) {
+    if (loop_result.io_status == ::growbox::climate::ClimateLoopIoStatus::PartialExecution ||
+        ((loop_result.command_applied || loop_result.command_pending) &&
+         (loop_result.io_status == ::growbox::climate::ClimateLoopIoStatus::Ok ||
+          loop_result.io_status == ::growbox::climate::ClimateLoopIoStatus::InputUnavailable))) {
       (void)admin::attachOutputResolution(evidence.outputs,
                                           services_.outputs.supervisor_sink.lastResolution());
     }

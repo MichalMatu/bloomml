@@ -15,7 +15,7 @@ bool mappingMatches(const ClimateSemanticOutputConfig& config, ClimateActuatorRo
     return false;
   }
   const ClimateRoleEndpointMapping& mapping = config.roles[index];
-  return mapping.enabled && mapping.endpoint == endpoint;
+  return mapping.count == 1 && mapping.endpoints[0] == endpoint;
 }
 
 bool mappingIsCleanlyDisabled(const ClimateSemanticOutputConfig& config,
@@ -25,7 +25,7 @@ bool mappingIsCleanlyDisabled(const ClimateSemanticOutputConfig& config,
     return false;
   }
   const ClimateRoleEndpointMapping& mapping = config.roles[index];
-  return !mapping.enabled && mapping.endpoint == kUnmappedClimateEndpoint;
+  return mapping.count == 0;
 }
 
 bool hardwareMatches(ClimateEndpointId endpoint,
@@ -95,9 +95,9 @@ OutputBindingStatus validateOutputBindings(const ClimateSemanticOutputConfig& co
   }
 
   for (const ClimateRoleEndpointMapping& mapping : config.roles) {
-    if (mapping.enabled && mapping.endpoint == lamp->endpoint) {
-      return OutputBindingStatus::ScheduledLightRoutedToClimate;
-    }
+    for (std::size_t i = 0; i < mapping.count; ++i)
+      if (mapping.endpoints[i] == lamp->endpoint)
+        return OutputBindingStatus::ScheduledLightRoutedToClimate;
   }
 
   if (!mappingMatches(config, ClimateActuatorRole::ExhaustFan, fan->endpoint)) {

@@ -11,9 +11,6 @@
 #include "climate/output/lifecycle/OutputLifecycleExecutor.h"
 #include "climate/output/lifecycle/OutputRuntimeLifecycleControl.h"
 #include "climate/output/lifecycle/OutputSupervisorLifecycle.h"
-#include "climate/output/persistence/OutputNvsBackend.h"
-#include "climate/output/persistence/OutputPersistenceCoordinator.h"
-#include "climate/output/persistence/OutputPersistenceStore.h"
 #include "climate/output/policy/BinaryActuatorPolicy.h"
 #include "climate/output/supervisor/ClimateOutputSupervisorSink.h"
 #include "climate/output/supervisor/OutputSupervisorExecutor.h"
@@ -100,47 +97,6 @@ private:
 
 output::ConfiguredOutputEquipment::Bindings
 makeBoardRfOutputAdapters(output::OutputTransport& transport) noexcept;
-
-class RuntimePersistenceOwner final {
-public:
-  explicit RuntimePersistenceOwner(const output::ConfiguredOutputEquipment& equipment) noexcept;
-
-  RuntimePersistenceOwner(const RuntimePersistenceOwner&) = delete;
-  RuntimePersistenceOwner& operator=(const RuntimePersistenceOwner&) = delete;
-
-  void initialize(bool persistent_storage_ready) noexcept;
-
-  bool stateStoreReady() const noexcept {
-    return state_store_ready_;
-  }
-
-  const output::OutputPersistenceCoordinatorInitResult& initResult() const noexcept {
-    return init_result_;
-  }
-
-  bool valid() const noexcept {
-    return persistence_.valid();
-  }
-
-  const output::OutputPolicyConfig& policy() const noexcept;
-
-  output::OutputStateStore& stateStore() noexcept {
-    return state_store_;
-  }
-
-  output::OutputPersistenceCoordinator& persistence() noexcept {
-    return persistence_;
-  }
-
-private:
-  const output::ConfiguredOutputEquipment& equipment_;
-  output::OutputStateStore state_store_{};
-  output::OutputNvsBackend nvs_backend_{};
-  output::OutputPersistenceStore persistence_store_;
-  output::OutputPersistenceCoordinator persistence_;
-  output::OutputPersistenceCoordinatorInitResult init_result_{};
-  bool state_store_ready_{false};
-};
 
 class RuntimeOutputOwner final {
 public:

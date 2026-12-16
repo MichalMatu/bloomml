@@ -200,12 +200,12 @@ static CommandTrace runProfileVerticalHost(const profile::DurableIpoProfile& dec
   setFrame(frames[3]);
   const auto failed = app.tick(frames[3].time_ms, decision);
   emitTrace(frames[3], source.last, failed, decision, observe(frames[3].time_ms));
-  assert(failed.io_status == climate::ClimateLoopIoStatus::ActuatorApplyFailed);
-  assert(failed.fail_safe_attempted && !failed.fail_safe_applied);
-  assert(app.actuatorFaultLatched());
+  assert(failed.io_status == climate::ClimateLoopIoStatus::PartialExecution);
+  assert(!failed.command_applied && !failed.fail_safe_attempted);
+  assert(!app.actuatorFaultLatched());
   const auto* failed_fan = store.find(1U);
   assert(failed_fan && failed_fan->last_transport.status == output::TransportStatus::Failed);
-  assert(failed_fan->last_successful_command.state == output::BinaryOutputState::On);
+  assert(!failed_fan->has_successful_command);
   assert(failed_fan->physical.state == output::PhysicalOutputState::Unknown);
   assert(!failed_fan->physical.has_independent_feedback);
   assert(!ipo::assessCrowPanelReference(decoded.graph).apply_authorized);

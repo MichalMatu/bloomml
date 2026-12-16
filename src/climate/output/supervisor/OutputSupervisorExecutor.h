@@ -47,7 +47,7 @@ public:
                     const AsyncSupervisorContext& live, ExecutionReport& synchronous,
                     AsyncSupervisorEvent& asynchronous) noexcept;
   bool canReconfigure() const noexcept {
-    return !pending_.active && !async_faulted_;
+    return !pending_.active && !asyncFaulted();
   }
   bool reconfigure(OutputSupervisorResolverConfig config) noexcept {
     if (!canReconfigure() || !validConfig(config))
@@ -70,8 +70,12 @@ public:
     return pending_.active && pending_.request.command.source == OutputSource::Safety;
   }
   bool asyncFaulted() const noexcept {
-    return async_faulted_;
+    for (std::size_t i = 0; i < config_.count; ++i)
+      if (safety_quarantine_[i])
+        return true;
+    return false;
   }
+  bool quarantined(OutputEndpointId endpoint) const noexcept;
   // Existing lifecycle owner calls before reconfiguration/lock. A cancelled
   // in-flight write is uncertain. No retry or unlock is provided here.
   AsyncSupervisorEvent cancelPending(std::uint64_t now_ms) noexcept;
@@ -109,10 +113,7 @@ private:
   bool valid_{false};
   AsyncMaintenanceTransport* asynchronous_{};
   Pending pending_{};
-  bool async_faulted_{};
   std::array<bool, kOutputEndpointCapacity> safety_quarantine_{};
-  OutputEndpointId read_wait_endpoint_{kInvalidOutputEndpoint};
-  std::uint64_t read_wait_started_{}, read_wait_config_{}, read_wait_lifecycle_{};
 };
 
 } // namespace growbox::app::output

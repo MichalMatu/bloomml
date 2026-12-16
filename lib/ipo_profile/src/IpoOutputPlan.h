@@ -9,7 +9,7 @@ namespace growbox::ipo {
 inline constexpr std::size_t kMvpOutputRoleCount = 7U;
 enum class OutputPlanStatus : std::uint8_t {
   Ok, InvalidGraph, Capacity, UnsupportedRole, UnsupportedChannel,
-  DisabledDevice, DuplicateRole, InvalidEndpoint
+  DisabledDevice, InvalidEndpoint
 };
 struct ConfiguredOutput {
   std::uint16_t endpoint = 0U;
@@ -22,7 +22,7 @@ struct ConfiguredOutput {
 };
 struct OutputPlan {
   OutputPlanStatus status = OutputPlanStatus::InvalidGraph;
-  std::array<ConfiguredOutput, kMvpOutputRoleCount> entries{};
+  std::array<ConfiguredOutput, kMaxActuators> entries{};
   std::size_t count = 0U;
   bool valid() const noexcept { return status == OutputPlanStatus::Ok; }
   const ConfiguredOutput* find(OutputRole role) const noexcept {
@@ -40,7 +40,7 @@ inline OutputPlan buildOutputPlan(const Inventory& graph) noexcept {
   };
   if (validateInventory(graph) != GraphStatus::Ok)
     return reject(OutputPlanStatus::InvalidGraph);
-  if (graph.actuator_count > kMvpOutputRoleCount)
+  if (graph.actuator_count > kMaxActuators)
     return reject(OutputPlanStatus::Capacity);
   OutputPlan result{};
   result.status = OutputPlanStatus::Ok;
@@ -55,8 +55,6 @@ inline OutputPlan buildOutputPlan(const Inventory& graph) noexcept {
     const auto* device = findDevice(graph, binding.device_id);
     if (!device || !device->enabled)
       return reject(OutputPlanStatus::DisabledDevice);
-    if (result.find(binding.role))
-      return reject(OutputPlanStatus::DuplicateRole);
     result.entries[result.count++] = {binding.id, device->id, binding.role,
         device->driver, device->physical_locator, binding.min_on_ms, binding.min_off_ms};
   }

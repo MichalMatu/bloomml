@@ -194,7 +194,8 @@ int main() {
   for (std::size_t n = 0; n < full.output.endpoint_count; ++n) {
     auto& e = full.output.endpoints[n];
     e = endpoint;
-    e.endpoint = static_cast<output::OutputEndpointId>(65528U + n);
+    e.endpoint =
+        static_cast<output::OutputEndpointId>(65535U - output::kOutputEndpointCapacity + n);
     e.control = {true, 0.75F};
     e.manual = {true, 0.25F};
   }

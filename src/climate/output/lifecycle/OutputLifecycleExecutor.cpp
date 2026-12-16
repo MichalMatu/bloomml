@@ -134,14 +134,7 @@ bool OutputLifecycleExecutor::buildStep(const OutputEndpointPolicy& endpoint,
     return true;
   case OutputPolicyAction::ApplySchedule:
     return scheduleState(schedule, endpoint.endpoint, step.command.state);
-  case OutputPolicyAction::RestoreLastCommand: {
-    const OutputStateEntry* state = state_store_.find(endpoint.endpoint);
-    if (state == nullptr || !state->has_successful_command) {
-      return false;
-    }
-    step.command.state = state->last_successful_command.state;
-    return true;
-  }
+
   case OutputPolicyAction::NoCommand:
     return true;
   }
@@ -253,7 +246,7 @@ void OutputLifecycleExecutor::failAsyncStep(std::uint64_t now) noexcept {
   ++terminal_failures_;
   // No retry of an uncertain network effect, even if the configured RF
   // retry count is nonzero. Continue bounded containment for other endpoints.
-  if (!containment_active_) {
+  if (!containment_active_ && event_ != OutputLifecycleEvent::Boot) {
     (void)beginFaultContainment(now);
     return;
   }
@@ -301,8 +294,7 @@ void OutputLifecycleExecutor::serviceAsync(PendingStep& step, std::uint64_t now)
     failAsyncStep(now);
     return;
   }
-  if (!admitted && asynchronous_->readOnlyBusy() &&
-      asynchronous_->admitsLifecycle(step.command.endpoint) && async_context_set_ &&
+  if (!admitted && asynchronous_->admitsLifecycle(step.command.endpoint) && async_context_set_ &&
       async_context_ms_ == now && async_context_.configuration_generation &&
       async_context_.lifecycle_generation == plan_generation_ &&
       async_context_.lifecycle_generation == lifecycle_.generation() &&
@@ -523,7 +515,9 @@ OutputLifecycleExecutionReport OutputLifecycleExecutor::tick(std::uint64_t monot
   ++cursor_;
   // Stay fault-locked, but attempt the rest of the bounded containment plan.
   // A failed endpoint is not evidence that the remaining endpoints are safe.
-  if (!containment_active_ && terminal_failures_ >= policy_.max_transition_failures) {
+  if (event_ == OutputLifecycleEvent::Boot) {
+    quarantine(step.command, monotonic_ms, true);
+  } else if (!containment_active_ && terminal_failures_ >= policy_.max_transition_failures) {
     beginFaultContainment(monotonic_ms);
     return report();
   }

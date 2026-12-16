@@ -119,15 +119,18 @@ ClimateLoopResult ClimateControlLoop::tick(std::uint64_t monotonic_ms,
   const auto outcome = actuator_sink_.executeAndReport(decision.applied, monotonic_ms, execution);
   result.command_applied = outcome == ClimateExecutionOutcome::Complete;
   result.command_pending = outcome == ClimateExecutionOutcome::Pending;
-  if (result.command_applied || result.command_pending) {
+  if (result.command_applied || result.command_pending ||
+      outcome == ClimateExecutionOutcome::Partial) {
     runtime_.reconcileExecution(execution, input.capabilities, decision);
     // Keep the historical snapshot only as a compatibility mirror. The next
     // cycle consumes execution feedback first, so production supervisor truth
     // owns previous-state semantics.
     previous_applied_ = previousFromRequest(decision.applied);
     setPreviousExecutionFeedback(execution);
-    result.io_status =
-        result.input_sampled ? ClimateLoopIoStatus::Ok : ClimateLoopIoStatus::InputUnavailable;
+    result.io_status = outcome == ClimateExecutionOutcome::Partial
+                           ? ClimateLoopIoStatus::PartialExecution
+                           : (result.input_sampled ? ClimateLoopIoStatus::Ok
+                                                   : ClimateLoopIoStatus::InputUnavailable);
     return result;
   }
 

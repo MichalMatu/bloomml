@@ -8,8 +8,8 @@
 
 namespace growbox::app::climate_io::telemetry {
 
-// One record, including all seven endpoints and full-width counters.
-inline constexpr std::size_t kStage27RecordBufferBytes = 1536U;
+// One record, including all configured endpoints and full-width counters.
+inline constexpr std::size_t kStage27RecordBufferBytes = 4096U;
 
 struct Stage27LogSessionMetadata {
   const char* firmware_sha = "unknown";

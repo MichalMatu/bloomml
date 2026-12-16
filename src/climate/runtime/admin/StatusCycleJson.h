@@ -69,6 +69,8 @@ inline const char* loopName(climate::ClimateLoopIoStatus value) noexcept {
     return "actuator_apply_failed";
   case climate::ClimateLoopIoStatus::ActuatorFaultLatched:
     return "actuator_fault_latched";
+  case climate::ClimateLoopIoStatus::PartialExecution:
+    return "partial_execution";
   }
   return nullptr;
 }

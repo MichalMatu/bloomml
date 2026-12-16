@@ -188,7 +188,11 @@ public:
     for (std::size_t i = 0U; i < policy.count; ++i) {
       const auto endpoint = policy.endpoints[i].endpoint;
       const auto* route = equipment_.route(endpoint);
-      if (!route || admission_.eligible.allows(endpoint))
+      if (!route || owner_.lifecycleExecutor().quarantined(endpoint))
+        continue;
+      const bool already_admitted = admission_.eligible.allows(endpoint);
+      if (already_admitted && (route->driver == ::growbox::ipo::Driver::Rf433BinarySocket ||
+                               admitted_station_[i] == wifi.generation))
         continue;
       if (route->driver == ::growbox::ipo::Driver::Rf433BinarySocket) {
         if (!rf_.ready(*route))
@@ -200,11 +204,12 @@ public:
             route->driver != ::growbox::ipo::Driver::ShellySwitchMeter ||
             !shelly_.transport().admitsSupervisor(endpoint) || !pinnedShellyRoute(endpoint) ||
             !shelly_.readObservation(endpoint, now, wifi, status, observed) || !status.available ||
-            status.output || !shelly_.transport().hasFreshEvidence(endpoint, now))
+            status.output)
           continue;
         admitted_station_[i] = wifi.generation;
       }
-      admission_.eligible.endpoints[admission_.eligible.count++] = endpoint;
+      if (!already_admitted)
+        admission_.eligible.endpoints[admission_.eligible.count++] = endpoint;
     }
     if (started_generation_ == generation || !admission_.eligible.count)
       return;
@@ -304,10 +309,6 @@ public:
   bool neutralRamSupported() const noexcept override {
     return enabled_;
   }
-  const bool& persistenceSuspended() const noexcept {
-    return persistence_suspended_;
-  }
-
   bool begin(const DurableIpoProfile& candidate) noexcept override {
     const bool prepared = prepare(candidate, false);
     pending_is_new_ = prepared;
@@ -415,7 +416,6 @@ private:
     previous_worker_ = old_worker;
     previous_temperature_ = schedule_.temperatureEnabled();
     previous_humidity_ = schedule_.humidityEnabled();
-    previous_persistence_ = persistence_suspended_;
     station_ = !stored_boot && needs_station ? wifi.generation : 0U;
     previous_transport_ = execution_.transport_available;
     execution_.transport_available = false;
@@ -440,7 +440,6 @@ public:
     NeutralClimateProfile draft{};
     if (!restoreNeutralDraft(candidate, draft))
       return false;
-    persistence_suspended_ = true;
     if (!owner_.replaceQuiesced(*pending_.equipment))
       return false;
     equipment_changed_ = true;
@@ -534,8 +533,6 @@ public:
     }
     schedule_.replaceCapabilities(equipment_.capabilities());
     schedule_.replaceGoals(previous_temperature_, previous_humidity_);
-    // Recreated output state must never be written to the legacy journal.
-    persistence_suspended_ = previous_persistence_ || equipment_changed_;
     // A rollback may restore the old configuration without changing the
     // schedule generation. Invalidate prior startup authorization anyway.
     if (equipment_changed_ || worker_changed_ || inputs_changed_) {
@@ -627,7 +624,7 @@ private:
         self.started_generation_ != generation ||
         self.admission_.configuration_generation != generation ||
         !self.admission_.eligible.allows(endpoint) || !self.execution_.transport_available ||
-        !self.owner_.valid())
+        self.owner_.lifecycleExecutor().quarantined(endpoint) || !self.owner_.valid())
       return false;
     const auto* route = self.equipment_.route(endpoint);
     if (!route)
@@ -715,8 +712,8 @@ private:
   bool last_safe_start_{}, previous_transport_{}, resume_required_{};
   std::array<std::uint32_t, output::kOutputEndpointCapacity> admitted_station_{};
   std::uint32_t station_{};
-  bool active_{}, quarantined_{}, persistence_suspended_{};
-  bool previous_temperature_{}, previous_humidity_{}, previous_persistence_{};
+  bool active_{}, quarantined_{};
+  bool previous_temperature_{}, previous_humidity_{};
   bool equipment_changed_{}, worker_changed_{}, inputs_changed_{};
   bool pending_is_new_{}, freshly_rebound_{};
 };

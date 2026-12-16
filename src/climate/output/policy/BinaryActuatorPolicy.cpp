@@ -27,10 +27,12 @@ BinaryActuatorPolicy::sanitized(BinaryActuatorPolicyConfig config) noexcept {
 
 BinaryActuatorProposal BinaryActuatorPolicy::propose(float requested_level,
                                                      std::uint64_t monotonic_ms,
-                                                     BinaryPolicyOverride override_mode) noexcept {
+                                                     BinaryPolicyOverride override_mode,
+                                                     bool manual) noexcept {
   BinaryActuatorProposal proposal{};
   proposal.proposed_at_ms = monotonic_ms;
   proposal.generation = generation_;
+  (void)manual;
 
   const float request = normalized(requested_level);
   bool target_on = false;

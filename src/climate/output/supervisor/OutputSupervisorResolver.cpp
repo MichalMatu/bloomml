@@ -165,7 +165,8 @@ bool OutputSupervisorResolver::resolve(const OutputSupervisorCycleInput& input,
 
     if (binding.binary_policy != nullptr) {
       const auto proposal =
-          binding.binary_policy->propose(selected.level, input.monotonic_ms, policy_override);
+          binding.binary_policy->propose(selected.level, input.monotonic_ms, policy_override,
+                                         selected.source == OutputSource::Manual);
       resolved.has_policy_proposal = true;
       resolved.policy_proposal = proposal;
       resolved.held_by_dwell = proposal.held_by_dwell;

@@ -12,7 +12,7 @@ using NormalizedOutputLevel = float;
 
 inline constexpr OutputEndpointId kInvalidOutputEndpoint =
     std::numeric_limits<OutputEndpointId>::max();
-inline constexpr std::size_t kOutputEndpointCapacity = 7U;
+inline constexpr std::size_t kOutputEndpointCapacity = 24U;
 
 struct OutputEndpointEligibility {
   std::array<OutputEndpointId, kOutputEndpointCapacity> endpoints{};

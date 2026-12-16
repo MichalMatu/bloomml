@@ -231,9 +231,6 @@ function OutputForm({
               />
             </AppFormField>
           </AppStyled>
-          <AppStyled as="p" layout="textXsTextMutedForeground">
-            Fail-safe OFF
-          </AppStyled>
           {multiple && (
             <p role="alert">This device has multiple output mappings.</p>
           )}
@@ -397,15 +394,14 @@ function OutputCard({
               {device.locator}
             </AppStyled>
           </AppStyled>
-          {endpoint?.admitted && (
-            <AppActionRow>
+          <AppActionRow>
               {(["off", "auto", "on"] as const).map((action) => (
                 <Button
                   key={action}
                   type="button"
-                  disabled={busy}
+                  disabled={busy || !endpoint?.admitted}
                   variant={
-                    (endpoint.manual
+                    endpoint?.admitted && (endpoint.manual
                       ? endpoint.requested_on
                         ? "on"
                         : "off"
@@ -413,64 +409,23 @@ function OutputCard({
                       ? "default"
                       : "outline"
                   }
-                  onClick={() => void command(endpoint, action)}
+                  onClick={() => endpoint && void command(endpoint, action)}
                 >
                   {action.toUpperCase()}
                 </Button>
               ))}
-            </AppActionRow>
-          )}
-          {rf && (
-            <dl>
-              {rf.rows
-                .filter(
-                  (r) =>
-                    [
-                      "Control mode",
-                      "Manual intent",
-                      "Last command",
-                      "Physical readback",
-                    ].includes(r.label) && r.value !== "Unavailable"
-                )
-                .map((r) => (
-                  <AppStyled
-                    key={r.label}
-                    layout="flexItemsCenterJustifyBetweenGap3"
-                  >
-                    <dt>{r.label}</dt>
-                    <dd>{r.value}</dd>
-                  </AppStyled>
-                ))}
-            </dl>
-          )}
-          {meter && (
-            <dl>
-              {meter.rows
-                .filter(
-                  (r) => r.label !== "Read status" && r.value !== "Unavailable"
-                )
-                .map((r) => (
-                  <AppStyled
-                    key={r.label}
-                    layout="flexItemsCenterJustifyBetweenGap3"
-                  >
-                    <dt>{r.label}</dt>
-                    <dd>{r.value}</dd>
-                  </AppStyled>
-                ))}
-            </dl>
-          )}
-          <AppStyled layout="flexItemsCenterJustifyBetween">
-            <AppStyled as="span" layout="textXsTextMutedForeground">
-              {mappings.length === 1
-                ? "ON / OFF min. " +
-                  mappings[0].min_on_ms / 1000 +
-                  " / " +
-                  mappings[0].min_off_ms / 1000 +
-                  " s"
-                : "Fail-safe OFF"}
-            </AppStyled>
-          </AppStyled>
+          </AppActionRow>
+          <dl>
+            {(device.driver === "shelly.switch_meter"
+              ? ["Relay", "Power", "Voltage", "Current", "Total energy"]
+              : ["Control mode", "Last command", "Physical readback"]
+            ).map((label) => (
+              <AppStyled key={label} layout="flexItemsCenterJustifyBetweenGap3">
+                <dt>{label}</dt>
+                <dd>{(meter ?? rf)?.rows.find((r) => r.label === label)?.value ?? "Unavailable"}</dd>
+              </AppStyled>
+            ))}
+          </dl>
         </AppStack>
       </CardContent>
     </Card>

@@ -70,15 +70,12 @@ inline OutputHistory captureOutputHistory(const output::OutputStateStore& store,
       entry.transport = state->last_transport;
     }
     if (state->has_successful_command) {
-      if (!state->last_successful_restored && state->last_successful_ms > now_ms)
+      if (state->last_successful_ms > now_ms)
         return {};
       entry.has_success = true;
-      entry.restored = state->last_successful_restored;
       entry.successful_state = state->last_successful_command.state;
-      if (!entry.restored) {
-        entry.successful_source = state->last_successful_command.source;
-        entry.successful_ms = state->last_successful_ms;
-      }
+      entry.successful_source = state->last_successful_command.source;
+      entry.successful_ms = state->last_successful_ms;
     }
     if (state->physical.has_independent_feedback &&
         state->physical.state != output::PhysicalOutputState::Unknown) {

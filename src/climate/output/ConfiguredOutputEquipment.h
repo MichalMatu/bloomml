@@ -170,30 +170,29 @@ private:
                            Role::Cooler, Role::Dehumidifier, Role::Co2Doser};
     std::uint8_t lifecycle_order = 0U;
     for (Role role : order) {
-      const auto* entry = plan.find(role);
-      if (!entry)
-        continue;
-      const OutputAdapterBinding* selected = nullptr;
-      for (std::size_t i = 0; i < count; ++i)
-        if (bindings[i].driver == entry->driver && bindings[i].locator == entry->physical_locator)
-          selected = &bindings[i];
-      if (!selected || !selected->adapter)
-        return EquipmentStatus::MissingAdapter;
-      // Preserve graph order for persistence and the reference endpoint list.
-      const auto index = static_cast<std::size_t>(entry - plan.entries.data());
-      routes_[index] = {*selected, *entry};
-      auto& endpoint = policy_.endpoints[index];
-      endpoint.endpoint = selected->endpoint;
-      endpoint.role = policyRole(role);
-      for (auto& action : endpoint.lifecycle)
-        action.order = lifecycle_order;
-      ++lifecycle_order;
-      if (role == Role::Light && legacy_schedule_when_disabled) {
-        endpoint.lifecycle[outputLifecycleEventIndex(OutputLifecycleEvent::AutomationOff)].action =
-            OutputPolicyAction::ApplySchedule;
+      for (std::size_t index = 0; index < plan.count; ++index) {
+        const auto& entry = plan.entries[index];
+        if (entry.role != role)
+          continue;
+        const OutputAdapterBinding* selected = nullptr;
+        for (std::size_t i = 0; i < count; ++i)
+          if (bindings[i].driver == entry.driver && bindings[i].locator == entry.physical_locator)
+            selected = &bindings[i];
+        if (!selected || !selected->adapter)
+          return EquipmentStatus::MissingAdapter;
+        routes_[index] = {*selected, entry};
+        auto& endpoint = policy_.endpoints[index];
+        endpoint.endpoint = selected->endpoint;
+        endpoint.role = policyRole(role);
+        for (auto& action : endpoint.lifecycle)
+          action.order = lifecycle_order;
+        ++lifecycle_order;
+        if (role == Role::Light && legacy_schedule_when_disabled)
+          endpoint.lifecycle[outputLifecycleEventIndex(OutputLifecycleEvent::AutomationOff)]
+              .action = OutputPolicyAction::ApplySchedule;
+        if (!bindSemantic(role, selected->endpoint))
+          return EquipmentStatus::InvalidGraph;
       }
-      if (!bindSemantic(role, selected->endpoint))
-        return EquipmentStatus::InvalidGraph;
     }
     return validateOutputPolicyConfig(policy_) == OutputPolicyConfigStatus::Ok &&
                    climate_io::validateClimateSemanticOutputConfig(semantic_) ==

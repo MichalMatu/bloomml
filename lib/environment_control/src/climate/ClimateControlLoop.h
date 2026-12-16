@@ -12,6 +12,7 @@ enum class ClimateLoopIoStatus : std::uint8_t {
   InputUnavailable,
   ActuatorApplyFailed,
   ActuatorFaultLatched,
+  PartialExecution,
 };
 
 // Diagnostic-only observation never clears the actuator fault or issues normal commands.

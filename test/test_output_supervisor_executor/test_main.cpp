@@ -161,7 +161,7 @@ void testFailedPolicyCommandDoesNotAdvanceAndCanRetry() {
   assert(executor.execute(first, 2'001U, report));
   assert(report.steps[0].transport.status == output::TransportStatus::Failed);
   assert(!fan.known());
-  assert(fan.generation() == generation_before);
+  assert(fan.generation() == generation_before + 1U);
 
   input.monotonic_ms = 2'100U;
   output::OutputSupervisorResolution retry{};
@@ -170,7 +170,7 @@ void testFailedPolicyCommandDoesNotAdvanceAndCanRetry() {
   assert(executor.execute(retry, 2'101U, report));
   assert(report.steps[0].transport.status == output::TransportStatus::Completed);
   assert(fan.known() && fan.on());
-  assert(fan.generation() == generation_before + 1U);
+  assert(fan.generation() == generation_before + 2U);
 }
 
 void testSuccessfulCommandsDeduplicateOnNextResolution() {
@@ -350,7 +350,21 @@ void testMixedAsyncExecutionAndModeFence() {
   assert(executor.asyncFaulted() && !executor.asyncPending());
   assert(!store.find(kHumidifier)->has_successful_command);
   cycle(700U);
-  assert(event.status == Status::FaultLocked && shelly.starts == 2U);
+  assert(event.status == Status::NotAdmitted && event.command.endpoint == kHumidifier &&
+         shelly.starts == 2U);
+  assert(executor.quarantined(kHumidifier) && !executor.quarantined(kFan));
+  assert(store.find(kFan)->has_successful_command && fan.on());
+  auto peer_off = allOnInput(121000U);
+  setIntent(peer_off.control.endpoints[0], kFan, 0.0F);
+  assert(resolver.resolve(peer_off, store, resolution));
+  assert(executor.executeMixed(resolution, 121000U, live, sync, event));
+  assert(event.status == Status::Pending && event.command.endpoint == kFan);
+  shelly.ready = true;
+  peer_off.monotonic_ms = 121100U;
+  assert(resolver.resolve(peer_off, store, resolution));
+  assert(executor.executeMixed(resolution, 121100U, live, sync, event));
+  assert(event.status == Status::Completed && event.command.endpoint == kFan && !fan.on());
+  assert(executor.quarantined(kHumidifier) && !store.find(kHumidifier)->has_successful_command);
 }
 
 void testAsyncVetoAndInvalidReply() {
@@ -454,7 +468,7 @@ void testRealShellyAdapterThroughSupervisor() {
   live.configuration_generation = 1U;
   live.lifecycle_generation = 2U;
   live.mode = output::SupervisorMode::Automatic;
-  live.endpoints[0] = {kFan, 1U, true};
+  live.endpoints[0] = {kFan, 1U, false};
   const rt::WifiReadiness wifi{true, 1U};
   output::OutputSupervisorResolution resolution{};
   output::ExecutionReport sync{};
@@ -471,6 +485,7 @@ void testRealShellyAdapterThroughSupervisor() {
   assert(probe.start(kFan, 101U, wifi));
   transport.observe(102U, wifi);
   transport.observe(103U, wifi);
+  live.endpoints[0].admitted = true; // verified startup grant
   cycle(104U, true);
   assert(event.status == Status::Pending && port.writes == 0U);
   for (std::uint64_t i = 1U; i <= 8U; ++i) {
@@ -482,15 +497,10 @@ void testRealShellyAdapterThroughSupervisor() {
   assert(port.writes == 1U && port.relay && fan.on());
   assert(event.reported_relay == output::PhysicalOutputState::On);
   assertPhysicalUnknown(store, kFan);
-  // Respect dwell, then independently admit OFF. The identity lease must
-  // be fresh again; a command readback cannot extend it.
-  cycle(121000U, false);
-  assert(event.status == Status::NotAdmitted && port.writes == 1U);
-  assert(probe.start(kFan, 121001U, wifi));
-  transport.observe(121002U, wifi);
-  transport.observe(121003U, wifi);
+  // The admitted station is unchanged. The transaction itself verifies
+  // pinned device identity and status before writing; no redundant probe.
   cycle(121004U, false);
-  assert(event.status == Status::Pending);
+  assert(event.status == Status::Pending && port.writes == 1U);
   for (std::uint64_t i = 1U; i <= 8U; ++i) {
     cycle(121004U + i * 100U, false);
     assert(event.status == (i == 8U ? Status::Completed : Status::Pending));
@@ -528,10 +538,10 @@ void testReadOnlyReservationDefersWithoutWrite() {
   assert(event.status == Status::DeferredReadOnly && shelly.starts == 0U);
   assert(!executor.asyncPending() && !store.find(kFan)->has_attempt);
   cycle(15100U);
-  assert(event.status == Status::NotAdmitted && shelly.starts == 0U);
+  assert(event.status == Status::DeferredReadOnly && shelly.starts == 0U);
   live.endpoints[0].read_only_wait = false;
   cycle(15200U);
-  assert(event.status == Status::NotAdmitted && shelly.starts == 0U);
+  assert(event.status == Status::DeferredReadOnly && shelly.starts == 0U);
   shelly.reading = false;
   live.endpoints[0].admitted = true;
   cycle(15300U);
@@ -596,9 +606,9 @@ void testQualifiedUnavailableOnDefersWithoutBlockingPeerOff() {
   cycle(130100U);
   assert(event.status == Status::Completed && event.command.endpoint == kHumidifier);
   cycle(130200U);
-  assert(event.status == Status::DeferredReadOnly && event.command.endpoint == kFan);
+  assert(event.status == Status::NotAdmitted && event.command.endpoint == kFan);
   cycle(160200U);
-  assert(event.status == Status::DeferredReadOnly && shelly.starts == 1U);
+  assert(event.status == Status::NotAdmitted && shelly.starts == 1U);
   assert(!executor.asyncPending() && !executor.asyncFaulted());
   assertPhysicalUnknown(store, kFan);
   cycle(160300U, true);
@@ -609,14 +619,17 @@ void testQualifiedUnavailableOnDefersWithoutBlockingPeerOff() {
   live.endpoints[0].read_only_wait = true;
   cycle(260400U, false, false); // Climate may contain mandatory safety demand.
   assert(event.status == Status::NotAdmitted && shelly.starts == 1U);
-  cycle(260500U, false, true, true); // Peer ON, no new deferral authority.
-  assert(event.status == Status::NotAdmitted && shelly.starts == 1U);
+  cycle(260500U, false, true, true); // Independent admitted peer ON.
+  assert(event.status == Status::Pending && event.command.endpoint == kHumidifier);
+  shelly.ready = true;
+  cycle(260550U, false, true, true);
+  assert(event.status == Status::Completed && event.command.endpoint == kHumidifier);
   live.endpoints[0].admitted = true;
-  cycle(260600U);
+  cycle(260600U, false, true, true);
   assert(event.status == Status::Pending && event.command.endpoint == kFan);
   shelly.ready = true;
-  cycle(260700U);
-  assert(event.status == Status::Completed && fan.on() && shelly.starts == 2U);
+  cycle(260700U, false, true, true);
+  assert(event.status == Status::Completed && fan.on() && shelly.starts == 3U);
 }
 
 void testSafetyOnlyNonAutomaticAndUncertainChannelIsolation() {

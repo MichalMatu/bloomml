@@ -52,8 +52,8 @@ void testMvpOutputPlans() {
   assert(ipo::buildOutputPlan(graph).valid());
   graph.actuators[1].role = graph.actuators[0].role;
   graph.link_count = 0U;
-  auto rejected = ipo::buildOutputPlan(graph);
-  assert(rejected.status == ipo::OutputPlanStatus::DuplicateRole && rejected.count == 0U);
+  auto grouped = ipo::buildOutputPlan(graph);
+  assert(grouped.valid() && grouped.count == graph.actuator_count);
   graph = ipo::makeCrowPanelMintReferenceGraph();
   graph.actuators[0].device_id = 999U;
   assert(!ipo::buildOutputPlan(graph).valid());

@@ -144,7 +144,6 @@ void testIsolatedServiceBootNeverArmsOrSendsAutomaticCommands() {
   assert(report.mode == output::SupervisorMode::MaintenanceLocked);
   assert(f.lifecycle_transport.count == 0U && f.raw_transport.count == 0U);
   assert(!f.automation.requestEnabled(true));
-  assert(!f.maintenance.requestExit());
   for (unsigned n = 0; n < 4U; ++n) {
     for (auto state : {output::BinaryOutputState::On, output::BinaryOutputState::Off}) {
       assert(f.maintenance.requestRaw(output::OutputEndpointRole::ExhaustFan, state, 10U + n));
@@ -180,7 +179,6 @@ void testIdentificationSequence() {
   assert(f.maintenance.requestIdentify(Role::ExhaustFan, 10U));
   assert(!f.maintenance.requestIdentify(Role::Humidifier, 10U));
   assert(!f.maintenance.requestRaw(Role::Humidifier, State::On, 10U));
-  assert(!f.maintenance.requestExit());
   for (unsigned step = 0; step < 8U; ++step) {
     auto now = 10U + step * 2000U;
     auto r = f.maintenance.tick(now, {});
@@ -297,11 +295,10 @@ void testUnassignedCommissioning() {
   assert(r.physical == output::PhysicalOutputState::Unknown);
   assert(f.state.find(10U) == nullptr && !f.state.find(1U)->has_successful_command);
   assert(f.raw_transport.count == 0U && f.async_transport.starts == 1U);
-  assert(!f.maintenance.requestExit());
 
   Fixture normal;
   normal.bootstrapAutomatic();
-  normal.enterMaintenance();
+  assert(!normal.maintenance.requestEnter());
   normal.async_transport.enabled = true;
   normal.async_transport.commissioning = true;
   assert(!normal.maintenance.requestCommissioningRaw(10U, State::On, 200U));
@@ -755,33 +752,8 @@ void testRawDeniedOutsideMaintenance() {
   assert(f.raw_transport.count == 0U);
 }
 
-void testSafeEntryCompletesBeforeMaintenanceAndClearsPhysicalTruth() {
-  Fixture f;
-  f.bootstrapAutomatic();
-  assert(f.state.recordPhysicalObservation(2U, output::PhysicalOutputState::On, 50U, 1U));
-  const unsigned before = f.lifecycle_transport.count;
-  assert(f.maintenance.requestEnter());
-  f.automation.tick(100U, f.scheduleOff(), {});
-  auto report = f.maintenance.tick(100U, {});
-  assert(report.mode == output::SupervisorMode::Disabled);
-  assert(report.enter_pending);
-  assert(f.lifecycle.mode() != output::SupervisorMode::MaintenanceLocked);
-  for (std::uint64_t now = 101U;
-       now < 120U && f.lifecycle.mode() != output::SupervisorMode::MaintenanceLocked; ++now) {
-    f.automation.tick(now, f.scheduleOff(), {});
-    report = f.maintenance.tick(now, {});
-  }
-  assert(f.lifecycle.mode() == output::SupervisorMode::MaintenanceLocked);
-  assert(f.lifecycle_transport.count >= before + 3U);
-  const auto* lamp = f.state.find(2U);
-  assert(lamp != nullptr);
-  assert(!lamp->physical.has_independent_feedback);
-  assert(lamp->physical.state == output::PhysicalOutputState::Unknown);
-}
-
 void testHardSafetyVetoAndAlignedRawCommand() {
-  Fixture f;
-  f.bootstrapAutomatic();
+  Fixture f(output::OutputStartupMode::MaintenanceOnly);
   f.enterMaintenance();
 
   output::SafetyEnvelope safety{};
@@ -809,8 +781,7 @@ void testHardSafetyVetoAndAlignedRawCommand() {
 }
 
 void testFailedRawDoesNotAdvanceBinaryPolicy() {
-  Fixture f;
-  f.bootstrapAutomatic();
+  Fixture f(output::OutputStartupMode::MaintenanceOnly);
   f.enterMaintenance();
   assert(!f.humidifier.known() || !f.humidifier.on());
   f.raw_transport.result = {output::TransportStatus::Failed, output::TransportError::IoFailure};
@@ -824,47 +795,6 @@ void testFailedRawDoesNotAdvanceBinaryPolicy() {
   assert(humidifier->last_transport.status == output::TransportStatus::Failed);
   assert(!humidifier->has_successful_command ||
          humidifier->last_successful_command.state != output::BinaryOutputState::On);
-}
-
-void testExitRearmsThroughDisabledAndArming() {
-  Fixture f;
-  f.bootstrapAutomatic();
-  f.enterMaintenance();
-  assert(f.maintenance.requestExit());
-  auto report = f.maintenance.tick(400U, {});
-  assert(report.mode == output::SupervisorMode::Disabled);
-  assert(report.rearm_pending);
-  assert(f.automation.requestedEnabled());
-
-  auto automation_report = f.automation.tick(401U, f.scheduleOff(), {});
-  report = f.maintenance.tick(401U, {});
-  assert(automation_report.mode == output::SupervisorMode::Arming);
-  assert(report.rearm_pending);
-
-  automation_report = f.automation.tick(402U, f.scheduleOff(), {});
-  report = f.maintenance.tick(402U, {});
-  assert(automation_report.mode == output::SupervisorMode::Automatic);
-  assert(report.mode == output::SupervisorMode::Automatic);
-  assert(!report.rearm_pending);
-  assert(report.status == output::OutputMaintenanceStatus::Ready);
-}
-
-void testEntryFailureFaultLocks() {
-  Fixture f;
-  f.bootstrapAutomatic();
-  f.lifecycle_transport.result = {output::TransportStatus::Failed,
-                                  output::TransportError::IoFailure};
-  assert(f.maintenance.requestEnter());
-  output::OutputMaintenanceReport report{};
-  for (std::uint64_t now = 500U;
-       now < 540U && f.lifecycle.mode() != output::SupervisorMode::FaultLocked; ++now) {
-    f.automation.tick(now, f.scheduleOff(), {});
-    report = f.maintenance.tick(now, {});
-  }
-  assert(f.lifecycle.mode() == output::SupervisorMode::FaultLocked);
-  report = f.maintenance.tick(540U, {});
-  assert(report.status == output::OutputMaintenanceStatus::FaultLocked);
-  assert(f.raw_transport.count == 0U);
 }
 
 void testPhysicalEndpointIdentification() {
@@ -906,10 +836,7 @@ int main() {
   testLocalRfCommandAdmission();
 #endif
   testRawDeniedOutsideMaintenance();
-  testSafeEntryCompletesBeforeMaintenanceAndClearsPhysicalTruth();
   testHardSafetyVetoAndAlignedRawCommand();
   testFailedRawDoesNotAdvanceBinaryPolicy();
-  testExitRearmsThroughDisabledAndArming();
-  testEntryFailureFaultLocks();
   return 0;
 }

@@ -33,9 +33,9 @@ class BinaryActuatorPolicy final {
 public:
   explicit BinaryActuatorPolicy(BinaryActuatorPolicyConfig config = {}) noexcept;
 
-  BinaryActuatorProposal
-  propose(float requested_level, std::uint64_t monotonic_ms,
-          BinaryPolicyOverride override_mode = BinaryPolicyOverride::None) noexcept;
+  BinaryActuatorProposal propose(float requested_level, std::uint64_t monotonic_ms,
+                                 BinaryPolicyOverride override_mode = BinaryPolicyOverride::None,
+                                 bool manual = false) noexcept;
 
   // Commit only after the downstream command has completed successfully.
   // A failed command is represented by command_completed=false and never

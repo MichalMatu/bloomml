@@ -125,8 +125,6 @@ void OutputMaintenanceControl::failClosed() noexcept {
   cancelAsync();
   identification_.abort();
   enter_pending_ = false;
-  exit_pending_ = false;
-  rearm_pending_ = false;
   raw_pending_ = false;
   last_terminal_status_ = OutputMaintenanceStatus::FaultLocked;
   if (lifecycle_.valid() && lifecycle_.mode() != SupervisorMode::FaultLocked) {
@@ -135,54 +133,14 @@ void OutputMaintenanceControl::failClosed() noexcept {
 }
 
 bool OutputMaintenanceControl::requestEnter() noexcept {
-  if (identification_.active() || !valid_ || exit_pending_ || rearm_pending_ || raw_pending_ ||
-      enter_pending_) {
+  if (!lifecycle_.maintenanceOnly() || !valid_ || transitionActive())
     return false;
-  }
-  if (lifecycle_.mode() == SupervisorMode::MaintenanceLocked) {
+  if (lifecycle_.mode() == SupervisorMode::MaintenanceLocked)
     return true;
-  }
-  if (lifecycle_.maintenanceOnly() && lifecycle_.mode() == SupervisorMode::BootLocked &&
-      !automation_control_.transitionActive() && !lifecycle_executor_.active()) {
-    enter_pending_ = true;
-    last_terminal_status_ = OutputMaintenanceStatus::EnterPending;
-    return true;
-  }
-  if (lifecycle_.mode() == SupervisorMode::Automatic) {
-    if (automation_control_.transitionActive() || !automation_control_.requestEnabled(false)) {
-      last_terminal_status_ = OutputMaintenanceStatus::Busy;
-      return false;
-    }
-    enter_pending_ = true;
-    last_terminal_status_ = OutputMaintenanceStatus::EnterPending;
-    return true;
-  }
-  if (lifecycle_.mode() == SupervisorMode::Disabled && !automation_control_.transitionActive() &&
-      !lifecycle_executor_.active()) {
-    enter_pending_ = true;
-    last_terminal_status_ = OutputMaintenanceStatus::EnterPending;
-    return true;
-  }
-  last_terminal_status_ = OutputMaintenanceStatus::ModeDenied;
-  return false;
-}
-
-bool OutputMaintenanceControl::requestExit() noexcept {
-  if (lifecycle_.maintenanceOnly()) {
-    last_terminal_status_ = OutputMaintenanceStatus::ModeDenied;
+  if (lifecycle_.mode() != SupervisorMode::BootLocked)
     return false;
-  }
-  if (identification_.active() || !valid_ || enter_pending_ || exit_pending_ || rearm_pending_ ||
-      raw_pending_) {
-    return false;
-  }
-  if (lifecycle_.mode() != SupervisorMode::MaintenanceLocked ||
-      automation_control_.transitionActive() || lifecycle_executor_.active()) {
-    last_terminal_status_ = OutputMaintenanceStatus::ModeDenied;
-    return false;
-  }
-  exit_pending_ = true;
-  last_terminal_status_ = OutputMaintenanceStatus::ExitPending;
+  enter_pending_ = true;
+  last_terminal_status_ = OutputMaintenanceStatus::EnterPending;
   return true;
 }
 
@@ -196,8 +154,7 @@ bool OutputMaintenanceControl::requestRaw(OutputEndpointRole role, BinaryOutputS
 bool OutputMaintenanceControl::requestRawEndpoint(OutputEndpointId endpoint,
                                                   BinaryOutputState state,
                                                   std::uint64_t monotonic_ms) noexcept {
-  if (identification_.active() || !valid_ || enter_pending_ || exit_pending_ || rearm_pending_ ||
-      raw_pending_) {
+  if (!lifecycle_.maintenanceOnly() || !valid_ || transitionActive()) {
     last_terminal_status_ = OutputMaintenanceStatus::Busy;
     return false;
   }
@@ -224,7 +181,8 @@ bool OutputMaintenanceControl::requestIdentify(OutputEndpointRole role,
 
 bool OutputMaintenanceControl::requestIdentifyEndpoint(OutputEndpointId endpoint,
                                                        std::uint64_t monotonic_ms) noexcept {
-  if (!valid_ || transitionActive() || lifecycle_.mode() != SupervisorMode::MaintenanceLocked)
+  if (!lifecycle_.maintenanceOnly() || !valid_ || transitionActive() ||
+      lifecycle_.mode() != SupervisorMode::MaintenanceLocked)
     return false;
   if (!isValidOutputEndpoint(endpoint) || !findOutputPolicyEndpoint(policy_, endpoint) ||
       !identification_.start(endpoint, monotonic_ms))
@@ -315,18 +273,8 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
     cancelAsync();
     identification_.abort();
     enter_pending_ = false;
-    exit_pending_ = false;
-    rearm_pending_ = false;
     raw_pending_ = false;
     last_terminal_status_ = OutputMaintenanceStatus::FaultLocked;
-    return makeReport();
-  }
-
-  if (rearm_pending_) {
-    if (lifecycle_.mode() == SupervisorMode::Automatic && !automation_control_.transitionActive()) {
-      rearm_pending_ = false;
-      last_terminal_status_ = OutputMaintenanceStatus::Ready;
-    }
     return makeReport();
   }
 
@@ -339,8 +287,7 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
       last_terminal_status_ = OutputMaintenanceStatus::Ready;
       return makeReport();
     }
-    if (lifecycle_.mode() != SupervisorMode::Disabled &&
-        !(lifecycle_.maintenanceOnly() && lifecycle_.mode() == SupervisorMode::BootLocked)) {
+    if (!lifecycle_.maintenanceOnly() || lifecycle_.mode() != SupervisorMode::BootLocked) {
       failClosed();
       return makeReport();
     }
@@ -352,25 +299,6 @@ OutputMaintenanceReport OutputMaintenanceControl::tick(std::uint64_t monotonic_m
     }
     enter_pending_ = false;
     last_terminal_status_ = OutputMaintenanceStatus::Ready;
-    return makeReport();
-  }
-
-  if (exit_pending_) {
-    if (lifecycle_.mode() != SupervisorMode::MaintenanceLocked ||
-        automation_control_.transitionActive() || lifecycle_executor_.active()) {
-      failClosed();
-      return makeReport();
-    }
-    const auto transition = lifecycle_.apply(OutputLifecycleCommand::ExitMaintenance);
-    if (transition.status != OutputLifecycleTransitionStatus::Applied ||
-        lifecycle_.mode() != SupervisorMode::Disabled ||
-        !automation_control_.requestEnabled(true)) {
-      failClosed();
-      return makeReport();
-    }
-    exit_pending_ = false;
-    rearm_pending_ = true;
-    last_terminal_status_ = OutputMaintenanceStatus::ExitPending;
     return makeReport();
   }
 
@@ -511,8 +439,6 @@ OutputMaintenanceReport OutputMaintenanceControl::makeReport() const noexcept {
   value.status = last_terminal_status_;
   value.mode = lifecycle_.mode();
   value.enter_pending = enter_pending_;
-  value.exit_pending = exit_pending_;
-  value.rearm_pending = rearm_pending_;
   value.raw_pending = raw_pending_;
   value.has_raw_result = has_raw_result_;
   value.raw_command = raw_command_;
@@ -528,8 +454,6 @@ OutputMaintenanceReport OutputMaintenanceControl::makeReport() const noexcept {
     value.status = OutputMaintenanceStatus::FaultLocked;
   } else if (enter_pending_) {
     value.status = OutputMaintenanceStatus::EnterPending;
-  } else if (exit_pending_ || rearm_pending_) {
-    value.status = OutputMaintenanceStatus::ExitPending;
   } else if (raw_pending_) {
     value.status = OutputMaintenanceStatus::RawPending;
   }

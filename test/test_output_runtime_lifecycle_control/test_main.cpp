@@ -170,36 +170,18 @@ void testBootStartsQualifiedEndpointsIndependently() {
   assert(!h.store.find(kLamp)->has_successful_command);
 }
 
-void testFailedBootFaultLocks() {
+void testFailedBootIsolatesEndpoint() {
   Harness h;
   h.transport.fail_endpoint = kLamp;
   h.transport.fail_always = true;
   assert(h.control->beginBoot(200U, {}));
   h.tickUntilDone(200U);
-  assert(!h.control->bootCompleted());
-  assert(h.lifecycle->mode() == output::SupervisorMode::FaultLocked);
-  assert(h.transport.count >= 2U);
-}
-
-void testRecoveryPartialFailureFailsClosed() {
-  auto policy = output::makeSafeDefaultOutputPolicyConfig(kFan, kLamp, kHumidifier);
-  policy.max_transition_failures = 2U;
-  for (std::size_t i = 0U; i < policy.count; ++i) {
-    auto& recovery =
-        policy.endpoints[i]
-            .lifecycle[output::outputLifecycleEventIndex(output::OutputLifecycleEvent::Recovery)];
-    recovery.max_retries = 0U;
-  }
-  assert(output::validateOutputPolicyConfig(policy) == output::OutputPolicyConfigStatus::Ok);
-  Harness h(policy);
-  (void)h.lifecycle->apply(output::OutputLifecycleCommand::EnterFault);
-  assert(h.lifecycle->mode() == output::SupervisorMode::FaultLocked);
-  h.transport.fail_endpoint = kLamp;
-  h.transport.fail_always = true;
-  assert(h.control->requestRecovery(300U, {}));
-  h.tickUntilDone(300U);
-  assert(h.lifecycle->mode() == output::SupervisorMode::FaultLocked);
-  assert(h.executor->status() == output::OutputLifecycleExecutionStatus::CompletedWithFailures);
+  assert(h.control->bootCompleted());
+  assert(h.lifecycle->mode() == output::SupervisorMode::Automatic);
+  assert(h.executor->quarantined(kLamp));
+  assert(!h.store.find(kLamp)->has_successful_command);
+  assert(h.store.find(kFan)->has_successful_command);
+  assert(h.store.find(kHumidifier)->has_successful_command);
 }
 
 void testFaultSupersedesPendingBootPlan() {
@@ -251,8 +233,7 @@ void testHardSafetyDefersLifecycleButRemainsResolvable() {
 int main() {
   testBootPlanOwnsSafeInitialization();
   testBootStartsQualifiedEndpointsIndependently();
-  testFailedBootFaultLocks();
-  testRecoveryPartialFailureFailsClosed();
+  testFailedBootIsolatesEndpoint();
   testFaultSupersedesPendingBootPlan();
   testHardSafetyDefersLifecycleButRemainsResolvable();
   return 0;

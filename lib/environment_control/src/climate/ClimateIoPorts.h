@@ -12,7 +12,7 @@ public:
   virtual bool sample(std::uint64_t monotonic_ms, ClimateControllerInput& input) noexcept = 0;
 };
 
-enum class ClimateExecutionOutcome : std::uint8_t { Complete, Pending, Failed };
+enum class ClimateExecutionOutcome : std::uint8_t { Complete, Pending, Failed, Partial };
 
 class ClimateActuatorSink {
 public:

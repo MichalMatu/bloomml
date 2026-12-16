@@ -37,7 +37,6 @@ enum class OutputPolicyAction : std::uint8_t {
   ForceOff,
   ForceOn,
   ApplySchedule,
-  RestoreLastCommand,
 };
 
 struct OutputLifecycleActionPolicy {
@@ -69,7 +68,6 @@ enum class OutputPolicyConfigStatus : std::uint8_t {
   InvalidEndpoint,
   DuplicateEndpoint,
   InvalidRole,
-  DuplicateRole,
   MissingRequiredRole,
   InvalidAction,
   InvalidOrder,

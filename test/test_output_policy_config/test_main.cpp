@@ -59,9 +59,11 @@ void testIdentityAndRoleValidation() {
          output::OutputPolicyConfigStatus::DuplicateEndpoint);
 
   config = defaults();
-  config.endpoints[1].role = output::OutputEndpointRole::ExhaustFan;
-  assert(output::validateOutputPolicyConfig(config) ==
-         output::OutputPolicyConfigStatus::DuplicateRole);
+  config.endpoints[0].role = output::OutputEndpointRole::ScheduledLight;
+  assert(output::validateOutputPolicyConfig(config) == output::OutputPolicyConfigStatus::Ok);
+  assert(output::findOutputPolicyEndpoint(config, kFan)->role ==
+         output::OutputEndpointRole::ScheduledLight);
+  assert(!output::findOutputPolicyRole(config, output::OutputEndpointRole::ScheduledLight));
 
   config = defaults();
   config.endpoints[0].endpoint = output::kInvalidOutputEndpoint;

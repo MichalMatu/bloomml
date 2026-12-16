@@ -202,8 +202,8 @@ void testConfiguredSupervisorAllRoles() {
   climate::ClimateExecutionProjection execution{};
   assert(sink.applyAndReportExecution(demand, 1000U, execution));
   assert(adapter.sent_count == 7U);
-  for (auto ep : endpoints)
-    assertPhysicalUnknown(store, ep);
+  for (std::size_t i = 0; i < equipment.policy().count; ++i)
+    assertPhysicalUnknown(store, endpoints[i]);
   assert(execution.known_mask == climate::ClimateExecutionKnownAll);
   assert(sink.applyAndReportExecution({}, 1500U, execution));
   assert(adapter.sent_count == 7U); // dwell prevents early OFF.
@@ -434,7 +434,12 @@ void testArmingReportsPartialCommandTruthWithoutInventingUnknownState() {
   auto fan = makePolicy();
   auto humidifier = makePolicy();
   auto store = makeStore();
-  assert(store.restoreLastSuccessfulCommand(kFan, output::BinaryOutputState::Off));
+  output::OutputCommand prior{};
+  prior.endpoint = kFan;
+  prior.state = output::BinaryOutputState::Off;
+  prior.source = output::OutputSource::Lifecycle;
+  assert(store.recordAttempt(prior, 1U,
+                             {output::TransportStatus::Completed, output::TransportError::None}));
   const auto supervisor_config = makeSupervisorConfig(fan, humidifier);
   output::OutputSupervisorResolver resolver(supervisor_config);
   FakeTransport transport;
@@ -494,7 +499,7 @@ void testPartialFailureReturnsFalseAndProjectsLastSuccessfulCommands() {
   assert(sink.lastReport().steps[1].transport.status == output::TransportStatus::Completed);
   assert(near(projection.exhaust_fan, 0.0F));
   assert(near(projection.humidifier, 1.0F));
-  assert(store.find(kFan)->last_successful_command.state == output::BinaryOutputState::Off);
+  assert(!store.find(kFan)->has_successful_command);
   assert(store.find(kHumidifier)->last_successful_command.state == output::BinaryOutputState::On);
   assertPhysicalUnknown(store, kFan);
   assertPhysicalUnknown(store, kHumidifier);

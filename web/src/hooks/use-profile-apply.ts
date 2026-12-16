@@ -251,32 +251,7 @@ export function useProfileApply({
     setBusy(true)
     setMessage("")
     try {
-      const fresh = await requestConfiguration("status")
-      const next = fresh.owner?.endpoints.find(
-        (e) => e.endpoint === endpoint.endpoint
-      )
-      if (
-        !fresh.owner ||
-        !next ||
-        !next.admitted ||
-        fresh.active.stored_generation !== configurationGeneration ||
-        !fresh.active.neutral_ram ||
-        fresh.owner.boot_id !== context.boot_id ||
-        fresh.owner.configuration_generation !==
-          context.configuration_generation ||
-        next.locator !== endpoint.locator ||
-        next.role !== endpoint.role ||
-        next.min_on_ms !== endpoint.min_on_ms ||
-        next.min_off_ms !== endpoint.min_off_ms ||
-        next.lifecycle_generation !== endpoint.lifecycle_generation ||
-        next.revision !== endpoint.revision
-      ) {
-        setReply(fresh)
-        setMessage("Output changed. Check its current state.")
-        return
-      }
-      await requestOutput(fresh.owner, next, action)
-      setMessage("Command accepted. Check output status for physical state.")
+      await requestOutput(context, endpoint, action)
       setReply(await requestConfiguration("status"))
     } catch {
       setMessage("Command rejected or result unknown.")

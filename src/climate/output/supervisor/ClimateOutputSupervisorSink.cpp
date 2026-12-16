@@ -128,20 +128,17 @@ bool ClimateOutputSupervisorSink::buildControlIntent(
       return false;
     }
     const auto& mapping = climate_config_.roles[role_index];
-    if (!mapping.enabled) {
-      if (level != 0.0F) {
-        intent = {};
-        return false;
-      }
-      continue;
-    }
-    if (mapping.endpoint == kUnmappedClimateEndpoint || intent_index >= intent.endpoints.size() ||
-        !::growbox::app::output::setEndpointIntent(intent.endpoints[intent_index], mapping.endpoint,
-                                                   level)) {
+    if (!mapping.count && level != 0.0F) {
       intent = {};
       return false;
     }
-    ++intent_index;
+    for (std::size_t i = 0; i < mapping.count; ++i)
+      if (intent_index >= intent.endpoints.size() ||
+          !::growbox::app::output::setEndpointIntent(intent.endpoints[intent_index++],
+                                                     mapping.endpoints[i], level)) {
+        intent = {};
+        return false;
+      }
   }
 
   intent.metadata.sequence = nextSequence();
@@ -208,6 +205,8 @@ bool ClimateOutputSupervisorSink::executeCycle(const ::growbox::app::output::Con
     last_report_ = {};
     return false;
   }
+  last_pending_ =
+      last_async_.status == Status::Pending || last_async_.status == Status::DeferredReadOnly;
   if (!reportTransportCompleted(last_report_))
     return true;
   if (last_async_.status != Status::Idle && last_async_.status != Status::Completed &&
@@ -250,44 +249,35 @@ bool ClimateOutputSupervisorSink::projectExecutedClimate(
       return false;
     }
     const auto& mapping = climate_config_.roles[role_index];
-    if (!mapping.enabled) {
-      // Unsupported climate roles are rejected unless requested at zero, so zero
-      // is honest semantic execution truth for those roles.
-      setRoleLevel(projection.executed, role, 0.0F);
-      projection.known_mask |= static_cast<std::uint8_t>(mask);
-      continue;
-    }
-    const auto* endpoint =
-        ::growbox::app::output::findExecutedEndpointProjection(executed, mapping.endpoint);
-    if (endpoint == nullptr) {
-      projection = {};
-      return false;
-    }
-    if (last_async_.status == ::growbox::app::output::AsyncSupervisorStatus::Pending &&
-        last_async_.command.endpoint == mapping.endpoint)
-      continue; // An in-flight write may already have changed the relay.
-    // A qualified endpoint awaiting a fresh observation must not present
-    // old command history as current execution while its demand is pending.
-    bool awaiting_observation = false;
-    for (std::size_t i = 0U; i < last_resolution_.plan.size; ++i) {
-      if (last_resolution_.plan.steps[i].endpoint != mapping.endpoint)
+    std::size_t known = 0, on = 0;
+    for (std::size_t i = 0; i < mapping.count; ++i) {
+      const auto id = mapping.endpoints[i];
+      const auto* endpoint = ::growbox::app::output::findExecutedEndpointProjection(executed, id);
+      if (!endpoint) {
+        projection = {};
+        return false;
+      }
+      if (!context_.eligibility.allows(id) || executor_.quarantined(id) ||
+          (last_async_.status != ::growbox::app::output::AsyncSupervisorStatus::Completed &&
+           last_async_.status != ::growbox::app::output::AsyncSupervisorStatus::Idle &&
+           last_async_.command.endpoint == id))
         continue;
-      for (const auto& admission : context_.async.endpoints)
-        awaiting_observation |= admission.endpoint == mapping.endpoint && !admission.admitted &&
-                                admission.read_only_wait;
+      bool awaiting = false;
+      for (std::size_t j = 0; j < last_resolution_.plan.size; ++j)
+        if (last_resolution_.plan.steps[j].endpoint == id)
+          for (const auto& admission : context_.async.endpoints)
+            awaiting |= admission.endpoint == id && !admission.admitted;
+      if (awaiting || !endpoint->has_executed_state)
+        continue;
+      ++known;
+      on += endpoint->executed_state == ::growbox::app::output::BinaryOutputState::On;
     }
-    if (awaiting_observation)
-      continue;
-    if (!endpoint->has_executed_state) {
-      // Lifecycle arming/recovery can legitimately leave command truth unknown
-      // for an endpoint that has not been executed yet. Preserve that unknown
-      // state in the mask instead of fabricating OFF or reporting an I/O fault.
-      continue;
+    // A group-level execution value is known only if every member is known.
+    // Do not turn missing/failed relay observations into a fabricated OFF.
+    if (known == mapping.count) {
+      setRoleLevel(projection.executed, role, known ? float(on) / float(known) : 0.0F);
+      projection.known_mask |= static_cast<std::uint8_t>(mask);
     }
-    const float level =
-        endpoint->executed_state == ::growbox::app::output::BinaryOutputState::On ? 1.0F : 0.0F;
-    setRoleLevel(projection.executed, role, level);
-    projection.known_mask |= static_cast<std::uint8_t>(mask);
   }
   return true;
 }
@@ -329,6 +319,34 @@ bool ClimateOutputSupervisorSink::applyAndReportExecution(
     (void)cancelPending(monotonic_ms);
     return Outcome::Failed;
   }
+  using Status = ::growbox::app::output::AsyncSupervisorStatus;
+  using Source = ::growbox::app::output::OutputSource;
+  using Tx = ::growbox::app::output::TransportStatus;
+  bool partial = false;
+  for (std::size_t i = 0; i < last_report_.size; ++i) {
+    const auto& step = last_report_.steps[i];
+    if (step.transport.status == Tx::Completed)
+      continue;
+    if (step.command.source == Source::Safety)
+      return Outcome::Failed;
+    partial = true;
+  }
+  if (last_async_.status == Status::CancelledUncertain ||
+      last_async_.status == Status::NotAdmitted || last_async_.status == Status::FaultLocked) {
+    if (last_async_.command.source == Source::Safety)
+      return Outcome::Failed;
+    partial = true;
+  }
+  for (std::size_t i = 0; i < last_resolution_.plan.size; ++i) {
+    const auto& command = last_resolution_.plan.steps[i];
+    if (executor_.quarantined(command.endpoint)) {
+      if (command.source == Source::Safety)
+        return Outcome::Failed;
+      partial = true;
+    }
+  }
+  if (partial)
+    return Outcome::Partial;
   if (last_pending_)
     return Outcome::Pending;
   return transport_completed ? Outcome::Complete : Outcome::Failed;
@@ -381,16 +399,12 @@ bool ClimateOutputSupervisorSink::applyFailSafeOff(std::uint64_t monotonic_ms) n
       return false;
     }
     const auto& mapping = climate_config_.roles[role_index];
-    if (!mapping.enabled) {
-      continue;
-    }
-    if (constraint_count >= fail_safe.endpoints.size() ||
-        !::growbox::app::output::setSafetyConstraint(fail_safe.endpoints[constraint_count],
-                                                     mapping.endpoint, SafetyConstraint::ForceOff,
-                                                     OutputReason::FaultContainment)) {
-      return false;
-    }
-    ++constraint_count;
+    for (std::size_t i = 0; i < mapping.count; ++i)
+      if (constraint_count >= fail_safe.endpoints.size() ||
+          !::growbox::app::output::setSafetyConstraint(
+              fail_safe.endpoints[constraint_count++], mapping.endpoints[i],
+              SafetyConstraint::ForceOff, OutputReason::FaultContainment))
+        return false;
   }
 
   // Existing hard-safety constraints override the generic climate fail-safe.

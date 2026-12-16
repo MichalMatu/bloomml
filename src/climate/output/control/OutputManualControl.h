@@ -10,7 +10,6 @@ namespace growbox::app::output {
 
 enum class OutputManualRequestStatus : std::uint8_t {
   Accepted = 0U,
-  Busy,
   ModeDenied,
   InvalidRole,
   InvalidState,
@@ -87,30 +86,19 @@ public:
         validateOutputPolicyConfig(policy) != OutputPolicyConfigStatus::Ok)
       return false;
     policy_ = policy;
-    pending_intent_ = {};
     held_intent_ = {};
-    pending_ = false;
     endpoint_revisions_ = {};
     lifecycle_generation_ = lifecycle_.generation();
     valid_ = lifecycle_.valid();
     return valid_;
   }
-  bool pending() const noexcept {
-    return pending_ && generationCurrent();
-  }
   SupervisorMode mode() const noexcept {
     return lifecycle_.mode();
   }
 
-  OutputManualRequestReport request(OutputEndpointRole role, BinaryOutputState state,
-                                    std::uint64_t monotonic_ms) noexcept;
-  // Called on the existing control owner thread. Explicit state selection
-  // atomically acquires per-endpoint manual ownership until returnToAuto.
-  // Never restores an override across a lifecycle generation change.
-  OutputManualRequestReport requestHeld(OutputEndpointRole role, BinaryOutputState state,
+  OutputManualRequestReport requestHeld(OutputEndpointId endpoint, BinaryOutputState state,
                                         std::uint64_t monotonic_ms) noexcept;
-  bool returnToAuto(OutputEndpointRole role) noexcept;
-  bool held(OutputEndpointRole role) const noexcept;
+  bool returnToAuto(OutputEndpointId endpoint) noexcept;
   bool consume(ManualIntent& intent) noexcept;
   // Same serialized owner as requestHeld/consume. No transport execution,
   // authentication, NVS writes or safety-policy override in this boundary.
@@ -127,11 +115,9 @@ private:
 
   OutputPolicyConfig policy_{};
   const OutputSupervisorLifecycle& lifecycle_;
-  ManualIntent pending_intent_{};
   ManualIntent held_intent_{};
   std::uint64_t lifecycle_generation_{0U};
   bool valid_{false};
-  bool pending_{false};
   std::uint64_t sequence_{0U};
   std::array<std::uint64_t, kOutputEndpointCapacity> endpoint_revisions_{};
 };

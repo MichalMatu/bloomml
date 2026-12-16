@@ -7,19 +7,19 @@ namespace growbox::app::climate_io {
 
 ClimateSemanticOutputConfigStatus
 validateClimateSemanticOutputConfig(const ClimateSemanticOutputConfig& config) noexcept {
-  for (std::size_t index = 0U; index < config.roles.size(); ++index) {
-    const ClimateRoleEndpointMapping& mapping = config.roles[index];
-    if (!mapping.enabled) {
-      continue;
-    }
-    if (mapping.endpoint == kUnmappedClimateEndpoint) {
+  std::array<ClimateEndpointId, ::growbox::app::output::kOutputEndpointCapacity> seen{};
+  std::size_t count = 0;
+  for (const auto& group : config.roles) {
+    if (group.count > group.endpoints.size())
       return ClimateSemanticOutputConfigStatus::EnabledRoleUnmapped;
-    }
-    for (std::size_t previous = 0U; previous < index; ++previous) {
-      const ClimateRoleEndpointMapping& other = config.roles[previous];
-      if (other.enabled && other.endpoint == mapping.endpoint) {
-        return ClimateSemanticOutputConfigStatus::DuplicateEndpoint;
-      }
+    for (std::size_t i = 0; i < group.count; ++i) {
+      const auto endpoint = group.endpoints[i];
+      if (endpoint == kUnmappedClimateEndpoint || count == seen.size())
+        return ClimateSemanticOutputConfigStatus::EnabledRoleUnmapped;
+      for (std::size_t j = 0; j < count; ++j)
+        if (seen[j] == endpoint)
+          return ClimateSemanticOutputConfigStatus::DuplicateEndpoint;
+      seen[count++] = endpoint;
     }
   }
   return ClimateSemanticOutputConfigStatus::Ok;
@@ -27,22 +27,22 @@ validateClimateSemanticOutputConfig(const ClimateSemanticOutputConfig& config) n
 
 bool bindClimateRole(ClimateSemanticOutputConfig& config, ClimateActuatorRole role,
                      ClimateEndpointId endpoint) noexcept {
-  const std::size_t index = climateRoleIndex(role);
-  if (index >= config.roles.size() || endpoint == kUnmappedClimateEndpoint) {
+  const auto index = climateRoleIndex(role);
+  if (index >= config.roles.size() || endpoint == kUnmappedClimateEndpoint ||
+      validateClimateSemanticOutputConfig(config) != ClimateSemanticOutputConfigStatus::Ok)
     return false;
+  std::size_t total = 0;
+  for (std::size_t r = 0; r < config.roles.size(); ++r) {
+    const auto& group = config.roles[r];
+    total += group.count;
+    for (std::size_t i = 0; i < group.count; ++i)
+      if (group.endpoints[i] == endpoint)
+        return r == index;
   }
-
-  for (std::size_t other_index = 0U; other_index < config.roles.size(); ++other_index) {
-    if (other_index == index) {
-      continue;
-    }
-    const ClimateRoleEndpointMapping& other = config.roles[other_index];
-    if (other.enabled && other.endpoint == endpoint) {
-      return false;
-    }
-  }
-
-  config.roles[index] = {true, endpoint};
+  if (total == ::growbox::app::output::kOutputEndpointCapacity)
+    return false;
+  auto& group = config.roles[index];
+  group.endpoints[group.count++] = endpoint;
   return true;
 }
 
@@ -68,11 +68,12 @@ bool MappedClimateRoleDriver::apply(ClimateActuatorRole role, float level,
 
   const float normalized = std::clamp(level, 0.0F, 1.0F);
   const ClimateRoleEndpointMapping& mapping = config_.roles[index];
-  if (!mapping.enabled || mapping.endpoint == kUnmappedClimateEndpoint) {
+  if (!mapping.count)
     return normalized == 0.0F;
-  }
-
-  return endpoint_.write(mapping.endpoint, normalized, monotonic_ms);
+  bool ok = true;
+  for (std::size_t i = 0; i < mapping.count; ++i)
+    ok = endpoint_.write(mapping.endpoints[i], normalized, monotonic_ms) && ok;
+  return ok;
 }
 
 bool MappedClimateRoleDriver::forceSafeOff(ClimateActuatorRole role,
@@ -85,10 +86,10 @@ bool MappedClimateRoleDriver::forceSafeOff(ClimateActuatorRole role,
     return false;
   }
   const ClimateRoleEndpointMapping& mapping = config_.roles[index];
-  if (!mapping.enabled || mapping.endpoint == kUnmappedClimateEndpoint) {
-    return true;
-  }
-  return endpoint_.forceOff(mapping.endpoint, monotonic_ms);
+  bool ok = true;
+  for (std::size_t i = 0; i < mapping.count; ++i)
+    ok = endpoint_.forceOff(mapping.endpoints[i], monotonic_ms) && ok;
+  return ok;
 }
 
 } // namespace growbox::app::climate_io

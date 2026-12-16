@@ -48,6 +48,7 @@ public:
   bool valid() const noexcept {
     return valid_;
   }
+  bool quarantined(OutputEndpointId endpoint) const noexcept;
   bool active() const noexcept {
     return active_;
   }
@@ -136,7 +137,6 @@ private:
   void synchronizeBinary(const OutputCommand& command, std::uint64_t monotonic_ms) noexcept;
   const AsyncSupervisorAdmission* asyncAdmission(OutputEndpointId endpoint,
                                                  std::uint64_t now) const noexcept;
-  bool quarantined(OutputEndpointId endpoint) const noexcept;
   void quarantine(const OutputCommand& command, std::uint64_t now, bool uncertain) noexcept;
   void cancelAsync(std::uint64_t now) noexcept;
   void failAsyncStep(std::uint64_t now) noexcept;

@@ -86,27 +86,6 @@ makeBoardRfOutputAdapters(output::OutputTransport& transport) noexcept {
             rf433::kRemoteSocket3ClimateEndpoint, &transport}}};
 }
 
-RuntimePersistenceOwner::RuntimePersistenceOwner(
-    const output::ConfiguredOutputEquipment& equipment) noexcept
-    : equipment_(equipment), persistence_store_(nvs_backend_, equipment.policy()),
-      persistence_(persistence_store_) {}
-
-void RuntimePersistenceOwner::initialize(bool persistent_storage_ready) noexcept {
-  std::array<output::OutputEndpointId, output::kOutputEndpointCapacity> endpoints{};
-  const auto& policy = equipment_.policy();
-  for (std::size_t i = 0; i < policy.count; ++i)
-    endpoints[i] = policy.endpoints[i].endpoint;
-  state_store_ready_ = equipment_.valid() &&
-                       state_store_.configure(endpoints, policy.count, policy.configured_empty);
-  init_result_ = state_store_ready_ && persistent_storage_ready && !policy.configured_empty
-                     ? persistence_.initialize(state_store_)
-                     : output::OutputPersistenceCoordinatorInitResult{};
-}
-
-const output::OutputPolicyConfig& RuntimePersistenceOwner::policy() const noexcept {
-  return persistence_.valid() ? persistence_.policy() : equipment_.policy();
-}
-
 RuntimeOutputOwner::RuntimeOutputOwner(output::ConfiguredOutputEquipment& equipment,
                                        RuntimeExecutionStatus& execution_status,
                                        RfDiagnostics& diagnostics,
@@ -137,8 +116,8 @@ RuntimeOutputOwner::RuntimeOutputOwner(output::ConfiguredOutputEquipment& equipm
       policy_.count == equipment.policy().count;
   for (std::size_t i = 0; bindings_valid_ && i < policy_.count; ++i) {
     const auto& ep = policy_.endpoints[i];
-    const auto* expected = output::findOutputPolicyRole(equipment.policy(), ep.role);
-    bindings_valid_ = expected && expected->endpoint == ep.endpoint;
+    const auto* expected = output::findOutputPolicyEndpoint(equipment.policy(), ep.endpoint);
+    bindings_valid_ = expected && expected->role == ep.role;
   }
   valid_ = (!normal_async ||
             (!output_lifecycle_.maintenanceOnly() && normal_async != async_transport)) &&

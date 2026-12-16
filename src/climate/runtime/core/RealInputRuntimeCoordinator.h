@@ -12,7 +12,6 @@ class OutputAutomationControl;
 class OutputLifecycleExecutor;
 class OutputMaintenanceControl;
 class OutputManualControl;
-class OutputPersistenceCoordinator;
 class OutputRuntimeLifecycleControl;
 class OutputStateStore;
 class OutputSupervisorLifecycle;
@@ -70,7 +69,6 @@ struct RealInputRuntimeOutputServices final {
   output::OutputManualControl& manual_control;
   output::OutputMaintenanceControl& maintenance_control;
   ClimateOutputSupervisorSink& supervisor_sink;
-  output::OutputPersistenceCoordinator& persistence;
   output::OutputStateStore& state_store;
   bool bindings_valid{false};
   output::OutputEndpointId lamp_endpoint{output::kInvalidOutputEndpoint};
@@ -79,7 +77,6 @@ struct RealInputRuntimeOutputServices final {
   output::AsyncMaintenanceTransport* normal_async{nullptr};
   const RuntimeOutputAdmission* admission{nullptr};
   const RuntimeOwnerCommandIngress* command_ingress{nullptr};
-  const bool* persistence_suspended{nullptr};
   void (*refresh_admission)(void*, std::uint64_t, bool) noexcept = nullptr;
   void* admission_owner{nullptr};
 };
@@ -115,7 +112,6 @@ public:
 private:
   RealInputRuntimeServices services_;
   RuntimeCycleState cycle_state_{};
-  RuntimePersistenceRetryState persistence_retry_state_{};
 };
 
 } // namespace runtime
