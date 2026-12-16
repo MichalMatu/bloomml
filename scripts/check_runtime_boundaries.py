@@ -49,7 +49,6 @@ for token in (
     "services_.outputs.maintenance_control.tick",
     "services_.outputs.supervisor_sink.setCycleContext",
     "services_.application.tick",
-    "services_.outputs.persistence.syncFromStateStore",
     "buildOutputExecutionTelemetry",
     "logOutputExecutionTelemetry",
 ):
@@ -63,6 +62,18 @@ for token in (
 ):
     if token not in coordinator_header:
         errors.append(f"coordinator-domain-boundary-missing:{token}")
+
+# Historical output command persistence must not re-enter the product runtime.
+# Current IPO profile storage and verified configuration activation remain required.
+for name, content in (
+    ("bootstrap", bootstrap),
+    ("coordinator", coordinator),
+    ("coordinator-header", coordinator_header),
+    ("composition", composition),
+):
+    for token in ("OutputPersistenceCoordinator", "syncFromStateStore"):
+        if token in content:
+            errors.append(f"retired-output-persistence:{name}:{token}")
 
 if '"climate/runtime/core/RealInputRuntimeComposition.h"' in coordinator_header:
     errors.append("coordinator-depends-on-composition-owner")
