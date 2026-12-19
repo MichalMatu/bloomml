@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-subtraction-live-panel-20261216-v1",
+  "task_digest": "db0a966fd6c731d66682ca0e6a2b3c9c993ef0928eb69aeb93f6888c56d17499",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-16T17:09:52.254569+00:00",
+  "attempt_id": "767c5ef3da8dab73ff4c4a1e",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 6349,
+  "updated_at": "2026-12-16T17:09:52.428100+00:00",
+  "pid": 6349
+}

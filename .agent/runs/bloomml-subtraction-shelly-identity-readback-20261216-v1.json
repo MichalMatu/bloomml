@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-subtraction-shelly-identity-readback-20261216-v1",
+  "task_digest": "d97bdccc551b582833420b5de2f0203de9be43a3ed737477d105ed286cb09566",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-16T17:03:03.952340+00:00",
+  "attempt_id": "1381c7ec20407391054aa57b",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 97368,
+  "updated_at": "2026-12-16T17:03:04.125367+00:00",
+  "pid": 97368
+}

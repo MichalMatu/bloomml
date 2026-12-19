@@ -1,0 +1,14 @@
+{
+  "id": "bloomml-rebuild-profile-save-20261216-v2",
+  "agent_binding": "815cf40f-8d2a-4e1f-b7cc-c0f4e37b6cb5",
+  "work_branch": "main",
+  "resources": [],
+  "mode": "commands",
+  "allow_write": true,
+  "command_timeout": 120,
+  "idle_timeout": 60,
+  "task_timeout": 300,
+  "commands": [
+    "set -euo pipefail\ntest \"$(git rev-parse HEAD)\" = 91d0260d354e11c289f2b3f5be04c5332cc895e1\nc++ -std=c++17 -Wall -Wextra -Werror -Isrc -Itest/test_ipo_nvs_journal -Ilib/ipo_profile/src -Ilib/environment_control/src test/test_ipo_nvs_journal/test_main.cpp src/climate/runtime/profile/IpoProfileNvsJournal.cpp src/climate/runtime/network/LocalWifiNvsStore.cpp -o build/rebuild-focused/configuration-save\nbuild/rebuild-focused/configuration-save\ngit diff --check\necho 'SINGLE CONFIGURATION SAVE + DURABLE RESTORE PASS'\n"
+  ]
+}

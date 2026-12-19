@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-rebuild-config-state-20261216-v1",
+  "task_digest": "6e903b5af99945e317535ec160250357b1d27bb257bdbb80ea96230d6e8166c8",
+  "status": "failed",
+  "failure_reason": "command_failed",
+  "finished_at": "2026-12-16T18:20:19.582053+00:00",
+  "attempt_id": "95a35eb5c86081a259f1065c",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 97299,
+  "updated_at": "2026-12-16T18:20:19.606531+00:00",
+  "pid": 97299
+}

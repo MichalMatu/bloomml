@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-subtraction-publish-20261216-v2",
+  "task_digest": "3a033675aac2110bd63a73c9f0f41fe377a792f987337f18307244350d9545ec",
+  "status": "failed",
+  "failure_reason": "command_failed",
+  "finished_at": "2026-12-16T15:24:05.633545+00:00",
+  "attempt_id": "05803762553ea1fcbb83266b",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 80194,
+  "updated_at": "2026-12-16T15:24:05.654188+00:00",
+  "pid": 80194
+}

@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-rebuild-runtime-cycle-20261216-v1",
+  "task_digest": "9df4db4117613fe00fe0946b5267dcf4add822e6983628c4b6f49dcbb574843d",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-16T18:36:13.110178+00:00",
+  "attempt_id": "02b8e113e27645c7d171ac1c",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 15515,
+  "updated_at": "2026-12-16T18:36:13.130783+00:00",
+  "pid": 15515
+}

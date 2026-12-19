@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-rebuild-shelly-rpc-20261216-v1",
+  "task_digest": "4eaab8064c1c9a7726b4dbdd2e9276174f317dab57e9e55c0fe09be8904f0be4",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-16T18:04:04.577827+00:00",
+  "attempt_id": "419d9c6896bb5d2b9c330e1e",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 74685,
+  "updated_at": "2026-12-16T18:04:04.600668+00:00",
+  "pid": 74685
+}

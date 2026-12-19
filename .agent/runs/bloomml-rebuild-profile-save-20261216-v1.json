@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-rebuild-profile-save-20261216-v1",
+  "task_digest": "80538f0872b6042d6903cab832a0c0cbee95525cdea5c762091d5f5b286979bd",
+  "status": "failed",
+  "failure_reason": "command_failed",
+  "finished_at": "2026-12-16T18:26:36.852617+00:00",
+  "attempt_id": "a59bc177c055b18adfc9a6cf",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 5035,
+  "updated_at": "2026-12-16T18:26:36.872925+00:00",
+  "pid": 5035
+}

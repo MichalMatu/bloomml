@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-subtract-entire-core-phase1-20261216-v1",
+  "task_digest": "45049bd157eb7787ba82d728be67a02059f3a1c6f81ab419a78f98ad01e4a408",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-16T17:49:51.261524+00:00",
+  "attempt_id": "dc00c55a36e30872012c7bf1",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 57800,
+  "updated_at": "2026-12-16T17:49:51.283884+00:00",
+  "pid": 57800
+}

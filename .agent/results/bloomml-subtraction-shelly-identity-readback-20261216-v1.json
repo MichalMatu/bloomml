@@ -1,0 +1,60 @@
+{
+  "allow_write": false,
+  "attempt_id": "1381c7ec20407391054aa57b",
+  "command_timeout": 120,
+  "commands": [
+    {
+      "background_process_leak": false,
+      "captured_output_chars": 1462,
+      "command": "set -euo pipefail\ntest \"$(git rev-parse HEAD)\" = f79b63065c9a7805e70bf3207209144a80fe40e6\npython3 - <<'PY'\nimport urllib.request,json\ndef get(url):\n    with urllib.request.urlopen(url,timeout=8) as r:\n        return json.load(r)\nbase=\"http://192.168.0.19/api/v1/\"\nprint(\"RELEASE\",json.dumps(get(base+\"release\")))\nprint(\"CONTROLLER_SHELLY\",json.dumps(get(base+\"shelly\")))\n# Read only the already configured, historically identified Gen4 address.\ninfo=get(\"http://192.168.0.18/rpc/Shelly.GetDeviceInfo\")\nprint(\"CONFIGURED_SHELLY_IDENTITY\",json.dumps({k:info.get(k) for k in (\"id\",\"mac\",\"model\",\"gen\",\"app\")}))\nprint(\"CHANNEL_ZERO\",json.dumps(get(\"http://192.168.0.18/rpc/Switch.GetStatus?id=0\")))\nPY\ntest -z \"$(git status --porcelain)\"\necho READ_ONLY_NO_DEVICE_MUTATION",
+      "current_rss_mb": 3.42,
+      "elapsed_seconds": 0.639,
+      "exit_code": 0,
+      "idle_timed_out": false,
+      "memory_limit_mb": 4096,
+      "memory_limited": false,
+      "output": "RELEASE {\"firmware_git_sha\": \"cab551e597f524a8655e90f8a217bae186aae0c3\", \"frontend_source_sha256\": \"c7093e9560048ff228e2e09248783b18c0c7fb2db35b96c48f3c6da352d8a3d1\", \"package_sha256\": \"a94a86ed4c7ccb5eafc98f5fa523dc20e7beee9326f11d1d5decfad765e4bbf4\"}\nCONTROLLER_SHELLY {\"kind\": \"bloomml.shelly-meters\", \"schema_version\": 1, \"channels\": [{\"channel\": 0, \"available\": true, \"age_ms\": 4898, \"output\": true, \"power_w\": 0, \"voltage_v\": 241.100006, \"current_a\": 0, \"energy_wh\": 0, \"temperature_c\": null}, {\"channel\": 1, \"available\": false, \"age_ms\": null, \"output\": null, \"power_w\": null, \"voltage_v\": null, \"current_a\": null, \"energy_wh\": null, \"temperature_c\": null}, {\"channel\": 2, \"available\": true, \"age_ms\": 7898, \"output\": false, \"power_w\": 0, \"voltage_v\": 241.5, \"current_a\": 0, \"energy_wh\": 30849.6562, \"temperature_c\": 40.2999992}]}\nCONFIGURED_SHELLY_IDENTITY {\"id\": \"shellypstripg4-e8f60a618fb0\", \"mac\": \"E8F60A618FB0\", \"model\": \"S4PL-00416EU\", \"gen\": 4, \"app\": \"PowerStrip\"}\nCHANNEL_ZERO {\"id\": 0, \"source\": \"HTTP_in\", \"tag\": null, \"output\": true, \"apower\": 0.0, \"voltage\": 241.0, \"freq\": 50.0, \"current\": 0.0, \"pf\": 0.0, \"aenergy\": {\"total\": 0.0, \"by_minute\": [0.0, 0.0, 0.0], \"minute_ts\": 1797440580}, \"ret_aenergy\": {\"total\": 0.0, \"by_minute\": [0.0, 0.0, 0.0], \"minute_ts\": 1797440580}, \"counts\": {\"on_time\": 40650, \"on_time_rst_ts\": 0, \"switch_on\": 80, \"switch_on_rst_ts\": 0, \"on_above_thr\": 0, \"on_above_thr_rst_ts\": 0}}\nREAD_ONLY_NO_DEVICE_MUTATION\n",
+      "output_policy": "stream",
+      "output_truncated": false,
+      "peak_rss_mb": 3.42,
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1,
+      "timed_out": false
+    }
+  ],
+  "daemon_version": "4.20.16",
+  "edits": {},
+  "finished_at": "2026-12-16T17:03:03.952340+00:00",
+  "git_diff": {
+    "elapsed_seconds": 0.068,
+    "exit_code": 0,
+    "output": ""
+  },
+  "git_status": {
+    "elapsed_seconds": 0.074,
+    "exit_code": 0,
+    "output": ""
+  },
+  "id": "bloomml-subtraction-shelly-identity-readback-20261216-v1",
+  "idle_timeout": 60,
+  "memory_limit_mb": 4096,
+  "mode": "commands",
+  "stages": [
+    {
+      "elapsed_seconds": 0.639,
+      "outcome": "passed",
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1
+    }
+  ],
+  "started_at": "2026-12-16T17:03:02.069481+00:00",
+  "status": "done",
+  "task_digest": "d97bdccc551b582833420b5de2f0203de9be43a3ed737477d105ed286cb09566",
+  "task_timeout": 300,
+  "verification": [],
+  "work_branch": "main"
+}

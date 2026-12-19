@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-rebuild-supervisor-20261216-v2",
+  "task_digest": "b7f3d7b68d4fc0154af9b09c018757454a30b5059e34d8f0ab6c08f62dede3a8",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-16T18:10:30.779815+00:00",
+  "attempt_id": "13852466faa55118b276e531",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 84231,
+  "updated_at": "2026-12-16T18:10:30.823806+00:00",
+  "pid": 84231
+}

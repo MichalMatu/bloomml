@@ -1,0 +1,14 @@
+{
+  "id": "bloomml-rebuild-manual-owner-20261216-v2",
+  "agent_binding": "815cf40f-8d2a-4e1f-b7cc-c0f4e37b6cb5",
+  "work_branch": "main",
+  "resources": [],
+  "mode": "commands",
+  "allow_write": true,
+  "command_timeout": 120,
+  "idle_timeout": 60,
+  "task_timeout": 300,
+  "commands": [
+    "set -euo pipefail\ntest \"$(git rev-parse HEAD)\" = 91d0260d354e11c289f2b3f5be04c5332cc895e1\npython3 - <<'PY'\nfrom pathlib import Path\np=Path('test/test_output_manual_control/test_main.cpp')\ns=p.read_text()\na=s.index('void testHeldModesAreIndependentAndExplicitlyReleased')\nb=s.index('\\n}',a)\npart=s[a:b].replace('  using Role = output::OutputEndpointRole;\\n','')\ns=s[:a]+part+s[b:]\np.write_text(s)\nPY\nc++ -std=c++17 -Wall -Wextra -Werror -Isrc -Ilib/environment_control/src -Ilib/ipo_profile/src test/test_output_manual_control/test_main.cpp src/climate/output/control/OutputManualControl.cpp src/climate/output/policy/OutputPolicyConfig.cpp src/climate/output/supervisor/OutputSupervisorResolver.cpp src/climate/output/OutputStateStore.cpp src/climate/output/policy/BinaryActuatorPolicy.cpp src/climate/output/LampSafety.cpp -o build/rebuild-focused/manual-owner\nbuild/rebuild-focused/manual-owner\ngit diff --check\necho 'MANUAL OWNER + SAFETY ARBITRATION PASS'\n"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "id": "bloomml-subtraction-install-scope-readback-20261216-v1",
+  "agent_binding": "815cf40f-8d2a-4e1f-b7cc-c0f4e37b6cb5",
+  "work_branch": "main",
+  "resources": [],
+  "mode": "commands",
+  "allow_write": false,
+  "command_timeout": 120,
+  "idle_timeout": 60,
+  "task_timeout": 180,
+  "commands": [
+    "set -euo pipefail\ntest \"$(git rev-parse HEAD)\" = f79b63065c9a7805e70bf3207209144a80fe40e6\ntest -z \"$(git status --porcelain)\"\npython3 - <<'PY'\nimport urllib.request,json,struct,zlib,hashlib\nbase=\"http://192.168.0.19\"\ndef get(path,body=None):\n    req=urllib.request.Request(base+\"/api/v1/\"+path,data=body,headers={\"Content-Type\":\"application/octet-stream\"} if body is not None else {})\n    with urllib.request.urlopen(req,timeout=8) as r:\n        return r.read(),r.headers\nrelease=json.loads(get(\"release\")[0])\nstatus=json.loads(get(\"status\")[0])\ndata,h=get(\"configuration\")\ngen=int(h[\"X-BloomML-Configuration-Generation\"])\nassert len(data)>=70 and struct.unpack_from(\"<IHI\",data)==(0x324f5049,3,gen) and zlib.crc32(data[:-4])==struct.unpack_from(\"<I\",data,len(data)-4)[0]\nassert release[\"firmware_git_sha\"]==\"cab551e597f524a8655e90f8a217bae186aae0c3\"\nprint(\"RELEASE\",json.dumps(release))\nprint(\"NVS\",json.dumps({\"generation\":gen,\"devices\":data[10],\"signals\":data[11],\"actuators\":data[12],\"sha256\":hashlib.sha256(data).hexdigest(),\"record_hex\":data.hex()}))\nprint(\"STATUS\",json.dumps({k:status.get(k) for k in (\"boot_id\",\"supervisor\",\"outputs\",\"local_clock\")}))\nreply=json.loads(get(\"configuration\",bytes(5))[0])\nprint(\"CONFIGURATION_STATUS\",json.dumps(reply))\nprint(\"SHELLY_OBSERVATIONS\",get(\"shelly\")[0].decode())\nprint(\"READ_ONLY_SCOPE_EVIDENCE: no flash, configuration writes or output switching\")\nPY\ntest -z \"$(git status --porcelain)\""
+  ]
+}

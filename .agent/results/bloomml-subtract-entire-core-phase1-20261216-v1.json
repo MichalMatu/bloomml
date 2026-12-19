@@ -1,0 +1,63 @@
+{
+  "allow_write": true,
+  "attempt_id": "dc00c55a36e30872012c7bf1",
+  "command_timeout": 120,
+  "commands": [
+    {
+      "background_process_leak": false,
+      "captured_output_chars": 5159,
+      "command": "set -euo pipefail\ntest \"$(git rev-parse HEAD)\" = 91d0260d354e11c289f2b3f5be04c5332cc895e1\ntest \"$(git ls-remote origin refs/heads/main | cut -f1)\" = \"$(git rev-parse HEAD)\"\ntest -z \"$(git status --porcelain)\"\npython3 - <<'PY'\nimport json,subprocess\nfrom pathlib import Path\ngroups=json.loads(\"{\\\"activation_configuration\\\":[\\\"src/climate/runtime/profile/RuntimeNeutralActivationGate.h\\\",\\\"src/climate/runtime/profile/IpoProfileActivationTransaction.h\\\"],\\\"lifecycle\\\":[\\\"src/climate/output/lifecycle/OutputLifecycleExecutor.cpp\\\",\\\"src/climate/output/lifecycle/OutputLifecycleExecutor.h\\\",\\\"src/climate/output/lifecycle/OutputRuntimeLifecycleControl.cpp\\\",\\\"src/climate/output/lifecycle/OutputRuntimeLifecycleControl.h\\\",\\\"src/climate/output/lifecycle/OutputSupervisorLifecycle.cpp\\\",\\\"src/climate/output/lifecycle/OutputSupervisorLifecycle.h\\\"],\\\"supervisor_admission\\\":[\\\"src/climate/output/supervisor/OutputSupervisorExecutor.cpp\\\",\\\"src/climate/output/supervisor/OutputSupervisorExecutor.h\\\",\\\"src/climate/runtime/core/RuntimeOutputAdmission.h\\\",\\\"src/climate/runtime/core/RealInputRuntimeCoordinator.cpp\\\"],\\\"shelly_transport\\\":[\\\"src/climate/output/transport/ShellyMaintenanceAdapter.h\\\",\\\"src/climate/output/transport/ShellyRpcTransaction.h\\\",\\\"src/climate/runtime/network/ShellyCommissioningTransport.h\\\",\\\"src/climate/runtime/network/ShellyReadOnlyMailbox.h\\\"],\\\"http_panel\\\":[\\\"src/climate/runtime/admin/OwnerMailbox.h\\\",\\\"src/climate/runtime/admin/IpoAdminApi.h\\\",\\\"src/climate/runtime/admin/ServerOwner.h\\\",\\\"web/src/hooks/use-profile-apply.ts\\\"]}\")\nfiles=[p for group in groups.values() for p in group]\nassert len(files)==len(set(files))==20\nfor p in files:\n    assert Path(p).is_file() and not Path(p).is_symlink(),p\n    subprocess.run([\"git\",\"ls-files\",\"--error-unmatch\",p],check=True,stdout=subprocess.DEVNULL)\nfor name, paths in groups.items():\n    print(\"REMOVE_GROUP\",name, len(paths),flush=True)\n    subprocess.run([\"git\",\"rm\",\"--\",*paths],check=True)\nassert all(not Path(p).exists() for p in files)\ndeleted=subprocess.check_output([\"git\",\"diff\",\"--cached\",\"--name-only\",\"--diff-filter=D\"],text=True).splitlines()\nassert set(deleted)==set(files),deleted\nassert not subprocess.check_output([\"git\",\"diff\",\"--name-only\"],text=True).strip()\nstats=subprocess.check_output([\"git\",\"diff\",\"--cached\",\"--numstat\"],text=True)\nprint(stats)\nprint(\"PHASE1_DELETED_FILES\",len(deleted))\nprint(\"PHASE1_DELETED_LINES\",sum(int(x.split(\"\\t\")[1]) for x in stats.splitlines()))\nPY\ngit diff --cached --stat\ngit status --short\ntest \"$(git rev-parse HEAD)\" = 91d0260d354e11c289f2b3f5be04c5332cc895e1\ntest \"$(git ls-remote origin refs/heads/main | cut -f1)\" = \"91d0260d354e11c289f2b3f5be04c5332cc895e1\"\necho 'PHASE1_LOCAL_DELETION_ONLY; NO COMMIT, PUSH, BUILD, FLASH, OUTPUT COMMAND OR NVS CHANGE'\n",
+      "current_rss_mb": 4.73,
+      "elapsed_seconds": 1.996,
+      "exit_code": 0,
+      "idle_timed_out": false,
+      "memory_limit_mb": 4096,
+      "memory_limited": false,
+      "output": "REMOVE_GROUP activation_configuration 2\nrm 'src/climate/runtime/profile/IpoProfileActivationTransaction.h'\nrm 'src/climate/runtime/profile/RuntimeNeutralActivationGate.h'\nREMOVE_GROUP lifecycle 6\nrm 'src/climate/output/lifecycle/OutputLifecycleExecutor.cpp'\nrm 'src/climate/output/lifecycle/OutputLifecycleExecutor.h'\nrm 'src/climate/output/lifecycle/OutputRuntimeLifecycleControl.cpp'\nrm 'src/climate/output/lifecycle/OutputRuntimeLifecycleControl.h'\nrm 'src/climate/output/lifecycle/OutputSupervisorLifecycle.cpp'\nrm 'src/climate/output/lifecycle/OutputSupervisorLifecycle.h'\nREMOVE_GROUP supervisor_admission 4\nrm 'src/climate/output/supervisor/OutputSupervisorExecutor.cpp'\nrm 'src/climate/output/supervisor/OutputSupervisorExecutor.h'\nrm 'src/climate/runtime/core/RealInputRuntimeCoordinator.cpp'\nrm 'src/climate/runtime/core/RuntimeOutputAdmission.h'\nREMOVE_GROUP shelly_transport 4\nrm 'src/climate/output/transport/ShellyMaintenanceAdapter.h'\nrm 'src/climate/output/transport/ShellyRpcTransaction.h'\nrm 'src/climate/runtime/network/ShellyCommissioningTransport.h'\nrm 'src/climate/runtime/network/ShellyReadOnlyMailbox.h'\nREMOVE_GROUP http_panel 4\nrm 'src/climate/runtime/admin/IpoAdminApi.h'\nrm 'src/climate/runtime/admin/OwnerMailbox.h'\nrm 'src/climate/runtime/admin/ServerOwner.h'\nrm 'web/src/hooks/use-profile-apply.ts'\n0\t568\tsrc/climate/output/lifecycle/OutputLifecycleExecutor.cpp\n0\t200\tsrc/climate/output/lifecycle/OutputLifecycleExecutor.h\n0\t215\tsrc/climate/output/lifecycle/OutputRuntimeLifecycleControl.cpp\n0\t97\tsrc/climate/output/lifecycle/OutputRuntimeLifecycleControl.h\n0\t176\tsrc/climate/output/lifecycle/OutputSupervisorLifecycle.cpp\n0\t110\tsrc/climate/output/lifecycle/OutputSupervisorLifecycle.h\n0\t378\tsrc/climate/output/supervisor/OutputSupervisorExecutor.cpp\n0\t119\tsrc/climate/output/supervisor/OutputSupervisorExecutor.h\n0\t232\tsrc/climate/output/transport/ShellyMaintenanceAdapter.h\n0\t196\tsrc/climate/output/transport/ShellyRpcTransaction.h\n0\t117\tsrc/climate/runtime/admin/IpoAdminApi.h\n0\t201\tsrc/climate/runtime/admin/OwnerMailbox.h\n0\t166\tsrc/climate/runtime/admin/ServerOwner.h\n0\t460\tsrc/climate/runtime/core/RealInputRuntimeCoordinator.cpp\n0\t63\tsrc/climate/runtime/core/RuntimeOutputAdmission.h\n0\t91\tsrc/climate/runtime/network/ShellyCommissioningTransport.h\n0\t213\tsrc/climate/runtime/network/ShellyReadOnlyMailbox.h\n0\t468\tsrc/climate/runtime/profile/IpoProfileActivationTransaction.h\n0\t701\tsrc/climate/runtime/profile/RuntimeNeutralActivationGate.h\n0\t232\tweb/src/hooks/use-profile-apply.ts\n\nPHASE1_DELETED_FILES 20\nPHASE1_DELETED_LINES 5003\n .../output/lifecycle/OutputLifecycleExecutor.cpp   | 568 -----------------\n .../output/lifecycle/OutputLifecycleExecutor.h     | 200 ------\n .../lifecycle/OutputRuntimeLifecycleControl.cpp    | 215 -------\n .../lifecycle/OutputRuntimeLifecycleControl.h      |  97 ---\n .../output/lifecycle/OutputSupervisorLifecycle.cpp | 176 ------\n .../output/lifecycle/OutputSupervisorLifecycle.h   | 110 ----\n .../output/supervisor/OutputSupervisorExecutor.cpp | 378 -----------\n .../output/supervisor/OutputSupervisorExecutor.h   | 119 ----\n .../output/transport/ShellyMaintenanceAdapter.h    | 232 -------\n .../output/transport/ShellyRpcTransaction.h        | 196 ------\n src/climate/runtime/admin/IpoAdminApi.h            | 117 ----\n src/climate/runtime/admin/OwnerMailbox.h           | 201 ------\n src/climate/runtime/admin/ServerOwner.h            | 166 -----\n .../runtime/core/RealInputRuntimeCoordinator.cpp   | 460 --------------\n src/climate/runtime/core/RuntimeOutputAdmission.h  |  63 --\n .../runtime/network/ShellyCommissioningTransport.h |  91 ---\n .../runtime/network/ShellyReadOnlyMailbox.h        | 213 -------\n .../profile/IpoProfileActivationTransaction.h      | 468 --------------\n .../runtime/profile/RuntimeNeutralActivationGate.h | 701 ---------------------\n web/src/hooks/use-profile-apply.ts                 | 232 -------\n 20 files changed, 5003 deletions(-)\nD  src/climate/output/lifecycle/OutputLifecycleExecutor.cpp\nD  src/climate/output/lifecycle/OutputLifecycleExecutor.h\nD  src/climate/output/lifecycle/OutputRuntimeLifecycleControl.cpp\nD  src/climate/output/lifecycle/OutputRuntimeLifecycleControl.h\nD  src/climate/output/lifecycle/OutputSupervisorLifecycle.cpp\nD  src/climate/output/lifecycle/OutputSupervisorLifecycle.h\nD  src/climate/output/supervisor/OutputSupervisorExecutor.cpp\nD  src/climate/output/supervisor/OutputSupervisorExecutor.h\nD  src/climate/output/transport/ShellyMaintenanceAdapter.h\nD  src/climate/output/transport/ShellyRpcTransaction.h\nD  src/climate/runtime/admin/IpoAdminApi.h\nD  src/climate/runtime/admin/OwnerMailbox.h\nD  src/climate/runtime/admin/ServerOwner.h\nD  src/climate/runtime/core/RealInputRuntimeCoordinator.cpp\nD  src/climate/runtime/core/RuntimeOutputAdmission.h\nD  src/climate/runtime/network/ShellyCommissioningTransport.h\nD  src/climate/runtime/network/ShellyReadOnlyMailbox.h\nD  src/climate/runtime/profile/IpoProfileActivationTransaction.h\nD  src/climate/runtime/profile/RuntimeNeutralActivationGate.h\nD  web/src/hooks/use-profile-apply.ts\nPHASE1_LOCAL_DELETION_ONLY; NO COMMIT, PUSH, BUILD, FLASH, OUTPUT COMMAND OR NVS CHANGE\n",
+      "output_policy": "stream",
+      "output_truncated": false,
+      "peak_rss_mb": 4.73,
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1,
+      "timed_out": false
+    }
+  ],
+  "daemon_version": "4.20.16",
+  "edits": {},
+  "finished_at": "2026-12-16T17:49:51.261524+00:00",
+  "git_diff": {
+    "elapsed_seconds": 0.068,
+    "exit_code": 0,
+    "output": ""
+  },
+  "git_status": {
+    "elapsed_seconds": 0.079,
+    "exit_code": 0,
+    "output": "D  src/climate/output/lifecycle/OutputLifecycleExecutor.cpp\nD  src/climate/output/lifecycle/OutputLifecycleExecutor.h\nD  src/climate/output/lifecycle/OutputRuntimeLifecycleControl.cpp\nD  src/climate/output/lifecycle/OutputRuntimeLifecycleControl.h\nD  src/climate/output/lifecycle/OutputSupervisorLifecycle.cpp\nD  src/climate/output/lifecycle/OutputSupervisorLifecycle.h\nD  src/climate/output/supervisor/OutputSupervisorExecutor.cpp\nD  src/climate/output/supervisor/OutputSupervisorExecutor.h\nD  src/climate/output/transport/ShellyMaintenanceAdapter.h\nD  src/climate/output/transport/ShellyRpcTransaction.h\nD  src/climate/runtime/admin/IpoAdminApi.h\nD  src/climate/runtime/admin/OwnerMailbox.h\nD  src/climate/runtime/admin/ServerOwner.h\nD  src/climate/runtime/core/RealInputRuntimeCoordinator.cpp\nD  src/climate/runtime/core/RuntimeOutputAdmission.h\nD  src/climate/runtime/network/ShellyCommissioningTransport.h\nD  src/climate/runtime/network/ShellyReadOnlyMailbox.h\nD  src/climate/runtime/profile/IpoProfileActivationTransaction.h\nD  src/climate/runtime/profile/RuntimeNeutralActivationGate.h\nD  web/src/hooks/use-profile-apply.ts\n"
+  },
+  "id": "bloomml-subtract-entire-core-phase1-20261216-v1",
+  "idle_timeout": 60,
+  "memory_limit_mb": 4096,
+  "mode": "commands",
+  "publication_note": "unpublished workspace changes; publish or explicitly discard before reuse",
+  "stages": [
+    {
+      "elapsed_seconds": 1.996,
+      "outcome": "passed",
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1
+    }
+  ],
+  "started_at": "2026-12-16T17:49:47.842047+00:00",
+  "status": "done",
+  "task_digest": "45049bd157eb7787ba82d728be67a02059f3a1c6f81ab419a78f98ad01e4a408",
+  "task_timeout": 300,
+  "verification": [],
+  "work_branch": "main",
+  "workspace_preserved_in_place": true,
+  "workspace_publication_pending": true
+}
