@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-subtraction-final-install-20261216-v1",
+  "task_digest": "94b86998d80e2742e8be823c3a2529661b27cbb1b1a92d86030f0857dea8ebe4",
+  "status": "failed",
+  "failure_reason": "command_failed",
+  "finished_at": "2026-12-16T16:58:29.437761+00:00",
+  "attempt_id": "50a2c927a5419ab7e89f8a46",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 91234,
+  "updated_at": "2026-12-16T16:58:30.233187+00:00",
+  "pid": 91234
+}

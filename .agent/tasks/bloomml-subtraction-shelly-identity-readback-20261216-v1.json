@@ -1,0 +1,14 @@
+{
+  "id": "bloomml-subtraction-shelly-identity-readback-20261216-v1",
+  "agent_binding": "815cf40f-8d2a-4e1f-b7cc-c0f4e37b6cb5",
+  "work_branch": "main",
+  "resources": [],
+  "mode": "commands",
+  "allow_write": false,
+  "command_timeout": 120,
+  "idle_timeout": 60,
+  "task_timeout": 300,
+  "commands": [
+    "set -euo pipefail\ntest \"$(git rev-parse HEAD)\" = f79b63065c9a7805e70bf3207209144a80fe40e6\npython3 - <<'PY'\nimport urllib.request,json\ndef get(url):\n    with urllib.request.urlopen(url,timeout=8) as r:\n        return json.load(r)\nbase=\"http://192.168.0.19/api/v1/\"\nprint(\"RELEASE\",json.dumps(get(base+\"release\")))\nprint(\"CONTROLLER_SHELLY\",json.dumps(get(base+\"shelly\")))\n# Read only the already configured, historically identified Gen4 address.\ninfo=get(\"http://192.168.0.18/rpc/Shelly.GetDeviceInfo\")\nprint(\"CONFIGURED_SHELLY_IDENTITY\",json.dumps({k:info.get(k) for k in (\"id\",\"mac\",\"model\",\"gen\",\"app\")}))\nprint(\"CHANNEL_ZERO\",json.dumps(get(\"http://192.168.0.18/rpc/Switch.GetStatus?id=0\")))\nPY\ntest -z \"$(git status --porcelain)\"\necho READ_ONLY_NO_DEVICE_MUTATION"
+  ]
+}

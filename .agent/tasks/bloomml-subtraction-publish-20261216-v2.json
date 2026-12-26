@@ -1,0 +1,14 @@
+{
+  "id": "bloomml-subtraction-publish-20261216-v2",
+  "agent_binding": "815cf40f-8d2a-4e1f-b7cc-c0f4e37b6cb5",
+  "work_branch": "main",
+  "resources": [],
+  "mode": "commands",
+  "allow_write": true,
+  "command_timeout": 1800,
+  "idle_timeout": 600,
+  "task_timeout": 2100,
+  "commands": [
+    "set -euo pipefail\ntest \"$(git rev-parse HEAD)\" = 542d7bba7fdc7c7fc43011e86072eeb012fb0953\ntest \"$(git ls-remote origin refs/heads/main | cut -f1)\" = \"$(git rev-parse HEAD)\"\ntest \"$(git diff HEAD --name-only | wc -l | tr -d ' ')\" = 48\npython3 - <<'PY'\nfrom pathlib import Path\nimport subprocess,re\npaths=subprocess.check_output([\"git\",\"diff\",\"--name-only\"],text=True).splitlines()\nassert len(paths)==16,paths\nfor name in paths:\n    assert Path(name).suffix in (\".h\",\".cpp\"),name\n    before=subprocess.check_output([\"git\",\"show\",\":\"+name])\n    after=Path(name).read_bytes()\n    assert re.sub(rb\"\\s+\",b\"\",before)==re.sub(rb\"\\s+\",b\"\",after),name\nprint(\"FORMAT_ONLY_VERIFIED\",len(paths))\nPY\ngit diff --check\ngit add -u\ntest -x \"$(git rev-parse --git-path hooks/pre-commit)\"\ntest -x \"$(git rev-parse --git-path hooks/pre-push)\"\ngit commit -m \"refactor: subtract redundant configuration and output ownership layers\"\nsha=\"$(git rev-parse HEAD)\"\ntest -z \"$(git status --porcelain)\"\ngit push origin HEAD:main\ntest \"$(git ls-remote origin refs/heads/main | cut -f1)\" = \"$sha\"\npython3 - <<'PY'\nimport json,subprocess\nfrom pathlib import Path\nfrom scripts.quality_report import verify_product\nsha=subprocess.check_output([\"git\",\"rev-parse\",\"HEAD\"],text=True).strip()\nreports=[p for p in Path(\"build\").glob(\"quality-*/report.json\") if (r:=json.loads(p.read_text())).get(\"source\",{}).get(\"sha\")==sha and r.get(\"decision\")==\"PASS\"]\nassert len(reports)==1,reports\nassert verify_product(reports[0].parent)==sha\nprint(\"EXACT_QUALITY_REPORT\",reports[0])\nprint(\"PRODUCT_REPORT\",json.dumps(json.loads(reports[0].read_text()).get(\"product_artifacts\",{})))\nPY\necho \"PUBLISHED_SHA=$sha\"\ngit diff --stat 542d7bba7fdc7c7fc43011e86072eeb012fb0953 \"$sha\"\ntest -z \"$(git status --porcelain)\""
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-rebuild-phase2-preflight-20261216-v1",
+  "task_digest": "31dbe799ee7d47d06bda31631bde6456f8f771e26ec9ee9d4fe17bf8dd9e86c3",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-16T18:00:38.612253+00:00",
+  "attempt_id": "00a3745d64c6176a083fc4d5",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 70341,
+  "updated_at": "2026-12-16T18:00:38.635003+00:00",
+  "pid": 70341
+}

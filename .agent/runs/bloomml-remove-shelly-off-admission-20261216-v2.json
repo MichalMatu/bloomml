@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-remove-shelly-off-admission-20261216-v2",
+  "task_digest": "69da8f4bc0ccc8f07f3c2ef364583737f8321c12210d2988a8410c30cd3ba014",
+  "status": "failed",
+  "failure_reason": "command_failed",
+  "finished_at": "2026-12-16T17:26:24.354811+00:00",
+  "attempt_id": "a655b4aa62f85d0b5efb58f5",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 21779,
+  "updated_at": "2026-12-16T17:26:25.561329+00:00",
+  "pid": 21779
+}

@@ -1,0 +1,63 @@
+{
+  "allow_write": true,
+  "attempt_id": "00a3745d64c6176a083fc4d5",
+  "command_timeout": 120,
+  "commands": [
+    {
+      "background_process_leak": false,
+      "captured_output_chars": 4776,
+      "command": "set -euo pipefail\ntest \"$(git rev-parse HEAD)\" = 91d0260d354e11c289f2b3f5be04c5332cc895e1\ntest \"$(git ls-remote origin refs/heads/main | cut -f1)\" = 91d0260d354e11c289f2b3f5be04c5332cc895e1\npython3 - <<'PY'\nimport subprocess\nfrom pathlib import Path\nexpected = \"\"\"src/climate/output/lifecycle/OutputLifecycleExecutor.cpp\nsrc/climate/output/lifecycle/OutputLifecycleExecutor.h\nsrc/climate/output/lifecycle/OutputRuntimeLifecycleControl.cpp\nsrc/climate/output/lifecycle/OutputRuntimeLifecycleControl.h\nsrc/climate/output/lifecycle/OutputSupervisorLifecycle.cpp\nsrc/climate/output/lifecycle/OutputSupervisorLifecycle.h\nsrc/climate/output/supervisor/OutputSupervisorExecutor.cpp\nsrc/climate/output/supervisor/OutputSupervisorExecutor.h\nsrc/climate/output/transport/ShellyMaintenanceAdapter.h\nsrc/climate/output/transport/ShellyRpcTransaction.h\nsrc/climate/runtime/admin/IpoAdminApi.h\nsrc/climate/runtime/admin/OwnerMailbox.h\nsrc/climate/runtime/admin/ServerOwner.h\nsrc/climate/runtime/core/RealInputRuntimeCoordinator.cpp\nsrc/climate/runtime/core/RuntimeOutputAdmission.h\nsrc/climate/runtime/network/ShellyCommissioningTransport.h\nsrc/climate/runtime/network/ShellyReadOnlyMailbox.h\nsrc/climate/runtime/profile/IpoProfileActivationTransaction.h\nsrc/climate/runtime/profile/RuntimeNeutralActivationGate.h\nweb/src/hooks/use-profile-apply.ts\"\"\".splitlines()\ndef git(*args):\n    return subprocess.check_output(['git',*args],text=True).splitlines()\nassert set(git('diff','--cached','--name-only','--diff-filter=D')) == set(expected)\nassert set(git('diff','--cached','--name-only')) == set(expected)\nassert not git('diff','--name-only')\nassert not git('ls-files','--others','--exclude-standard')\nassert all(not Path(p).exists() for p in expected)\nassert sum(int(x.split('\\t')[1]) for x in git('diff','--cached','--numstat')) == 5003\nprint('VERIFIED: original 20 staged deletions, 5003 lines, no unrelated edits')\nimport re\nnames = [Path(p).stem for p in expected]\npat = re.compile('|'.join(re.escape(n) for n in sorted(set(names), key=len, reverse=True)))\nfor p in git('ls-files'):\n    if not p.startswith(('src/','lib/','web/src/','tests/','test/','tools/','cmake/')) and Path(p).name not in ('CMakeLists.txt','Makefile'): continue\n    f=Path(p)\n    if not f.is_file() or f.suffix not in ('.h','.hpp','.c','.cpp','.ts','.tsx','.py','.cmake','.txt',''): continue\n    try: content=f.read_text()\n    except (UnicodeError,OSError): continue\n    found=sorted(set(m.group(0) for m in pat.finditer(content)))\n    if found: print(f'{p}: {\", \".join(found)}')\nPY\necho 'PREFLIGHT ONLY; existing staged subtraction preserved. No build, flash, commit or device command.'\n",
+      "current_rss_mb": 7.92,
+      "elapsed_seconds": 1.091,
+      "exit_code": 0,
+      "idle_timed_out": false,
+      "memory_limit_mb": 4096,
+      "memory_limited": false,
+      "output": "VERIFIED: original 20 staged deletions, 5003 lines, no unrelated edits\nsrc/CMakeLists.txt: OutputLifecycleExecutor, OutputRuntimeLifecycleControl, OutputSupervisorExecutor, OutputSupervisorLifecycle, RealInputRuntimeCoordinator\nsrc/climate/ClimateV6RealInputRuntime.cpp: IpoProfileActivationTransaction, RealInputRuntimeCoordinator, RuntimeNeutralActivationGate\nsrc/climate/output/control/OutputMaintenanceControl.cpp: OutputLifecycleExecutor, OutputRuntimeLifecycleControl, OutputSupervisorLifecycle\nsrc/climate/output/control/OutputMaintenanceControl.h: OutputLifecycleExecutor, OutputRuntimeLifecycleControl, OutputSupervisorLifecycle\nsrc/climate/output/control/OutputManualControl.cpp: OutputSupervisorLifecycle\nsrc/climate/output/control/OutputManualControl.h: OutputSupervisorLifecycle\nsrc/climate/output/supervisor/ClimateOutputSupervisorSink.cpp: OutputSupervisorExecutor\nsrc/climate/output/supervisor/ClimateOutputSupervisorSink.h: OutputSupervisorExecutor\nsrc/climate/output/transport/ShellyRpcCodec.h: ShellyRpcTransaction\nsrc/climate/runtime/admin/EspLocalHttpPanel.h: IpoAdminApi, IpoProfileActivationTransaction, OwnerMailbox, RuntimeOutputAdmission, ServerOwner\nsrc/climate/runtime/console/Stage28ServiceConsole.h: IpoProfileActivationTransaction, OutputRuntimeLifecycleControl\nsrc/climate/runtime/console/Stage28ServiceConsoleOutputCommands.cpp: OutputRuntimeLifecycleControl\nsrc/climate/runtime/console/Stage28ServiceConsoleOutputCommands.h: OutputRuntimeLifecycleControl\nsrc/climate/runtime/console/Stage28ServiceConsoleStatus.cpp: IpoProfileActivationTransaction\nsrc/climate/runtime/console/Stage28ServiceConsoleSystemCommands.h: IpoProfileActivationTransaction\nsrc/climate/runtime/core/RealInputRuntimeComposition.h: OutputLifecycleExecutor, OutputRuntimeLifecycleControl, OutputSupervisorExecutor, OutputSupervisorLifecycle\nsrc/climate/runtime/core/RealInputRuntimeCoordinator.h: IpoProfileActivationTransaction, OutputLifecycleExecutor, OutputRuntimeLifecycleControl, OutputSupervisorLifecycle, RealInputRuntimeCoordinator, RuntimeOutputAdmission\nsrc/climate/runtime/network/ShellyCommissioningConfig.h: ShellyMaintenanceAdapter\nsrc/climate/runtime/network/ShellyReadOnlyProbe.h: ShellyReadOnlyMailbox\nsrc/climate/runtime/network/ShellyReadOnlyWorker.h: ShellyCommissioningTransport, ShellyMaintenanceAdapter, ShellyReadOnlyMailbox\nsrc/climate/runtime/network/ShellyRpcTokenSequencer.h: ShellyRpcTransaction\ntest/host/CMakeLists.txt: OutputLifecycleExecutor, OutputRuntimeLifecycleControl, OutputSupervisorExecutor, OutputSupervisorLifecycle\ntest/test_climate_output_supervisor_sink/test_main.cpp: OutputSupervisorExecutor\ntest/test_ipo_activation/test_main.cpp: IpoAdminApi, IpoProfileActivationTransaction, OutputLifecycleExecutor, OutputRuntimeLifecycleControl, OutputSupervisorLifecycle, OwnerMailbox\ntest/test_ipo_json_decode/vertical_host.cpp: OutputSupervisorExecutor\ntest/test_ipo_nvs_journal/product_integration_cases.h: IpoAdminApi, IpoProfileActivationTransaction\ntest/test_native_admin_health_request_gate/test_main.cpp: ServerOwner\ntest/test_native_admin_server_lifecycle/test_main.cpp: ServerOwner\ntest/test_native_admin_server_owner/test_main.cpp: ServerOwner\ntest/test_output_automation_control/test_main.cpp: OutputLifecycleExecutor, OutputRuntimeLifecycleControl, OutputSupervisorLifecycle\ntest/test_output_lifecycle_executor/test_main.cpp: OutputLifecycleExecutor, OutputSupervisorLifecycle\ntest/test_output_maintenance_control/test_main.cpp: OutputLifecycleExecutor, OutputRuntimeLifecycleControl, OutputSupervisorLifecycle\ntest/test_output_manual_control/test_main.cpp: OutputSupervisorLifecycle, OwnerMailbox, RuntimeOutputAdmission\ntest/test_output_runtime_lifecycle_control/test_main.cpp: OutputLifecycleExecutor, OutputRuntimeLifecycleControl, OutputSupervisorLifecycle\ntest/test_output_supervisor_executor/test_main.cpp: OutputSupervisorExecutor, ShellyCommissioningTransport, ShellyMaintenanceAdapter\ntest/test_output_supervisor_lifecycle/test_main.cpp: OutputSupervisorLifecycle\ntest/test_shelly_channel_contract/maintenance_adapter.cpp: ShellyCommissioningTransport, ShellyMaintenanceAdapter\ntest/test_shelly_channel_contract/readonly_mailbox.cpp: ShellyReadOnlyMailbox\ntest/test_shelly_channel_contract/rpc_transaction.cpp: ShellyRpcTransaction\ntest/test_shelly_channel_contract/test_main.cpp: ShellyMaintenanceAdapter, ShellyReadOnlyMailbox, ShellyRpcTransaction\ntest/test_stage28_service_console/test_main.cpp: OutputSupervisorLifecycle\ntests/test_output_execution_ownership.py: OutputSupervisorExecutor\nweb/src/components/native-admin/profile-apply.tsx: use-profile-apply\nweb/src/hooks/use-ipo-editor.ts: use-profile-apply\nPREFLIGHT ONLY; existing staged subtraction preserved. No build, flash, commit or device command.\n",
+      "output_policy": "stream",
+      "output_truncated": false,
+      "peak_rss_mb": 7.92,
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1,
+      "timed_out": false
+    }
+  ],
+  "daemon_version": "4.20.16",
+  "edits": {},
+  "finished_at": "2026-12-16T18:00:38.612253+00:00",
+  "git_diff": {
+    "elapsed_seconds": 0.067,
+    "exit_code": 0,
+    "output": ""
+  },
+  "git_status": {
+    "elapsed_seconds": 0.075,
+    "exit_code": 0,
+    "output": "D  src/climate/output/lifecycle/OutputLifecycleExecutor.cpp\nD  src/climate/output/lifecycle/OutputLifecycleExecutor.h\nD  src/climate/output/lifecycle/OutputRuntimeLifecycleControl.cpp\nD  src/climate/output/lifecycle/OutputRuntimeLifecycleControl.h\nD  src/climate/output/lifecycle/OutputSupervisorLifecycle.cpp\nD  src/climate/output/lifecycle/OutputSupervisorLifecycle.h\nD  src/climate/output/supervisor/OutputSupervisorExecutor.cpp\nD  src/climate/output/supervisor/OutputSupervisorExecutor.h\nD  src/climate/output/transport/ShellyMaintenanceAdapter.h\nD  src/climate/output/transport/ShellyRpcTransaction.h\nD  src/climate/runtime/admin/IpoAdminApi.h\nD  src/climate/runtime/admin/OwnerMailbox.h\nD  src/climate/runtime/admin/ServerOwner.h\nD  src/climate/runtime/core/RealInputRuntimeCoordinator.cpp\nD  src/climate/runtime/core/RuntimeOutputAdmission.h\nD  src/climate/runtime/network/ShellyCommissioningTransport.h\nD  src/climate/runtime/network/ShellyReadOnlyMailbox.h\nD  src/climate/runtime/profile/IpoProfileActivationTransaction.h\nD  src/climate/runtime/profile/RuntimeNeutralActivationGate.h\nD  web/src/hooks/use-profile-apply.ts\n"
+  },
+  "id": "bloomml-rebuild-phase2-preflight-20261216-v1",
+  "idle_timeout": 60,
+  "memory_limit_mb": 4096,
+  "mode": "commands",
+  "publication_note": "unpublished workspace changes; publish or explicitly discard before reuse",
+  "stages": [
+    {
+      "elapsed_seconds": 1.091,
+      "outcome": "passed",
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1
+    }
+  ],
+  "started_at": "2026-12-16T18:00:36.173762+00:00",
+  "status": "done",
+  "task_digest": "31dbe799ee7d47d06bda31631bde6456f8f771e26ec9ee9d4fe17bf8dd9e86c3",
+  "task_timeout": 300,
+  "verification": [],
+  "work_branch": "main",
+  "workspace_preserved_in_place": true,
+  "workspace_publication_pending": true
+}

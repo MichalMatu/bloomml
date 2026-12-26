@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-shelly-off-execution-readback-20261216-v2",
+  "task_digest": "106f2886cafbbc74b0848d0ef5c47958692cea060a06c85cc51af2ea61e2a728",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-16T17:31:07.624300+00:00",
+  "attempt_id": "6156911f3bc46bcd66fd3bba",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 37222,
+  "updated_at": "2026-12-16T17:31:07.788786+00:00",
+  "pid": 37222
+}

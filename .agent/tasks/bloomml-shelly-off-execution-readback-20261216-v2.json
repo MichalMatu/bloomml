@@ -1,0 +1,14 @@
+{
+  "id": "bloomml-shelly-off-execution-readback-20261216-v2",
+  "agent_binding": "815cf40f-8d2a-4e1f-b7cc-c0f4e37b6cb5",
+  "work_branch": "main",
+  "resources": [],
+  "mode": "commands",
+  "allow_write": false,
+  "command_timeout": 90,
+  "idle_timeout": 60,
+  "task_timeout": 300,
+  "commands": [
+    "set -euo pipefail\ntest \"$(git rev-parse HEAD)\" = 91d0260d354e11c289f2b3f5be04c5332cc895e1\ntest -z \"$(git status --porcelain)\"\npython3 -u - <<'PY'\nimport urllib.request,json,time\nbase='http://192.168.0.19'\ndef js(url,data=None):\n    req=urllib.request.Request(url,data=data,headers={'Content-Type':'application/octet-stream'} if data is not None else {})\n    with urllib.request.urlopen(req,timeout=8) as r: return json.load(r)\nfor i in range(3):\n    s=js(base+'/api/v1/status')\n    print('STATUS',json.dumps(s),flush=True)\n    print('OWNER',json.dumps(js(base+'/api/v1/configuration',bytes(5))),flush=True)\n    d=js('http://192.168.0.18/rpc/Shelly.GetDeviceInfo')\n    assert d['mac'].upper()=='E8F60A618FB0'\n    print('SHELLY',json.dumps(js('http://192.168.0.18/rpc/Switch.GetStatus?id=0')),flush=True)\n    if i<2: time.sleep(2)\nPY\ntest -z \"$(git status --porcelain)\"\necho 'READ_ONLY; NO OUTPUT WRITES OR FLASH'"
+  ]
+}

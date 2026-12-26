@@ -1,0 +1,7 @@
+# Owner decision — simplify firmware updates (2026-12-15)
+
+Owner: remove the firmware rollback-copy mechanism entirely as unnecessary complexity. Supersedes the S09 exact installed-image backup prerequisite.
+
+Normal product deployment: build and qualify the current source, verify registered device identity and safe outputs, write the current application, verify the written image and boot/HTTP status. No installed-image backup, mandatory rollback artifact, automatic reflash of an older image, or backward-compatibility requirement. If deployment fails, stop and diagnose the current version; source history remains available for manual development/rebuild. Keep application integrity verification, device identity checks, independent output Safety, and atomic current-format configuration persistence/recovery. The decision concerns firmware deployment, not transactional configuration consistency.
+
+Current main: 19bffcddecce57d5fb476c4136cf6b477242629b (quality gate and pre-push PASS). Last confirmed installed version: 86552cd0d6668503088b994a52e711cc3537686a. The already-running read-only chunked backup attempt must not be used as an installation prerequisite; do not start concurrent serial work. Once serial is released and normal boot is confirmed, use the simplified deployment path. Audit and remove obsolete firmware rollback requirements from active product tooling/docs, without deleting historical source or qualification evidence.

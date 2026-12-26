@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-subtraction-install-scope-readback-20261216-v2",
+  "task_digest": "e4f8e3091e74d1cc63dfec81bed2dae32a7e1d5a2644c75d2a6ee2fcd50fa9d6",
+  "status": "failed",
+  "failure_reason": "command_failed",
+  "finished_at": "2026-12-16T16:59:41.112243+00:00",
+  "attempt_id": "38b1e765a407f490d3ce80fa",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 93075,
+  "updated_at": "2026-12-16T16:59:41.282168+00:00",
+  "pid": 93075
+}

@@ -1,0 +1,60 @@
+{
+  "allow_write": false,
+  "attempt_id": "767c5ef3da8dab73ff4c4a1e",
+  "command_timeout": 300,
+  "commands": [
+    {
+      "background_process_leak": false,
+      "captured_output_chars": 2734,
+      "command": "set -euo pipefail\ntest \"$(git rev-parse HEAD)\" = f79b63065c9a7805e70bf3207209144a80fe40e6\ntest -z \"$(git status --porcelain)\"\npy=.venv/bin/python\n\"$py\" -u - <<'PY'\nimport urllib.request,json,hashlib\nfrom playwright.sync_api import sync_playwright,expect\nbase=\"http://192.168.0.19\"\ndef get(path,body=None):\n    req=urllib.request.Request(base+\"/api/v1/\"+path,data=body,headers={\"Content-Type\":\"application/octet-stream\"} if body is not None else {})\n    with urllib.request.urlopen(req,timeout=8) as r:\n        return r.read(),r.headers\nrelease=json.loads(get(\"release\")[0])\nassert release[\"firmware_git_sha\"]==\"f79b63065c9a7805e70bf3207209144a80fe40e6\"\nbefore,h=get(\"configuration\")\nassert int(h[\"X-BloomML-Configuration-Generation\"])==15\nassert hashlib.sha256(before).hexdigest()==\"7833def66c04b2dc9d949707402c3683761ca3f31fc425458d3c385c7fe1cbc6\"\nstatus=json.loads(get(\"status\")[0])\nreply=json.loads(get(\"configuration\",bytes(5))[0])\nassert reply[\"active\"][\"neutral_ram\"] and reply[\"active\"][\"stored_generation\"]==15\nprint(\"STABLE_STATUS\",json.dumps({k:status.get(k) for k in (\"boot_id\",\"supervisor\",\"outputs\",\"local_clock\",\"health\")}))\nprint(\"OWNER\",json.dumps(reply))\nprint(\"SHELLY\",get(\"shelly\")[0].decode())\nwith sync_playwright() as pw:\n    browser=pw.chromium.launch(channel=\"chrome\",headless=True)\n    try:\n        for width,height in [(1280,900),(390,844)]:\n            ctx=browser.new_context(viewport={\"width\":width,\"height\":height})\n            page=ctx.new_page()\n            errors=[]\n            page.on(\"pageerror\",lambda e: errors.append(str(e)))\n            # Read-only visual/browser checks, including the unsaved form.\n            # Do not submit a configuration or command a relay.\n            page.goto(base+\"/#output\",wait_until=\"domcontentloaded\",timeout=30000)\n            expect(page.get_by_text(\"RF433 Socket 1\",exact=True)).to_be_visible(timeout=20000)\n            expect(page.get_by_text(\"Shelly 192.168.0.18:0\",exact=True)).to_be_visible(timeout=20000)\n            page.get_by_role(\"button\",name=\"Edit RF433 Socket 1\").click()\n            expect(page.get_by_role(\"dialog\")).to_be_visible()\n            expect(page.get_by_role(\"button\",name=\"Save\",exact=True)).to_be_visible()\n            page.keyboard.press(\"Escape\")\n            expect(page.get_by_role(\"dialog\")).to_have_count(0)\n            page.reload(wait_until=\"domcontentloaded\")\n            expect(page.get_by_text(\"RF433 Socket 1\",exact=True)).to_be_visible(timeout=20000)\n            assert page.url.endswith(\"#output\")\n            assert not errors,errors\n            print(\"BROWSER_OUTPUT_READBACK_PASS\",width,height)\n            ctx.close()\n    finally:\n        browser.close()\nafter,h=get(\"configuration\")\nassert before==after and h[\"X-BloomML-Configuration-Generation\"]==\"15\"\nprint(\"CONFIGURATION_UNCHANGED; no manual output writes\")\nPY\ntest -z \"$(git status --porcelain)\"",
+      "current_rss_mb": 31.22,
+      "elapsed_seconds": 23.056,
+      "exit_code": 0,
+      "idle_timed_out": false,
+      "memory_limit_mb": 4096,
+      "memory_limited": false,
+      "output": "STABLE_STATUS {\"boot_id\": \"00000000537f1403\", \"supervisor\": {\"mode\": \"automatic\", \"transport_available\": true, \"output_ready\": true}, \"outputs\": {\"captured_ms\": 156499, \"endpoints\": [{\"endpoint_id\": 1, \"requested\": {\"level\": 0, \"source\": \"climate\"}, \"resolved\": \"off\", \"attempt\": {\"command\": {\"state\": \"off\", \"source\": \"lifecycle\", \"at_ms\": 10129}, \"status\": \"completed\", \"error\": \"none\"}, \"last_successful_command\": {\"state\": \"off\", \"source\": \"lifecycle\", \"at_ms\": 10129, \"provenance\": \"current_boot\"}, \"physical_observation\": null, \"rf_binding\": {\"slot\": 1, \"role\": \"exhaust_fan\", \"min_on_ms\": 1000, \"min_off_ms\": 1000}, \"owner_mode\": {\"mode\": \"auto\", \"manual_requested\": null}}, {\"endpoint_id\": 32768, \"requested\": {\"level\": 1, \"source\": \"schedule\"}, \"resolved\": \"on\", \"attempt\": null, \"last_successful_command\": null, \"physical_observation\": null, \"owner_mode\": {\"mode\": \"locked\", \"manual_requested\": null}}]}, \"local_clock\": {\"valid\": true, \"unix_time_s\": 1797440969, \"last_ntp_sync_unix_s\": null}, \"health\": {\"wifi\": {\"state\": \"ip_ready\", \"captured_ms\": 156499}, \"storage\": {\"captured_ms\": 156499, \"backend\": \"sd\", \"sd_mounted\": true, \"last_write_ms\": 155249, \"write_errors\": 0, \"queue_drops\": 0}, \"profile\": {\"captured_ms\": 156499, \"active_origin\": \"neutral_ram\", \"active_generation\": 1, \"stored_generation\": 15, \"activation_admitted\": false}}}\nOWNER {\"operation_accepted\": false, \"runtime_quiesced\": false, \"automation_requested\": true, \"fault_locked\": false, \"status\": 3, \"result\": 13, \"failure\": 0, \"active\": {\"generation\": 1, \"neutral_ram\": true, \"fingerprint\": 3349586557, \"stored_generation\": 15}, \"physical_confirmed\": false, \"owner\": {\"boot_id\": \"1400837123\", \"configuration_generation\": \"1\", \"endpoints\": [{\"endpoint\": 1, \"role\": 0, \"revision\": \"0\", \"lifecycle_generation\": \"3\", \"locator\": 1, \"min_on_ms\": 1000, \"min_off_ms\": 1000, \"manual\": false, \"requested_on\": false, \"admitted\": true}, {\"endpoint\": 32768, \"role\": 1, \"revision\": \"0\", \"lifecycle_generation\": \"3\", \"locator\": 3221225544, \"min_on_ms\": 0, \"min_off_ms\": 0, \"manual\": false, \"requested_on\": false, \"admitted\": false}]}}\nSHELLY {\"kind\":\"bloomml.shelly-meters\",\"schema_version\":1,\"channels\":[{\"channel\":0,\"available\":true,\"age_ms\":8292,\"output\":true,\"power_w\":0,\"voltage_v\":242.5,\"current_a\":0,\"energy_wh\":0,\"temperature_c\":null},{\"channel\":1,\"available\":true,\"age_ms\":5292,\"output\":false,\"power_w\":0,\"voltage_v\":242.600006,\"current_a\":0,\"energy_wh\":0,\"temperature_c\":null},{\"channel\":2,\"available\":true,\"age_ms\":2292,\"output\":false,\"power_w\":0,\"voltage_v\":242.5,\"current_a\":0,\"energy_wh\":30849.6562,\"temperature_c\":40.4000015}]}\nBROWSER_OUTPUT_READBACK_PASS 1280 900\nBROWSER_OUTPUT_READBACK_PASS 390 844\nCONFIGURATION_UNCHANGED; no manual output writes\n",
+      "output_policy": "stream",
+      "output_truncated": false,
+      "peak_rss_mb": 107.23,
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1,
+      "timed_out": false
+    }
+  ],
+  "daemon_version": "4.20.16",
+  "edits": {},
+  "finished_at": "2026-12-16T17:09:52.254569+00:00",
+  "git_diff": {
+    "elapsed_seconds": 0.08,
+    "exit_code": 0,
+    "output": ""
+  },
+  "git_status": {
+    "elapsed_seconds": 0.096,
+    "exit_code": 0,
+    "output": ""
+  },
+  "id": "bloomml-subtraction-live-panel-20261216-v1",
+  "idle_timeout": 120,
+  "memory_limit_mb": 4096,
+  "mode": "commands",
+  "stages": [
+    {
+      "elapsed_seconds": 23.056,
+      "outcome": "passed",
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1
+    }
+  ],
+  "started_at": "2026-12-16T17:09:27.946709+00:00",
+  "status": "done",
+  "task_digest": "db0a966fd6c731d66682ca0e6a2b3c9c993ef0928eb69aeb93f6888c56d17499",
+  "task_timeout": 480,
+  "verification": [],
+  "work_branch": "main"
+}

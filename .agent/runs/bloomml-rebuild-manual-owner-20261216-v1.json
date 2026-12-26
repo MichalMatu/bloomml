@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-rebuild-manual-owner-20261216-v1",
+  "task_digest": "af567137d4124de5d21228dbc82c7bfce92ff90791f060f0101813b684750909",
+  "status": "failed",
+  "failure_reason": "command_failed",
+  "finished_at": "2026-12-16T18:14:35.773128+00:00",
+  "attempt_id": "8adab14ed0525d4872e244e8",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 89795,
+  "updated_at": "2026-12-16T18:14:35.795168+00:00",
+  "pid": 89795
+}

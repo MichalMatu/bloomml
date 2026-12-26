@@ -1,0 +1,58 @@
+{
+  "allow_write": false,
+  "attempt_id": "1edeb85c9c59f69dcabefa31",
+  "command_timeout": 120,
+  "commands": [
+    {
+      "budget_exhausted": true,
+      "budget_remaining_seconds": 178.946,
+      "command": "set -euo pipefail\ntest \"$(git rev-parse HEAD)\" = f79b63065c9a7805e70bf3207209144a80fe40e6\ntest -z \"$(git status --porcelain)\"\npython3 - <<'PY'\nimport urllib.request,json,struct,zlib,hashlib\nbase=\"http://192.168.0.19\"\ndef get(path,body=None):\n    req=urllib.request.Request(base+\"/api/v1/\"+path,data=body,headers={\"Content-Type\":\"application/octet-stream\"} if body is not None else {})\n    with urllib.request.urlopen(req,timeout=8) as r:\n        return r.read(),r.headers\nrelease=json.loads(get(\"release\")[0])\nstatus=json.loads(get(\"status\")[0])\ndata,h=get(\"configuration\")\ngen=int(h[\"X-BloomML-Configuration-Generation\"])\nassert len(data)>=70 and struct.unpack_from(\"<IHI\",data)==(0x324f5049,3,gen) and zlib.crc32(data[:-4])==struct.unpack_from(\"<I\",data,len(data)-4)[0]\nassert release[\"firmware_git_sha\"]==\"cab551e597f524a8655e90f8a217bae186aae0c3\"\nprint(\"RELEASE\",json.dumps(release))\nprint(\"NVS\",json.dumps({\"generation\":gen,\"devices\":data[10],\"signals\":data[11],\"actuators\":data[12],\"sha256\":hashlib.sha256(data).hexdigest(),\"record_hex\":data.hex()}))\nprint(\"STATUS\",json.dumps({k:status.get(k) for k in (\"boot_id\",\"supervisor\",\"outputs\",\"local_clock\")}))\nreply=json.loads(get(\"configuration\",bytes(5))[0])\nprint(\"CONFIGURATION_STATUS\",json.dumps(reply))\nprint(\"SHELLY_OBSERVATIONS\",get(\"shelly\")[0].decode())\nprint(\"READ_ONLY_SCOPE_EVIDENCE: no flash, configuration writes or output switching\")\nPY\ntest -z \"$(git status --porcelain)\"",
+      "elapsed_seconds": 0.0,
+      "exit_code": 125,
+      "idle_timed_out": false,
+      "memory_limited": false,
+      "not_started": true,
+      "output": "",
+      "required_budget_seconds": 180.0,
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1,
+      "timed_out": false
+    }
+  ],
+  "daemon_version": "4.20.16",
+  "edits": {},
+  "failure_reason": "task_budget_exhausted",
+  "finished_at": "2026-12-16T16:59:08.195800+00:00",
+  "git_diff": {
+    "elapsed_seconds": 0.068,
+    "exit_code": 0,
+    "output": ""
+  },
+  "git_status": {
+    "elapsed_seconds": 0.075,
+    "exit_code": 0,
+    "output": ""
+  },
+  "id": "bloomml-subtraction-install-scope-readback-20261216-v1",
+  "idle_timeout": 60,
+  "memory_limit_mb": 4096,
+  "mode": "commands",
+  "stages": [
+    {
+      "elapsed_seconds": 0.0,
+      "outcome": "not_started",
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1
+    }
+  ],
+  "started_at": "2026-12-16T16:59:06.999363+00:00",
+  "status": "failed",
+  "task_digest": "e530df013b729afeccac589ffc2eb060b2729f3f84cce97261078e71e1594b74",
+  "task_timeout": 180,
+  "verification": [],
+  "work_branch": "main"
+}

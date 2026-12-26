@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-rebuild-web-save-20261216-v1",
+  "task_digest": "9ab8ab9244e76404eb008f05fce3a5055521bccc95d7fcc2e1590a265c8bfb3f",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-16T18:41:51.082787+00:00",
+  "attempt_id": "1d90c199c77cf83de4c7775f",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 21568,
+  "updated_at": "2026-12-16T18:41:51.104330+00:00",
+  "pid": 21568
+}

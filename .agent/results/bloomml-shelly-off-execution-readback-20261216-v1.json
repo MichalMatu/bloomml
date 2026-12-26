@@ -1,0 +1,58 @@
+{
+  "allow_write": false,
+  "attempt_id": "486d7726cec536457e104742",
+  "command_timeout": 90,
+  "commands": [
+    {
+      "budget_exhausted": true,
+      "budget_remaining_seconds": 148.945,
+      "command": "set -euo pipefail\ntest \"$(git rev-parse HEAD)\" = 91d0260d354e11c289f2b3f5be04c5332cc895e1\ntest -z \"$(git status --porcelain)\"\npython3 -u - <<'PY'\nimport urllib.request,json,time\nbase='http://192.168.0.19'\ndef js(url,data=None):\n    req=urllib.request.Request(url,data=data,headers={'Content-Type':'application/octet-stream'} if data is not None else {})\n    with urllib.request.urlopen(req,timeout=8) as r: return json.load(r)\nfor i in range(3):\n    s=js(base+'/api/v1/status')\n    print('STATUS',json.dumps(s),flush=True)\n    print('OWNER',json.dumps(js(base+'/api/v1/configuration',bytes(5))),flush=True)\n    d=js('http://192.168.0.18/rpc/Shelly.GetDeviceInfo')\n    assert d['mac'].upper()=='E8F60A618FB0'\n    print('SHELLY',json.dumps(js('http://192.168.0.18/rpc/Switch.GetStatus?id=0')),flush=True)\n    if i<2: time.sleep(2)\nPY\ntest -z \"$(git status --porcelain)\"\necho 'READ_ONLY; NO OUTPUT WRITES OR FLASH'",
+      "elapsed_seconds": 0.0,
+      "exit_code": 125,
+      "idle_timed_out": false,
+      "memory_limited": false,
+      "not_started": true,
+      "output": "",
+      "required_budget_seconds": 150.0,
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1,
+      "timed_out": false
+    }
+  ],
+  "daemon_version": "4.20.16",
+  "edits": {},
+  "failure_reason": "task_budget_exhausted",
+  "finished_at": "2026-12-16T17:27:53.470359+00:00",
+  "git_diff": {
+    "elapsed_seconds": 0.074,
+    "exit_code": 0,
+    "output": ""
+  },
+  "git_status": {
+    "elapsed_seconds": 0.079,
+    "exit_code": 0,
+    "output": ""
+  },
+  "id": "bloomml-shelly-off-execution-readback-20261216-v1",
+  "idle_timeout": 60,
+  "memory_limit_mb": 4096,
+  "mode": "commands",
+  "stages": [
+    {
+      "elapsed_seconds": 0.0,
+      "outcome": "not_started",
+      "stage_index": 1,
+      "stage_name": "command-1",
+      "stage_phase": "commands",
+      "stage_total": 1
+    }
+  ],
+  "started_at": "2026-12-16T17:27:52.262184+00:00",
+  "status": "failed",
+  "task_digest": "3f210738219f5e31c61414476ac9c1950eceea4e7671fc264099a1d85c1c8140",
+  "task_timeout": 150,
+  "verification": [],
+  "work_branch": "main"
+}

@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-subtraction-gate-state-20261216-v1",
+  "task_digest": "94f6f7e51b2f8b5f2741957f6631eaa9daa9a4bb6edc124bec6eb1d484fdeca6",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-16T16:55:14.703291+00:00",
+  "attempt_id": "06707ea6ab8521c5a20ed52e",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 81621,
+  "updated_at": "2026-12-16T16:55:15.762610+00:00",
+  "pid": 81621
+}

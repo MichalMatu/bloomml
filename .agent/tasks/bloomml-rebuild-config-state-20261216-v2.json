@@ -1,0 +1,14 @@
+{
+  "id": "bloomml-rebuild-config-state-20261216-v2",
+  "agent_binding": "815cf40f-8d2a-4e1f-b7cc-c0f4e37b6cb5",
+  "work_branch": "main",
+  "resources": [],
+  "mode": "commands",
+  "allow_write": true,
+  "command_timeout": 120,
+  "idle_timeout": 60,
+  "task_timeout": 300,
+  "commands": [
+    "set -euo pipefail\ntest \"$(git rev-parse HEAD)\" = 91d0260d354e11c289f2b3f5be04c5332cc895e1\npython3 - <<'PY'\nfrom pathlib import Path\np=Path('test/host/CMakeLists.txt')\ns=p.read_text()\na=s.index('add_executable(output_config_state_tests')\nb=s.index('target_include_directories(output_config_state_tests',a)\npart=s[a:b].replace('  \"${PROJECT_ROOT}/src/climate/output/policy/BinaryActuatorPolicy.cpp\")','  \"${PROJECT_ROOT}/src/climate/output/policy/BinaryActuatorPolicy.cpp\"\\n  \"${PROJECT_ROOT}/src/climate/application/ClimateSemanticOutput.cpp\")')\ns=s[:a]+part+s[b:]\np.write_text(s)\nPY\nc++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_output_state_store/test_main.cpp src/climate/output/OutputStateStore.cpp -o build/rebuild-focused/state-store\nbuild/rebuild-focused/state-store\nc++ -std=c++17 -Wall -Wextra -Werror -Isrc -Ilib/ipo_profile/src -Ilib/environment_control/src test/test_output_config_state/test_main.cpp src/climate/output/policy/OutputPolicyConfig.cpp src/climate/output/policy/BinaryActuatorPolicy.cpp src/climate/application/ClimateSemanticOutput.cpp -o build/rebuild-focused/config-state\nbuild/rebuild-focused/config-state\ngit diff --check\necho 'CONFIGURATION STATE + DWELL PRESERVATION PASS'\n"
+  ]
+}

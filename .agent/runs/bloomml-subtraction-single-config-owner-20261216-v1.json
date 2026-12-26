@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-subtraction-single-config-owner-20261216-v1",
+  "task_digest": "316e7de12a551205dd2d09d0c9430a95e960b6c440f021221be377fd62ff051f",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-16T16:49:58.157483+00:00",
+  "attempt_id": "c85cea4c400d7dc48a855f0b",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 72692,
+  "updated_at": "2026-12-16T16:49:58.920164+00:00",
+  "pid": 72692
+}

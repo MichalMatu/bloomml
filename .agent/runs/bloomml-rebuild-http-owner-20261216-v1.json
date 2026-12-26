@@ -1,0 +1,13 @@
+{
+  "event": "task_finished",
+  "task_id": "bloomml-rebuild-http-owner-20261216-v1",
+  "task_digest": "c4667c4ec9a276d9aa95d18f9e35ebb91808ae7ee04c6aa4a95c86b020e1d240",
+  "status": "done",
+  "failure_reason": null,
+  "finished_at": "2026-12-16T18:39:28.644576+00:00",
+  "attempt_id": "f99dc5e672753fe4d508361a",
+  "daemon_version": "4.20.16",
+  "daemon_pid": 18927,
+  "updated_at": "2026-12-16T18:39:28.665078+00:00",
+  "pid": 18927
+}
